@@ -1,0 +1,56 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "globalDependencies": ["eslint.config.mjs", "tsconfig.base.json"],
+  "envMode": "strict",
+  "tasks": {
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "NODE_ENV",
+        "DATABASE_URL",
+        "JWT_USER_SIGNING_KEY",
+        "JWT_ADMIN_SIGNING_KEY",
+        "KAKAO_CLIENT_ID",
+        "KAKAO_CLIENT_SECRET",
+        "NAVER_CLIENT_ID",
+        "NAVER_CLIENT_SECRET",
+        "KAKAO_REST_API_KEY",
+        "WITHDRAWAL_HASH_SALT",
+        "AWS_REGION",
+        "S3_PUBLIC_BUCKET",
+        "S3_PRIVATE_BUCKET",
+        "NEXT_PUBLIC_KAKAO_MAP_KEY"
+      ]
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
+    "@gilnyang/web#build": {
+      "cache": true,
+      "inputs": ["$TURBO_DEFAULT$", ".env", ".env.*"],
+      "outputs": [".next/**", "!.next/cache/**"],
+      "env": ["NEXT_PUBLIC_*"]
+    },
+    "@gilnyang/admin#build": {
+      "cache": true,
+      "inputs": ["$TURBO_DEFAULT$", ".env", ".env.*"],
+      "outputs": [".next/**", "!.next/cache/**"],
+      "env": ["NEXT_PUBLIC_*"]
+    },
+    "lint": {
+      "cache": true
+    },
+    "//#lint:root": {
+      "cache": true
+    },
+    "typecheck": {
+      "cache": true
+    },
+    "test": {
+      "cache": false,
+      "passThroughEnv": ["DATABASE_URL"]
+    }
+  }
+}

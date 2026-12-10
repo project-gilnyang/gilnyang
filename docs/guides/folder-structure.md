@@ -1,0 +1,55 @@
+# 폴더 구조 및 코드 소유권
+
+## 모노레포
+
+```text
+apps/
+  web/       사용자용 Next.js 앱
+  admin/     관리자용 Next.js 앱
+  server/    NestJS API 서버 및 Prisma 스키마
+packages/
+  ui/        담당 E의 공용 React UI
+  theme/     담당 E의 공용 디자인 토큰
+  api/       OpenAPI 원본과 Orval 생성 클라이언트
+  shared/    앱·서버가 합의해 공유하는 범용 코드
+infra/       배포 및 클라우드 구성의 작업 영역
+ docs/       정책, ERD, 개발 가이드
+```
+
+현재 pnpm Workspace glob은 `apps/*`, `packages/*`다. `infra`와 `docs`는 별도 Workspace가 아니다. 폴더가 존재한다는 사실은 앱이나 인프라 구현이 완료되었음을 뜻하지 않는다.
+
+## 앱 내부 구성
+
+- `apps/web/src/app`, `apps/admin/src/app`: Next.js App Router 진입점·레이아웃·경로. 현재 페이지 파일은 동작 구현이 아닌 스텁이며 실제 URL과 Route Group은 화면 정책 확인 후 정한다.
+- 프론트엔드 `src/features`: 화면 기능별 컴포넌트와 훅. `components`, `hooks`, `providers` 등은 앱 공통 UI 기반이며 도메인 소유권을 바꾸지 않는다.
+- `apps/server/src/<domain>`: 도메인 모듈. 필요에 따라 controller(HTTP), service(정책·유스케이스), repository(저장소 접근), DTO(요청 검증), module(의존성 연결), spec(테스트)를 둔다.
+- `apps/server/src/common`: 담당 A가 소유하는 공통 가드·오류·예외·인터셉터 등. 다른 담당은 공통 기능을 중복 구현하지 않고 계약을 호출한다.
+- `apps/server/prisma`: 스키마와 마이그레이션. 세부 Prisma 버전 및 생성 경로는 아직 별도 결정 대상이다.
+- `apps/server/test`: 통합 테스트 지원 영역. fixture/helper/setup은 실제 테스트 설계에 맞춰 사용한다.
+- 앱의 `public`: 정적 파일. 실제 자산만 추가하고 가짜 이미지·생성물을 두지 않는다.
+
+## 담당 영역
+
+| 담당 | 주요 영역                                                 |
+| ---- | --------------------------------------------------------- |
+| A    | 백엔드 공통 기반, 인증·회원·알림, 어드민 A1/A3/A5, Cron ③ |
+| B    | 도감·AI·고양이 상세·안부·공용 업로드, Cron ④              |
+| C    | 지도·비밀 밥자리·위치·활동 동네, 어드민 A6                |
+| D    | 급식 SOS·돌봄 일지·수호집사 승급, Cron ①②                 |
+| E    | 인프라·CI·공통 UI·공지·초대 코드·어드민 셸 및 A2/A4/A7    |
+
+어드민 A2의 화면·조회는 E가 맡고 승인·반려 로직은 D의 `GuardianApplicationService` 계약을 호출한다. 공용 업로드는 B 소유다. 나머지 담당 간 테이블 소유권, 함수 계약, Cron 시간·동작은 정책 원문을 따른다.
+
+자세한 책임 표는 [담당자 가이드](role-assignment.md)와 `docs/policies/00~05`를 참조한다. 기존 정책 원문은 요약본으로 대체하지 않는다.
+
+## 패키지 의존 원칙
+
+- 앱은 실제 사용하는 공용 패키지만 `workspace:*`로 선언하고, 패키지 이름은 `@gilnyang/web`, `@gilnyang/admin`, `@gilnyang/server`, `@gilnyang/ui`, `@gilnyang/theme`, `@gilnyang/api`, `@gilnyang/shared` 기준이다. 하위 manifests가 비어 있어 실제 이름·연결은 아직 설정되지 않았다.
+- 프론트엔드는 공용 UI·theme 및 API 클라이언트를 소비할 수 있다. 서버는 API 계약과 필요한 shared 코드를 소비할 수 있다. `ui`와 `theme`의 소유자는 E이며, 도메인 기능 소유권은 각 정책 담당자에게 남는다.
+- 공용 패키지는 앱을 의존하지 않는다. `ui`와 `theme` 사이의 실제 import 방향은 구현 시 확인하며 순환 참조를 만들지 않는다.
+- TypeScript `paths` 별칭은 각 앱 내부 경로에만 사용한다. 다른 Workspace는 패키지 이름과 exports로 접근한다.
+- API 계약은 `docs/policies/06_API_엔드포인트_통합명세.md`가 기준이다. 생성 클라이언트는 Orval 절차에 따르며 생성물을 직접 편집하지 않는다.
+
+## 기준 문서
+
+정책과 ERD가 이 안내보다 우선한다. 인증·권한·보안·트랜잭션·Cron·API 계약은 해당 정책 절을 직접 확인한다.

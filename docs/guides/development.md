@@ -1,0 +1,57 @@
+# 개발 절차 및 현재 구현 상태
+
+## 기준 문서
+
+작업 전 `AGENTS.md`, `docs/policies/00~08`, `docs/gilnyang_erd.md`, 특히 [API 통합 명세](../policies/06_API_엔드포인트_통합명세.md)를 확인한다. 정책 문서에 없는 구현 선택은 담당자와 합의하고, 문서 간 충돌은 임의로 조정하지 않는다. 담당 영역 및 디렉터리 안내는 [폴더 구조](folder-structure.md)를 참조한다.
+
+## 개발 환경 준비
+
+1. Node.js `26.14.0`을 활성화하고 `node -v`로 확인한다. pnpm `12.28.0`을 설치/활성화하고 `pnpm -v`로 확인한다. 허용 범위는 root `package.json`에 선언되어 있다.
+2. 저장소 루트에서 `pnpm install --frozen-lockfile`을 실행한다. 의존성 승인을 우회하지 않는다. 최초 일반 터미널 설치와 frozen 검증은 성공 보고되었지만 현재 환경에서 다시 실행하지 않았다.
+3. 실제 필요한 실행 주체의 `.env.example`을 참고해 로컬 `.env`를 만든다. 비밀값은 예시·Git에 기록하지 않는다. 기능별 미확정값은 정책 담당자 확인 전 임의로 만들지 않는다.
+4. 현재 하위 manifests와 앱 설정이 초기화되지 않았으므로 아래 실행 명령은 스크립트 연결을 위한 루트 진입점이다. 성공 가능한 앱 실행 명령으로 간주하지 않는다.
+
+## 명령
+
+- 개발: `pnpm dev`
+- 전체 빌드: `pnpm build`
+- 검사: `pnpm lint`, `pnpm typecheck`, `pnpm test`
+- 포맷 확인: `pnpm format:check`
+- 포맷 수정: `pnpm format`은 저장소 전체를 변경하므로 승인 범위와 경로를 먼저 확인한다.
+
+Turbo/루트 명령은 하위 workspace의 같은 이름 script에 위임한다. 현재 7개 하위 `package.json`이 `{}`이고 앱별 scripts가 없으므로 `dev`, `build`, workspace lint/typecheck/test는 실제 실행 준비가 안 됐다. 루트 `lint:root`는 ESLint 설정 파일만 확인한다. 앱과 패키지를 초기화한 뒤 task graph와 개별 스크립트를 검증한다.
+
+## 작업별 절차
+
+- **앱/패키지 초기화:** 선택된 담당자가 기존 이름·기술 스택·공통 설정을 상속하고 실제 사용하는 의존성만 각 workspace에 선언한다. 내부 패키지는 `workspace:*`와 package exports로 연결한다. 경로 별칭은 앱 내부에만 둔다.
+- **환경 변수:** Compose 실행은 루트 `POSTGRES_*` 치환값을 사용하도록 설계하되, 컨테이너 내부 전달과 서버 직접 실행용 `DATABASE_URL`은 분리해 후속 Compose 단계에서 연결한다. web/admin 브라우저 요청은 정책에 따라 같은 출처 상대 경로를 사용한다. `NEXT_PUBLIC_*`에는 공개 허용 값만 둔다.
+- **Prisma:** Prisma 세부 버전과 환경 변수 로딩 방식은 미확정이다. 스키마와 마이그레이션은 ERD 및 소유권 규칙에 맞추고, 타 담당 테이블 변경은 소유자와 협의한다. 마이그레이션 적용 및 생성 절차는 A가 버전·실행 방식을 확정한 뒤 문서화한다.
+- **Swagger/Orval:** API 설계와 경로는 정책 06을 기준으로 한다. 서버 명세 생성, Orval 실행 script, 생성 위치·commit 방식은 앱 초기화 시 A와 결정한다. 생성 코드는 직접 수정하지 않고 원본 계약에서 다시 생성한다.
+- **Git 협업:** 로컬 `main` 및 SHA-1 저장소는 초기화됐고 기존 커밋은 없다. 정책은 브랜치/커밋 이름 규칙을 아직 정하지 않았다. GitHub 원격 연결은 실행 환경 제약으로 미완료, 팀원 초대와 권한 설정도 후속이다. main 보호/PR/CI 원칙은 정책 05·08을 확인한다. 현재 `git add`, commit, push는 하지 않았다.
+
+## 역할과 협업 계약
+
+A~E 소유권은 [담당자 가이드](role-assignment.md), 상세 함수·테이블 계약은 정책 00 및 각 담당 정책을 따른다. 특히 타 담당 데이터는 소유 서비스 계약으로만 변경하고, 트랜잭션·권한·알림 발송 순서·Cron 동작을 각 파일에 재기술하지 말고 원문을 참조한다. A2 화면은 E, 승인/반려 처리는 D 서비스가 담당한다.
+
+## 현재 상태와 미확정 사항
+
+- 공통 개발 설정 STEP 02-1~02-8 작성 및 공통 도구 설치 검증은 완료. 최초 포맷 정리에서 승인된 46개 파일은 정리했고, 별도 보존한 정책/가이드 문서는 그대로 둔다.
+- STEP 01-1~01-9 설정 및 공통 도구/frozen-lockfile 검증 완료. STEP 01-10은 로컬 저장소·ignore·정적 비밀검토까지 확인했으며, 원격·최초 commit/push는 미완료다.
+- 도메인 기능 구현은 완료되지 않았다. 많은 TS/TSX 파일은 `export {}` 기반 스텁이며 폴더가 존재한다고 기능이 구현된 것은 아니다.
+- 하위 workspace 이름·의존성, 앱별 manifests/scripts/tsconfig, 전체 Turbo 캐시, Docker Engine, Prisma 세부 버전, Pulumi 도입, CI 세부 설정, 실제 OAuth 도메인·외부 서비스 키는 후속 결정/검증 항목이다.
+
+## STEP별 검증 기록
+
+| 단계            | 기록                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 01-5            | Node.js `26.14.0`, pnpm `12.28.0`; engines 허용 범위는 각각 `>=26 <27`, `>=12 <13`. `.nvmrc`, `packageManager` 기준 적용.                                                                                                                                                                                                                                                                 |
+| 01-6            | 루트 도구 버전은 [설정 가이드](configuration.md)의 선정 기록을 따른다. Next `16.5.1`, React/React DOM `19.3.1`; 앱별 runtime manifests에는 아직 선언하지 않았다.                                                                                                                                                                                                                          |
+| 01-7            | Workspace glob `apps/*`, `packages/*`가 7개 경로를 인식한다. 실제 하위 package manifests는 `{}`이므로 workspace package names와 `workspace:*` 연결은 미검증이다.                                                                                                                                                                                                                          |
+| 01-8            | Turbo `2.11.14`가 설정을 읽고 `envMode: strict` dry-run JSON을 반환했다. 하위 scripts가 비어 있어 task graph 및 cache hit/miss는 미검증이다.                                                                                                                                                                                                                                              |
+| 01-9            | 사용자 일반 macOS 터미널에서 `pnpm install` 성공, 178개 패키지 추가, 설치/peer/build script 승인 오류·경고 없음. `pnpm install --frozen-lockfile` 성공과 설치 링크 복구도 사용자 확인. Node, pnpm, Turbo, TypeScript, ESLint, Prettier 실행 버전은 root 선언값과 일치했다. Codex 실행 환경은 DNS/store 접근 문제가 관찰됐으며 정확한 원인은 미확정; 그 환경에서 설치를 재시도하지 않는다. |
+| 02-1            | 루트 `tsconfig.base.json` 작성 완료. 앱별 tsconfig가 비어 있어 실제 TypeScript compile/typecheck는 미실행이다.                                                                                                                                                                                                                                                                            |
+| 02-2            | ESLint 10 React 플러그인 대체 적용. 설정 로드, 대표 lint/`--print-config`, web/admin/server/ui/shared 및 Service Worker 적용 범위, Prettier 충돌 점검을 일반 터미널에서 확인했다. 전체 앱 구현 후 재검증한다.                                                                                                                                                                             |
+| 02-3~02-8       | Prettier, ignore, EditorConfig, env examples, Git ignore, VS Code 공통 설정을 작성했다. 실제 저장소의 ignore 대상으로 17개 검사 통과. VS Code 확장 설치/저장 동작 및 실제 env 소비는 미검증이다.                                                                                                                                                                                          |
+| 01-10 추가 정리 | 이 문서 정리 작업에서 정책/ERD 및 416개 코드 파일의 TS AST가 보존됐다. 최초 커밋/Push 전이며 `origin` 미등록, Docker Engine 미확인이다.                                                                                                                                                                                                                                                   |
+
+이전 Codex 실행에서 발생한 DNS/store 문제나 초기에 실패했던 설치 검사는 현재 완료 상태와 구분한다. 일반 터미널의 후속 설치 및 frozen 결과가 최신이며, 당시 오류의 원인은 확정하지 않았다.

@@ -1,0 +1,13 @@
+// ══════════════════════════════════════════════════════════════
+// 👤 담당: B — Orval 훅 조합 및 화면 로직
+// 📍 이 파일: apps/web/src/features/cat-analyses/hooks/useCatAnalyses.ts
+// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔗 협력 및 연결 — 호출하는 모듈 및 담당 정책의 협업 계약 확인. (같은 폴더 후보이며 실제 import는 필요한 것만)
+// 📚 근거 — 00 공통, 02 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+//
+// Bria 배경 제거 결정 반영. 1시간 유효; Cron ④ 매시간 미사용 이미지 먼저 삭제 후 DB 삭제.
+// POST /api/v1/cat-analyses | 가드 M, A, S | 도감 사진 1장 + 해시 + 현장인증 → AI 분석 시작 (1시간 유효)
+// GET /api/v1/cat-analyses/:analysisId | 가드 M, A | 진행 상태 · 결과 (폴링)
+// POST /api/v1/cat-analyses/:analysisId/cancel | 가드 M, A | `취소하고 돌아가기`
+// 서버 상태 TanStack Query; Zustand 화면 상태만, persist 금지. 자동 생성 API 직접 수정 금지.
+export {};

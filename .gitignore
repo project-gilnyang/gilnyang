@@ -1,0 +1,55 @@
+# pnpm Workspace 의존성 설치 결과
+**/node_modules/
+
+# Next.js 및 Turborepo 캐시·빌드 결과
+**/.next/
+**/.turbo/
+**/dist/
+**/build/
+**/out/
+**/coverage/
+**/.cache/
+
+# TypeScript 빌드 캐시 및 Next.js 자동 생성 타입 파일
+**/*.tsbuildinfo
+**/next-env.d.ts
+
+# 실제 환경 파일은 제외하고 모든 워크스페이스의 예시 파일은 포함
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# 로그 및 임시 편집 파일
+*.log
+*.log.*
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+lerna-debug.log*
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# macOS 및 Windows 자동 생성 파일
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# 저장소 루트에 개인 AWS CLI 자격 증명을 복사한 경우만 제외
+/.aws/credentials
+/.aws/config
+
+# 개인 인증서 및 비밀 키
+*.pem
+*.key
+*.p12
+*.pfx
+
+# AWS 로컬 설정 및 인증 정보
+**/.aws/
+
+# Pulumi 로컬 상태 및 캐시
+**/.pulumi/

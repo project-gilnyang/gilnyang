@@ -1,0 +1,65 @@
+# 공통 개발 설정
+
+이 문서는 루트 설정의 현재 값, 선택 이유, 적용 범위 및 실제 검증 상태를 모은다. 상세 도메인 계약은 정책 문서를 따른다. 설정 파일의 값은 이 문서가 아니라 실제 설정 파일을 기준으로 한다.
+
+JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추가하지 않는다. 목적과 선택 이유는 여기에서 설명하고, 실제 설정값은 JSON 파일에서 관리한다.
+
+## 런타임 및 패키지 관리
+
+- `.nvmrc`: Node.js `26.14.0`; `package.json` engines 허용 범위는 Node `>=26 <27`, pnpm `>=12 <13`이다.
+- 루트 `packageManager`: `pnpm@12.28.0`; private workspace 루트이며 공통 도구 11개를 정확한 버전으로 기록한다.
+- `pnpm-workspace.yaml`은 `apps/*`, `packages/*`를 탐색한다. 실제 일곱 경로는 인식되지만 하위 `package.json`은 모두 `{}`라 이름과 내부 연결은 아직 미설정이다.
+- `.nvmrc`는 기준 세부 버전, `engines`는 허용 메이저 범위다. 둘 다 모든 셸/CI/컨테이너에서 자동 설치·전환을 보장하지 않는다. Node.js 26에는 Corepack이 기본 포함되지 않으므로 팀원은 Node를 활성화한 뒤 `npm install --global pnpm@12.28.0` 등 승인된 방식으로 pnpm을 준비하고 `node -v`, `pnpm -v`를 확인한다. Windows는 Windows용 버전 관리 도구의 명시적 버전 명령을 사용한다.
+- 루트 도구: `turbo 2.11.14`, `typescript 6.0.3`, `eslint 10.16.0`, `@eslint/js 10.0.1`, `typescript-eslint 8.75.0`, `@eslint-react/eslint-plugin 5.30.8`, `eslint-plugin-react-hooks 7.1.1`, `@next/eslint-plugin-next 16.5.1`, `globals 17.15.0`, `eslint-config-prettier 10.1.9`, `prettier 3.10.2`.
+- 세부 버전 선정 기록(2026-12-09 검토, 설치는 2026-12-10 일반 터미널에서 확인): Turbo는 당시 안정 릴리스 및 pnpm 8+ 지원 범위, ESLint/`@eslint/js`는 10 메이저 정렬, `typescript-eslint`는 ESLint 10 지원 및 TS `<6.1.0` peer 범위, TypeScript `6.0.3`은 그 범위 안에서 채택했다. ESLint 10에서 `eslint-plugin-react`의 peer 범위가 맞지 않아 ESLint 10을 지원하는 React 플러그인으로 대체했고 `@eslint/compat`은 더 이상 필요하지 않아 포함하지 않았다. React Hooks 플러그인은 ESLint 10 peer 범위를 포함한다. `@next/eslint-plugin-next`는 Next.js와 같은 `16.5.1`, globals는 환경 전역 집합 제공, `eslint-config-prettier`는 Prettier와 겹치는 ESLint 포맷 규칙 비활성화, Prettier `3.10.2`는 공통 formatter로 선정했다. 정확한 선언 버전은 root `package.json`이 기준이다.
+- 프론트엔드 공통 기준은 Next.js 및 `@next/eslint-plugin-next` `16.5.1`, React/React DOM `19.3.1`이다. 앱 manifest에는 아직 반영하지 않았다. NestJS, Prisma, Jest 및 앱별 의존성의 세부 버전·설정은 후속 단계에서 결정한다. Pulumi 도입은 미확정이다.
+- Next.js `16.5.1` peer 범위는 React와 React DOM `^18.2.0` 또는 `^19.0.0`이며 `19.3.1`은 허용 범위 안이다. React와 React DOM은 같은 버전으로 앱별 runtime dependency로 둘 계획이다. TypeScript 6.0.3은 기존 검토 당시 `typescript-eslint` peer `<6.1.0`에 포함됐다. NestJS 메이저는 미확정이며, NestJS 12 공식 migration 자료의 TS 6 호환 언급만으로 NestJS 12를 선택하지 않는다. Jest 30은 Node 18+/TS 5.4+ 조건을 충족하고, `ts-jest` 29.4.15 peer는 Jest 29/30 및 TS `<7`을 허용한다고 확인했지만 해당 조합은 앱에서 실제 실행 검증하지 않았다. NestJS/Jest/ts-jest는 설치·선정하지 않았다.
+
+## 명령 및 Turborepo
+
+루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
+
+`turbo.json`은 strict env 모드, 공통 설정 파일 hash 의존성, `dev` persistent/no-cache, `build`의 `^build`, `lint`·`typecheck` 캐시, `test` 무캐시 및 `DATABASE_URL` 전달, web/admin 빌드의 `.next` outputs와 `NEXT_PUBLIC_*` env hash를 정의한다. `dev`와 테스트의 지정 변수는 `passThroughEnv`로 전달한다. 비밀값을 Turbo 설정에 넣지 않는다. 원격 캐시는 구성하지 않았다.
+
+현재 하위 workspace manifests가 `{}`라 루트 `pnpm dev`, `build`, workspace lint/typecheck/test는 앱별 scripts가 없어 완전 실행되지 않는다. Turbo가 설정을 읽고 dry-run을 반환한 것은 확인했지만 실제 package task graph·캐시 hit/miss·앱 빌드는 아직 검증되지 않았다. 앱별 scripts와 산출 경로가 정해진 뒤 확인한다.
+
+## TypeScript
+
+루트 `tsconfig.base.json`은 `strict`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `forceConsistentCasingInFileNames`, `skipLibCheck`, `esModuleInterop`, `resolveJsonModule`을 공통 적용한다. 루트 `tsconfig.json`은 두지 않는다. 각 앱·패키지의 tsconfig에서 이를 상속하며 `target`, `module`, `moduleResolution`, `isolatedModules`, `jsx`, decorator, `noEmit`, `paths`는 프로젝트별로 정한다. 현재 하위 tsconfig는 `{}`이므로 컴파일러/typecheck 검증은 미완료다.
+
+## ESLint
+
+`eslint.config.mjs`는 Flat Config를 사용한다. 공통 TypeScript/JavaScript 규칙에 strict 검사, 명시적 `any`, 미사용 변수, 중복 import 검사를 적용한다. Node, Browser, Service Worker globals는 파일별로 분리한다. React 및 Hooks 검사는 `apps/web`, `apps/admin`, `packages/ui`; Next 전용 검사는 web/admin에만 적용하고 NestJS 서버에는 적용하지 않는다. `@eslint-react/eslint-plugin`은 ESLint 10 환경에서 React 규칙을 제공하고 `eslint-plugin-react-hooks`의 공식 Hooks 검사와 Next Core Web Vitals 규칙을 유지한다. `eslint-config-prettier/flat`은 마지막에 둔다.
+
+확인 상태: 일반 터미널에서 ESLint 10.16.0 설정 로드, 대표 lint/print-config 범위, Next/React 분리와 Prettier 충돌 검사를 수행했다. 전체 앱은 아직 초기화 전이다. Hooks 패키지 출력 metadata의 버전 표기와 manifest 버전 차이는 기존 검증 기록에 남아 있으므로 업그레이드 때 재확인한다.
+
+React 규칙 대체 플러그인은 `eslint-plugin-react`와 일대일 규칙 호환을 보장하는 공식 React 팀 패키지가 아니다. 현 설정은 선택한 recommended-typescript preset을 사용하고, `rules-of-hooks`와 `exhaustive-deps`는 기존 공식 Hooks 플러그인에서 각각 error/warn으로 한 번만 적용한다. 이 차이 및 앱 초기화 후 전체 컴포넌트 적용 검증을 남은 확인 항목으로 취급한다.
+
+## 포맷 및 편집기
+
+- `.prettierrc.json`: 세미콜론, JS single quote/JSX double quote, 2칸 공백, trailing comma `all`, print width 100, arrow parentheses `always`, LF.
+- `.prettierignore`: 빌드/캐시/생성 코드, lockfile, 바이너리, `*.guide.md` 제외. 일반 정책 문서와 Markdown은 검사 대상이다.
+- `.editorconfig`: UTF-8, LF, 공백 2칸, 마지막 개행. Markdown은 줄 끝 공백을 보존한다.
+- `.vscode/settings.json`: Prettier 저장 포맷, ESLint 명시적 저장 자동 수정, EditorConfig와 일치. Prisma 언어 formatter는 Prisma 확장에 맡긴다. `extensions.json`은 ESLint, Prettier, EditorConfig, Prisma, Container Tools, YAML 권장 목록이며 자동 설치하지 않는다.
+- 설정 작성·도구 실행 검증은 완료했으나 VS Code 확장 설치 및 각 구성원 편집기 동작은 확인하지 않았다. 기존 승인 범위에서 포맷하지 않은 문서 12개는 의도적 유지 대상이다.
+
+## 환경 변수
+
+예시 파일은 루트 `.env.example`(Compose 치환), `apps/web/.env.example`, `apps/admin/.env.example`, `apps/server/.env.example`이다. 실제 `.env*` 비밀 파일은 Git 제외 대상이다. 예시 값은 비어 있고 기능 연결 전이다.
+
+- 루트 `POSTGRES_*`는 Compose 초기화 치환용이다. 컨테이너에 자동 전달되지 않으므로 Compose의 `environment`/`env_file` 연결이 필요하다. 서버 `DATABASE_URL`과 자격 증명을 중복 관리하지 않는 구성을 후속 Compose에서 결정하며, URL 특수문자 인코딩을 검토한다.
+- web/admin은 브라우저에 공개 가능한 Kakao 지도 키만 `NEXT_PUBLIC_*` 후보로 둔다. 브라우저 API는 같은 출처 상대 경로(`/api/v1`, `/api/admin/v1`)다. Docker 외부에서 Next 서버를 실행할 때 API 연결 방법은 미확정이다.
+- server 예시에는 `NODE_ENV`, `DATABASE_URL`, 분리된 사용자/관리자 JWT signing key 후보, OAuth 후보, Kakao REST API 후보, 탈퇴 hash salt, 서울 리전 및 공개/비공개 S3 버킷 후보가 있다. 잠정 변수명은 파일 주석의 담당자가 코드 연결 때 확인한다. AI 공급자·Bria 불일치·VAPID는 활성 변수로 추가하지 않았다.
+- 운영 AWS 인증은 IAM Role, 비밀은 SSM Parameter Store SecureString 정책을 따른다. 장기 AWS access/secret key 변수는 두지 않는다. 실제 OAuth 도메인, 운영 DB 위치, Prisma env 로딩, 버킷은 미확정이다.
+
+## Git 제외와 공유 설정
+
+`.gitignore`는 의존성, Next/Turbo 산출물, 빌드/coverage, 타입 캐시, 실제 환경 파일, 로그/임시 파일, OS 파일 및 루트 로컬 AWS credentials를 제외한다. `.env.example`, `pnpm-lock.yaml`, 문서, 공용 `.vscode`, Docker/infra/CI 설정, Orval 소스 및 Prisma schema/migrations는 Git 관리 대상이다. Prisma Client 경로와 Pulumi 로컬 상태 경로는 확정되지 않아 임의로 ignore 하지 않는다. 이미 추적된 파일은 ignore 규칙만으로 추적 해제되지 않는다.
+
+검증 시 `git check-ignore -v`는 `!` 예외 패턴도 출력할 수 있으므로 출력 유무만으로 제외 여부를 판단하지 않는다. 예외 패턴과 종료 상태를 함께 확인하고, 미추적/포함 대상은 `git status`와 조합해 판단한다.
+
+## 검증 기록과 미해결
+
+- Node `v26.14.0`, pnpm `12.28.0`, 루트 도구 설치 및 `pnpm install --frozen-lockfile` 성공은 일반 macOS 터미널에서 확인했다. Codex 환경의 DNS/store 접근 문제는 원인 미확정이며 그 환경에서 재설치하지 않는다.
+- `.gitignore`는 실제 저장소에서 제외/포함 대상 검증을 수행했다. Git 원격 `origin` 연결은 `.git/config` 쓰기 제한 및 읽기 전용 DNS 실패로 미완료다.
+- Docker Engine 실행 여부는 미확인이다. 앱별 TypeScript 실제 컴파일, 전체 workspace task graph/캐시, VS Code 저장 동작, 환경변수의 실제 프레임워크 로딩은 앱·인프라 초기화 후 검증한다.
