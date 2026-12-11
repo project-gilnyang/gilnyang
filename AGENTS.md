@@ -6,6 +6,7 @@
 - 역할과 작업 범위는 정책 00~05와 `docs/guides/role-assignment.md`를 따른다. 설정·개발·폴더 구조는 `docs/guides/configuration.md`, `development.md`, `folder-structure.md`, `infrastructure.md`를 참조한다.
 - 정책과 설정 사이 충돌 또는 문서 불일치는 임의로 해결하지 말고 근거와 함께 먼저 보고한다. 문서에 없는 기술·라이브러리·동작은 임의로 추가하지 않는다.
 - 정책 문서와 ERD를 요약 문서로 대체하거나 임의 수정하지 않는다.
+- **한시 규칙 (폴더 구조 기본 세팅 1차 확정 전까지):** 프로젝트 사용자가 요청한 수정 방안이 이 파일과 가이드의 기존 원칙·기록보다 우선한다. 요청에 따라 수정하면 그 결과를 이 파일(현재 진행 상태·보류 사항 등)과 관련 가이드에 바로 반영해 서로 어긋나지 않게 한다. 정책 원문(`docs/policies/`)·ERD와 달라지는 경우 정책 원문은 수정하지 않고 "사용자 결정, 정책 미개정"으로 차이를 기록·보고한다. 1차 확정 후에는 이 한시 규칙을 삭제하고 위 우선순위로 돌아간다.
 
 ## 역할 및 초기 환경 범위
 
@@ -23,7 +24,8 @@
 
 - 팀에서 합의한 메이저 버전을 유지한다. 메이저 변경·기술 스택 변경은 별도 승인을 받는다.
 - 메이저까지만 합의된 기술의 마이너·패치는 초기 환경 담당자가 공식 지원, 안정성, 보안, Node/peer dependency 호환성을 확인해 선정할 수 있다. 최신 안정판을 우선하며 충돌 시 같은 메이저의 호환 안정판을 선택한다.
-- 선정 버전, 근거와 확인 시점을 통합 설정 가이드에 기록한다. peer 검사·보안 정책을 우회하지 않는다. Prisma 세부 버전과 Pulumi 도입 여부 같은 명시적 보류는 이 원칙으로 확정하지 않는다.
+- 선정 버전, 근거와 확인 시점을 통합 설정 가이드에 기록한다. peer 검사·보안 정책을 우회하지 않는다. Pulumi 도입 여부 같은 명시적 보류는 이 원칙으로 확정하지 않는다.
+- Prisma는 2026-12-11 사용자 결정으로 **Prisma 8**을 사용한다. 정식판이 없어 RC를 정확한 버전으로 고정하며(`prisma 8.0.0-rc.42`, `@prisma/orm-* 8.0.0-rc.28`), 모든 `@prisma/orm-*` 패키지는 같은 RC로 맞춘다. 다른 RC·정식판으로의 변경은 별도 승인을 받는다. 상세 근거는 통합 설정 가이드를 따른다.
 
 ## 승인 및 단계 진행
 
@@ -35,10 +37,12 @@
 
 - STEP 01-1~01-9 설정 및 공통 도구 설치·실행 버전·`pnpm install --frozen-lockfile` 검증이 완료되었다. Node 기준은 `26.14.0`, pnpm 기준은 `12.28.0`이다.
 - STEP 02-1~02-8 공통 설정 작성이 완료되었다. ESLint 10 React 검사는 `@eslint-react/eslint-plugin` 대체 설정을 사용한다. 설정 검증은 상세 통합 가이드의 검증 결과·한계를 따른다.
-- 앱·패키지 하위 manifests 및 tsconfig가 비어 있으므로 실제 앱 기능, 앱 컴파일, 앱별 task graph 및 전체 Turbo 캐시 검증은 완료되지 않았다.
+- web·admin·server manifest는 이름·scripts·의존성이 채워졌다(admin 개발 포트 3001). server tsconfig(`tsconfig.json`·`tsconfig.build.json`)는 `nest new` 기본값 기반으로 작성되어 typecheck와 build(`dist/main.js`)를 확인했다. web·admin tsconfig는 Next.js 16 기본값 기반으로 작성되고 `@types/node`·`@types/react`·`@types/react-dom`이 설치되어 typecheck를 확인했다(`next build`는 페이지·라우트 빈 틀 때문에 아직 실패). `packages/*` manifest와 tsconfig는 아직 `{}`이며, 실제 앱 기능, web·admin 빌드, 전체 task graph·Turbo 캐시 검증은 완료되지 않았다.
 - STEP 01-10 로컬 Git 저장소가 `main`/SHA-1로 초기화되고 local user 설정 및 실제 `.gitignore` 검증이 완료되었다. GitHub `origin`은 Codex 환경의 `.git/config` 쓰기 제한과 읽기 전용 DNS 실패로 연결되지 않았다. 원인은 미확정이다. 최초 commit/Push도 수행되지 않았다.
 - 일반 터미널에서 설치와 도구 검증이 완료되었다. Codex 환경에서 관찰된 DNS/store 접근 문제는 실행 환경 제한으로 기록하고 정확한 원인은 미확정으로 둔다. 이 환경에서 설치를 재시도하지 않는다.
-- Docker Engine의 실제 실행 여부는 미확인이다. Prisma 버전, Pulumi, 운영 DB 배치, OAuth 도메인, 앱별 구현 및 외부 서비스 연결 등은 각 가이드와 정책의 보류 상태를 유지한다.
+- Docker Engine 동작(`docker version`, Server 29.10.1)을 2026-12-11 확인했다. Dockerfile 3개·Compose(`docker-compose.yml`·`.prod.yml`)·nginx·`.dockerignore`는 작성되었으나 이미지 빌드와 컨테이너 실행은 검증하지 않았다. Pulumi, 운영 DB 배치, OAuth 도메인, 앱별 구현 및 외부 서비스 연결 등은 각 가이드와 정책의 보류 상태를 유지한다.
+- server는 Prisma 8 표준 구조로 전환되었다: `src/prisma/contract.prisma`(계약 원본, `contract.json`·`contract.d.ts` 생성), `migrations/`, `prisma.config.ts`(`definePrismaConfig`). 명령은 `prisma contract emit`(build에 포함)·`prisma db migrate`(운영 반영)이며 `prisma generate`·`migrate deploy`는 Prisma 8에 없다. 시드는 `scripts/seed.ts`로 옮겼다.
+- **정책 원문과의 차이(사용자 결정, 정책 미개정):** 정책 00·01·07·08은 Prisma 7 기준(`apps/server/prisma/schema.prisma`, `prisma migrate deploy`·`validate`·`migrate diff`, `$transaction`)을 적고 있다. 구현은 Prisma 8을 따르며, 정책 문서 개정은 팀 확인 후 별도로 한다. 정책 원문은 수정하지 않았다.
 - STEP 01-10 추가 문서·주석 정리는 완료되었다. 정책/ERD와 실행 AST는 보존했고, README·가이드 통합, 중복 안내 정리 및 코드 주석 간소화를 검증했다. 최초 commit/Push와 후속 단계는 별도 승인 대기다.
 
 STEP 01의 승인 순서는 버전 설치·합의, Git/Docker 설치, 호환성 분석, 버전 관리, 루트 manifest, Workspace, Turbo, 공통 도구 설치, Git 초기화·원격 연결, 공통 설정 실행 검증이다. STEP 02 공통 설정 순서는 TypeScript, ESLint, Prettier, Prettier ignore, EditorConfig, 환경변수 예시, Git ignore, VS Code 설정이다. 실제 완료 상태는 위 현재 진행 상태와 통합 가이드를 기준으로 한다.
@@ -46,6 +50,8 @@ STEP 01의 승인 순서는 버전 설치·합의, Git/Docker 설치, 호환성 
 ## 보류 및 금지 사항
 
 - GitHub 원격 연결은 완료되지 않았으며 별도 승인된 환경에서 진행한다.
-- Prisma 세부 버전, Pulumi 도입, 앱·기능별 미확정 기술은 승인 전 확정하지 않는다.
+- Pulumi 도입, 앱·기능별 미확정 기술은 승인 전 확정하지 않는다. Prisma 버전 변경은 별도 승인을 받는다.
+- 운영 DB에는 `prisma db migrate`만 사용한다. `prisma db update`와 DB 초기화·삭제는 운영 DB에 사용하지 않는다(Prisma 8 문서의 운영 규칙).
+- 현재 RDS는 인스턴스 하나뿐이며 이름은 prod이지만, 서비스 배포 전까지 실제 서비스 데이터가 없는 **개발용 공용 DB**로 쓴다(2026-12-11 사용자 확인). 팀원은 각자 로컬에서 SSM 포트포워딩으로 접속한다. 위 운영 DB 규칙은 서비스 배포로 실제 데이터가 들어가는 시점부터 이 DB에 적용한다. 개발 기간 중 공용 DB에서 `prisma db update`를 쓰는 방식(누가·언제 적용할지)은 팀 결정 전이다.
 - Git add/commit/Push, 패키지 설치, AWS 리소스 생성은 별도 승인 전 수행하지 않는다.
 - 미구현 기능·정책·설정 후보를 실행 완료 상태로 표현하지 않는다.

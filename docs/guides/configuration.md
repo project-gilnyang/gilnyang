@@ -8,12 +8,24 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 
 - `.nvmrc`: Node.js `26.14.0`; `package.json` engines 허용 범위는 Node `>=26 <27`, pnpm `>=12 <13`이다.
 - 루트 `packageManager`: `pnpm@12.28.0`; private workspace 루트이며 공통 도구 11개를 정확한 버전으로 기록한다.
-- `pnpm-workspace.yaml`은 `apps/*`, `packages/*`를 탐색한다. 실제 일곱 경로는 인식되지만 하위 `package.json`은 모두 `{}`라 이름과 내부 연결은 아직 미설정이다.
+- `pnpm-workspace.yaml`은 `apps/*`, `packages/*`를 탐색한다. web·admin·server `package.json`은 이름(`@gilnyang/web`·`@gilnyang/admin`·`@gilnyang/server`), scripts, 의존성이 채워졌다. `packages/*`의 `package.json`은 아직 `{}`라 공용 패키지 이름과 내부 연결은 미설정이다.
+- `allowBuilds`는 설치 스크립트 실행 허용 목록이다. pnpm 12의 "awaiting approval"에 `prisma`·`@prisma/orm-postgres`·`@tanstack/react-table`이 표시되는 것은 빌드 스크립트가 아니라 **skills**(패키지가 제공하는 AI 에이전트 문서) 승인 요청이며 빌드·설치 결과와 무관하다. 두 Prisma 패키지에는 설치 스크립트가 없어 `allowBuilds`에 넣지 않는다.
 - `.nvmrc`는 기준 세부 버전, `engines`는 허용 메이저 범위다. 둘 다 모든 셸/CI/컨테이너에서 자동 설치·전환을 보장하지 않는다. Node.js 26에는 Corepack이 기본 포함되지 않으므로 팀원은 Node를 활성화한 뒤 `npm install --global pnpm@12.28.0` 등 승인된 방식으로 pnpm을 준비하고 `node -v`, `pnpm -v`를 확인한다. Windows는 Windows용 버전 관리 도구의 명시적 버전 명령을 사용한다.
 - 루트 도구: `turbo 2.11.14`, `typescript 6.0.3`, `eslint 10.16.0`, `@eslint/js 10.0.1`, `typescript-eslint 8.75.0`, `@eslint-react/eslint-plugin 5.30.8`, `eslint-plugin-react-hooks 7.1.1`, `@next/eslint-plugin-next 16.5.1`, `globals 17.15.0`, `eslint-config-prettier 10.1.9`, `prettier 3.10.2`.
 - 세부 버전 선정 기록(2026-12-09 검토, 설치는 2026-12-10 일반 터미널에서 확인): Turbo는 당시 안정 릴리스 및 pnpm 8+ 지원 범위, ESLint/`@eslint/js`는 10 메이저 정렬, `typescript-eslint`는 ESLint 10 지원 및 TS `<6.1.0` peer 범위, TypeScript `6.0.3`은 그 범위 안에서 채택했다. ESLint 10에서 `eslint-plugin-react`의 peer 범위가 맞지 않아 ESLint 10을 지원하는 React 플러그인으로 대체했고 `@eslint/compat`은 더 이상 필요하지 않아 포함하지 않았다. React Hooks 플러그인은 ESLint 10 peer 범위를 포함한다. `@next/eslint-plugin-next`는 Next.js와 같은 `16.5.1`, globals는 환경 전역 집합 제공, `eslint-config-prettier`는 Prettier와 겹치는 ESLint 포맷 규칙 비활성화, Prettier `3.10.2`는 공통 formatter로 선정했다. 정확한 선언 버전은 root `package.json`이 기준이다.
-- 프론트엔드 공통 기준은 Next.js 및 `@next/eslint-plugin-next` `16.5.1`, React/React DOM `19.3.1`이다. 앱 manifest에는 아직 반영하지 않았다. NestJS, Prisma, Jest 및 앱별 의존성의 세부 버전·설정은 후속 단계에서 결정한다. Pulumi 도입은 미확정이다.
-- Next.js `16.5.1` peer 범위는 React와 React DOM `^18.2.0` 또는 `^19.0.0`이며 `19.3.1`은 허용 범위 안이다. React와 React DOM은 같은 버전으로 앱별 runtime dependency로 둘 계획이다. TypeScript 6.0.3은 기존 검토 당시 `typescript-eslint` peer `<6.1.0`에 포함됐다. NestJS 메이저는 미확정이며, NestJS 12 공식 migration 자료의 TS 6 호환 언급만으로 NestJS 12를 선택하지 않는다. Jest 30은 Node 18+/TS 5.4+ 조건을 충족하고, `ts-jest` 29.4.15 peer는 Jest 29/30 및 TS `<7`을 허용한다고 확인했지만 해당 조합은 앱에서 실제 실행 검증하지 않았다. NestJS/Jest/ts-jest는 설치·선정하지 않았다.
+- 프론트엔드 공통 기준은 Next.js 및 `@next/eslint-plugin-next` `16.5.1`, React/React DOM `19.3.1`이며 web·admin manifest에 반영되었다. Jest 및 기타 앱별 의존성의 세부 버전·설정은 후속 단계에서 결정한다. Pulumi 도입은 미확정이다. Prisma는 아래 "Prisma 8 선정 기록"을 따른다.
+- Next.js `16.5.1` peer 범위는 React와 React DOM `^18.2.0` 또는 `^19.0.0`이며 `19.3.1`은 허용 범위 안이다. React와 React DOM은 같은 버전으로 앱별 runtime dependency로 둘 계획이다. TypeScript 6.0.3은 기존 검토 당시 `typescript-eslint` peer `<6.1.0`에 포함됐다. NestJS 메이저는 미확정이며, NestJS 12 공식 migration 자료의 TS 6 호환 언급만으로 NestJS 12를 선택하지 않는다. Jest 30은 Node 18+/TS 5.4+ 조건을 충족하고, `ts-jest` 29.4.15 peer는 Jest 29/30 및 TS `<7`을 허용한다고 확인했지만 해당 조합은 앱에서 실제 실행 검증하지 않았다. 현재 server manifest에는 NestJS `12.6.3`(npm `latest`, engines Node `>= 20`)과 `@nestjs/cli 12.0.15`가 선언·설치되어 있으나 NestJS 12 메이저 선정의 승인·근거 기록은 이 문서에 없으므로 팀 확인이 필요하다. Jest/ts-jest는 설치·선정하지 않았다.
+
+### Prisma 8 선정 기록 (2026-12-11)
+
+- **결정:** 사용자 결정으로 Prisma 8을 사용한다. Prisma 8은 정식판이 없고 RC만 배포되므로(확인 시점 npm `latest` = `prisma 8.0.0-rc.42`, `@prisma/orm-postgres 8.0.0-rc.28`) 최신 RC를 정확한 버전으로 고정한다. 정식판 최신은 Prisma 7 `7.10.1`이다.
+- **호환 조합:** 두 패키지는 RC 번호가 독립적이다. `prisma` CLI가 의존하는 `@prisma/orm-toolchain` 버전과 `@prisma/orm-*` 버전을 일치시켜야 하며, `prisma 8.0.0-rc.39~42`의 짝은 `8.0.0-rc.28`이다(npm 레지스트리 의존성 선언으로 확인).
+- **선언 패키지(server, 모두 정확한 버전):** dependencies — `prisma 8.0.0-rc.42`, `@prisma/orm-postgres`·`@prisma/orm-framework`·`@prisma/orm-toolchain`·`@prisma/orm-family-sql`·`@prisma/orm-target-postgres` `8.0.0-rc.28`, `pg 8.23.1`, `temporal-polyfill 1.0.9`; devDependencies — `@types/pg 8.23.1`, `@types/node 26.6.11`. `@prisma/orm-postgres` README가 앱에 플랫폼 패키지 4개와 `pg`·`@types/pg`·`temporal-polyfill`을 함께 선언하도록 안내한다. `prisma`는 운영 이미지의 `migrate` 서비스가 실행하므로 dependencies에 둔다.
+- **호환성:** Prisma engines `^22.18.0 || ^24.11.0 || >=26.0.0`, NestJS 12.6.3 engines `>= 20`으로 Node 26.14.0과 맞는다. Prisma와 NestJS 사이 peer 요구는 없다. TypeScript `>=5.9` 요구를 6.0.3이 충족한다. `pnpm peers check` 결과 문제 없음.
+- **Prisma 7과 다른 점:** 쿼리 엔진 바이너리가 없고 `pg` 드라이버를 쓴다(`binaryTargets`·openssl 불필요). `prisma generate` 대신 `prisma contract emit`이 `contract.json`·`contract.d.ts`를 만든다. 운영 반영은 `prisma migrate deploy` 대신 `prisma db migrate`다. 설정은 `prisma.config.ts`의 `definePrismaConfig({ orm: ormConfig({...}) })` 형식만 허용된다.
+- **구조(Prisma 8 표준):** `apps/server/prisma.config.ts`, `apps/server/src/prisma/contract.prisma`(원본)와 생성물 `contract.json`·`contract.d.ts`, `apps/server/migrations/`(마이그레이션은 `migrations/app/`에 생성). capability는 정책 08의 PostgreSQL 15+에 맞춰 `postgres15`를 요구한다. 시드는 `apps/server/scripts/seed.ts`다.
+- **위험·미해결:** RC 사이에 호환되지 않는 변경이 있을 수 있어 일정 중 버전을 올리지 않는다. `pnpm audit --prod`에서 Prisma CLI 내부 경로(`@prisma/compute-sdk`·`@alchemy.run/prisma` → `@vercel/nft` → `tar` 7.x)의 high 취약점이 보고되며 Prisma 내부 의존성이라 직접 고치지 않았다. deprecated 경고 28건도 Prisma 내부 빌드 도구에서 나온다. PostGIS는 `@prisma/orm-extension-postgis` 설치·등록이 필요하며 아직 설치하지 않았다. `contract.json`·`contract.d.ts`는 Prisma 8 업그레이드 안내("rewrites `contract.json` and `contract.d.ts`; commit both")에 따라 Git에 커밋한다(2026-12-11 사용자 승인).
+- **정책과의 차이:** 정책 00·01·07·08은 Prisma 7 기준(`apps/server/prisma/schema.prisma`, `migrate deploy`·`validate`·`migrate diff`, `$transaction`)을 적고 있다. 구현은 Prisma 8을 따르며 정책 원문은 수정하지 않았다. 정책 개정은 팀 확인 후 진행한다.
 
 ## 명령 및 Turborepo
 
@@ -21,11 +33,13 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 
 `turbo.json`은 strict env 모드, 공통 설정 파일 hash 의존성, `dev` persistent/no-cache, `build`의 `^build`, `lint`·`typecheck` 캐시, `test` 무캐시 및 `DATABASE_URL` 전달, web/admin 빌드의 `.next` outputs와 `NEXT_PUBLIC_*` env hash를 정의한다. `dev`와 테스트의 지정 변수는 `passThroughEnv`로 전달한다. 비밀값을 Turbo 설정에 넣지 않는다. 원격 캐시는 구성하지 않았다.
 
-현재 하위 workspace manifests가 `{}`라 루트 `pnpm dev`, `build`, workspace lint/typecheck/test는 앱별 scripts가 없어 완전 실행되지 않는다. Turbo가 설정을 읽고 dry-run을 반환한 것은 확인했지만 실제 package task graph·캐시 hit/miss·앱 빌드는 아직 검증되지 않았다. 앱별 scripts와 산출 경로가 정해진 뒤 확인한다.
+web·admin·server에는 `dev`·`build`·`typecheck` 등 scripts가 생겼고 server는 `start:prod`·`prisma:contract:emit`·`prisma:db:migrate`도 제공한다(server `build`는 `prisma contract emit && nest build`). `lint`·`test` scripts와 `packages/*` manifests가 없어 루트 `pnpm lint`·`test`는 아직 완전 실행되지 않는다. Turbo가 설정을 읽고 dry-run을 반환한 것은 확인했지만 실제 package task graph·캐시 hit/miss·앱 빌드는 아직 검증되지 않았다. 앱별 scripts와 산출 경로가 정해진 뒤 확인한다.
 
 ## TypeScript
 
-루트 `tsconfig.base.json`은 `strict`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `forceConsistentCasingInFileNames`, `skipLibCheck`, `esModuleInterop`, `resolveJsonModule`을 공통 적용한다. 루트 `tsconfig.json`은 두지 않는다. 각 앱·패키지의 tsconfig에서 이를 상속하며 `target`, `module`, `moduleResolution`, `isolatedModules`, `jsx`, decorator, `noEmit`, `paths`는 프로젝트별로 정한다. 현재 하위 tsconfig는 `{}`이므로 컴파일러/typecheck 검증은 미완료다.
+루트 `tsconfig.base.json`은 `strict`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `forceConsistentCasingInFileNames`, `skipLibCheck`, `esModuleInterop`, `resolveJsonModule`을 공통 적용한다. 루트 `tsconfig.json`은 두지 않는다. 각 앱·패키지의 tsconfig에서 이를 상속하며 `target`, `module`, `moduleResolution`, `isolatedModules`, `jsx`, decorator, `noEmit`, `paths`는 프로젝트별로 정한다. server tsconfig는 설치된 `@nestjs/schematics 12.0.17`의 `nest new` 템플릿을 기준으로 작성했다. `tsconfig.json`은 base를 상속하고(`strict` 등 중복 제거) `module`/`moduleResolution: nodenext`, `target: ES2023`, decorator 옵션, `types: ["node"]`, `rootDir: "."`로 서버 폴더 전체를 타입 검사한다. Jest 미설치로 `types`의 `"jest"`는 제외했다. `tsconfig.build.json`은 `src`만 빌드해 결과를 `dist/main.js`(Dockerfile `CMD` 경로)에 두며, Nest CLI는 이 파일이 있으면 우선 사용한다. 빌드 정보 파일이 `dist` 밖에 남아 빈 빌드가 되는 것을 막으려고 build 설정은 `incremental: false`로 둔다. 2026-12-11 `typecheck`와 `build`(`dist/main.js` 생성)를 확인했다.
+
+web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`writeConfigurationDefaults`)과 `create-next-app` 기본값을 기준으로 두 앱 같은 내용으로 작성했다. base를 상속하고 `target: ES2017`, `lib: dom·dom.iterable·esnext`, `module: esnext`, `moduleResolution: bundler`, `jsx: react-jsx`, `isolatedModules`, `noEmit`, `allowJs`, `incremental`, `plugins: next`, 앱 내부 별칭 `@/*` → `./src/*`(개발 가이드의 "경로 별칭은 앱 내부에만")를 둔다. TypeScript 6은 `types` 기본값이 비어 있어 `types: ["node"]`를 명시한다. `include`에 `next-env.d.ts`, `.next/types`, `.next/dev/types`를 넣어 Next가 tsconfig를 자동 수정하지 않게 했다. 타입 패키지는 앱별 devDependencies에 `@types/node 26.6.11`(server와 동일), `@types/react 19.3.3`, `@types/react-dom 19.3.0`(둘 다 npm `ts6.0`·`latest` 태그, react-dom 타입 peer `@types/react ^19.3.0`)을 정확한 버전으로 선언했다. 2026-12-11 web·admin `typecheck` 통과와, `next build`가 tsconfig를 변경하지 않음을 확인했다. `next build` 자체는 `robots.ts`·`sitemap.ts` 등 빈 틀(default export 없음) 때문에 실패하므로 빌드 검증은 앱 구현 후 한다. Jest 도입 시 `types`에 jest 타입을 추가해야 한다. packages tsconfig는 아직 `{}`이다.
 
 ## ESLint
 
@@ -50,11 +64,12 @@ React 규칙 대체 플러그인은 `eslint-plugin-react`와 일대일 규칙 �
 - 루트 `POSTGRES_*`는 Compose 초기화 치환용이다. 컨테이너에 자동 전달되지 않으므로 Compose의 `environment`/`env_file` 연결이 필요하다. 서버 `DATABASE_URL`과 자격 증명을 중복 관리하지 않는 구성을 후속 Compose에서 결정하며, URL 특수문자 인코딩을 검토한다.
 - web/admin은 브라우저에 공개 가능한 Kakao 지도 키만 `NEXT_PUBLIC_*` 후보로 둔다. 브라우저 API는 같은 출처 상대 경로(`/api/v1`, `/api/admin/v1`)다. Docker 외부에서 Next 서버를 실행할 때 API 연결 방법은 미확정이다.
 - server 예시에는 `NODE_ENV`, `DATABASE_URL`, 분리된 사용자/관리자 JWT signing key 후보, OAuth 후보, Kakao REST API 후보, 탈퇴 hash salt, 서울 리전 및 공개/비공개 S3 버킷 후보가 있다. 잠정 변수명은 파일 주석의 담당자가 코드 연결 때 확인한다. AI 공급자·Bria 불일치·VAPID는 활성 변수로 추가하지 않았다.
-- 운영 AWS 인증은 IAM Role, 비밀은 SSM Parameter Store SecureString 정책을 따른다. 장기 AWS access/secret key 변수는 두지 않는다. 실제 OAuth 도메인, 운영 DB 위치, Prisma env 로딩, 버킷은 미확정이다.
+- 운영 AWS 인증은 IAM Role, 비밀은 SSM Parameter Store SecureString 정책을 따른다. 장기 AWS access/secret key 변수는 두지 않는다. 실제 OAuth 도메인, 운영 DB 위치, 버킷은 미확정이다.
+- Prisma CLI의 env 로딩: `prisma.config.ts`가 `apps/server/.env.development`가 있을 때만 Node 내장 `process.loadEnvFile`로 읽는다(`dotenv` 미사용, 2026-12-11 사용자 결정으로 파일 이름 확정). CLI는 `apps/server`에서 실행해야 이 파일을 찾는다. 컨테이너는 Compose `env_file`로 주입되므로 파일이 없다. 로컬 `DATABASE_URL`은 SSM 포트포워딩 주소 `localhost:<로컬 포트>`와 `sslmode=no-verify`를 쓴다. NestJS 런타임의 env 로딩 방식은 A 담당이 같은 파일을 읽도록 맞춘다.
 
 ## Git 제외와 공유 설정
 
-`.gitignore`는 의존성, Next/Turbo 산출물, 빌드/coverage, 타입 캐시, 실제 환경 파일, 로그/임시 파일, OS 파일 및 루트 로컬 AWS credentials를 제외한다. `.env.example`, `pnpm-lock.yaml`, 문서, 공용 `.vscode`, Docker/infra/CI 설정, Orval 소스 및 Prisma schema/migrations는 Git 관리 대상이다. Prisma Client 경로와 Pulumi 로컬 상태 경로는 확정되지 않아 임의로 ignore 하지 않는다. 이미 추적된 파일은 ignore 규칙만으로 추적 해제되지 않는다.
+`.gitignore`는 의존성, Next/Turbo 산출물, 빌드/coverage, 타입 캐시, 실제 환경 파일(`.env`·`.env.*`, Compose `env_file`용 배포 env 폴더 `env/` — 2026-12-11 추가, `git check-ignore`로 확인), 로그/임시 파일, OS 파일 및 루트 로컬 AWS credentials를 제외한다. `.env.example`, `pnpm-lock.yaml`, 문서, 공용 `.vscode`, Docker/infra/CI 설정, Orval 소스 및 Prisma 계약 원본(`src/prisma/contract.prisma`)과 생성물 `contract.json`·`contract.d.ts`, `migrations/`는 Git 관리 대상이다. Prisma 8은 클라이언트 생성 경로가 없다. Pulumi 로컬 상태 경로는 확정되지 않아 임의로 ignore 하지 않는다. `*.pem`·`*.key`가 제외되므로 공개 인증서(예: RDS CA 번들)를 레포에 넣으려면 예외 규칙이 필요하다. `.dockerignore`는 `.env`·`env/*`·빌드 산출물·`*.tsbuildinfo`를 빌드 컨텍스트에서 제외한다. 이미 추적된 파일은 ignore 규칙만으로 추적 해제되지 않는다.
 
 검증 시 `git check-ignore -v`는 `!` 예외 패턴도 출력할 수 있으므로 출력 유무만으로 제외 여부를 판단하지 않는다. 예외 패턴과 종료 상태를 함께 확인하고, 미추적/포함 대상은 `git status`와 조합해 판단한다.
 
@@ -62,4 +77,4 @@ React 규칙 대체 플러그인은 `eslint-plugin-react`와 일대일 규칙 �
 
 - Node `v26.14.0`, pnpm `12.28.0`, 루트 도구 설치 및 `pnpm install --frozen-lockfile` 성공은 일반 macOS 터미널에서 확인했다. Codex 환경의 DNS/store 접근 문제는 원인 미확정이며 그 환경에서 재설치하지 않는다.
 - `.gitignore`는 실제 저장소에서 제외/포함 대상 검증을 수행했다. Git 원격 `origin` 연결은 `.git/config` 쓰기 제한 및 읽기 전용 DNS 실패로 미완료다.
-- Docker Engine 실행 여부는 미확인이다. 앱별 TypeScript 실제 컴파일, 전체 workspace task graph/캐시, VS Code 저장 동작, 환경변수의 실제 프레임워크 로딩은 앱·인프라 초기화 후 검증한다.
+- Docker Engine 동작은 2026-12-11 `docker version`(Server 29.10.1)으로 확인했다. 이미지 빌드·컨테이너 실행은 미검증이다. web·admin `next build`, 전체 workspace task graph/캐시, VS Code 저장 동작, 환경변수의 실제 프레임워크 로딩은 앱·인프라 초기화 후 검증한다.

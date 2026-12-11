@@ -25,7 +25,12 @@ Turbo/루트 명령은 하위 workspace의 같은 이름 script에 위임한다.
 
 - **앱/패키지 초기화:** 선택된 담당자가 기존 이름·기술 스택·공통 설정을 상속하고 실제 사용하는 의존성만 각 workspace에 선언한다. 내부 패키지는 `workspace:*`와 package exports로 연결한다. 경로 별칭은 앱 내부에만 둔다.
 - **환경 변수:** Compose 실행은 루트 `POSTGRES_*` 치환값을 사용하도록 설계하되, 컨테이너 내부 전달과 서버 직접 실행용 `DATABASE_URL`은 분리해 후속 Compose 단계에서 연결한다. web/admin 브라우저 요청은 정책에 따라 같은 출처 상대 경로를 사용한다. `NEXT_PUBLIC_*`에는 공개 허용 값만 둔다.
-- **Prisma:** Prisma 세부 버전과 환경 변수 로딩 방식은 미확정이다. 스키마와 마이그레이션은 ERD 및 소유권 규칙에 맞추고, 타 담당 테이블 변경은 소유자와 협의한다. 마이그레이션 적용 및 생성 절차는 A가 버전·실행 방식을 확정한 뒤 문서화한다.
+- **Prisma (Prisma 8, 2026-12-11 결정):** 버전·근거는 [통합 설정 가이드](configuration.md)의 "Prisma 8 선정 기록"을 따른다. 계약 원본은 `apps/server/src/prisma/contract.prisma` 하나이며 ERD 및 소유권 규칙에 맞추고, 타 담당 모델 변경은 소유자와 협의한다. 명령은 server 패키지 기준으로 실행한다(`pnpm --filter @gilnyang/server <script>`; 레포 루트에서 `prisma`를 직접 실행하면 설정을 찾지 못한다).
+  - 계약 수정 후: `prisma:contract:emit`으로 `contract.json`·`contract.d.ts`를 다시 만든다(직접 수정 금지). `build`에도 포함되어 있다. 두 생성물은 계약 원본과 함께 커밋한다.
+  - 마이그레이션 작성: `prisma migration plan`으로 `migrations/app/`에 만들고 PR로 리뷰한다.
+  - 운영 DB 반영: `prisma:db:migrate`(`prisma db migrate`)만 사용한다. 운영 DB에는 `prisma db update`나 DB 초기화·삭제를 사용하지 않는다. `prisma generate`·`migrate deploy`·`migrate dev`는 Prisma 8에 없다.
+  - 현재 RDS(이름 prod, 인스턴스 1개)는 서비스 배포 전까지 실제 데이터가 없는 개발용 공용 DB다(2026-12-11 사용자 확인). 운영 DB 규칙은 배포로 실제 데이터가 들어가는 시점부터 적용한다. 공용 DB라서 한 사람의 `db update`가 다른 팀원의 미병합 스키마 변경을 덮을 수 있으므로, 개발 기간 중 `db update` 사용 방식은 팀 결정 전이다.
+  - 마이그레이션 생성·적용의 세부 절차와 PostGIS 확장 등록은 A가 확정한 뒤 이 문서에 보완한다.
 - **Swagger/Orval:** API 설계와 경로는 정책 06을 기준으로 한다. 서버 명세 생성, Orval 실행 script, 생성 위치·commit 방식은 앱 초기화 시 A와 결정한다. 생성 코드는 직접 수정하지 않고 원본 계약에서 다시 생성한다.
 - **Git 협업:** 로컬 `main` 및 SHA-1 저장소는 초기화됐고 기존 커밋은 없다. 정책은 브랜치/커밋 이름 규칙을 아직 정하지 않았다. GitHub 원격 연결은 실행 환경 제약으로 미완료, 팀원 초대와 권한 설정도 후속이다. main 보호/PR/CI 원칙은 정책 05·08을 확인한다. 현재 `git add`, commit, push는 하지 않았다.
 
@@ -38,7 +43,7 @@ A~E 소유권은 [담당자 가이드](role-assignment.md), 상세 함수·테�
 - 공통 개발 설정 STEP 02-1~02-8 작성 및 공통 도구 설치 검증은 완료. 최초 포맷 정리에서 승인된 46개 파일은 정리했고, 별도 보존한 정책/가이드 문서는 그대로 둔다.
 - STEP 01-1~01-9 설정 및 공통 도구/frozen-lockfile 검증 완료. STEP 01-10은 로컬 저장소·ignore·정적 비밀검토까지 확인했으며, 원격·최초 commit/push는 미완료다.
 - 도메인 기능 구현은 완료되지 않았다. 많은 TS/TSX 파일은 `export {}` 기반 스텁이며 폴더가 존재한다고 기능이 구현된 것은 아니다.
-- 하위 workspace 이름·의존성, 앱별 manifests/scripts/tsconfig, 전체 Turbo 캐시, Docker Engine, Prisma 세부 버전, Pulumi 도입, CI 세부 설정, 실제 OAuth 도메인·외부 서비스 키는 후속 결정/검증 항목이다.
+- `packages/*` 이름·의존성, web·admin·packages tsconfig, lint/test scripts, 전체 Turbo 캐시, Docker 이미지 빌드·실행, Prisma 정책 문서 개정, Pulumi 도입, CI 세부 설정, 실제 OAuth 도메인·외부 서비스 키는 후속 결정/검증 항목이다.
 
 ## STEP별 검증 기록
 

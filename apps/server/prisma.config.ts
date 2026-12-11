@@ -1,10 +1,32 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — Prisma 버전 확정 후 구성
 // 📍 이 파일: apps/server/prisma.config.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: Prisma 8 설정 골격 — contract 작성·DB 연결·마이그레이션은 담당자 검증 필요.
 // 🔗 협력 및 연결 — Dockerfile, jest.config.ts, package.json, tsconfig.json. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: Prisma 스키마 병합 (✅ 2026.12.04)
 //
-// 정책 확인 후 구현. 현재 실행용 설정 아님.
-export {};
+// Prisma 8(prisma 8.0.0-rc.42, @prisma/orm-postgres 8.0.0-rc.28) 설정이에요.
+// - Prisma 8 표준 구조를 따라요(경로는 이 파일 위치 apps/server 기준).
+//   · src/prisma/contract.prisma  데이터 계약 원본 (contract.json·contract.d.ts가 옆에 생성돼요)
+//   · migrations/                  마이그레이션 (prisma migration plan이 migrations/app/에 만들어요)
+// - PostgreSQL 15+(정책 08) 기준 capability를 요구해요.
+// - DATABASE_URL을 이 파일에 직접 쓰지 않아요. 로컬은 .env.development, 컨테이너는 env_file로 주입돼요.
+import { existsSync } from 'node:fs';
+import { defineConfig as ormConfig, postgres15, postgresDriver } from '@prisma/orm-postgres/config';
+import { definePrismaConfig } from 'prisma/config';
+
+// 로컬 개발용 .env.development를 Node 내장 기능으로 읽어요(dotenv 미사용). 파일이 없으면(컨테이너 등) 건너뛰어요.
+if (existsSync('.env.development')) {
+  process.loadEnvFile('.env.development');
+}
+
+export default definePrismaConfig({
+  orm: ormConfig({
+    contract: {
+      path: './src/prisma/contract.prisma',
+      requiredCapabilities: [...postgres15, ...postgresDriver],
+    },
+    db: { connection: process.env['DATABASE_URL'] },
+  }),
+});
