@@ -1,3 +1,3 @@
 export function GET() {
-  return new Response("ok");
+  return new Response('ok');
 }

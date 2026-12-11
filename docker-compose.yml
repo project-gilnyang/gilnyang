@@ -29,7 +29,7 @@
 services:
   proxy:
     image: nginx:stable
-    ports: ["443:443"]            # 외부에 열리는 포트는 이것 하나
+    ports: ['443:443'] # 외부에 열리는 포트는 이것 하나
     depends_on:
       web:
         condition: service_healthy
@@ -44,7 +44,13 @@ services:
     environment:
       TZ: UTC
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -58,25 +64,31 @@ services:
     environment:
       TZ: UTC
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 15s
       timeout: 5s
       retries: 5
       start_period: 30s
 
-  migrate:                         # DB 마이그레이션을 1회 실행하고 끝나는 서비스
+  migrate: # DB 마이그레이션을 1회 실행하고 끝나는 서비스
     build:
       context: .
       dockerfile: apps/server/Dockerfile
     environment:
       TZ: UTC
-    command: ["pnpm", "--filter", "@gilnyang/server", "exec", "prisma", "db", "migrate"]   # Prisma 8: 리뷰된 마이그레이션만 적용 (db update는 운영 금지)
+    command: ['pnpm', '--filter', '@gilnyang/server', 'exec', 'prisma', 'db', 'migrate'] # Prisma 8: 리뷰된 마이그레이션만 적용 (db update는 운영 금지)
 
-  server:                          # ⚠️ 복제본(replicas)은 절대 1개에서 늘리지 않아요 (Cron 중복)
+  server: # ⚠️ 복제본(replicas)은 절대 1개에서 늘리지 않아요 (Cron 중복)
     build:
       context: .
       dockerfile: apps/server/Dockerfile
-    init: true                     # 외부 포트(ports) 없음 → 내부 주소 <http://server:4000>
+    init: true # 외부 포트(ports) 없음 → 내부 주소 <http://server:4000>
     environment:
       TZ: UTC
       NODE_ENV: production
@@ -85,7 +97,13 @@ services:
       migrate:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 15s
       timeout: 5s
       retries: 5
