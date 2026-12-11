@@ -12,7 +12,7 @@
   - `docker-compose.yml`(공통: proxy·web·admin·migrate·server, `TZ=UTC`, healthcheck, server 외부 포트 없음·1개)과 `docker-compose.prod.yml`(ECR 이미지, `env/*.env`, 메모리 한도, CloudWatch 로그). `migrate` 서비스는 `prisma db migrate`를 1회 실행하고 성공해야 server가 시작된다(방식은 제안 단계).
   - `infra/nginx/`(`gilnyang.com`·`admin.gilnyang.com`, Cloudflare 실제 IP 설정), 루트 `.dockerignore`.
   - 기본 `docker-compose.yml` 문법은 `docker compose config`로 확인했다. prod 병합 검사는 `env/server.env`가 없어 로컬에서 실패하며 이는 정상이다(EC2에서 생성).
-  - web·admin `next.config.ts`의 rewrites는 compose 내부 주소(`http://server:4000`)라 Docker 밖 `pnpm dev`에서는 API 연결이 되지 않는다. 로컬 개발용 대응은 미정이다.
+  - web·admin `next.config.ts`의 rewrites 목적지는 `NODE_ENV`로 나눈다(2026-12-11 사용자 요청). `next dev`(`development`)는 `http://localhost:4000`, `next build`(Docker 포함, `production`)는 compose 내부 주소 `http://server:4000`이다. rewrites는 빌드 때 고정되므로 이미지에는 항상 `server:4000`이 들어간다. Next 설정 로더로 두 모드의 목적지(web `/api/v1`, admin `/api/admin/v1`)와 web·admin typecheck를 확인했으며, 실제 로컬 dev에서 API 호출은 서버 구현 후 검증한다. 로컬 dev는 server가 4000번 포트로 떠 있어야 한다(루트 `pnpm dev`가 세 앱을 함께 실행). 파일 담당은 A이므로 A 확인이 필요하다.
 - **AWS:** 배포 정책은 EC2 한 대와 Docker Compose 구성을 기준으로 설명한다. 실제 리소스 생성은 이루어지지 않았다. IAM Role로 런타임 자격을 제공하고 GitHub Actions OIDC를 검토하며 장기 Access Key를 운영 환경변수로 두지 않는다.
 - **비밀 관리:** 운영 비밀은 SSM Parameter Store의 SecureString을 사용한다. 파라미터 경로·IAM 최소 권한은 인프라 구성 시 확정한다. 로컬 `.aws/credentials`는 저장소에 포함하지 않는다.
 - **저장소/네트워크:** 공개·비공개 이미지 저장, 보안 그룹, Cloudflare DNS/TLS 및 Nginx 설정은 정책의 계획을 따르며 실제 계정·도메인·리소스는 아직 연결하지 않았다.
