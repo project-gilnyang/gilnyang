@@ -25,3 +25,99 @@
 # TODO: 아래 지침을 구현하고 담당자 리뷰 및 테스트를 완료할 것.
 # 정책 확인 후 구현. 현재 실행용 설정 아님.
 
+name: CI
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+
+# 이 워크플로는 코드를 읽기만 해요 (최소 권한)
+permissions:
+  contents: read
+
+# 같은 PR에 새로 push하면 이전 실행을 취소해요 (시간 절약)
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PNPM_VERSION: 12.28.0
+  TURBO_TELEMETRY_DISABLED: 1
+
+jobs:
+  check:
+    name: ci-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 코드 받기
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # main과 비교하려면 전체 기록이 필요해요
+
+      - name: Node 설치 (.nvmrc 기준)
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: pnpm 설치 (Node 26에는 Corepack이 없어서 npm으로)
+        run: npm install --global pnpm@${{ env.PNPM_VERSION }}
+
+      - name: 버전 확인
+        run: |
+          node -v
+          pnpm -v
+
+      - name: 의존성 설치
+        run: pnpm install --frozen-lockfile
+
+      - name: 검사 범위 정하기 (PR은 바뀐 것만, main은 전체)
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "TURBO_FILTER=--filter=...[origin/${{ github.base_ref }}]" >> "$GITHUB_ENV"
+          else
+            echo "TURBO_FILTER=" >> "$GITHUB_ENV"
+          fi
+
+      - name: 코드 스타일 (Prettier)
+        run: pnpm format:check
+
+      - name: 린트 (ESLint)
+        run: pnpm lint
+
+      - name: 타입 검사
+        run: pnpm turbo run typecheck $TURBO_FILTER
+
+      - name: 단위 테스트
+        run: pnpm turbo run test $TURBO_FILTER
+
+      # web · admin은 화면 빈 틀이 채워지면 추가해요 (가이드 16 §8.1)
+      - name: 빌드 (server)
+        run: pnpm turbo run build --filter=@gilnyang/server
+
+  docker:
+    name: docker (${{ matrix.app }})
+    # 정책 08: Docker 빌드 검사는 main에서만
+    if: github.event_name == 'push'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # web · admin은 화면 빈 틀이 채워지면 추가해요 (가이드 16 §8.1)
+        app: [server]
+    steps:
+      - name: 코드 받기
+        uses: actions/checkout@v6
+
+      - name: 이미지 빌드 (linux/amd64, 업로드하지 않음)
+        run: >
+          docker build
+          --platform linux/amd64
+          -f apps/${{ matrix.app }}/Dockerfile
+          -t gilnyang-${{ matrix.app }}:ci
+          .
