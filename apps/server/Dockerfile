@@ -49,6 +49,8 @@ COPY --from=pruner /app/out/pnpm-workspace.yaml ./pnpm-workspace.yaml
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile
 COPY --from=pruner /app/out/full/ .
+# 루트 공통 TS 설정: turbo prune --docker 결과에 포함되지 않아 따로 복사해요 (server tsconfig가 extends)
+COPY --from=pruner /app/tsconfig.base.json ./tsconfig.base.json
 # 빌드: server의 build 스크립트가 prisma contract emit(contract.json·contract.d.ts 생성) 후 nest build를 실행해요
 RUN pnpm turbo run build --filter=@gilnyang/server
 

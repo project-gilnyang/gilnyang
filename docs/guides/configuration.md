@@ -69,7 +69,7 @@ React 규칙 대체 플러그인은 `eslint-plugin-react`와 일대일 규칙 �
 
 ## Git 제외와 공유 설정
 
-`.gitignore`는 의존성, Next/Turbo 산출물, 빌드/coverage, 타입 캐시, 실제 환경 파일(`.env`·`.env.*`, Compose `env_file`용 배포 env 폴더 `env/` — 2026-12-11 추가, `git check-ignore`로 확인), 로그/임시 파일, OS 파일 및 루트 로컬 AWS credentials를 제외한다. `.env.example`, `pnpm-lock.yaml`, 문서, 공용 `.vscode`, Docker/infra/CI 설정, Orval 소스 및 Prisma 계약 원본(`src/prisma/contract.prisma`)과 생성물 `contract.json`·`contract.d.ts`, `migrations/`는 Git 관리 대상이다. Prisma 8은 클라이언트 생성 경로가 없다. Pulumi 로컬 상태 경로는 확정되지 않아 임의로 ignore 하지 않는다. `*.pem`·`*.key`가 제외되므로 공개 인증서(예: RDS CA 번들)를 레포에 넣으려면 예외 규칙이 필요하다. `.dockerignore`는 `.env`·`env/*`·빌드 산출물·`*.tsbuildinfo`를 빌드 컨텍스트에서 제외한다. 이미 추적된 파일은 ignore 규칙만으로 추적 해제되지 않는다.
+`.gitignore`는 의존성, Next/Turbo 산출물, 빌드/coverage, 타입 캐시, 실제 환경 파일(`.env`·`.env.*`, Compose `env_file`용 배포 env 폴더 `env/` — 2026-12-11 추가, `git check-ignore`로 확인), 로그/임시 파일, OS 파일 및 루트 로컬 AWS credentials를 제외한다. `.env.example`, `pnpm-lock.yaml`, 문서, 공용 `.vscode`, Docker/infra/CI 설정, Orval 소스 및 Prisma 계약 원본(`src/prisma/contract.prisma`)과 생성물 `contract.json`·`contract.d.ts`, `migrations/`는 Git 관리 대상이다. Prisma 8은 클라이언트 생성 경로가 없다. Pulumi 로컬 상태 경로는 확정되지 않아 임의로 ignore 하지 않는다. `*.pem`·`*.key`가 제외되므로 공개 인증서(예: RDS CA 번들)를 레포에 넣으려면 예외 규칙이 필요하다. `.dockerignore`는 `.env`·`env/*`·빌드 산출물·`*.tsbuildinfo`·로컬 `turbo prune` 산출물 `out/`을 빌드 컨텍스트에서 제외한다. 이미 추적된 파일은 ignore 규칙만으로 추적 해제되지 않는다.
 
 검증 시 `git check-ignore -v`는 `!` 예외 패턴도 출력할 수 있으므로 출력 유무만으로 제외 여부를 판단하지 않는다. 예외 패턴과 종료 상태를 함께 확인하고, 미추적/포함 대상은 `git status`와 조합해 판단한다.
 
@@ -77,4 +77,4 @@ React 규칙 대체 플러그인은 `eslint-plugin-react`와 일대일 규칙 �
 
 - Node `v26.14.0`, pnpm `12.28.0`, 루트 도구 설치 및 `pnpm install --frozen-lockfile` 성공은 일반 macOS 터미널에서 확인했다. Codex 환경의 DNS/store 접근 문제는 원인 미확정이며 그 환경에서 재설치하지 않는다.
 - `.gitignore`는 실제 저장소에서 제외/포함 대상 검증을 수행했다. Git 원격 `origin` 연결은 `.git/config` 쓰기 제한 및 읽기 전용 DNS 실패로 미완료다.
-- Docker Engine 동작은 2026-12-11 `docker version`(Server 29.10.1)으로 확인했다. 이미지 빌드·컨테이너 실행은 미검증이다. web·admin `next build`, 전체 workspace task graph/캐시, VS Code 저장 동작, 환경변수의 실제 프레임워크 로딩은 앱·인프라 초기화 후 검증한다.
+- Docker Engine 동작은 2026-12-11 `docker version`(Server 29.10.1)으로 확인했다. 이미지 빌드·컨테이너 헬스 체크·amd64 빌드는 임시 코드 상태로 통과했다(상세는 인프라 가이드). 실제 앱 코드로의 web·admin `next build`·이미지 빌드, 전체 workspace task graph/캐시, VS Code 저장 동작, 환경변수의 실제 프레임워크 로딩은 앱·인프라 초기화 후 검증한다.

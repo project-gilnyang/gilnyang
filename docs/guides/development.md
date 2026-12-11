@@ -43,7 +43,7 @@ A~E 소유권은 [담당자 가이드](role-assignment.md), 상세 함수·테�
 - 공통 개발 설정 STEP 02-1~02-8 작성 및 공통 도구 설치 검증은 완료. 최초 포맷 정리에서 승인된 46개 파일은 정리했고, 별도 보존한 정책/가이드 문서는 그대로 둔다.
 - STEP 01-1~01-9 설정 및 공통 도구/frozen-lockfile 검증 완료. STEP 01-10은 로컬 저장소·ignore·정적 비밀검토까지 확인했으며, 원격·최초 commit/push는 미완료다.
 - 도메인 기능 구현은 완료되지 않았다. 많은 TS/TSX 파일은 `export {}` 기반 스텁이며 폴더가 존재한다고 기능이 구현된 것은 아니다.
-- `packages/*` 이름·의존성, web·admin·packages tsconfig, lint/test scripts, 전체 Turbo 캐시, Docker 이미지 빌드·실행, Prisma 정책 문서 개정, Pulumi 도입, CI 세부 설정, 실제 OAuth 도메인·외부 서비스 키는 후속 결정/검증 항목이다.
+- `packages/*` 이름·의존성, packages tsconfig, lint/test scripts, 전체 Turbo 캐시, 실제 앱 코드로의 Docker 이미지 빌드와 compose 전체 실행(임시 코드로는 2026-12-11 통과), Prisma 정책 문서 개정, Pulumi 도입, CI 세부 설정, 실제 OAuth 도메인·외부 서비스 키는 후속 결정/검증 항목이다.
 
 ## STEP별 검증 기록
 

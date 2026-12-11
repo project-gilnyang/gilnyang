@@ -53,6 +53,8 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile
 # (b) 소스 복사 후 빌드
 COPY --from=pruner /app/out/full/ .
+# 루트 공통 TS 설정: turbo prune --docker 결과에 포함되지 않아 따로 복사해요 (앱 tsconfig가 extends)
+COPY --from=pruner /app/tsconfig.base.json ./tsconfig.base.json
 # 브라우저 코드에 박히는 값은 여기서 받아요 (레포의 apps/web/.env.example 이름)
 ARG NEXT_PUBLIC_KAKAO_MAP_KEY
 ENV NEXT_PUBLIC_KAKAO_MAP_KEY=${NEXT_PUBLIC_KAKAO_MAP_KEY}
