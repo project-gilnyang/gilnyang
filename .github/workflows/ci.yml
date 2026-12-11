@@ -29,9 +29,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, develop]
+    branches: [develop, main] # 이 두 브랜치로 "합치려는" PR
   push:
-    branches: [main, develop]
+    branches: [develop, main] # 이 두 브랜치에 병합된 직후
 
 # 이 워크플로는 코드를 읽기만 해요 (최소 권한)
 permissions:
@@ -77,7 +77,8 @@ jobs:
       - name: 검사 범위 정하기 (PR은 바뀐 것만, main은 전체)
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "TURBO_FILTER=--filter=...[origin/${{ github.base_ref }}]" >> "$GITHUB_ENV"
+            # base_ref = PR이 합쳐질 브랜치 (develop 또는 main)
+          echo "TURBO_FILTER=--filter=...[origin/${{ github.base_ref }}]" >> "$GITHUB_ENV"
           else
             echo "TURBO_FILTER=" >> "$GITHUB_ENV"
           fi
@@ -100,8 +101,8 @@ jobs:
 
   docker:
     name: docker (${{ matrix.app }})
-    # 정책 08: Docker 빌드 검사는 main에서만
-    if: github.event_name == 'push'
+    # PR과 develop · main 병합 직후 모두 실행 (팀 결정 2026-12-11)
+    # ci-check가 실패하면 시작하지 않아요 (실패한 PR에 시간을 쓰지 않음)
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 30
