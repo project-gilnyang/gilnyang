@@ -35,9 +35,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "다시 배포 · 되돌릴 이미지 태그(Git SHA). 비우면 지금 커밋"
+        description: '다시 배포 · 되돌릴 이미지 태그(Git SHA). 비우면 지금 커밋'
         required: false
-        default: ""
+        default: ''
 
 permissions:
   contents: read
