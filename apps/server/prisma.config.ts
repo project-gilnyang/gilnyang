@@ -13,6 +13,7 @@
 // - PostgreSQL 15+(정책 08) 기준 capability를 요구해요.
 // - DATABASE_URL을 이 파일에 직접 쓰지 않아요. 로컬은 .env.development, 컨테이너는 env_file로 주입돼요.
 import { existsSync } from 'node:fs';
+import postgis from '@prisma/orm-extension-postgis/control';
 import { defineConfig as ormConfig, postgres15, postgresDriver } from '@prisma/orm-postgres/config';
 import { definePrismaConfig } from 'prisma/config';
 
@@ -28,6 +29,8 @@ const config: ReturnType<typeof definePrismaConfig> = definePrismaConfig({
       path: './src/prisma/contract.prisma',
       requiredCapabilities: [...postgres15, ...postgresDriver],
     },
+    // PostGIS(정책 03의 3km 조회). 확장 설치 마이그레이션은 migrations/ 아래에 따로 생성돼요.
+    extensions: [postgis],
     db: { connection: process.env['DATABASE_URL'] },
   }),
 });

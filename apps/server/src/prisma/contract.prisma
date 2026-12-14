@@ -2,7 +2,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 단일 스키마; ERD 21개 테이블, 주인+A 리뷰; PostGIS 및 제약 검증
 // 📍 이 파일: apps/server/src/prisma/contract.prisma (Prisma 8 데이터 계약 — 정책 01의 단일 schema.prisma 역할)
-// 🔨 상태: 구현 전 상세 가이드 — 아래 순서대로 구현해 주세요.
+// 🔨 상태: ERD 4장 DDL 기준 1차 작성(2026-12-14) — 담당자별 모델 리뷰와 공용 DB 적용은 남아 있어요.
 // ══════════════════════════════════════════════════════════════
 //
 // 🧭 이 파일이 하는 일 — 단일 스키마; ERD 21개 테이블, 주인+A 리뷰; PostGIS 및 제약 검증.
@@ -22,10 +22,564 @@
 //
 // 파일: apps/server/src/prisma/contract.prisma
 // Prisma 8: 수정 후 `pnpm prisma:contract:emit`으로 contract.json·contract.d.ts를 다시 만들어요(직접 수정 금지).
-// PostGIS 타입은 @prisma/orm-extension-postgis 설치·prisma.config.ts extensions 등록 후 사용해요(미설치).
-// 담당: A + 전원 | 상태: 구현 전 지침 스텁
+// PostGIS는 @prisma/orm-extension-postgis로 쓰고 prisma.config.ts의 extensions에 등록돼 있어요.
+// 담당: A + 전원 | 상태: 1차 작성, 담당자 리뷰 전
 // 역할: 단일 스키마; ERD 21개 테이블, 주인+A 리뷰; PostGIS 및 제약 검증
 // 기준: docs/policies/00 및 담당별 01~05, API 06, 기술 07, 배포 08, ERD.
-// TODO: 아래 지침을 구현하고 담당자 리뷰 및 테스트를 완료할 것.
-// 정책 확인 후 구현. 현재 실행용 설정 아님.
+// TODO: 담당자 리뷰, 공용 DB 적용.
 
+// ──────────────────────────────────────────────────────────────
+// 작성 규칙 (ERD 4장 DDL 기준)
+// · 모델은 단수 PascalCase, 필드는 camelCase. 실제 테이블·컬럼 이름은 @@map · @map으로 ERD와 맞춰요.
+// · ERD의 `VARCHAR + CHECK (... IN ...)` 컬럼은 enum으로 써요. DB에는 varchar + CHECK로 만들어져요.
+// · @relation의 index: false는 ERD에 없는 FK 인덱스를 자동으로 만들지 않게 해요.
+// · name:으로 이름 붙인 인덱스·CHECK는 실제 DB에서 이름 뒤에 해시 8자리가 붙어요.
+// · updatedAt은 ORM으로 수정할 때 자동 갱신돼요(@onUpdate). SQL로 직접 수정하면 갱신되지 않아요.
+// ──────────────────────────────────────────────────────────────
+
+// ══════════ enum ══════════
+enum UserRole {
+  @@type("pg/varchar@1")
+  BUTLER = "BUTLER"
+  GUARDIAN_BUTLER = "GUARDIAN_BUTLER"
+}
+
+enum UserStatus {
+  @@type("pg/varchar@1")
+  ACTIVE = "ACTIVE"
+  SUSPENDED = "SUSPENDED"
+  WITHDRAWN = "WITHDRAWN"
+}
+
+enum PromotionType {
+  @@type("pg/varchar@1")
+  INVITE_CODE = "INVITE_CODE"
+  EVIDENCE = "EVIDENCE"
+}
+
+enum GuardianApplicationStatus {
+  @@type("pg/varchar@1")
+  PENDING = "PENDING"
+  APPROVED = "APPROVED"
+  REJECTED = "REJECTED"
+}
+
+enum InviteCodeIssuerType {
+  @@type("pg/varchar@1")
+  USER = "USER"
+  ADMIN = "ADMIN"
+}
+
+enum InviteCodeStatus {
+  @@type("pg/varchar@1")
+  UNUSED = "UNUSED"
+  USED = "USED"
+  REVOKED = "REVOKED"
+}
+
+enum CatAnalysisStatus {
+  @@type("pg/varchar@1")
+  PROCESSING = "PROCESSING"
+  SUCCEEDED = "SUCCEEDED"
+  FAILED_RECOGNITION = "FAILED_RECOGNITION"
+  FAILED_ERROR = "FAILED_ERROR"
+}
+
+enum CatAttribute {
+  @@type("pg/varchar@1")
+  SUN = "SUN"
+  FOREST = "FOREST"
+  WATER = "WATER"
+  MOON = "MOON"
+}
+
+enum CatEarCut {
+  @@type("pg/varchar@1")
+  NONE = "NONE"
+  YES = "YES"
+  UNKNOWN = "UNKNOWN"
+}
+
+enum CareLogFedByType {
+  @@type("pg/varchar@1")
+  OWNER = "OWNER"
+  SOS_NEIGHBOR = "SOS_NEIGHBOR"
+}
+
+enum SosTimeSlot {
+  @@type("pg/varchar@1")
+  MORNING = "MORNING"
+  AFTERNOON = "AFTERNOON"
+  EVENING = "EVENING"
+  ANY = "ANY"
+}
+
+enum SosStatus {
+  @@type("pg/varchar@1")
+  OPEN = "OPEN"
+  ACCEPTED = "ACCEPTED"
+  COMPLETED = "COMPLETED"
+  CLOSED = "CLOSED"
+  EXPIRED = "EXPIRED"
+}
+
+enum SosCloseReason {
+  @@type("pg/varchar@1")
+  OWNER_CLOSED = "OWNER_CLOSED"
+  SPOT_DELETED = "SPOT_DELETED"
+  ADMIN_ACTION = "ADMIN_ACTION"
+}
+
+// ══════════ 담당 A — 운영자 · 회원 ══════════
+
+// 운영자 계정
+model Admin {
+  id                   Int                                   @id @default(autoincrement())
+  email                String(storage: varchar, length: 120) @unique
+  passwordHash         String                                @map("password_hash")
+  createdAt            DateTime(precision: 6)                @default(now()) @map("created_at")
+
+  reviewedApplications GuardianApplication[]
+  issuedInviteCodes    InviteCode[]
+  hiddenCats           Cat[]
+  hiddenFeedingSpots   FeedingSpot[]
+  notices              Notice[]
+  maintenanceSettings  MaintenanceSetting[]
+
+  @@map("admins")
+}
+
+// 서비스 회원
+model User {
+  id                    Int                                    @id @default(autoincrement())
+  provider              String(storage: varchar, length: 20)?
+  socialId              String(storage: varchar, length: 128)? @map("social_id")
+  nickname              String(storage: varchar, length: 10)?
+  profileImageUrl       String?                                @map("profile_image_url")
+  role                  UserRole                               @default(BUTLER)
+  status                UserStatus                             @default(ACTIVE)
+  pushEnabled           Boolean                                @default(false) @map("push_enabled")
+  nextCatalogNo         Int                                    @default(1) @map("next_catalog_no")
+  inviteCodeIssuedCount Int(storage: int2)                     @default(0) @map("invite_code_issued_count")
+  promotedAt            DateTime(precision: 6)?                @map("promoted_at")
+  promotionType         PromotionType?                         @map("promotion_type")
+  suspendedAt           DateTime(precision: 6)?                @map("suspended_at")
+  withdrawnAt           DateTime(precision: 6)?                @map("withdrawn_at")
+  createdAt             DateTime(precision: 6)                 @default(now()) @map("created_at")
+  updatedAt             DateTime(precision: 6)                 @default(now()) @onUpdate(now()) @map("updated_at")
+
+  neighborhoods         UserNeighborhood[]
+  guardianApplications  GuardianApplication[]
+  issuedInviteCodes     InviteCode[]                           @relation(name: "InviteCodeIssuer")
+  usedInviteCodes       InviteCode[]                           @relation(name: "InviteCodeUsedBy")
+  catAnalyses           CatAnalysis[]
+  cats                  Cat[]
+  catCares              CatCare[]
+  feedingSpots          FeedingSpot[]
+  careLogs              CareLog[]
+  careMemos             CareMemo[]
+  requestedSos          FeedingSos[]                           @relation(name: "FeedingSosRequester")
+  acceptedSos           FeedingSos[]                           @relation(name: "FeedingSosAcceptedBy")
+  notifications         Notification[]
+  webPushSubscriptions  WebPushSubscription[]
+  noticeReads           NoticeRead[]
+
+  @@index([provider, socialId], name: "uq_users_social", where: sql`provider IS NOT NULL AND social_id IS NOT NULL`, unique: true)
+  @@index([nickname], name: "uq_users_nickname", where: sql`nickname IS NOT NULL`, unique: true)
+  @@index([status], map: "idx_users_status")
+  @@check(expression: sql`invite_code_issued_count BETWEEN 0 AND 3`, name: "users_invite_code_issued_count_range")
+  @@map("users")
+}
+
+// 탈퇴 후 14일 재가입 차단 해시
+model WithdrawnRejoinBlock {
+  id              Int                               @id @default(autoincrement())
+  rejoinBlockHash String(storage: char, length: 64) @unique @map("rejoin_block_hash")
+  expiresAt       DateTime(precision: 6)            @map("expires_at")
+  createdAt       DateTime(precision: 6)            @default(now()) @map("created_at")
+
+  @@index([expiresAt], map: "idx_withdrawn_rejoin_blocks_expires")
+  @@map("withdrawn_rejoin_blocks")
+}
+
+// ══════════ 담당 C — 활동 동네 ══════════
+
+// 수호집사 활동 동네 (최대 2곳)
+model UserNeighborhood {
+  id          Int                                  @id @default(autoincrement())
+  userId      Int                                  @map("user_id")
+  slot        Int(storage: int2)
+  regionCode  String(storage: varchar, length: 20) @map("region_code")
+  regionName  String(storage: varchar, length: 60) @map("region_name")
+  lat         Float
+  lng         Float
+  lockedUntil DateTime(precision: 6)               @map("locked_until")
+  createdAt   DateTime(precision: 6)               @default(now()) @map("created_at")
+  updatedAt   DateTime(precision: 6)               @default(now()) @onUpdate(now()) @map("updated_at")
+
+  user        User                                 @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
+
+  // 3km 조회용 공간 인덱스. 쿼리도 같은 식(ST_MakePoint(lng, lat)::geography)으로 써야 인덱스를 타요.
+  @@index(expression: sql`(ST_MakePoint(lng, lat)::geography)`, name: "idx_user_neighborhoods_geo", type: "gist")
+  @@unique([userId, slot])
+  @@unique([userId, regionCode])
+  @@check(expression: sql`slot IN (1, 2)`, name: "user_neighborhoods_slot_range")
+  @@map("user_neighborhoods")
+}
+
+// ══════════ 담당 D — 수호집사 승급 신청 ══════════
+
+// Track B 승급 심사 신청
+model GuardianApplication {
+  id                Int                                   @id @default(autoincrement())
+  userId            Int                                   @map("user_id")
+  intro             String(storage: varchar, length: 200)
+  status            GuardianApplicationStatus             @default(PENDING)
+  reviewedByAdminId Int?                                  @map("reviewed_by_admin_id")
+  reviewedAt        DateTime(precision: 6)?               @map("reviewed_at")
+  createdAt         DateTime(precision: 6)                @default(now()) @map("created_at")
+
+  user              User                                  @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
+  reviewedByAdmin   Admin?                                @relation(fields: [reviewedByAdminId], references: [id], onDelete: NoAction, index: false)
+  images            GuardianApplicationImage[]
+  neighborhoods     GuardianApplicationNeighborhood[]
+
+  @@index([userId], name: "uq_guardian_applications_pending", where: sql`status = 'PENDING'`, unique: true)
+  @@map("guardian_applications")
+}
+
+// 승급 증빙 사진 (1~5장)
+model GuardianApplicationImage {
+  id            Int                 @id @default(autoincrement())
+  applicationId Int                 @map("application_id")
+  imageUrl      String              @map("image_url")
+  sortOrder     Int(storage: int2)  @map("sort_order")
+
+  application   GuardianApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade, index: false)
+
+  @@check(expression: sql`sort_order BETWEEN 1 AND 5`, name: "guardian_application_images_sort_order_range")
+  @@map("guardian_application_images")
+}
+
+// 승급 신청 동네 (1~2곳)
+model GuardianApplicationNeighborhood {
+  id            Int                                  @id @default(autoincrement())
+  applicationId Int                                  @map("application_id")
+  slot          Int(storage: int2)
+  regionCode    String(storage: varchar, length: 20) @map("region_code")
+  regionName    String(storage: varchar, length: 60) @map("region_name")
+  lat           Float
+  lng           Float
+
+  application   GuardianApplication                  @relation(fields: [applicationId], references: [id], onDelete: Cascade, index: false)
+
+  @@unique([applicationId, slot])
+  @@unique([applicationId, regionCode])
+  @@check(expression: sql`slot IN (1, 2)`, name: "guardian_application_neighborhoods_slot_range")
+  @@map("guardian_application_neighborhoods")
+}
+
+// ══════════ 담당 E — 초대 코드 ══════════
+
+// 초대 코드 (수호집사 · 운영자 공용)
+model InviteCode {
+  id            Int                                   @id @default(autoincrement())
+  code          String(storage: varchar, length: 16)  @unique
+  issuerType    InviteCodeIssuerType                  @map("issuer_type")
+  issuerUserId  Int?                                  @map("issuer_user_id")
+  issuerAdminId Int?                                  @map("issuer_admin_id")
+  memo          String(storage: varchar, length: 30)?
+  status        InviteCodeStatus                      @default(UNUSED)
+  usedByUserId  Int?                                  @map("used_by_user_id")
+  usedAt        DateTime(precision: 6)?               @map("used_at")
+  revokedAt     DateTime(precision: 6)?               @map("revoked_at")
+  createdAt     DateTime(precision: 6)                @default(now()) @map("created_at")
+
+  issuerUser    User?                                 @relation(name: "InviteCodeIssuer", fields: [issuerUserId], references: [id], onDelete: NoAction, index: false)
+  issuerAdmin   Admin?                                @relation(fields: [issuerAdminId], references: [id], onDelete: NoAction, index: false)
+  usedByUser    User?                                 @relation(name: "InviteCodeUsedBy", fields: [usedByUserId], references: [id], onDelete: NoAction, index: false)
+
+  @@index([issuerUserId], name: "idx_invite_codes_issuer_user", where: sql`issuer_user_id IS NOT NULL`)
+  @@check(expression: sql`(issuer_type = 'USER' AND issuer_user_id IS NOT NULL AND issuer_admin_id IS NULL AND status <> 'REVOKED') OR (issuer_type = 'ADMIN' AND issuer_admin_id IS NOT NULL AND issuer_user_id IS NULL)`, name: "invite_codes_issuer_match")
+  @@map("invite_codes")
+}
+
+// ══════════ 담당 B — 고양이 도감 · 안부 ══════════
+
+// AI 분석 · 배경 생성 임시 작업
+model CatAnalysis {
+  id                 Uuid                                   @id @default(sql`gen_random_uuid()`)
+  userId             Int                                    @map("user_id")
+  status             CatAnalysisStatus                      @default(PROCESSING)
+  sourceImageUrl     String                                 @map("source_image_url")
+  imageHash          String(storage: char, length: 64)      @map("image_hash")
+  isFieldVerified    Boolean                                @default(false) @map("is_field_verified")
+  cutoutImageUrl     String?                                @map("cutout_image_url")
+  artBgUrl           String?                                @map("art_bg_url")
+  bodyBgUrl          String?                                @map("body_bg_url")
+  suggestedName      String(storage: varchar, length: 12)?  @map("suggested_name")
+  suggestedCoatCode  String(storage: varchar, length: 30)?  @map("suggested_coat_code")
+  suggestedAttribute String(storage: varchar, length: 10)?  @map("suggested_attribute")
+  suggestedEarCut    String(storage: varchar, length: 10)?  @map("suggested_ear_cut")
+  suggestedNote      String(storage: varchar, length: 100)? @map("suggested_note")
+  usedAt             DateTime(precision: 6)?                @map("used_at")
+  expiresAt          DateTime(precision: 6)                 @map("expires_at")
+  createdAt          DateTime(precision: 6)                 @default(now()) @map("created_at")
+
+  user               User                                   @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
+  cats               Cat[]
+
+  @@index([expiresAt], name: "idx_cat_analyses_expires", where: sql`used_at IS NULL`)
+  @@map("cat_analyses")
+}
+
+// 고양이 도감 카드
+model Cat {
+  id              Int                                    @id @default(autoincrement())
+  authorId        Int                                    @map("author_id")
+  analysisId      Uuid?                                  @map("analysis_id")
+  catalogNo       Int                                    @map("catalog_no")
+  name            String(storage: varchar, length: 12)
+  coatCode        String(storage: varchar, length: 30)   @map("coat_code")
+  attribute       CatAttribute
+  earCut          CatEarCut                              @map("ear_cut")
+  note            String(storage: varchar, length: 100)?
+  lat             Float
+  lng             Float
+  regionName      String(storage: varchar, length: 40)   @map("region_name")
+  isRare          Boolean                                @default(false) @map("is_rare")
+  isFieldVerified Boolean                                @default(false) @map("is_field_verified")
+  isEmergency     Boolean                                @default(false) @map("is_emergency")
+  imageHash       String(storage: char, length: 64)      @map("image_hash")
+  cutoutImageUrl  String                                 @map("cutout_image_url")
+  artBgUrl        String?                                @map("art_bg_url")
+  bodyBgUrl       String?                                @map("body_bg_url")
+  careCount       Int                                    @default(0) @map("care_count")
+  isHiddenByAdmin Boolean                                @default(false) @map("is_hidden_by_admin")
+  hiddenByAdminId Int?                                   @map("hidden_by_admin_id")
+  hiddenAt        DateTime(precision: 6)?                @map("hidden_at")
+  deletedAt       DateTime(precision: 6)?                @map("deleted_at")
+  createdAt       DateTime(precision: 6)                 @default(now()) @map("created_at")
+  updatedAt       DateTime(precision: 6)                 @default(now()) @onUpdate(now()) @map("updated_at")
+
+  author          User                                   @relation(fields: [authorId], references: [id], onDelete: NoAction, index: false)
+  analysis        CatAnalysis?                           @relation(fields: [analysisId], references: [id], onDelete: NoAction, index: false)
+  hiddenByAdmin   Admin?                                 @relation(fields: [hiddenByAdminId], references: [id], onDelete: NoAction, index: false)
+  cares           CatCare[]
+
+  @@unique([authorId, catalogNo])
+  @@index([analysisId], name: "uq_cats_analysis_id", where: sql`analysis_id IS NOT NULL`, unique: true)
+  @@index([imageHash], map: "idx_cats_image_hash")
+  @@index(expression: sql`created_at DESC`, name: "idx_cats_visible", where: sql`deleted_at IS NULL AND is_hidden_by_admin = FALSE`)
+  @@index([lat, lng], name: "idx_cats_location", where: sql`deleted_at IS NULL AND is_hidden_by_admin = FALSE`)
+  @@map("cats")
+}
+
+// ♡ 안부 챙기기
+model CatCare {
+  id        Int                    @id @default(autoincrement())
+  userId    Int                    @map("user_id")
+  catId     Int                    @map("cat_id")
+  createdAt DateTime(precision: 6) @default(now()) @map("created_at")
+
+  user      User                   @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
+  cat       Cat                    @relation(fields: [catId], references: [id], onDelete: Cascade, index: false)
+
+  @@unique([userId, catId])
+  @@map("cat_cares")
+}
+
+// ══════════ 담당 C — 비밀 밥자리 ══════════
+
+// 수호집사 비밀 밥자리
+model FeedingSpot {
+  id              Int                                    @id @default(autoincrement())
+  authorId        Int                                    @map("author_id")
+  alias           String(storage: varchar, length: 20)
+  memo            String(storage: varchar, length: 200)?
+  lat             Float
+  lng             Float
+  regionName      String(storage: varchar, length: 40)   @map("region_name")
+  address         String(storage: varchar, length: 120)
+  totalFeedCount  Int                                    @default(0) @map("total_feed_count")
+  isHiddenByAdmin Boolean                                @default(false) @map("is_hidden_by_admin")
+  hiddenByAdminId Int?                                   @map("hidden_by_admin_id")
+  hiddenAt        DateTime(precision: 6)?                @map("hidden_at")
+  deletedAt       DateTime(precision: 6)?                @map("deleted_at")
+  createdAt       DateTime(precision: 6)                 @default(now()) @map("created_at")
+  updatedAt       DateTime(precision: 6)                 @default(now()) @onUpdate(now()) @map("updated_at")
+
+  author          User                                   @relation(fields: [authorId], references: [id], onDelete: NoAction, index: false)
+  hiddenByAdmin   Admin?                                 @relation(fields: [hiddenByAdminId], references: [id], onDelete: NoAction, index: false)
+  images          FeedingSpotImage[]
+  careLogs        CareLog[]
+  careMemos       CareMemo[]
+  sosRequests     FeedingSos[]
+
+  @@index([authorId, createdAt], map: "idx_feeding_spots_author")
+  // 3km 조회용 공간 인덱스. 쿼리도 같은 식(ST_MakePoint(lng, lat)::geography)으로 써야 인덱스를 타요.
+  @@index(expression: sql`(ST_MakePoint(lng, lat)::geography)`, name: "idx_feeding_spots_geo", type: "gist")
+  @@index([lat, lng], name: "idx_feeding_spots_location", where: sql`deleted_at IS NULL AND is_hidden_by_admin = FALSE`)
+  @@map("feeding_spots")
+}
+
+// 밥자리 사진 (1~3장)
+model FeedingSpotImage {
+  id        Int                     @id @default(autoincrement())
+  spotId    Int                     @map("spot_id")
+  imageUrl  String                  @map("image_url")
+  sortOrder Int(storage: int2)      @map("sort_order")
+  deletedAt DateTime(precision: 6)? @map("deleted_at")
+
+  spot      FeedingSpot             @relation(fields: [spotId], references: [id], onDelete: Cascade, index: false)
+
+  @@check(expression: sql`sort_order BETWEEN 1 AND 3`, name: "feeding_spot_images_sort_order_range")
+  @@map("feeding_spot_images")
+}
+
+// ══════════ 담당 D — 돌봄 일지 · 급식 SOS ══════════
+
+// 날짜별 급식 기록 (하루 1회)
+model CareLog {
+  id          Int                    @id @default(autoincrement())
+  spotId      Int                    @map("spot_id")
+  careDate    Date                   @map("care_date")
+  fedByType   CareLogFedByType       @map("fed_by_type")
+  fedByUserId Int                    @map("fed_by_user_id")
+  fedAt       DateTime(precision: 6) @default(now()) @map("fed_at")
+
+  spot        FeedingSpot            @relation(fields: [spotId], references: [id], onDelete: Cascade, index: false)
+  fedByUser   User                   @relation(fields: [fedByUserId], references: [id], onDelete: NoAction, index: false)
+
+  @@unique([spotId, careDate])
+  @@map("care_logs")
+}
+
+// 날짜별 돌봄 메모 (하루 1개)
+model CareMemo {
+  id        Int                                   @id @default(autoincrement())
+  spotId    Int                                   @map("spot_id")
+  authorId  Int                                   @map("author_id")
+  memoDate  Date                                  @map("memo_date")
+  content   String(storage: varchar, length: 200)
+  createdAt DateTime(precision: 6)                @default(now()) @map("created_at")
+  updatedAt DateTime(precision: 6)                @default(now()) @onUpdate(now()) @map("updated_at")
+
+  spot      FeedingSpot                           @relation(fields: [spotId], references: [id], onDelete: Cascade, index: false)
+  author    User                                  @relation(fields: [authorId], references: [id], onDelete: NoAction, index: false)
+
+  @@unique([spotId, memoDate])
+  @@map("care_memos")
+}
+
+// 급식 SOS (밥자리당 진행 중 1건)
+model FeedingSos {
+  id                 Int                                   @id @default(autoincrement())
+  spotId             Int                                   @map("spot_id")
+  requesterId        Int                                   @map("requester_id")
+  targetDate         Date                                  @map("target_date")
+  timeSlot           SosTimeSlot                           @map("time_slot")
+  memo               String(storage: varchar, length: 200)
+  status             SosStatus                             @default(OPEN)
+  closeReason        SosCloseReason?                       @map("close_reason")
+  acceptedByUserId   Int?                                  @map("accepted_by_user_id")
+  acceptedAt         DateTime(precision: 6)?               @map("accepted_at")
+  completedAt        DateTime(precision: 6)?               @map("completed_at")
+  closedAt           DateTime(precision: 6)?               @map("closed_at")
+  timeSlotNotifiedAt DateTime(precision: 6)?               @map("time_slot_notified_at")
+  createdAt          DateTime(precision: 6)                @default(now()) @map("created_at")
+
+  spot               FeedingSpot                           @relation(fields: [spotId], references: [id], onDelete: NoAction, index: false)
+  requester          User                                  @relation(name: "FeedingSosRequester", fields: [requesterId], references: [id], onDelete: NoAction, index: false)
+  acceptedByUser     User?                                 @relation(name: "FeedingSosAcceptedBy", fields: [acceptedByUserId], references: [id], onDelete: NoAction, index: false)
+
+  @@index([spotId], name: "uq_feeding_sos_active_per_spot", where: sql`status IN ('OPEN', 'ACCEPTED')`, unique: true)
+  @@index([status, targetDate], map: "idx_feeding_sos_status_date")
+  @@map("feeding_sos")
+}
+
+// ══════════ 담당 A — 알림 ══════════
+
+// 알림함 · 활동 탭
+model Notification {
+  id         Int                                   @id @default(autoincrement())
+  userId     Int                                   @map("user_id")
+  type       String(storage: varchar, length: 30)
+  title      String(storage: varchar, length: 100)
+  targetName String(storage: varchar, length: 60)  @map("target_name")
+  targetType String(storage: varchar, length: 20)? @map("target_type")
+  targetId   Int?                                  @map("target_id")
+  isRead     Boolean                               @default(false) @map("is_read")
+  createdAt  DateTime(precision: 6)                @default(now()) @map("created_at")
+
+  user       User                                  @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
+
+  @@index(expression: sql`user_id, created_at DESC`, name: "idx_notifications_user_created")
+  @@map("notifications")
+}
+
+// 브라우저별 웹 푸시 구독
+model WebPushSubscription {
+  id        Int                    @id @default(autoincrement())
+  userId    Int                    @map("user_id")
+  endpoint  String                 @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime(precision: 6) @default(now()) @map("created_at")
+  updatedAt DateTime(precision: 6) @default(now()) @onUpdate(now()) @map("updated_at")
+
+  user      User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_web_push_subscriptions_user_id")
+  @@map("web_push_subscriptions")
+}
+
+// ══════════ 담당 E — 공지 ══════════
+
+// 공지사항
+model Notice {
+  id               Int                                    @id @default(autoincrement())
+  title            String(storage: varchar, length: 40)
+  content          String(storage: varchar, length: 2000)
+  createdByAdminId Int                                    @map("created_by_admin_id")
+  deletedAt        DateTime(precision: 6)?                @map("deleted_at")
+  createdAt        DateTime(precision: 6)                 @default(now()) @map("created_at")
+  updatedAt        DateTime(precision: 6)                 @default(now()) @onUpdate(now()) @map("updated_at")
+
+  createdByAdmin   Admin                                  @relation(fields: [createdByAdminId], references: [id], onDelete: NoAction, index: false)
+  reads            NoticeRead[]
+
+  @@index(expression: sql`created_at DESC`, name: "idx_notices_active_created", where: sql`deleted_at IS NULL`)
+  @@map("notices")
+}
+
+// 유저별 공지 읽음
+model NoticeRead {
+  userId   Int                    @map("user_id")
+  noticeId Int                    @map("notice_id")
+  readAt   DateTime(precision: 6) @default(now()) @map("read_at")
+
+  user     User                   @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
+  notice   Notice                 @relation(fields: [noticeId], references: [id], onDelete: Cascade, index: false)
+
+  @@id([userId, noticeId])
+  @@map("notice_reads")
+}
+
+// ══════════ 담당 A — 서비스 점검 ══════════
+
+// 서비스 점검 설정 (항상 1행)
+model MaintenanceSetting {
+  id               Int(storage: int2)                     @id @default(1)
+  isActive         Boolean                                @default(false) @map("is_active")
+  startAt          DateTime(precision: 6)?                @map("start_at")
+  endAt            DateTime(precision: 6)?                @map("end_at")
+  message          String(storage: varchar, length: 100)?
+  updatedByAdminId Int?                                   @map("updated_by_admin_id")
+  updatedAt        DateTime(precision: 6)                 @default(now()) @onUpdate(now()) @map("updated_at")
+
+  updatedByAdmin   Admin?                                 @relation(fields: [updatedByAdminId], references: [id], onDelete: NoAction, index: false)
+
+  @@check(expression: sql`id = 1`, name: "maintenance_settings_single_row")
+  @@map("maintenance_settings")
+}
