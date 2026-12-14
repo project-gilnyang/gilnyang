@@ -57,6 +57,7 @@
 - **정책 원문과의 차이(사용자 결정, 정책 미개정):** 정책 00·01·07·08은 Prisma 7 기준(`apps/server/prisma/schema.prisma`, `prisma migrate deploy`·`validate`·`migrate diff`, `$transaction`)을 적고 있다. 구현은 Prisma 8을 따르며, 정책 문서 개정은 팀 확인 후 별도로 한다. 정책 원문은 수정하지 않았다.
 - **모듈 방식(2026-12-14 사용자 결정):** web·admin·server는 모두 ESM(`"type": "module"`)으로 통일했다. server의 상대 경로 import에는 `.js` 확장자를 붙인다. 상세는 통합 설정 가이드를 따른다.
 - **도메인(2026-12-14 사용자 결정):** 실제 도메인은 `gilnyang.com`이다. 사용자 요청으로 정책 문서의 예시 도메인 `gilnyang.kr`을 모두 `gilnyang.com`으로 바꿨다(도메인 표기와 표 정렬 외 변경 없음).
+- **ID 타입(2026-12-14 사용자 결정):** `BIGINT`였던 ID 컬럼(PK·FK 등)의 타입을 모두 `INT`로 바꿨다. ERD(명세·DDL)와 정책 01·02·04의 컬럼 표에 반영했다(타입 표기와 표 정렬 외 변경 없음). `contract.prisma` 모델도 `INT`를 기준으로 작성한다.
 - STEP 01-10 추가 문서·주석 정리는 완료되었다. 정책/ERD와 실행 AST는 보존했고, README·가이드 통합, 중복 안내 정리 및 코드 주석 간소화를 검증했다. 후속 단계는 별도 승인 후 진행한다.
 
 STEP 01의 승인 순서는 버전 설치·합의, Git/Docker 설치, 호환성 분석, 버전 관리, 루트 manifest, Workspace, Turbo, 공통 도구 설치, Git 초기화·원격 연결, 공통 설정 실행 검증이다. STEP 02 공통 설정 순서는 TypeScript, ESLint, Prettier, Prettier ignore, EditorConfig, 환경변수 예시, Git ignore, VS Code 설정이다. 실제 완료 상태는 위 현재 진행 상태와 통합 가이드를 기준으로 한다.
