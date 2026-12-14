@@ -24,7 +24,7 @@
 
 - 팀에서 합의한 메이저 버전을 유지한다. 메이저 변경·기술 스택 변경은 별도 승인을 받는다.
 - 메이저까지만 합의된 기술의 마이너·패치는 초기 환경 담당자가 공식 지원, 안정성, 보안, Node/peer dependency 호환성을 확인해 선정할 수 있다. 최신 안정판을 우선하며 충돌 시 같은 메이저의 호환 안정판을 선택한다.
-- 선정 버전, 근거와 확인 시점을 통합 설정 가이드에 기록한다. peer 검사·보안 정책을 우회하지 않는다. Pulumi 도입 여부 같은 명시적 보류는 이 원칙으로 확정하지 않는다.
+- 선정 버전, 근거와 확인 시점을 통합 설정 가이드에 기록한다. peer 검사·보안 정책을 우회하지 않는다. 명시적으로 보류한 항목은 이 원칙으로 확정하지 않는다.
 - Prisma는 2026-12-11 사용자 결정으로 **Prisma 8**을 사용한다. 정식판이 없어 RC를 정확한 버전으로 고정하며(`prisma 8.0.0-rc.42`, `@prisma/orm-* 8.0.0-rc.28`), 모든 `@prisma/orm-*` 패키지는 같은 RC로 맞춘다. 다른 RC·정식판으로의 변경은 별도 승인을 받는다. 상세 근거는 통합 설정 가이드를 따른다.
 
 ## 승인 및 단계 진행
@@ -38,23 +38,33 @@
 - STEP 01-1~01-9 설정 및 공통 도구 설치·실행 버전·`pnpm install --frozen-lockfile` 검증이 완료되었다. Node 기준은 `26.14.0`, pnpm 기준은 `12.28.0`이다.
 - STEP 02-1~02-8 공통 설정 작성이 완료되었다. ESLint 10 React 검사는 `@eslint-react/eslint-plugin` 대체 설정을 사용한다. 설정 검증은 상세 통합 가이드의 검증 결과·한계를 따른다.
 - web·admin·server manifest는 이름·scripts·의존성이 채워졌다(admin 개발 포트 3001). server tsconfig(`tsconfig.json`·`tsconfig.build.json`)는 `nest new` 기본값 기반으로 작성되어 typecheck와 build(`dist/main.js`)를 확인했다. web·admin tsconfig는 Next.js 16 기본값 기반으로 작성되고 `@types/node`·`@types/react`·`@types/react-dom`이 설치되어 typecheck를 확인했다. 2026-12-14 사용자 요청으로 web·admin의 layout·page·error·loading·not-found·proxy(web은 robots·sitemap·manifest 포함)를 배포 확인용 임시 최소 코드(홈에 "준비중" 표시, proxy는 인증 없이 통과)로 채워 `next build`와 `linux/amd64` 이미지 빌드·`/healthz` 응답을 확인했다. 각 담당자의 실제 구현으로 교체해야 한다. `packages/*` manifest와 tsconfig는 아직 `{}`이며, 실제 앱 기능, 전체 task graph·Turbo 캐시 검증은 완료되지 않았다.
-- STEP 01-10 로컬 Git 저장소가 `main`/SHA-1로 초기화되고 local user 설정 및 실제 `.gitignore` 검증이 완료되었다. GitHub `origin`은 Codex 환경의 `.git/config` 쓰기 제한과 읽기 전용 DNS 실패로 연결되지 않았다. 원인은 미확정이다. 최초 commit/Push도 수행되지 않았다.
+- **web 폴더 구조(2026-12-14):** Figma '서비스' 페이지 기준으로 `apps/web/src/app` 경로 27개를 세팅하고 web 빌드를 확인했다. 홈은 "준비중" 임시 화면이고 나머지는 스텁이며 화면 구현은 각 담당자가 한다. 세부 URL은 팀 확인 대상이다. 상세는 폴더 구조 가이드를 따른다.
+- **admin 폴더 구조(2026-12-14):** Figma '어드민' 페이지 기준으로 `apps/admin/src/app` 페이지 경로 16개와 전체 차단 `robots.ts`를 세팅하고 admin 빌드를 확인했다. 홈은 "준비중" 임시 화면이고 나머지는 스텁이며 화면 구현은 각 담당자가 한다. 세부 URL은 팀 확인 대상이다.
+- STEP 01-10 로컬 Git 저장소가 `main`/SHA-1로 초기화되고 local user 설정 및 실제 `.gitignore` 검증이 완료되었다. 이후 GitHub `origin` 연결과 commit/Push가 완료되어 작업 브랜치 → `develop` → `main` PR 순서로 병합한다.
 - 일반 터미널에서 설치와 도구 검증이 완료되었다. Codex 환경에서 관찰된 DNS/store 접근 문제는 실행 환경 제한으로 기록하고 정확한 원인은 미확정으로 둔다. 이 환경에서 설치를 재시도하지 않는다.
-- Docker Engine 동작(`docker version`, Server 29.10.1)을 2026-12-11 확인했다. Dockerfile 3개·Compose(`docker-compose.yml`·`.prod.yml`)·nginx·`.dockerignore`는 작성되었다. 첫 빌드 검증 중 `tsconfig.base.json` 누락(세 Dockerfile에 복사 추가)과 로컬 prune 산출물 `out/`이 빌드 컨텍스트에 섞인 문제(`.dockerignore`에 `out` 추가)를 고쳤다. 2026-12-11 가이드 15(Docker 첫 빌드 검증)에 따라 빈 틀 화면·서버 파일을 임시 코드로 채운 상태에서 web·admin·server 이미지 빌드, 컨테이너 헬스 체크(`/healthz`·`/health`) 응답, `linux/amd64` 빌드가 모두 통과했다(사용자 실행). 임시 코드는 검증 후 되돌려 커밋하지 않았으므로, 실제 앱 코드로의 빌드·compose 전체 실행(`migrate`·nginx 포함)은 미검증이다. Pulumi, 운영 DB 배치, OAuth 도메인, 앱별 구현 및 외부 서비스 연결 등은 각 가이드와 정책의 보류 상태를 유지한다.
+- Docker Engine 동작(`docker version`, Server 29.10.1)을 2026-12-11 확인했다. Dockerfile 3개·Compose(`docker-compose.yml`·`.prod.yml`)·nginx·`.dockerignore`는 작성되었다. 첫 빌드 검증 중 `tsconfig.base.json` 누락(세 Dockerfile에 복사 추가)과 로컬 prune 산출물 `out/`이 빌드 컨텍스트에 섞인 문제(`.dockerignore`에 `out` 추가)를 고쳤다. 2026-12-11 가이드 15(Docker 첫 빌드 검증)에 따라 빈 틀 화면·서버 파일을 임시 코드로 채운 상태에서 web·admin·server 이미지 빌드, 컨테이너 헬스 체크(`/healthz`·`/health`) 응답, `linux/amd64` 빌드가 모두 통과했다(사용자 실행). compose 전체 실행(`migrate`·nginx 포함)은 2026-12-14 첫 EC2 배포로 확인했다(아래 CI/CD 항목). 실제 앱 기능 코드로의 빌드·배포는 미검증이다. OAuth 도메인, 앱별 구현 및 외부 서비스 연결 등은 각 가이드와 정책의 보류 상태를 유지한다.
 - server는 Prisma 8 표준 구조로 전환되었다: `src/prisma/contract.prisma`(계약 원본, `contract.json`·`contract.d.ts` 생성), `migrations/`, `prisma.config.ts`(`definePrismaConfig`). 명령은 `prisma contract emit`(build에 포함)·`prisma db migrate`(운영 반영)이며 `prisma generate`·`migrate deploy`는 Prisma 8에 없다. 시드는 `scripts/seed.ts`로 옮겼다.
-- 2026-12-14 사용자 요청으로 `apps/server/src/main.ts`에 `/health`만 응답하는 배포 확인용 임시 코드를 넣었다(그 외 주소 404, DB 미확인). `app.module.ts`·`health/`는 미구현이며 A 담당자가 실제 구현으로 교체해야 한다. `infra/scripts/health-check.sh`의 깨진 URL도 고쳤다. 로컬 이미지에서 `/health` 응답은 확인했고 EC2 배포는 미검증이다.
+- 2026-12-14 사용자 요청으로 `apps/server/src/main.ts`에 `/health`만 응답하는 배포 확인용 임시 코드를 넣었다(그 외 주소 404, DB 미확인). `app.module.ts`·`health/`는 미구현이며 A 담당자가 실제 구현으로 교체해야 한다. `infra/scripts/health-check.sh`의 깨진 URL도 고쳤다. 로컬 이미지와 EC2 배포에서 `/health` 응답을 확인했다.
+- **CI/CD(2026-12-14 첫 배포 성공):** CI(`.github/workflows/ci.yml`)는 `develop`·`main` 대상 PR과 병합 직후에 스타일·린트·타입·테스트·server 빌드와 세 앱의 Docker 빌드를 검사한다. CD(`cd.yml`)는 세 이미지를 커밋 SHA 태그로 ECR에, 배포 묶음(compose·nginx·스크립트)을 S3에 올린 뒤 SSM Run Command로 EC2에서 `infra/scripts/deploy.sh`를 실행한다. 첫 배포(커밋 `0d5c8f1`)에서 `migrate` 정상 종료, 세 앱 healthy, `https://gilnyang.com`·`https://admin.gilnyang.com`의 "준비중" 화면을 확인했다.
+  - ⚠️ GitHub Variable `DEPLOY_ENABLED`가 `true`이므로 **`main`에 병합하면 EC2까지 자동 배포되고 공용 DB에 `prisma db migrate`가 실행된다.** 멈추려면 `false`로 바꾼다.
+  - `main`·`develop` 브랜치 보호는 걸려 있지 않다(2026-12-14 확인. 비공개 저장소의 현재 GitHub 요금제에서 지원되지 않음). 직접 push해도 막히지 않으므로 PR과 CI 통과 후 병합 원칙을 사람이 지킨다.
+  - 되돌리기는 Actions의 CD를 `main` 브랜치에서 실행하며 `tag`에 이전 커밋 SHA를 넣는다. DB 마이그레이션은 되돌아가지 않는다. 되돌리기는 아직 실행해 보지 않았다.
+  - 계약(`contract.prisma`)을 바꾸면 `prisma migration plan`으로 만든 마이그레이션 파일도 함께 커밋한다. 첫 마이그레이션 `init`은 빈 계약 기준이며 앱 테이블을 만들지 않는다.
+- **배포 환경(2026-12-14):** EC2 보안 그룹 인바운드는 Cloudflare IPv4 대역의 443만 허용한다. Cloudflare 대역이 바뀌면 갱신한다. 서버 비밀과 Origin 인증서는 SSM Parameter Store에 두고 배포 때 EC2가 받는다.
+- **Pulumi(2026-12-14 사용자 확인):** 콘솔로 만든 AWS 리소스의 import가 완료되었다. 코드는 이 레포가 아니라 별도 저장소(`gilnyang-infra`)에서 관리한다. SSM 값과 Lambda `sns-to-discord`는 Pulumi로 관리하지 않는다.
+  - AWS 설정을 콘솔에서 바꾸면 Pulumi 코드도 함께 맞추고, `pulumi up` 전에는 반드시 `pulumi preview`를 확인한다.
+- **배포 후 남은 일:** admin은 로그인 확인이 없고 외부에서 열린다. 실제 화면을 넣기 전에 Cloudflare Access 또는 로그인 확인을 적용한다. JWT 서명 키 2개, 네이버 로그인 값 2개, `KAKAO_REST_API_KEY`, `WITHDRAWAL_HASH_SALT`는 SSM에 아직 없으며 해당 기능 배포 전에 등록한다. GitHub Variable `NEXT_PUBLIC_KAKAO_MAP_KEY`는 임시 값이며, 바꾼 뒤에는 이미지를 다시 빌드해야 한다.
 - **정책 원문과의 차이(사용자 결정, 정책 미개정):** 정책 00·01·07·08은 Prisma 7 기준(`apps/server/prisma/schema.prisma`, `prisma migrate deploy`·`validate`·`migrate diff`, `$transaction`)을 적고 있다. 구현은 Prisma 8을 따르며, 정책 문서 개정은 팀 확인 후 별도로 한다. 정책 원문은 수정하지 않았다.
 - **모듈 방식(2026-12-14 사용자 결정):** web·admin·server는 모두 ESM(`"type": "module"`)으로 통일했다. server의 상대 경로 import에는 `.js` 확장자를 붙인다. 상세는 통합 설정 가이드를 따른다.
 - **도메인(2026-12-14 사용자 결정):** 실제 도메인은 `gilnyang.com`이다. 사용자 요청으로 정책 문서의 예시 도메인 `gilnyang.kr`을 모두 `gilnyang.com`으로 바꿨다(도메인 표기와 표 정렬 외 변경 없음).
-- STEP 01-10 추가 문서·주석 정리는 완료되었다. 정책/ERD와 실행 AST는 보존했고, README·가이드 통합, 중복 안내 정리 및 코드 주석 간소화를 검증했다. 최초 commit/Push와 후속 단계는 별도 승인 대기다.
+- STEP 01-10 추가 문서·주석 정리는 완료되었다. 정책/ERD와 실행 AST는 보존했고, README·가이드 통합, 중복 안내 정리 및 코드 주석 간소화를 검증했다. 후속 단계는 별도 승인 후 진행한다.
 
 STEP 01의 승인 순서는 버전 설치·합의, Git/Docker 설치, 호환성 분석, 버전 관리, 루트 manifest, Workspace, Turbo, 공통 도구 설치, Git 초기화·원격 연결, 공통 설정 실행 검증이다. STEP 02 공통 설정 순서는 TypeScript, ESLint, Prettier, Prettier ignore, EditorConfig, 환경변수 예시, Git ignore, VS Code 설정이다. 실제 완료 상태는 위 현재 진행 상태와 통합 가이드를 기준으로 한다.
 
 ## 보류 및 금지 사항
 
-- GitHub 원격 연결은 완료되지 않았으며 별도 승인된 환경에서 진행한다.
-- Pulumi 도입, 앱·기능별 미확정 기술은 승인 전 확정하지 않는다. Prisma 버전 변경은 별도 승인을 받는다.
+- 앱·기능별 미확정 기술은 승인 전 확정하지 않는다. Prisma 버전 변경은 별도 승인을 받는다.
 - 운영 DB에는 `prisma db migrate`만 사용한다. `prisma db update`와 DB 초기화·삭제는 운영 DB에 사용하지 않는다(Prisma 8 문서의 운영 규칙).
-- 현재 RDS는 인스턴스 하나뿐이며 이름은 prod이지만, 서비스 배포 전까지 실제 서비스 데이터가 없는 **개발용 공용 DB**로 쓴다(2026-12-11 사용자 확인). 팀원은 각자 로컬에서 SSM 포트포워딩으로 접속한다. 위 운영 DB 규칙은 서비스 배포로 실제 데이터가 들어가는 시점부터 이 DB에 적용한다. 개발 기간 중 공용 DB에서 `prisma db update`를 쓰는 방식(누가·언제 적용할지)은 팀 결정 전이다.
+- 현재 RDS는 인스턴스 하나뿐이며 이름은 prod이지만, 서비스 배포 전까지 실제 서비스 데이터가 없는 **개발용 공용 DB**로 쓴다(2026-12-11 사용자 확인). 팀원은 각자 로컬에서 SSM 포트포워딩으로 접속한다. 위 운영 DB 규칙은 서비스 배포로 실제 데이터가 들어가는 시점부터 이 DB에 적용한다. 2026-12-14 첫 배포는 "준비중" 화면뿐이라 실제 서비스 데이터는 아직 없다. 개발 기간 중 공용 DB에서 `prisma db update`를 쓰는 방식(누가·언제 적용할지)은 팀 결정 전이다.
 - Git add/commit/Push, 패키지 설치, AWS 리소스 생성은 별도 승인 전 수행하지 않는다.
 - 미구현 기능·정책·설정 후보를 실행 완료 상태로 표현하지 않는다.
