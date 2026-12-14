@@ -287,9 +287,9 @@ erDiagram
 
 | 컬럼                                  | 타입         | 설명                                                              |
 | ------------------------------------- | ------------ | ----------------------------------------------------------------- |
-| `id`                                  | BIGINT       |                                                                   |
-| `spot_id`                             | BIGINT       | 밥자리 (C). 밥자리는 소프트 삭제라 항상 남아 있음                 |
-| `requester_id`                        | BIGINT       | 요청자 = 밥자리 작성자                                            |
+| `id`                                  | INT          |                                                                   |
+| `spot_id`                             | INT          | 밥자리 (C). 밥자리는 소프트 삭제라 항상 남아 있음                 |
+| `requester_id`                        | INT          | 요청자 = 밥자리 작성자                                            |
 | `target_date`                         | DATE         | 대상일 (오늘 ~ 다음 주 일요일)                                    |
 | `time_slot`                           | VARCHAR      | `MORNING` · `AFTERNOON` · `EVENING` · `ANY`                       |
 | `memo`                                | VARCHAR(200) | 10~200자                                                          |
