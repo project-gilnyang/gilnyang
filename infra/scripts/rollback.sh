@@ -1,3 +1,5 @@
+#!/usr/bin/env bash
+
 # ══════════════════════════════════════════════════════════════
 # 👤 담당: E — 이전 이미지 복구; DB 마이그레이션 별도 검토
 # 📍 이 파일: infra/scripts/rollback.sh
@@ -25,3 +27,28 @@
 # TODO: 아래 지침을 구현하고 담당자 리뷰 및 테스트를 완료할 것.
 # 정책 확인 후 구현. 현재 실행용 설정 아님.
 
+# 사용법: rollback.sh [태그]   — 태그를 안 주면 "직전 성공 배포"로 되돌려요
+set -euo pipefail
+
+APP_DIR=/opt/gilnyang
+cd "$APP_DIR"
+export HOME="${HOME:-/root}"
+export AWS_DEFAULT_REGION=ap-northeast-2
+
+CURRENT=$(grep '^TAG=' .env 2>/dev/null | cut -d= -f2 || true)
+TARGET="${1:-}"
+if [ -z "$TARGET" ]; then
+  TARGET=$(awk '$3=="OK"{print $2}' releases.log 2>/dev/null | grep -vx "${CURRENT:-none}" | tail -n 1 || true)
+fi
+[ -n "$TARGET" ] || { echo "되돌릴 태그를 찾지 못했어요. releases.log를 확인하고 태그를 직접 주세요" >&2; exit 1; }
+
+# shellcheck disable=SC1091
+. ./deploy.conf   # DEPLOY_BUCKET
+echo "⏪ ${CURRENT:-?} → ${TARGET} 로 되돌려요"
+echo "⚠️ DB 마이그레이션은 되돌리지 않아요. 새 스키마에서 옛 코드가 동작하는지 먼저 확인해요"
+
+tmp=$(mktemp)
+aws s3 cp "s3://${DEPLOY_BUCKET}/releases/${TARGET}/bundle.tar.gz" "$tmp"
+tar -xzf "$tmp" -C "$APP_DIR"
+rm -f "$tmp"
+exec bash infra/scripts/deploy.sh "$TARGET"

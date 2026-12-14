@@ -78,6 +78,8 @@ COPY --from=builder --chown=app:nodejs /app/apps/server/src/prisma ./apps/server
 COPY --from=builder --chown=app:nodejs /app/apps/server/migrations ./apps/server/migrations
 # 공용 패키지가 dist로 빌드되는 구조라면 아래도 필요해요 (실제 구조에 맞춰 조정)
 # COPY --from=builder --chown=app:nodejs /app/packages/shared/dist ./packages/shared/dist
+RUN mkdir -p /app/certs && chmod 755 /app/certs
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/certs/rds-global-bundle.pem
 USER app
 EXPOSE 4000
 CMD ["node", "apps/server/dist/main.js"]
