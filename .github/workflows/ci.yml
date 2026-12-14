@@ -110,7 +110,7 @@ jobs:
       fail-fast: false
       matrix:
         # web · admin은 화면 빈 틀이 채워지면 추가해요 (가이드 16 §8.1)
-        app: [server]
+        app: [web, admin, server]
     steps:
       - name: 코드 받기
         uses: actions/checkout@v6

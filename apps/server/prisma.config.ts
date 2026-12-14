@@ -21,7 +21,8 @@ if (existsSync('.env.development')) {
   process.loadEnvFile('.env.development');
 }
 
-export default definePrismaConfig({
+// 타입을 직접 적어요: ESM에서는 추론된 타입이 pnpm 내부 경로를 가리켜 TS2883 오류가 나요.
+const config: ReturnType<typeof definePrismaConfig> = definePrismaConfig({
   orm: ormConfig({
     contract: {
       path: './src/prisma/contract.prisma',
@@ -30,3 +31,5 @@ export default definePrismaConfig({
     db: { connection: process.env['DATABASE_URL'] },
   }),
 });
+
+export default config;

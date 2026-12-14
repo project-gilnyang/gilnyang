@@ -2,6 +2,7 @@
   "name": "@gilnyang/server",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "nest start --watch",
     "build": "prisma contract emit && nest build",

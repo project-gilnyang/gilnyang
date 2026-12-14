@@ -300,7 +300,7 @@ flowchart LR
 | 할 일                       | 내용                                                                                                               |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | 검색 노출 기본값            | 사용자 앱 레이아웃 기본 `noindex`. 허용 페이지만 `index`: 홈(고정 메타) · 고양이 상세(B) · 약관                    |
-| `app/robots.ts`             | `/api/`와 비공개 경로 차단 + `Sitemap: https://gilnyang.kr/sitemap.xml`. 어드민 앱은 전체 `Disallow` + `noindex`   |
+| `app/robots.ts`             | `/api/`와 비공개 경로 차단 + `Sitemap: https://gilnyang.com/sitemap.xml`. 어드민 앱은 전체 `Disallow` + `noindex`  |
 | `app/sitemap.ts` (1단계 ✅) | 홈 · 이용약관 · 개인정보 처리방침 3개만. 백엔드 작업 없음. 2단계(고양이 상세)는 B가 API 추가                       |
 | 검색 등록                   | 오픈 직전(7주차) **네이버 서치어드바이저** · **구글 서치 콘솔** 소유 확인(`metadata.verification`) + 사이트맵 등록 |
 | `app/manifest.ts`           | 앱 이름 · 아이콘 · 색. iOS는 홈 화면에 추가해야 웹 푸시가 돼요                                                     |
@@ -339,7 +339,7 @@ flowchart LR
 | 변경 실패     | 모달 · 입력값 유지 + 오류 안내                                                                                                               |
 | 점검 중       | 사용자 앱이 `503`이어도 **어드민은 항상 동작**                                                                                               |
 | 검색 노출     | 어드민 전체 `noindex` + `robots.txt` 전체 차단                                                                                               |
-| 접근 보호     | **Cloudflare Access**로 `admin.gilnyang.kr` 전체를 운영자 이메일만 통과                                                                      |
+| 접근 보호     | **Cloudflare Access**로 `admin.gilnyang.com` 전체를 운영자 이메일만 통과                                                                     |
 | 로그인 연결   | 셸은 A의 `adminAuthGuard`(서버)와 `A1` 로그인 화면을 전제로 해요. ⚠️ A1이 3주차에 완성되기 전에는 A의 **개발용 어드민 우회 로그인**으로 개발 |
 
 | 빈 목록 화면             | 담당 |
