@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # ══════════════════════════════════════════════════════════════
 # 👤 담당: E — 운영 컨테이너 1개
 # 📍 이 파일: apps/server/Dockerfile
@@ -25,3 +26,60 @@
 # TODO: 아래 지침을 구현하고 담당자 리뷰 및 테스트를 완료할 것.
 # 정책 확인 후 구현. 현재 실행용 설정 아님.
 
+ARG NODE_VERSION=26.14.0
+FROM node:${NODE_VERSION}-slim AS base
+ARG PNPM_VERSION=12.28.0
+ARG TURBO_VERSION=2.11.14
+RUN npm install --global pnpm@${PNPM_VERSION} turbo@${TURBO_VERSION}
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+WORKDIR /app
+
+# ── 1단계: 잘라 내기 ───────────────────────────────────────
+FROM base AS pruner
+COPY . .
+RUN turbo prune @gilnyang/server --docker
+
+# ── 2단계: 설치와 빌드 ─────────────────────────────────────
+FROM base AS builder
+# Prisma 8은 쿼리 엔진 바이너리 없이 pg 드라이버(JS)를 써서 openssl 설치가 필요 없어요
+COPY --from=pruner /app/out/json/ .
+COPY --from=pruner /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
+COPY --from=pruner /app/out/pnpm-workspace.yaml ./pnpm-workspace.yaml
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile
+COPY --from=pruner /app/out/full/ .
+# 루트 공통 TS 설정: turbo prune --docker 결과에 포함되지 않아 따로 복사해요 (server tsconfig가 extends)
+COPY --from=pruner /app/tsconfig.base.json ./tsconfig.base.json
+# 빌드: server의 build 스크립트가 prisma contract emit(contract.json·contract.d.ts 생성) 후 nest build를 실행해요
+RUN pnpm turbo run build --filter=@gilnyang/server
+
+# ── 3단계: 운영 의존성만 설치 ──────────────────────────────
+FROM base AS prod-deps
+COPY --from=pruner /app/out/json/ .
+COPY --from=pruner /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
+COPY --from=pruner /app/out/pnpm-workspace.yaml ./pnpm-workspace.yaml
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile --prod
+
+# ── 4단계: 실행 이미지 ─────────────────────────────────────
+FROM base AS runner
+ENV NODE_ENV=production
+RUN groupadd --system --gid 1001 nodejs \
+ && useradd  --system --uid 1001 --gid nodejs app
+COPY --from=prod-deps --chown=app:nodejs /app/ ./
+# 빌드 결과물 (앱 + 빌드가 필요한 공용 패키지)
+# src에서 import한 contract.json은 nest build(tsc)가 dist로 함께 내보내요
+COPY --from=builder --chown=app:nodejs /app/apps/server/dist ./apps/server/dist
+# migrate 서비스의 prisma db migrate가 읽는 파일 (Prisma 8 표준 구조, prisma.config.ts 경로와 같아야 해요)
+#   설정 · contract 원본과 산출물(src/prisma) · 마이그레이션(migrations)
+COPY --from=builder --chown=app:nodejs /app/apps/server/prisma.config.ts ./apps/server/prisma.config.ts
+COPY --from=builder --chown=app:nodejs /app/apps/server/src/prisma ./apps/server/src/prisma
+COPY --from=builder --chown=app:nodejs /app/apps/server/migrations ./apps/server/migrations
+# 공용 패키지가 dist로 빌드되는 구조라면 아래도 필요해요 (실제 구조에 맞춰 조정)
+# COPY --from=builder --chown=app:nodejs /app/packages/shared/dist ./packages/shared/dist
+RUN mkdir -p /app/certs && chmod 755 /app/certs
+ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/certs/rds-global-bundle.pem
+USER app
+EXPOSE 4000
+CMD ["node", "apps/server/dist/main.js"]

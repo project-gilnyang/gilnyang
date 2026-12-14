@@ -24,7 +24,9 @@ infra/       배포 및 클라우드 구성의 작업 영역
 - 프론트엔드 `src/features`: 화면 기능별 컴포넌트와 훅. `components`, `hooks`, `providers` 등은 앱 공통 UI 기반이며 도메인 소유권을 바꾸지 않는다.
 - `apps/server/src/<domain>`: 도메인 모듈. 필요에 따라 controller(HTTP), service(정책·유스케이스), repository(저장소 접근), DTO(요청 검증), module(의존성 연결), spec(테스트)를 둔다.
 - `apps/server/src/common`: 담당 A가 소유하는 공통 가드·오류·예외·인터셉터 등. 다른 담당은 공통 기능을 중복 구현하지 않고 계약을 호출한다.
-- `apps/server/prisma`: 스키마와 마이그레이션. 세부 Prisma 버전 및 생성 경로는 아직 별도 결정 대상이다.
+- `apps/server/src/prisma`: Prisma 8 데이터 계약. `contract.prisma`(원본, 정책의 단일 `schema.prisma` 역할)와 `prisma contract emit` 생성물 `contract.json`·`contract.d.ts`(직접 수정 금지)를 둔다.
+- `apps/server/migrations`: Prisma 8 마이그레이션(`migrations/app/`에 생성). `apps/server/prisma.config.ts`가 위 경로를 설정한다. 시드는 `apps/server/scripts/seed.ts`다.
+- 정책 01·08의 `apps/server/prisma/schema.prisma` 경로는 Prisma 7 기준이며, 2026-12-11 Prisma 8 채택(사용자 결정)에 따라 위 구조로 바뀌었다. 정책 원문 개정은 팀 확인 대상이다.
 - `apps/server/test`: 통합 테스트 지원 영역. fixture/helper/setup은 실제 테스트 설계에 맞춰 사용한다.
 - 앱의 `public`: 정적 파일. 실제 자산만 추가하고 가짜 이미지·생성물을 두지 않는다.
 

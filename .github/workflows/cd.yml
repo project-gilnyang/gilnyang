@@ -25,3 +25,166 @@
 # TODO: 아래 지침을 구현하고 담당자 리뷰 및 테스트를 완료할 것.
 # 정책 확인 후 구현. 현재 실행용 설정 아님.
 
+# 익일 진행 예정.
+
+name: CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '다시 배포 · 되돌릴 이미지 태그(Git SHA). 비우면 지금 커밋'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  id-token: write # OIDC 증명서 발급에 필요
+
+# 배포는 한 번에 하나만. 진행 중인 배포를 취소하지 않고 다음 것을 기다려요
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-northeast-2
+  TAG: ${{ inputs.tag || github.sha }}
+
+jobs:
+  build:
+    name: build (${{ matrix.app }})
+    # 수동 실행에서 태그를 지정하면(되돌리기) 빌드하지 않아요
+    if: github.event_name == 'push' || inputs.tag == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      matrix:
+        # web · admin은 화면 빈 틀이 채워지면 추가해요 (가이드 16 §8.1 · 17 §11)
+        app: [server]
+    steps:
+      - name: 코드 받기
+        uses: actions/checkout@v6
+
+      - name: AWS 권한 받기 (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: ECR 로그인
+        id: ecr
+        run: |
+          REGISTRY="$(aws sts get-caller-identity --query Account --output text).dkr.ecr.${AWS_REGION}.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          echo "registry=$REGISTRY" >> "$GITHUB_OUTPUT"
+
+      - name: 이미 올라간 태그인지 확인 (Immutable이라 다시 올리면 실패해요)
+        id: exists
+        run: |
+          if aws ecr describe-images --repository-name "gilnyang-${{ matrix.app }}" \
+               --image-ids imageTag="$TAG" >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "이미 있는 이미지예요: gilnyang-${{ matrix.app }}:$TAG"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 빌드 (linux/amd64)
+        if: steps.exists.outputs.skip == 'false'
+        run: >
+          docker build
+          --platform linux/amd64
+          --build-arg NEXT_PUBLIC_KAKAO_MAP_KEY=${{ vars.NEXT_PUBLIC_KAKAO_MAP_KEY }}
+          -f apps/${{ matrix.app }}/Dockerfile
+          -t ${{ steps.ecr.outputs.registry }}/gilnyang-${{ matrix.app }}:${{ env.TAG }}
+          .
+
+      - name: ECR에 올리기
+        if: steps.exists.outputs.skip == 'false'
+        run: docker push "${{ steps.ecr.outputs.registry }}/gilnyang-${{ matrix.app }}:${TAG}"
+
+  bundle:
+    name: bundle
+    if: github.event_name == 'push' || inputs.tag == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 코드 받기
+        uses: actions/checkout@v6
+
+      - name: AWS 권한 받기 (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: 배포 묶음 만들기 · S3에 올리기
+        run: |
+          tar -czf bundle.tar.gz \
+            docker-compose.yml docker-compose.prod.yml \
+            infra/nginx infra/scripts
+          tar -tzf bundle.tar.gz
+          aws s3 cp bundle.tar.gz "s3://${{ vars.DEPLOY_BUCKET }}/releases/${TAG}/bundle.tar.gz"
+
+  deploy:
+    name: deploy
+    needs: [build, bundle]
+    # 빌드 · 묶음이 실패하면 배포하지 않아요. 되돌리기(태그 지정)일 때는 둘이 건너뛰어져도 진행해요
+    if: ${{ !cancelled() && !failure() && vars.DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - name: AWS 권한 받기 (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: EC2에 배포 명령 보내기 (SSM)
+        id: send
+        env:
+          INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+          BUCKET: ${{ vars.DEPLOY_BUCKET }}
+        run: |
+          PARAMS=$(jq -n --arg b "$BUCKET" --arg t "$TAG" '{commands: [
+            "set -e",
+            "export HOME=/root AWS_DEFAULT_REGION=ap-northeast-2 DEPLOY_BUCKET=\($b)",
+            "aws s3 cp s3://\($b)/releases/\($t)/bundle.tar.gz /tmp/gilnyang-bundle.tgz",
+            "tar -xzf /tmp/gilnyang-bundle.tgz -C /opt/gilnyang",
+            "rm -f /tmp/gilnyang-bundle.tgz",
+            "bash /opt/gilnyang/infra/scripts/deploy.sh \($t)"
+          ]}')
+          CMD_ID=$(aws ssm send-command \
+            --instance-ids "$INSTANCE_ID" \
+            --document-name AWS-RunShellScript \
+            --comment "gilnyang deploy ${TAG}" \
+            --timeout-seconds 600 \
+            --parameters "$PARAMS" \
+            --query Command.CommandId --output text)
+          echo "command_id=$CMD_ID" >> "$GITHUB_OUTPUT"
+          echo "SSM 명령 ID: $CMD_ID"
+
+      - name: 결과 기다리기 · 로그 보기
+        env:
+          INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+          CMD_ID: ${{ steps.send.outputs.command_id }}
+        run: |
+          STATUS=Pending
+          for i in $(seq 1 90); do
+            STATUS=$(aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" \
+                       --query Status --output text 2>/dev/null || echo Pending)
+            case "$STATUS" in Success|Failed|Cancelled|TimedOut) break ;; esac
+            sleep 10
+          done
+          echo "===== 배포 로그 (EC2) ====="
+          aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" \
+            --query StandardOutputContent --output text || true
+          echo "===== 오류 출력 ====="
+          aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" \
+            --query StandardErrorContent --output text || true
+          echo "결과: $STATUS"
+          [ "$STATUS" = "Success" ]

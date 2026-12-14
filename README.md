@@ -8,7 +8,7 @@
 - pnpm `12.28.0` (`packageManager`, 허용 범위 `>=12 <13`)
 - Next.js `16.5.1`, React/React DOM `19.3.1` 예정 공통 기준
 - NestJS, TypeScript `6.0.3`, ESLint `10.16.0`, Prettier `3.10.2`, Turborepo `2.11.14`
-- PostgreSQL/PostGIS 및 Prisma 기반은 정책을 따르며 Prisma 세부 버전은 미확정
+- PostgreSQL 15+/PostGIS, Prisma 8(`prisma 8.0.0-rc.42`, `@prisma/orm-* 8.0.0-rc.28` 고정; 근거는 `docs/guides/configuration.md`)
 
 Node와 pnpm을 준비한 뒤 저장소 루트에서 `pnpm install --frozen-lockfile`을 실행합니다. 최초 설치와 frozen-lockfile 검증은 일반 macOS 터미널에서 완료 보고되었습니다. 현재 앱별 Workspace manifests는 비어 있으므로 앱 실행·빌드·테스트 명령은 아직 완전히 연결되지 않았습니다.
 

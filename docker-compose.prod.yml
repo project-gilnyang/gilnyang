@@ -25,3 +25,62 @@
 # TODO: 아래 지침을 구현하고 담당자 리뷰 및 테스트를 완료할 것.
 # 정책 확인 후 구현. 현재 실행용 설정 아님.
 
+# docker-compose.prod.yml (운영 덮어쓰기)
+x-logging: &logging
+  driver: awslogs
+  options:
+    awslogs-region: ap-northeast-2
+    awslogs-group: /gilnyang/prod
+    awslogs-create-group: 'true'
+    tag: '{{.Name}}'
+    mode: non-blocking
+    max-buffer-size: 4m
+
+services:
+  proxy:
+    restart: unless-stopped
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./infra/nginx/cloudflare-real-ip.conf:/etc/nginx/cloudflare-real-ip.conf:ro # 💡 새로 만들 파일
+      - ./certs:/etc/nginx/certs:ro
+    mem_limit: 32m
+    logging: *logging
+
+  web:
+    image: ${ECR}/gilnyang-web:${TAG}
+    restart: unless-stopped
+    env_file:
+      - path: ./env/web.env
+        required: false # 런타임에 읽는 값이 생기면 만들어요
+    environment:
+      NODE_OPTIONS: --max-old-space-size=384
+    mem_limit: 512m
+    logging: *logging
+
+  admin:
+    image: ${ECR}/gilnyang-admin:${TAG}
+    restart: unless-stopped
+    env_file:
+      - path: ./env/admin.env
+        required: false
+    environment:
+      NODE_OPTIONS: --max-old-space-size=288
+    mem_limit: 384m
+    logging: *logging
+
+  migrate:
+    image: ${ECR}/gilnyang-server:${TAG}
+    restart: 'no'
+    env_file: ./env/server.env
+    mem_limit: 384m
+    logging: *logging
+
+  server:
+    image: ${ECR}/gilnyang-server:${TAG}
+    restart: unless-stopped
+    env_file: ./env/server.env
+    environment:
+      NODE_OPTIONS: --max-old-space-size=480
+    mem_limit: 640m
+    logging: *logging

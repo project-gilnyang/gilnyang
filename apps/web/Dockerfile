@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # ══════════════════════════════════════════════════════════════
 # 👤 담당: E — Dockerfile
 # 📍 이 파일: apps/web/Dockerfile
@@ -25,3 +26,55 @@
 # TODO: 아래 지침을 구현하고 담당자 리뷰 및 테스트를 완료할 것.
 # Next.js 16, next/jest, vanilla-extract, transpilePackages, same-origin rewrites. 비밀값 커밋 금지.
 
+# ── 공통 바탕 ──────────────────────────────────────────────
+# 버전은 레포 기준이에요: .nvmrc(Node) · 루트 package.json의 packageManager(pnpm) · turbo
+ARG NODE_VERSION=26.14.0
+FROM node:${NODE_VERSION}-slim AS base
+ARG PNPM_VERSION=12.28.0
+ARG TURBO_VERSION=2.11.14
+# Node 26에는 Corepack이 기본 포함되지 않아서 npm으로 설치해요
+RUN npm install --global pnpm@${PNPM_VERSION} turbo@${TURBO_VERSION}
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+WORKDIR /app
+
+# ── 1단계: 이 앱에 필요한 부분만 잘라 내기 ─────────────────
+FROM base AS pruner
+COPY . .
+RUN turbo prune @gilnyang/web --docker
+
+# ── 2단계: 설치와 빌드 ─────────────────────────────────────
+FROM base AS builder
+# (a) package.json들과 lock 파일만 먼저 복사 → 소스가 바뀌어도 설치 단계 캐시 유지
+COPY --from=pruner /app/out/json/ .
+COPY --from=pruner /app/out/pnpm-lock.yaml ./pnpm-lock.yaml
+COPY --from=pruner /app/out/pnpm-workspace.yaml ./pnpm-workspace.yaml
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile
+# (b) 소스 복사 후 빌드
+COPY --from=pruner /app/out/full/ .
+# 루트 공통 TS 설정: turbo prune --docker 결과에 포함되지 않아 따로 복사해요 (앱 tsconfig가 extends)
+COPY --from=pruner /app/tsconfig.base.json ./tsconfig.base.json
+# 브라우저 코드에 박히는 값은 여기서 받아요 (레포의 apps/web/.env.example 이름)
+ARG NEXT_PUBLIC_KAKAO_MAP_KEY
+ENV NEXT_PUBLIC_KAKAO_MAP_KEY=${NEXT_PUBLIC_KAKAO_MAP_KEY}
+RUN pnpm turbo run build --filter=@gilnyang/web
+
+# ── 3단계: 실행 이미지 (가볍게) ────────────────────────────
+FROM node:${NODE_VERSION}-slim AS runner
+ENV NODE_ENV=production
+ENV PORT=3000
+# Docker가 HOSTNAME을 컨테이너 ID로 바꿔 두므로, 모든 주소에서 받게 직접 지정해요
+ENV HOSTNAME=0.0.0.0
+WORKDIR /app
+# root가 아닌 사용자로 실행
+RUN groupadd --system --gid 1001 nodejs \
+ && useradd  --system --uid 1001 --gid nodejs app
+# standalone 결과물 + 정적 파일 + public (Next는 정적 파일을 standalone에 자동으로 안 넣어요)
+COPY --from=builder --chown=app:nodejs /app/apps/web/.next/standalone ./
+COPY --from=builder --chown=app:nodejs /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder --chown=app:nodejs /app/apps/web/public ./apps/web/public
+USER app
+EXPOSE 3000
+# 모노레포 standalone에서는 server.js가 apps/web 아래에 있어요
+CMD ["node", "apps/web/server.js"]
