@@ -143,14 +143,14 @@ flowchart LR
 
 ### 3.4 이미지 저장 위치 (✅ 확정) — B가 공통 모듈의 주인
 
-| 이미지                                    | 버킷       | DB에 저장하는 값              | 화면에서                                             |
-| ----------------------------------------- | ---------- | ----------------------------- | ---------------------------------------------------- |
-| 원본 사진 (`source_image_url`)            | **비공개** | S3 키                         | **어디에도 보여 주지 않음** (배경에 장소 단서)       |
-| 누끼 (`cutout_image_url`)                 | 공개       | `https://img.gilnyang.kr/...` | 카드 · 상세 · 공유 이미지                            |
-| AI 배경 2장 (`art_bg_url`, `body_bg_url`) | 공개       | `https://img.gilnyang.kr/...` | 카드 · 상세                                          |
-| 프로필(A) · 승급 증빙(D) · 밥자리(C)      | **비공개** | S3 키                         | 주인 담당이 권한 확인 후 B의 `sign`으로 5분 서명 URL |
+| 이미지                                    | 버킷       | DB에 저장하는 값               | 화면에서                                             |
+| ----------------------------------------- | ---------- | ------------------------------ | ---------------------------------------------------- |
+| 원본 사진 (`source_image_url`)            | **비공개** | S3 키                          | **어디에도 보여 주지 않음** (배경에 장소 단서)       |
+| 누끼 (`cutout_image_url`)                 | 공개       | `https://img.gilnyang.com/...` | 카드 · 상세 · 공유 이미지                            |
+| AI 배경 2장 (`art_bg_url`, `body_bg_url`) | 공개       | `https://img.gilnyang.com/...` | 카드 · 상세                                          |
+| 프로필(A) · 승급 증빙(D) · 밥자리(C)      | **비공개** | S3 키                          | 주인 담당이 권한 확인 후 B의 `sign`으로 5분 서명 URL |
 
-- 버킷 · IAM 역할 · `img.gilnyang.kr` 연결은 **E**가 만들고, 그 위에서 쓰는 업로드 · 저장 · 서명 코드는 **B**가 만들어요.
+- 버킷 · IAM 역할 · `img.gilnyang.com` 연결은 **E**가 만들고, 그 위에서 쓰는 업로드 · 저장 · 서명 코드는 **B**가 만들어요.
 - ⚠️ 서명 URL은 몇 분 뒤 만료되므로 **DB · 프론트에 저장 금지**.
 
 ### 3.5 `cats` · `cat_cares`는 B만 써요
@@ -928,7 +928,7 @@ B는 어드민 화면이 없어요. 냥이 카드 숨김 · 해제는 **C의 `A6
   "analysisId": "6d3f...",
   "status": "SUCCEEDED",
   "stage": null,
-  "cutoutImageUrl": "https://img.gilnyang.kr/cutout/6d3f.png",
+  "cutoutImageUrl": "https://img.gilnyang.com/cutout/6d3f.png",
   "artBgUrl": null,
   "bodyBgUrl": null,
   "suggested": {
@@ -974,7 +974,7 @@ B는 어드민 화면이 없어요. 냥이 카드 숨김 · 해제는 **C의 `A6
   "regionName": "마포구 연남동",
   "isRare": false,
   "isFieldVerified": true,
-  "cutoutImageUrl": "https://img.gilnyang.kr/cutout/101.png",
+  "cutoutImageUrl": "https://img.gilnyang.com/cutout/101.png",
   "artBgUrl": null,
   "bodyBgUrl": null,
   "careCount": 6,
@@ -1023,7 +1023,7 @@ UPDATE cats SET care_count = GREATEST(0, care_count + $2) WHERE id = $1;
 | `NeighborhoodService.findGuardianIdsWithin`                                                                           | C    | 응급 제보 받을 사람                   |
 | `LocationPicker` · `StaticMap`                                                                                        | C    | `㊿-3` 마주친 위치, `⑤` 위치 미리보기 |
 | `Modal` · `Snackbar` · `SafeImage` · `EmptyState` · `ErrorState` · `NotFoundPage` · `useCharLimit` · `countGraphemes` | E    | 공통                                  |
-| S3 버킷 · IAM 역할 · `img.gilnyang.kr`                                                                                | E    | 저장소                                |
+| S3 버킷 · IAM 역할 · `img.gilnyang.com`                                                                               | E    | 저장소                                |
 | 등록 진입 (`①`·`②` `＋`, `①-1` `첫 냥이 기록하기`) · 카드 탭 → 상세                                                   | C    | 화면 연결                             |
 
 ---
