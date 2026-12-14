@@ -44,6 +44,7 @@
 - server는 Prisma 8 표준 구조로 전환되었다: `src/prisma/contract.prisma`(계약 원본, `contract.json`·`contract.d.ts` 생성), `migrations/`, `prisma.config.ts`(`definePrismaConfig`). 명령은 `prisma contract emit`(build에 포함)·`prisma db migrate`(운영 반영)이며 `prisma generate`·`migrate deploy`는 Prisma 8에 없다. 시드는 `scripts/seed.ts`로 옮겼다.
 - 2026-12-14 사용자 요청으로 `apps/server/src/main.ts`에 `/health`만 응답하는 배포 확인용 임시 코드를 넣었다(그 외 주소 404, DB 미확인). `app.module.ts`·`health/`는 미구현이며 A 담당자가 실제 구현으로 교체해야 한다. `infra/scripts/health-check.sh`의 깨진 URL도 고쳤다. 로컬 이미지에서 `/health` 응답은 확인했고 EC2 배포는 미검증이다.
 - **정책 원문과의 차이(사용자 결정, 정책 미개정):** 정책 00·01·07·08은 Prisma 7 기준(`apps/server/prisma/schema.prisma`, `prisma migrate deploy`·`validate`·`migrate diff`, `$transaction`)을 적고 있다. 구현은 Prisma 8을 따르며, 정책 문서 개정은 팀 확인 후 별도로 한다. 정책 원문은 수정하지 않았다.
+- **모듈 방식(2026-12-14 사용자 결정):** web·admin·server는 모두 ESM(`"type": "module"`)으로 통일했다. server의 상대 경로 import에는 `.js` 확장자를 붙인다. 상세는 통합 설정 가이드를 따른다.
 - **도메인(2026-12-14 사용자 결정):** 실제 도메인은 `gilnyang.com`이다. 사용자 요청으로 정책 문서의 예시 도메인 `gilnyang.kr`을 모두 `gilnyang.com`으로 바꿨다(도메인 표기와 표 정렬 외 변경 없음).
 - STEP 01-10 추가 문서·주석 정리는 완료되었다. 정책/ERD와 실행 AST는 보존했고, README·가이드 통합, 중복 안내 정리 및 코드 주석 간소화를 검증했다. 최초 commit/Push와 후속 단계는 별도 승인 대기다.
 

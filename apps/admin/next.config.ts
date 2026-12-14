@@ -16,7 +16,7 @@ const API_ORIGIN =
 const config: NextConfig = {
   output: 'standalone',
   // 모노레포 루트에서 파일을 추적해야 packages/* 코드가 standalone에 들어가요
-  outputFileTracingRoot: path.join(__dirname, '../../'),
+  outputFileTracingRoot: path.join(import.meta.dirname, '../../'),
   transpilePackages: ['@gilnyang/shared', '@gilnyang/ui', '@gilnyang/theme'], // 💡 실제 패키지 이름으로
 
   async rewrites() {
