@@ -61,7 +61,7 @@ done
 
 # 3) nginx를 거쳐서 실제로 응답하는지 (서버 안에서 443으로)
 for host in gilnyang.com admin.gilnyang.com; do
-  curl -fsk --max-time 5 --resolve "${host}:443:127.0.0.1" "<https://$>{host}/healthz" >/dev/null \
+  curl -fsk --max-time 5 --resolve "${host}:443:127.0.0.1" "https://${host}/healthz" >/dev/null \
     || fail "${host} 를 nginx로 거친 /healthz 실패"
   echo "✅ ${host} (nginx 경유) 응답"
 done

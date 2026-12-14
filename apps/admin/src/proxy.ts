@@ -6,4 +6,10 @@
 // 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
 // 07 기술 스택 및 00 공통 화면 규칙 확인.
-export {};
+import { NextResponse } from 'next/server';
+
+// 임시: 배포 확인용 최소 구현이에요. 담당자가 실제 구현으로 교체해 주세요.
+// 지금은 모든 요청을 그대로 통과시켜요 (인증 · 점검 가드 없음).
+export function proxy() {
+  return NextResponse.next();
+}

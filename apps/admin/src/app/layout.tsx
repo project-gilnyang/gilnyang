@@ -6,4 +6,19 @@
 // 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
 // 07 기술 스택 및 00 공통 화면 규칙 확인.
-export {};
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+
+// 임시: 배포 확인용 최소 구현이에요. 담당자가 실제 구현으로 교체해 주세요.
+export const metadata: Metadata = {
+  title: '길냥 관리자',
+  robots: { index: false, follow: false }, // 검색 노출 기본값 noindex (정책 05)
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="ko">
+      <body>{children}</body>
+    </html>
+  );
+}
