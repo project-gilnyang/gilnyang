@@ -44,6 +44,10 @@ export default defineConfig([
     '**/coverage/**',
     'apps/*/next-env.d.ts',
     'packages/api/src/generated/**',
+    // Prisma 8 생성물(contract emit·스냅샷). 손으로 고치지 않아 검사하지 않아요. migration.ts는 검사해요.
+    'apps/server/src/prisma/contract.d.ts',
+    'apps/server/src/prisma/contract.json',
+    'apps/server/migrations/snapshots/**',
   ]),
   {
     files: jsFiles,
@@ -94,7 +98,8 @@ export default defineConfig([
     },
     settings: {
       next: {
-        rootDir: ['apps/web/', 'apps/admin/'],
+        // 경로는 실행 위치 기준이에요. 루트 실행은 apps/*, workspace별 `lint`(앱 폴더에서 실행)는 './'로 찾아요.
+        rootDir: ['apps/web/', 'apps/admin/', './'],
       },
     },
     rules: {

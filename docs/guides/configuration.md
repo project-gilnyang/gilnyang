@@ -45,7 +45,7 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 
 `turbo.json`은 strict env 모드, 공통 설정 파일 hash 의존성, `dev` persistent/no-cache, `build`의 `^build`, `lint`·`typecheck` 캐시, `test` 무캐시 및 `DATABASE_URL` 전달, web/admin 빌드의 `.next` outputs와 `NEXT_PUBLIC_*` env hash를 정의한다. `dev`와 테스트의 지정 변수는 `passThroughEnv`로 전달한다. 비밀값을 Turbo 설정에 넣지 않는다. 원격 캐시는 구성하지 않았다.
 
-web·admin·server에는 `dev`·`build`·`typecheck` 등 scripts가 생겼고 server는 `start:prod`·`prisma:contract:emit`·`prisma:db:migrate`도 제공한다(server `build`는 `prisma contract emit && nest build`). 앱·패키지에 `lint`·`test` scripts가 없어 루트 `pnpm lint`·`test`는 아직 앱 코드를 검사하지 않는다. Turbo가 설정을 읽고 dry-run을 반환한 것은 확인했지만 실제 package task graph·캐시 hit/miss·앱 빌드는 아직 검증되지 않았다. 앱별 scripts와 산출 경로가 정해진 뒤 확인한다.
+web·admin·server에는 `dev`·`build`·`typecheck` 등 scripts가 생겼고 server는 `start:prod`·`prisma:contract:emit`·`prisma:db:migrate`도 제공한다(server `build`는 `prisma contract emit && nest build`). 2026-12-15부터 7개 workspace 모두 `lint`(`eslint .`) script가 있어 루트 `pnpm lint`가 앱·패키지 코드를 검사하고, `test`는 `packages/shared`(Vitest)에만 있다. Turbo가 설정을 읽고 dry-run을 반환한 것은 확인했지만 실제 package task graph·캐시 hit/miss·앱 빌드는 아직 검증되지 않았다. 앱별 scripts와 산출 경로가 정해진 뒤 확인한다.
 
 ## TypeScript
 
@@ -93,7 +93,9 @@ web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`wri
 
 `eslint.config.mjs`는 Flat Config를 사용한다. 공통 TypeScript/JavaScript 규칙에 strict 검사, 명시적 `any`, 미사용 변수, 중복 import 검사를 적용한다. Node, Browser, Service Worker globals는 파일별로 분리한다. React 및 Hooks 검사는 `apps/web`, `apps/admin`, `packages/ui`; Next 전용 검사는 web/admin에만 적용하고 NestJS 서버에는 적용하지 않는다. `@eslint-react/eslint-plugin`은 ESLint 10 환경에서 React 규칙을 제공하고 `eslint-plugin-react-hooks`의 공식 Hooks 검사와 Next Core Web Vitals 규칙을 유지한다. `eslint-config-prettier/flat`은 마지막에 둔다.
 
-확인 상태: 일반 터미널에서 ESLint 10.16.0 설정 로드, 대표 lint/print-config 범위, Next/React 분리와 Prettier 충돌 검사를 수행했다. 전체 앱은 아직 초기화 전이다. Hooks 패키지 출력 metadata의 버전 표기와 manifest 버전 차이는 기존 검증 기록에 남아 있으므로 업그레이드 때 재확인한다.
+확인 상태: 일반 터미널에서 ESLint 10.16.0 설정 로드, 대표 lint/print-config 범위, Next/React 분리와 Prettier 충돌 검사를 수행했다.
+
+**workspace lint 연결(2026-12-15 사용자 요청):** 7개 workspace에 `"lint": "eslint ."`를 넣었다. 각 workspace에서 실행해도 ESLint 10이 위 폴더의 루트 `eslint.config.mjs`를 찾는다. 설정은 타입 정보를 쓰지 않아 Turbo `lint`에 `^build`를 두지 않는다. Prisma 생성물(`src/prisma/contract.d.ts`·`contract.json`, `migrations/snapshots/**`)은 검사에서 뺐고, 손으로 고칠 수 있는 `migration.ts`는 검사한다. Next 규칙 `no-html-link-for-pages`의 `settings.next.rootDir`는 실행 위치 기준이라 workspace 실행용 `./`를 추가했다(없으면 "Pages directory cannot be found" 경고). workspace 밖 JS/TS 파일은 `eslint.config.mjs`뿐이며 `lint:root`가 검사한다. 검증: `pnpm lint` 8개 작업 통과·두 번째 실행 8개 캐시 hit, 검사 파일 수 루트 실행과 workspace 합계 모두 424개(생성물 4개 제외), web·server·ui에 일부러 넣은 오류(`<a>` 내부 링크, `any`, 미사용 변수)를 각각 잡음(되돌림), `--print-config`로 web에 Next·React·Hooks 규칙, server에 Node 전역만 적용됨을 확인했다. Hooks 패키지 출력 metadata의 버전 표기와 manifest 버전 차이는 기존 검증 기록에 남아 있으므로 업그레이드 때 재확인한다.
 
 React 규칙 대체 플러그인은 `eslint-plugin-react`와 일대일 규칙 호환을 보장하는 공식 React 팀 패키지가 아니다. 현 설정은 선택한 recommended-typescript preset을 사용하고, `rules-of-hooks`와 `exhaustive-deps`는 기존 공식 Hooks 플러그인에서 각각 error/warn으로 한 번만 적용한다. 이 차이 및 앱 초기화 후 전체 컴포넌트 적용 검증을 남은 확인 항목으로 취급한다.
 

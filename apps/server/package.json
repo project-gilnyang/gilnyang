@@ -8,6 +8,7 @@
     "build": "prisma contract emit && nest build",
     "start:prod": "node dist/main.js",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
     "prisma:contract:emit": "prisma contract emit",
     "prisma:db:migrate": "prisma db migrate"
   },
