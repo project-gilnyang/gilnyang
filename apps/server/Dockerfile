@@ -76,8 +76,9 @@ COPY --from=builder --chown=app:nodejs /app/apps/server/dist ./apps/server/dist
 COPY --from=builder --chown=app:nodejs /app/apps/server/prisma.config.ts ./apps/server/prisma.config.ts
 COPY --from=builder --chown=app:nodejs /app/apps/server/src/prisma ./apps/server/src/prisma
 COPY --from=builder --chown=app:nodejs /app/apps/server/migrations ./apps/server/migrations
-# 공용 패키지가 dist로 빌드되는 구조라면 아래도 필요해요 (실제 구조에 맞춰 조정)
-# COPY --from=builder --chown=app:nodejs /app/packages/shared/dist ./packages/shared/dist
+# 공용 패키지 @gilnyang/shared의 빌드 결과물 (server가 import해요)
+#   prod-deps 단계가 node_modules 연결과 package.json을 만들고, 실제 코드(dist)는 여기서 복사해요
+COPY --from=builder --chown=app:nodejs /app/packages/shared/dist ./packages/shared/dist
 RUN mkdir -p /app/certs && chmod 755 /app/certs
 ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/certs/rds-global-bundle.pem
 USER app

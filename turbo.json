@@ -4,6 +4,7 @@
   "envMode": "strict",
   "tasks": {
     "dev": {
+      "dependsOn": ["^build"],
       "cache": false,
       "persistent": true,
       "passThroughEnv": [
@@ -27,13 +28,19 @@
       "dependsOn": ["^build"],
       "cache": false
     },
+    "@gilnyang/shared#build": {
+      "cache": true,
+      "outputs": ["dist/**"]
+    },
     "@gilnyang/web#build": {
+      "dependsOn": ["^build"],
       "cache": true,
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.*"],
       "outputs": [".next/**", "!.next/cache/**"],
       "env": ["NEXT_PUBLIC_*"]
     },
     "@gilnyang/admin#build": {
+      "dependsOn": ["^build"],
       "cache": true,
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.*"],
       "outputs": [".next/**", "!.next/cache/**"],
@@ -46,6 +53,7 @@
       "cache": true
     },
     "typecheck": {
+      "dependsOn": ["^build"],
       "cache": true
     },
     "test": {

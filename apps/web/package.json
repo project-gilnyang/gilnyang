@@ -10,6 +10,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@gilnyang/api": "workspace:*",
+    "@gilnyang/shared": "workspace:*",
+    "@gilnyang/theme": "workspace:*",
+    "@gilnyang/ui": "workspace:*",
     "@tanstack/react-query": "5.105.1",
     "@vanilla-extract/css": "1.21.3",
     "@vanilla-extract/recipes": "0.5.7",

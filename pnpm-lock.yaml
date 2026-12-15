@@ -221,6 +221,18 @@ importers:
 
   apps/admin:
     dependencies:
+      '@gilnyang/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+      '@gilnyang/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@gilnyang/theme':
+        specifier: workspace:*
+        version: link:../../packages/theme
+      '@gilnyang/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@tanstack/react-query':
         specifier: 5.105.1
         version: 5.105.1(@types/react@19.3.3)(react@19.3.1)
@@ -279,6 +291,9 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: 3.1189.0
         version: 3.1189.0
+      '@gilnyang/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@nestjs/common':
         specifier: 12.6.3
         version: 12.6.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1)
@@ -373,6 +388,18 @@ importers:
 
   apps/web:
     dependencies:
+      '@gilnyang/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+      '@gilnyang/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@gilnyang/theme':
+        specifier: workspace:*
+        version: link:../../packages/theme
+      '@gilnyang/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@tanstack/react-query':
         specifier: 5.105.1
         version: 5.105.1(@types/react@19.3.3)(react@19.3.1)
@@ -424,9 +451,30 @@ importers:
 
   packages/shared: {}
 
-  packages/theme: {}
+  packages/theme:
+    dependencies:
+      '@vanilla-extract/css':
+        specifier: 1.21.3
+        version: 1.21.3
 
-  packages/ui: {}
+  packages/ui:
+    dependencies:
+      '@vanilla-extract/css':
+        specifier: 1.21.3
+        version: 1.21.3
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
 
 packages:
 
