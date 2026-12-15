@@ -45,6 +45,7 @@
 - **countGraphemes·dayjs KST(2026-12-15 사용자 요청):** `packages/shared`에 `countGraphemes`(`Intl.Segmenter`)와 KST dayjs 설정(`dayjs 1.11.23`을 shared에만 설치, `utc`·`timezone`·`isoWeek`·`ko`, 기본 `Asia/Seoul`, `nowKst`·`todayKst`·`toKst`)을 작성했다. 모든 workspace는 dayjs를 `@gilnyang/shared`에서 가져온다. 여러 시간대·Docker `linux/amd64`·web·admin 번들에서 동작을 확인했다. 테스트는 아래 Vitest 항목을 따른다.
 - **Vitest·개발용 compose 삭제(2026-12-15 사용자 결정):** Jest를 지우고 Vitest(`vitest 5.1.2`, `vite 8.4.2`)를 `packages/shared`에만 설치해 `countGraphemes`·KST 날짜 테스트 21개를 작성했다(여러 시간대에서 통과). 앱 테스트는 나중에 Vitest로 추가한다. 2026.12.03 Vitest → Jest 변경을 되돌린 것이다. `docker-compose.dev.yml`을 지웠고, 로컬 개발은 로컬 DB 없이 SSM 터널로 공용 개발 DB에 접속해 `pnpm dev`로 한다. 정책 00·05·07·08에 반영했다.
 - **workspace lint(2026-12-15 사용자 요청):** 7개 workspace에 `lint`(`eslint .`) script를 넣어 `pnpm lint`와 CI가 앱·패키지 코드를 검사한다. Prisma 생성물은 검사에서 뺐다. 통과·캐시 hit·일부러 넣은 오류 검출을 확인했다.
+- **커밋 전 검사(2026-12-15 사용자 요청):** 루트에 `husky 9.1.7`·`lint-staged 17.7.0`을 설치했다. `git commit` 때 스테이징한 파일만 Prettier 정리·ESLint 검사를 한다. 커밋 메시지 규칙 검사는 팀 규칙이 정해진 뒤 추가한다.
 - **web 폴더 구조(2026-12-14):** Figma '서비스' 페이지 기준으로 `apps/web/src/app` 경로 27개를 세팅하고 web 빌드를 확인했다. 홈은 "준비중" 임시 화면이고 나머지는 스텁이며 화면 구현은 각 담당자가 한다. 세부 URL은 팀 확인 대상이다. 상세는 폴더 구조 가이드를 따른다.
 - **admin 폴더 구조(2026-12-14):** Figma '어드민' 페이지 기준으로 `apps/admin/src/app` 페이지 경로 16개와 전체 차단 `robots.ts`를 세팅하고 admin 빌드를 확인했다. 홈은 "준비중" 임시 화면이고 나머지는 스텁이며 화면 구현은 각 담당자가 한다. 세부 URL은 팀 확인 대상이다.
 - STEP 01-10 로컬 Git 저장소가 `main`/SHA-1로 초기화되고 local user 설정 및 실제 `.gitignore` 검증이 완료되었다. 이후 GitHub `origin` 연결과 commit/Push가 완료되어 작업 브랜치 → `develop` → `main` PR 순서로 병합한다.
