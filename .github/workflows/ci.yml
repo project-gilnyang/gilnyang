@@ -137,7 +137,7 @@ jobs:
       actions: read # 이번 실행의 시작 시각 조회
       pull-requests: write # PR 댓글
     env:
-      CI_DURATION_LIMIT_SECONDS: 60 # 임시: 알림 동작 확인용, 확인 후 300으로 되돌림
+      CI_DURATION_LIMIT_SECONDS: 300
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RUN_ID: ${{ github.run_id }}
