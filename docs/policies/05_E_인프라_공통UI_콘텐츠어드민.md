@@ -106,6 +106,8 @@ flowchart LR
 | 글꼴                          | Noto Sans KR (`next/font`)                       |
 | 새 색 추가                    | ❌ 금지 (위 토큰만)                              |
 
+> **구현 메모 (2026-12-15 반영, 사용자 결정):** 디자인 토큰은 `packages/theme`에 Figma 로컬 변수(Color 58 · Spacing 25 · Radius 11 · Typography 1) 기준의 vanilla-extract 전역 CSS 변수(`vars.*`)로 구현했어요. 위 표는 시안 접근성 점검(2026.11.30) 결과라 그대로 두고, Figma 변수와 값이 다른 4곳은 **팀 확인이 필요해요**: placeholder(위 표 `#868B94` / 변수 `fg/placeholder` `#B0B3BA`), 비활성 글자(`#B0B3BA` / `fg/disabled` `#D1D3D8`), 호박색 칩 글자 `#6F5210`과 선 `#DCDEE3`(변수에 없음).
+
 ### 3.2 공통 UI 규칙 (✅ 확정) → `packages/ui`
 
 | 요소               | 규칙                                                                                                                                                                                                                          |
@@ -517,7 +519,7 @@ sequenceDiagram
 | 공지 탭 목록 컴포넌트 · 공지 상세 페이지                                                                                                                                   | §6.5                             | A `MY9`   | 3주차                  |
 | `InviteCodeService.consume(tx, code, userId)`                                                                                                                              | §6.8 (함수 안에서 `INVITE_USED`) | D         | 1주차 스텁, 3주차 완성 |
 | **`NoticeService.removeReadsByUser(tx, userId)`**                                                                                                                          | 탈퇴자의 `notice_reads` 삭제     | A 탈퇴    | 1주차 스텁             |
-| `packages/shared/error-codes.ts`                                                                                                                                           | 오류 `code` 목록 (각자 추가)     | 전원      | 1주차 틀               |
+| `packages/shared/src/errors/error-codes.ts`                                                                                                                                | 오류 `code` 목록 (각자 추가)     | 전원      | 1주차 틀               |
 
 ### 9.2 E가 가져다 쓰는 것
 
@@ -626,9 +628,9 @@ flowchart LR
 
 ## 14. 팀 확인이 필요한 제안 모음 💡
 
-| #   | 내용                                                   | 관련           |
-| --- | ------------------------------------------------------ | -------------- |
-| 1   | 초대 코드 생성 시 헷갈리는 글자(0/O, 1/I/L) 제외       | §6.8           |
-| 2   | `A2` 목록에 `탈퇴` · `이미 수호집사` 표시              | §7.1           |
-| 3   | CI 검사 목록 · 통합 테스트 범위 · CODEOWNERS 경로 확정 | §6.3 (08 §8.2) |
-| 4   | 오류 `code` 공통 목록 `error-codes.ts` 운영 방식       | §9.1           |
+| #   | 내용                                                                  | 관련           |
+| --- | --------------------------------------------------------------------- | -------------- |
+| 1   | 초대 코드 생성 시 헷갈리는 글자(0/O, 1/I/L) 제외                      | §6.8           |
+| 2   | `A2` 목록에 `탈퇴` · `이미 수호집사` 표시                             | §7.1           |
+| 3   | CI 검사 목록 · 통합 테스트 범위 · CODEOWNERS 경로 확정                | §6.3 (08 §8.2) |
+| 4   | ✅ (2026-12-15 확정) 오류 `code` 공통 목록 `error-codes.ts` 운영 방식 | §9.1           |

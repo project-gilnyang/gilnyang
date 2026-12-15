@@ -155,6 +155,8 @@ flowchart TB
 | 글꼴                          | Noto Sans KR                                     |
 | 새 색 추가                    | ❌ 금지 (위 토큰만)                              |
 
+> **구현 메모 (2026-12-15 반영, 사용자 결정):** 디자인 토큰은 `packages/theme`에 Figma 로컬 변수(Color 58 · Spacing 25 · Radius 11 · Typography 1) 기준의 vanilla-extract 전역 CSS 변수(`vars.*`)로 구현했어요. 위 표는 시안 접근성 점검(2026.11.30) 결과라 그대로 두고, Figma 변수와 값이 다른 4곳은 **팀 확인이 필요해요**: placeholder(위 표 `#868B94` / 변수 `fg/placeholder` `#B0B3BA`), 비활성 글자(`#B0B3BA` / `fg/disabled` `#D1D3D8`), 호박색 칩 글자 `#6F5210`과 선 `#DCDEE3`(변수에 없음).
+
 ### 4.2 공통 UI 요소
 
 | 요소               | 규칙                                                                                                                                                                                                                          |
@@ -339,7 +341,7 @@ flowchart LR
 | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------------------------------- | -------------------------------------- |
 | 저장소 · 모노레포 뼈대 · 개발용 우회 로그인 · 시드                                                                                                    | A     | 전원                                  | **1주차 1~2일차**                      |
 | 가드 · 전역 오류 처리 · axios 인스턴스 · 401 갱신 대기열 · orval 설정 · `afterCommit`                                                                 | A     | 전원                                  | 1주차                                  |
-| Prisma 스키마 병합 · 마이그레이션 (`schema.prisma` 1개, 각자 모델은 PR)                                                                               | A     | 전원 (남의 모델 변경은 주인 + A 리뷰) | 1주차                                  |
+| Prisma 계약 병합 · 마이그레이션 (`contract.prisma` 1개, 각자 모델은 PR)                                                                               | A     | 전원 (남의 모델 변경은 주인 + A 리뷰) | 1주차                                  |
 | `packages/shared`(KST `dayjs` · `countGraphemes` · 정책 상수 · 오류 코드) · `packages/theme`                                                          | E     | 전원                                  | 1주차                                  |
 | 공통 UI (`Modal` · `Snackbar` · `EmptyState` · `ErrorState` · `NotFoundPage` · `SafeImage` · `TermsNotice` · `useCharLimit`) · `AppLayout` · `TabBar` | E     | 전원                                  | 1~2주차                                |
 | docker compose · PR CI · main 보호 · CODEOWNERS                                                                                                       | E     | 전원                                  | 1주차                                  |
@@ -425,15 +427,15 @@ flowchart LR
 
 ## 9. 기술 스택 요약 (✅ 2026.12.03 — 상세 07 문서)
 
-| 영역         | 사용                                                                                                                                                                                     |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 저장소       | `pnpm` + `turborepo` 모노레포 — `apps/web` · `apps/admin` · `apps/server` · `packages/ui` · `theme` · `api` · `shared`                                                                   |
-| 프론트       | Next.js 16+ (App Router) · TypeScript · **vanilla-extract** · TanStack Query · zustand(화면 상태만, `persist` 금지) · react-hook-form + zod · axios(브라우저) · `fetch`(서버 SEO 페이지) |
-| API 계약     | **REST** · NestJS `@nestjs/swagger` → `orval`로 타입 · 훅 · zod 자동 생성                                                                                                                |
-| 백엔드       | NestJS · Prisma · PostgreSQL 15+ (PostGIS) · `@nestjs/schedule` · `@nestjs/throttler` · `sharp` · AWS SDK(S3)                                                                            |
-| 테스트       | Jest (`next/jest` · `@nestjs/testing` + `ts-jest`)                                                                                                                                       |
-| 인증         | httpOnly 쿠키, access 30분 + refresh 14일(최대 90일, DB 저장 없음), 어드민 8시간                                                                                                         |
-| 넣지 않는 것 | GraphQL · MSW · Tailwind · NextAuth · UI 키트 · Redux · moment                                                                                                                           |
+| 영역         | 사용                                                                                                                                                                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 저장소       | `pnpm` + `turborepo` 모노레포 — `apps/web` · `apps/admin` · `apps/server` · `packages/ui` · `theme` · `api` · `shared`. 세 앱 모두 ESM(`"type": "module"`, 2026-12-15 반영)                                                            |
+| 프론트       | Next.js 16+ (App Router) · TypeScript · **vanilla-extract** · TanStack Query · zustand(화면 상태만, `persist` 금지) · react-hook-form + zod · axios(브라우저) · `fetch`(서버 SEO 페이지)                                               |
+| API 계약     | **REST** · NestJS `@nestjs/swagger` → `orval`로 타입 · 훅 · zod 자동 생성                                                                                                                                                              |
+| 백엔드       | NestJS · **Prisma 8**(RC 버전 고정, 2026-12-15 반영) · PostgreSQL 15+ (PostGIS) · `@nestjs/schedule` · `@nestjs/throttler` · `sharp` · AWS SDK(S3) · `@nestjs/jwt` · 요청 DTO는 `class-validator`, zod는 환경변수 · 외부 응답 검증에만 |
+| 테스트       | Jest (`next/jest` · `@nestjs/testing` + `ts-jest`)                                                                                                                                                                                     |
+| 인증         | httpOnly 쿠키, access 30분 + refresh 14일(최대 90일, DB 저장 없음), 어드민 8시간                                                                                                                                                       |
+| 넣지 않는 것 | GraphQL · MSW · Tailwind · NextAuth · UI 키트 · Redux · moment                                                                                                                                                                         |
 
 ---
 
@@ -510,13 +512,13 @@ flowchart LR
 
 ### 12.1 여러 담당에 걸친 것 (우선 확인)
 
-| #   | 제안                                                         | 관련 담당   | 왜 필요한가                                                       |
-| --- | ------------------------------------------------------------ | ----------- | ----------------------------------------------------------------- |
-| X1  | **SOS 생성 알림 종류 `SOS_CREATED` 추가** (알림 12종 → 13종) | A · D       | SOS를 만들면 3km 이웃에게 알림을 보내는데 그 `type`이 목록에 없음 |
-| X2  | 오류 `code` 공통 목록 `packages/shared/error-codes.ts`       | 전원 (틀 E) | 프론트 문구 분기                                                  |
-| X3  | 소셜 로그인 GET 콜백 주소 추가 여부 (API 수 조정)            | A           | 카카오 · 네이버가 브라우저를 되돌려 보낼 주소                     |
-| X4  | 모색 13종 표를 `packages/shared` 상수로                      | B · E       | 프론트 · 백엔드 · AI 프롬프트 공용                                |
-| X5  | CI 검사 목록 · CODEOWNERS 확정                               | 전원 (E)    | 08 §8.2                                                           |
+| #   | 제안                                                                                   | 관련 담당   | 왜 필요한가                                                       |
+| --- | -------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------- |
+| X1  | **SOS 생성 알림 종류 `SOS_CREATED` 추가** (알림 12종 → 13종)                           | A · D       | SOS를 만들면 3km 이웃에게 알림을 보내는데 그 `type`이 목록에 없음 |
+| X2  | ✅ (2026-12-15 확정) 오류 `code` 공통 목록 `packages/shared/src/errors/error-codes.ts` | 전원 (틀 E) | 프론트 문구 분기                                                  |
+| X3  | 소셜 로그인 GET 콜백 주소 추가 여부 (API 수 조정)                                      | A           | 카카오 · 네이버가 브라우저를 되돌려 보낼 주소                     |
+| X4  | 모색 13종 표를 `packages/shared` 상수로                                                | B · E       | 프론트 · 백엔드 · AI 프롬프트 공용                                |
+| X5  | CI 검사 목록 · CODEOWNERS 확정                                                         | 전원 (E)    | 08 §8.2                                                           |
 
 ### 12.2 담당별
 

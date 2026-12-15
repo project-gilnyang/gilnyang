@@ -9,6 +9,12 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
+// 공용 전역 변수(:root의 색상·간격·모서리·글꼴)와 전역 기본 스타일(reset)을 모든 페이지에 넣는다. 스타일에서는 `vars`를 import해 쓴다.
+import '@gilnyang/theme';
+
+// Noto Sans KR 글꼴. html에 CSS 변수(--font-noto-sans-kr)를, body에 글꼴을 적용한다.
+import { notoSansKr } from '@/styles/fonts';
+
 // 임시: 배포 확인용 최소 구현이에요. 담당자가 실제 구현으로 교체해 주세요.
 export const metadata: Metadata = {
   title: '길냥',
@@ -17,8 +23,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ko">
-      <body>{children}</body>
+    <html lang="ko" className={notoSansKr.variable}>
+      <body className={notoSansKr.className}>{children}</body>
     </html>
   );
 }

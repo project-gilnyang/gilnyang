@@ -14,6 +14,7 @@
     "@gilnyang/shared": "workspace:*",
     "@gilnyang/theme": "workspace:*",
     "@gilnyang/ui": "workspace:*",
+    "@heroicons/react": "2.2.0",
     "@tanstack/react-query": "5.105.1",
     "@tanstack/react-table": "9.3.1",
     "@vanilla-extract/css": "1.21.3",
