@@ -2,7 +2,7 @@
 // 👤 담당: B — HTTP 진입점
 // 📍 이 파일: apps/server/src/cats/cats.controller.ts
 // 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — cats.module.ts, cats.repository.ts, cats.service.spec.ts, cats.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
+// 🔗 협력 및 연결 — cats.module.ts, cats.repository.ts, cats.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 02 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 3.5 `cats` · `cat_cares`는 B만 써요 / 5.4 `cats` — 도감 카드 / 6.7 도감 발급 (`POST /cats`) · 레어 판정 / 6.9 카드 수정 (`㉝-1`, `PATCH /cats/:catId`)
 //

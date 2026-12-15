@@ -2,7 +2,7 @@
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/guardian/guardian.repository.ts
 // 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — guardian.controller.ts, guardian.module.ts, guardian.service.spec.ts, guardian.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
+// 🔗 협력 및 연결 — guardian.controller.ts, guardian.module.ts, guardian.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.17 승급 심사 처리 — `GuardianApplicationService.approve` · `reject` (✅ 2026.12.04)
 //

@@ -2,7 +2,7 @@
 // 👤 담당: D — HTTP 진입점
 // 📍 이 파일: apps/server/src/care-logs/care-logs.controller.ts
 // 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — care-logs.module.ts, care-logs.repository.ts, care-logs.service.spec.ts, care-logs.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
+// 🔗 협력 및 연결 — care-logs.module.ts, care-logs.repository.ts, care-logs.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
 // DTO 검증, Swagger, 가드 적용. 서비스 호출만; DB 직접 접근 금지.

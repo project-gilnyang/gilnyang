@@ -6,7 +6,7 @@
 # ══════════════════════════════════════════════════════════════
 #
 # 🧭 이 파일이 하는 일 — Dockerfile.
-# 🔗 협력 및 연결 — .env.example, jest.config.ts, jest.setup.ts, next.config.ts, package.json, tsconfig.json. (같은 폴더 후보이며 실제 import는 필요한 것만)
+# 🔗 협력 및 연결 — .env.example, next.config.ts, package.json, tsconfig.json. (같은 폴더 후보이며 실제 import는 필요한 것만)
 # 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 #
 # 💡 구현 순서 (구현 방법 제안; 정책과 충돌하면 정책 우선)
@@ -24,7 +24,7 @@
 # 역할: Dockerfile
 # 기준: docs/policies/00 및 담당별 01~05, API 06, 기술 07, 배포 08, ERD.
 # TODO: 아래 지침을 구현하고 담당자 리뷰 및 테스트를 완료할 것.
-# Next.js 16, next/jest, vanilla-extract, transpilePackages, same-origin rewrites. 비밀값 커밋 금지.
+# Next.js 16, vanilla-extract, transpilePackages, same-origin rewrites. 비밀값 커밋 금지.
 
 # ── 공통 바탕 ──────────────────────────────────────────────
 # 버전은 레포 기준이에요: .nvmrc(Node) · 루트 package.json의 packageManager(pnpm) · turbo
