@@ -41,7 +41,7 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 
 ## 명령 및 Turborepo
 
-루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
+루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
 
 `turbo.json`은 strict env 모드, 공통 설정 파일 hash 의존성, `dev` persistent/no-cache, `build`의 `^build`, `lint`·`typecheck` 캐시, `test` 무캐시 및 `DATABASE_URL` 전달, web/admin 빌드의 `.next` outputs와 `NEXT_PUBLIC_*` env hash를 정의한다. `dev`와 테스트의 지정 변수는 `passThroughEnv`로 전달한다. 비밀값을 Turbo 설정에 넣지 않는다. 원격 캐시는 구성하지 않았다.
 
@@ -102,6 +102,8 @@ web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`wri
 - 루트 `prepare`는 `husky || true`다. `pnpm install` 때 `core.hooksPath`를 `.husky/_`로 등록한다(`.husky/_`는 husky가 Git에서 제외). `.git`이 없는 Docker 빌드에서는 husky가 ".git can't be found"를 출력하고 등록을 건너뛴다(web·admin·server builder 단계 확인). server의 `--prod` 설치 단계는 pnpm 12가 루트 `prepare`를 실행하지 않아 husky가 없어도 문제없음을 확인했다. `|| true`는 husky가 설치되지 않은 환경에서 `prepare`가 실행될 때를 대비한 안전장치다.
 - `.husky/pre-commit`은 `pnpm exec lint-staged`만 실행한다. 설정은 루트 `package.json`의 `lint-staged`이며, 스테이징한 JS/TS 파일은 `eslint --fix --no-warn-ignored` 후 `prettier --write --ignore-unknown`, 나머지 파일은 Prettier만 실행한다. `.prettierignore`와 ESLint 검사 제외 목록을 그대로 따르므로 Prisma 생성물은 건드리지 않는다. typecheck·test는 느려서 넣지 않고 CI가 검사한다.
 - 커밋 메시지 검사(`commit-msg`, commitlint)는 정책 00 §12·08 §11의 "브랜치·커밋 메시지 규칙(전원, 논의 전)"이 정해진 뒤 추가한다.
+
+**CI 시간 알림·원격 캐시 보류(2026-12-15 사용자 결정):** 원격 캐시(Turbo·Docker 레이어)는 도입하지 않고, CI 전체 시간이 5분을 넘으면 검토한다(기준 측정값·선택지·주의점은 `AGENTS.md` "보류 및 금지 사항"). `ci.yml` 마지막 작업 `ci-duration`은 ci-check·docker가 끝난 뒤(실패해도) GitHub API로 이번 실행 시작 시각을 읽어 전체 시간을 실행 요약에 남기고, 300초를 넘으면 실행 경고와 PR 댓글(봇의 마지막 댓글을 고쳐 써 쌓이지 않음)을 남긴다. develop·main 병합 직후 실행은 PR이 없어 경고·요약만 남는다. 이 작업에만 `actions: read`·`pull-requests: write`를 주고 `continue-on-error`로 CI 결과에 영향을 주지 않는다. 시간 계산·분기·댓글 명령은 Linux 컨테이너에서 가짜 `gh`로 확인했고, 실제 GitHub에서의 동작(API 응답·댓글 권한)은 PR CI에서 확인해야 한다.
 
 React 규칙 대체 플러그인은 `eslint-plugin-react`와 일대일 규칙 호환을 보장하는 공식 React 팀 패키지가 아니다. 현 설정은 선택한 recommended-typescript preset을 사용하고, `rules-of-hooks`와 `exhaustive-deps`는 기존 공식 Hooks 플러그인에서 각각 error/warn으로 한 번만 적용한다. 이 차이 및 앱 초기화 후 전체 컴포넌트 적용 검증을 남은 확인 항목으로 취급한다.
 
