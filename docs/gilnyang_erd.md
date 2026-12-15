@@ -198,7 +198,7 @@ erDiagram
 | `is_field_verified`   | `BOOLEAN`      | `NOT NULL DEFAULT FALSE`                      | 현장인증 여부 (`㉜` 촬영 여부 — 서버 보관)                                                      |
 | `cutout_image_url`    | `TEXT`         | `NULL` 허용                                   | 누끼 이미지 URL                                                                                 |
 | `art_bg_url`          | `TEXT`         | `NULL` 허용                                   | AI 아트 창 배경 URL (20초 초과/실패 시 `NULL` → 기본 그라데이션)                                |
-| `body_bg_url`         | `TEXT`         | `NULL` 허용                                   | AI 본문 배경 URL (20초 초과/실패 시 `NULL` → 기본 그라데이션)                                   |
+| `body_bg_url`         | `TEXT`         | `NULL` 허용                                   | 카드 본문(`Body`) AI 배경 URL (20초 초과/실패 시 `NULL` → 기본 그라데이션)                      |
 | `suggested_name`      | `VARCHAR(12)`  | `NULL` 허용                                   | AI 이름 초안                                                                                    |
 | `suggested_coat_code` | `VARCHAR(30)`  | `NULL` 허용                                   | AI 모색 판정                                                                                    |
 | `suggested_attribute` | `VARCHAR(10)`  | `NULL` 허용                                   | AI 속성 판정                                                                                    |
@@ -230,7 +230,7 @@ erDiagram
 | `image_hash`         | `CHAR(64)`                         | `NOT NULL`                     | 원본 이미지 해시 (동일 사진 재등록 시 레어 추첨 제외용)                          |
 | `cutout_image_url`   | `TEXT`                             | `NOT NULL`                     | 누끼 고양이 이미지 URL                                                           |
 | `art_bg_url`         | `TEXT`                             | `NULL` 허용                    | AI 아트 창 배경 URL (`NULL`이면 속성별 기본 그라데이션)                          |
-| `body_bg_url`        | `TEXT`                             | `NULL` 허용                    | AI 본문 배경 URL (`NULL`이면 속성별 기본 그라데이션)                             |
+| `body_bg_url`        | `TEXT`                             | `NULL` 허용                    | 카드 본문(`Body`) AI 배경 URL (`NULL`이면 속성별 기본 그라데이션)                |
 | `care_count`         | `INTEGER`                          | `NOT NULL DEFAULT 0`           | 안부 챙김 수 캐시 (`>= 5`면 `🔥 동네 인기냥`)                                    |
 | `is_hidden_by_admin` | `BOOLEAN`                          | `NOT NULL DEFAULT FALSE`       | 운영자 숨김 여부 (`A6`, 계정 정지 숨김과 별도)                                   |
 | `hidden_by_admin_id` | `INT`                              | `NULL, FK -> admins(id)`       | 숨김 처리 운영자                                                                 |
@@ -754,14 +754,14 @@ sequenceDiagram
 
     User->>App: 1. ㉜ 사진 촬영 또는 앨범 선택 (1장)
     App->>App: 형식(JPG·PNG·WebP·HEIC)·원본 20MB 검사<br/>긴 변 2048px 리사이즈 & JPG 변환
-    App->>API: 2. POST /cat-analyses (사진 + 촬영여부)
+    App->>API: 2. POST /cat-analyses (사진 + 촬영여부 + 촬영 월)
     API->>DB: cat_analyses 생성 (PROCESSING, image_hash, is_field_verified)
     API-->>App: analysis_id 반환 → ㉜-1 대기 화면 진입
 
     par AI 분석 & 배경 2종 생성 (비동기 병렬)
         API->>AI: 비전 분석 (고양이 인식·이름·모색·귀컷·한줄안부·계절·장소)
         API->>AI: 누끼 생성 (cutout_image_url)
-        API->>AI: 아트/본문 배경 2장 생성 (타임아웃 20초, 사람·글자·로고 필터)
+        API->>AI: AI 배경 1장 생성 → 원본(art) · 카드 본문(body) 2개로 저장 (타임아웃 20초, 사람·글자·로고 필터)
     end
 
     alt 고양이 미인식 / 다중 고양이 / 흐림
