@@ -8,8 +8,9 @@
 
 1. Node.js `26.14.0`을 활성화하고 `node -v`로 확인한다. pnpm `12.28.0`을 설치/활성화하고 `pnpm -v`로 확인한다. 허용 범위는 root `package.json`에 선언되어 있다.
 2. 저장소 루트에서 `pnpm install --frozen-lockfile`을 실행한다. 의존성 승인을 우회하지 않는다. 최초 일반 터미널 설치와 frozen 검증은 성공 보고되었지만 현재 환경에서 다시 실행하지 않았다.
-3. 실제 필요한 실행 주체의 `.env.example`을 참고해 로컬 `.env`를 만든다. 비밀값은 예시·Git에 기록하지 않는다. 기능별 미확정값은 정책 담당자 확인 전 임의로 만들지 않는다.
-4. 앱 3개와 패키지 4개의 manifest·tsconfig는 초기화되었다. 아래 명령 중 `build`·`typecheck`는 실행을 확인했고, `lint`·`test`는 앱·패키지 script가 없어 아직 앱 코드를 검사하지 않는다. 앱 화면과 API는 대부분 스텁이다.
+3. 로컬 DB와 개발용 compose는 쓰지 않는다(2026-12-15 사용자 결정). DB가 필요하면 SSM 포트포워딩으로 공용 개발 DB(RDS)에 연결한 뒤 `pnpm dev`를 실행한다. `docker-compose.prod.yml`은 공용 DB에 마이그레이션을 실행하므로 로컬에서 쓰지 않는다.
+4. 실제 필요한 실행 주체의 `.env.example`을 참고해 로컬 `.env`를 만든다. 비밀값은 예시·Git에 기록하지 않는다. 기능별 미확정값은 정책 담당자 확인 전 임의로 만들지 않는다.
+5. 앱 3개와 패키지 4개의 manifest·tsconfig는 초기화되었다. 아래 명령 중 `build`·`typecheck`는 실행을 확인했고, `lint`는 앱·패키지 script가 없어 아직 앱 코드를 검사하지 않고, `test`는 `packages/shared`의 Vitest만 실행한다. 앱 화면과 API는 대부분 스텁이다.
 
 ## 명령
 
@@ -19,7 +20,7 @@
 - 포맷 확인: `pnpm format:check`
 - 포맷 수정: `pnpm format`은 저장소 전체를 변경하므로 승인 범위와 경로를 먼저 확인한다.
 
-Turbo/루트 명령은 하위 workspace의 같은 이름 script에 위임한다. 2026-12-15 기준 7개 workspace 모두 `package.json`이 채워졌고 `build`·`typecheck`는 Turbo로 실행된다(shared가 먼저 빌드됨). `lint`·`test` script는 아직 없다. 루트 `lint:root`는 ESLint 설정 파일만 확인한다. 앱과 패키지를 초기화한 뒤 task graph와 개별 스크립트를 검증한다.
+Turbo/루트 명령은 하위 workspace의 같은 이름 script에 위임한다. 2026-12-15 기준 7개 workspace 모두 `package.json`이 채워졌고 `build`·`typecheck`는 Turbo로 실행된다(shared가 먼저 빌드됨). `lint` script는 아직 없고 `test` script는 `packages/shared`(Vitest)에만 있다. 루트 `lint:root`는 ESLint 설정 파일만 확인한다. 앱과 패키지를 초기화한 뒤 task graph와 개별 스크립트를 검증한다.
 
 ## 작업별 절차
 

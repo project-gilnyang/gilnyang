@@ -433,7 +433,7 @@ flowchart LR
 | 프론트       | Next.js 16+ (App Router) · TypeScript · **vanilla-extract** · TanStack Query · zustand(화면 상태만, `persist` 금지) · react-hook-form + zod · axios(브라우저) · `fetch`(서버 SEO 페이지)                                               |
 | API 계약     | **REST** · NestJS `@nestjs/swagger` → `orval`로 타입 · 훅 · zod 자동 생성                                                                                                                                                              |
 | 백엔드       | NestJS · **Prisma 8**(RC 버전 고정, 2026-12-15 반영) · PostgreSQL 15+ (PostGIS) · `@nestjs/schedule` · `@nestjs/throttler` · `sharp` · AWS SDK(S3) · `@nestjs/jwt` · 요청 DTO는 `class-validator`, zod는 환경변수 · 외부 응답 검증에만 |
-| 테스트       | Jest (`next/jest` · `@nestjs/testing` + `ts-jest`)                                                                                                                                                                                     |
+| 테스트       | Vitest (현재 `packages/shared`만. 앱 테스트는 여유가 생기면 Vitest로 추가) — 2026-12-15 사용자 결정, 2026.12.03 Vitest → Jest 변경을 되돌림                                                                                            |
 | 인증         | httpOnly 쿠키, access 30분 + refresh 14일(최대 90일, DB 저장 없음), 어드민 8시간                                                                                                                                                       |
 | 넣지 않는 것 | GraphQL · MSW · Tailwind · NextAuth · UI 키트 · Redux · moment                                                                                                                                                                         |
 
