@@ -25,7 +25,7 @@ Turbo/루트 명령은 하위 workspace의 같은 이름 script에 위임한다.
 ## 작업별 절차
 
 - **앱/패키지 초기화:** 선택된 담당자가 기존 이름·기술 스택·공통 설정을 상속하고 실제 사용하는 의존성만 각 workspace에 선언한다. 내부 패키지는 `workspace:*`와 package exports로 연결한다. 경로 별칭은 앱 내부에만 둔다.
-- **환경 변수:** Compose 실행은 루트 `POSTGRES_*` 치환값을 사용하도록 설계하되, 컨테이너 내부 전달과 서버 직접 실행용 `DATABASE_URL`은 분리해 후속 Compose 단계에서 연결한다. web/admin 브라우저 요청은 정책에 따라 같은 출처 상대 경로를 사용한다. `NEXT_PUBLIC_*`에는 공개 허용 값만 둔다.
+- **환경 변수:** DB 접속은 server `DATABASE_URL` 하나로 한다. 로컬은 SSM 터널로 연 공용 개발 DB 주소를, 배포 컨테이너는 SSM에서 만든 `env/server.env` 값을 쓴다. web/admin 브라우저 요청은 정책에 따라 같은 출처 상대 경로를 사용한다. `NEXT_PUBLIC_*`에는 공개 허용 값만 둔다.
 - **Prisma (Prisma 8, 2026-12-11 결정):** 버전·근거는 [통합 설정 가이드](configuration.md)의 "Prisma 8 선정 기록"을 따른다. 계약 원본은 `apps/server/src/prisma/contract.prisma` 하나이며 ERD 및 소유권 규칙에 맞추고, 타 담당 모델 변경은 소유자와 협의한다. 명령은 server 패키지 기준으로 실행한다(`pnpm --filter @gilnyang/server <script>`; 레포 루트에서 `prisma`를 직접 실행하면 설정을 찾지 못한다).
   - 계약 수정 후: `prisma:contract:emit`으로 `contract.json`·`contract.d.ts`를 다시 만든다(직접 수정 금지). `build`에도 포함되어 있다. 두 생성물은 계약 원본과 함께 커밋한다.
   - 마이그레이션 작성: `prisma migration plan`으로 `migrations/app/`에 만들고 PR로 리뷰한다.

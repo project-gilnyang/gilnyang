@@ -109,7 +109,7 @@ React 규칙 대체 플러그인은 `eslint-plugin-react`와 일대일 규칙 �
 
 예시 파일은 루트 `.env.example`(Compose 치환), `apps/web/.env.example`, `apps/admin/.env.example`, `apps/server/.env.example`이다. 실제 `.env*` 비밀 파일은 Git 제외 대상이다. 예시 값은 비어 있고 기능 연결 전이다.
 
-- 루트 `POSTGRES_*`는 Compose 초기화 치환용이다. 컨테이너에 자동 전달되지 않으므로 Compose의 `environment`/`env_file` 연결이 필요하다. 서버 `DATABASE_URL`과 자격 증명을 중복 관리하지 않는 구성을 후속 Compose에서 결정하며, URL 특수문자 인코딩을 검토한다.
+- 로컬 DB 컨테이너가 없어 루트 `POSTGRES_*`는 2026-12-15 지웠다. DB 접속은 server `DATABASE_URL` 하나로 한다(로컬은 SSM 터널 주소, 배포는 SSM에서 만든 `env/server.env`). URL 특수문자는 인코딩한다.
 - web/admin은 브라우저에 공개 가능한 Kakao 지도 키만 `NEXT_PUBLIC_*` 후보로 둔다. 브라우저 API는 같은 출처 상대 경로(`/api/v1`, `/api/admin/v1`)다. Docker 외부에서 Next 서버를 실행할 때 API 연결 방법은 미확정이다.
 - server 예시에는 `NODE_ENV`, `DATABASE_URL`, 분리된 사용자/관리자 JWT signing key 후보, OAuth 후보, Kakao REST API 후보, 탈퇴 hash salt, 서울 리전 및 공개/비공개 S3 버킷 후보가 있다. 잠정 변수명은 파일 주석의 담당자가 코드 연결 때 확인한다. AI 공급자·Bria 불일치·VAPID는 활성 변수로 추가하지 않았다.
 - 운영 AWS 인증은 IAM Role, 비밀은 SSM Parameter Store SecureString 정책을 따른다. 장기 AWS access/secret key 변수는 두지 않는다. 실제 OAuth 도메인, 운영 DB 위치, 버킷은 미확정이다.
