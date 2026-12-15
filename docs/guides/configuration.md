@@ -8,7 +8,7 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 
 - `.nvmrc`: Node.js `26.14.0`; `package.json` engines 허용 범위는 Node `>=26 <27`, pnpm `>=12 <13`이다.
 - 루트 `packageManager`: `pnpm@12.28.0`; private workspace 루트이며 공통 도구 11개를 정확한 버전으로 기록한다.
-- `pnpm-workspace.yaml`은 `apps/*`, `packages/*`를 탐색한다. web·admin·server `package.json`은 이름(`@gilnyang/web`·`@gilnyang/admin`·`@gilnyang/server`), scripts, 의존성이 채워졌다. `packages/*`의 `package.json`은 아직 `{}`라 공용 패키지 이름과 내부 연결은 미설정이다.
+- `pnpm-workspace.yaml`은 `apps/*`, `packages/*`를 탐색한다. web·admin·server `package.json`은 이름(`@gilnyang/web`·`@gilnyang/admin`·`@gilnyang/server`), scripts, 의존성이 채워졌다. `packages/*`의 `package.json`은 2026-12-15에 초기화했다(아래 "공용 패키지 구성").
 - `allowBuilds`는 설치 스크립트 실행 허용 목록이다. pnpm 12의 "awaiting approval"에 `prisma`·`@prisma/orm-postgres`·`@tanstack/react-table`이 표시되는 것은 빌드 스크립트가 아니라 **skills**(패키지가 제공하는 AI 에이전트 문서) 승인 요청이며 빌드·설치 결과와 무관하다. 두 Prisma 패키지에는 설치 스크립트가 없어 `allowBuilds`에 넣지 않는다.
 - `.nvmrc`는 기준 세부 버전, `engines`는 허용 메이저 범위다. 둘 다 모든 셸/CI/컨테이너에서 자동 설치·전환을 보장하지 않는다. Node.js 26에는 Corepack이 기본 포함되지 않으므로 팀원은 Node를 활성화한 뒤 `npm install --global pnpm@12.28.0` 등 승인된 방식으로 pnpm을 준비하고 `node -v`, `pnpm -v`를 확인한다. Windows는 Windows용 버전 관리 도구의 명시적 버전 명령을 사용한다.
 - 루트 도구: `turbo 2.11.14`, `typescript 6.0.3`, `eslint 10.16.0`, `@eslint/js 10.0.1`, `typescript-eslint 8.75.0`, `@eslint-react/eslint-plugin 5.30.8`, `eslint-plugin-react-hooks 7.1.1`, `@next/eslint-plugin-next 16.5.1`, `globals 17.15.0`, `eslint-config-prettier 10.1.9`, `prettier 3.10.2`.
@@ -27,13 +27,25 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 - **위험·미해결:** RC 사이에 호환되지 않는 변경이 있을 수 있어 일정 중 버전을 올리지 않는다. `pnpm audit --prod`에서 Prisma CLI 내부 경로(`@prisma/compute-sdk`·`@alchemy.run/prisma` → `@vercel/nft` → `tar` 7.x)의 high 취약점이 보고되며 Prisma 내부 의존성이라 직접 고치지 않았다. deprecated 경고 28건도 Prisma 내부 빌드 도구에서 나온다. PostGIS는 `@prisma/orm-extension-postgis` 설치·등록이 필요하며 아직 설치하지 않았다. `contract.json`·`contract.d.ts`는 Prisma 8 업그레이드 안내("rewrites `contract.json` and `contract.d.ts`; commit both")에 따라 Git에 커밋한다(2026-12-11 사용자 승인).
 - **정책과의 차이:** 정책 00·01·07·08은 Prisma 7 기준(`apps/server/prisma/schema.prisma`, `migrate deploy`·`validate`·`migrate diff`, `$transaction`)을 적고 있다. 구현은 Prisma 8을 따르며 정책 원문은 수정하지 않았다. 정책 개정은 팀 확인 후 진행한다.
 
+### 앱 의존성 추가 기록 (2026-12-15)
+
+- **server dependencies(정확한 버전):** `@nestjs/schedule 12.0.4`(Cron, 정책 00 §7), `@nestjs/throttler 6.8.0`(요청 제한, 01 §7), `class-validator 0.15.1`·`class-transformer 0.5.1`(요청 DTO 검증, 06 §1.4. `ValidationPipe`가 둘을 함께 요구), `sharp 0.35.6`(이미지 처리, 00 §9), `@aws-sdk/client-s3`·`@aws-sdk/s3-request-presigner 3.1189.0`(S3·5분 서명 URL, 02 §3.4·06 §1.5), `web-push 3.6.7`(웹 푸시·VAPID, 01), `zod 4.6.7`. devDependencies: `@types/web-push 3.6.4`.
+- **JWT(사용자 결정, 정책에 라이브러리 미지정):** server에 `@nestjs/jwt 12.0.5`를 추가했다. NestJS 공식 JWT 모듈이고 peer가 NestJS 12를 포함하며, 내부에서 `jsonwebtoken 9.0.3`과 그 타입을 함께 가져온다. 비밀번호 해시는 기존 `bcrypt 6.0.0`을 쓴다(정책 01은 `argon2` 또는 `bcrypt`). 로컬과 `linux/amd64` 이미지에서 토큰 서명·검증과 bcrypt 해시·비교를 확인했다. 쿠키 인증(06 §1.1)에 필요한 쿠키 읽기 방식은 아직 정하지 않았다.
+- **web·admin:** `zod 4.6.7`(폼 규칙, 07 §3.4). 07 §3의 나머지 프론트 라이브러리(`@hookform/resolvers`, `@heroicons/react`, `@radix-ui/react-dialog`, `vaul`, `react-kakao-maps-sdk` 등)는 아직 설치하지 않았다.
+- **선정 근거:** 확인 시점(2026-12-15) npm 최신 안정판을 기준으로 했다. `@nestjs/schedule`·`@nestjs/throttler`의 peer는 NestJS 12를 포함하고, 모든 패키지의 engines가 Node 26과 맞는다. `pnpm peers check` 결과 문제가 없다. 예외 두 가지는 아래와 같다.
+  - `web-push`는 최신 4.0.0(2026-11-06 새 메이저) 대신 3.6.7을 골랐다. 타입 패키지 `@types/web-push 3.6.4`가 3.x 기준이기 때문이다.
+  - AWS SDK는 최신 3.1190.0 대신 3.1189.0을 골랐다. 3.1190.0과 내부 의존성은 나온 지 하루가 지나지 않아 pnpm 기본 공급망 규칙(`minimumReleaseAge`)에 걸린다. pnpm이 `pnpm-workspace.yaml`에 자동으로 넣은 `minimumReleaseAgeExclude` 예외는 보안 정책 우회라 되돌렸다.
+- **zod 용도(사용자 결정, 정책 미개정):** 정책은 zod를 프론트(폼·orval 생성) 도구로 적고 있다. server에서는 **환경변수 검증과 외부 API 응답 검증에만** 쓴다. 요청 DTO 검증은 정책대로 `class-validator` + `@ApiProperty`로 하며 zod를 쓰지 않는다(Swagger → orval 흐름 유지). `nestjs-zod`는 확인 시점 최신 5.6.0의 peer가 NestJS 10·11, `@nestjs/swagger` 7·8·11까지여서 쓰지 않는다. zod를 import하는 workspace마다 각자 선언하고 버전은 모두 같게 맞춘다(나중에 `packages/api` 포함).
+- **검증:** `pnpm install --frozen-lockfile`, server typecheck·build, web·admin typecheck, 로컬 import 확인을 마쳤다. server Docker 이미지를 `linux/arm64`·`linux/amd64`로 빌드해 컨테이너 안에서 `sharp` 변환과 `web-push`·AWS SDK·`@nestjs/schedule` import를 확인했다. `pnpm audit --prod`(server)의 22건(high 21, moderate 1)은 모두 기존 Prisma 내부 경로(`prisma > @prisma/compute-sdk > … > tar`)이며 새 패키지에서 나온 것은 없다. 각 패키지의 실제 기능 연결(Cron 등록, 전역 검증 파이프, S3 호출, 푸시 발송)은 담당자 구현 때 검증한다.
+- **보류:** server 테스트 도구(`jest`·`ts-jest`·`@nestjs/testing`·`@types/jest`)는 ESM용 Jest 설정이 함께 필요해 별도 단계로 미뤘다. 쿠키 파싱 방식과 `@nestjs/config`는 정책에 정해져 있지 않아 A가 정한다. AI SDK(`@google/genai`·`openai`)와 `@tensorflow/tfjs-node`는 B의 스파이크 결과를 기다린다.
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
 
 `turbo.json`은 strict env 모드, 공통 설정 파일 hash 의존성, `dev` persistent/no-cache, `build`의 `^build`, `lint`·`typecheck` 캐시, `test` 무캐시 및 `DATABASE_URL` 전달, web/admin 빌드의 `.next` outputs와 `NEXT_PUBLIC_*` env hash를 정의한다. `dev`와 테스트의 지정 변수는 `passThroughEnv`로 전달한다. 비밀값을 Turbo 설정에 넣지 않는다. 원격 캐시는 구성하지 않았다.
 
-web·admin·server에는 `dev`·`build`·`typecheck` 등 scripts가 생겼고 server는 `start:prod`·`prisma:contract:emit`·`prisma:db:migrate`도 제공한다(server `build`는 `prisma contract emit && nest build`). `lint`·`test` scripts와 `packages/*` manifests가 없어 루트 `pnpm lint`·`test`는 아직 완전 실행되지 않는다. Turbo가 설정을 읽고 dry-run을 반환한 것은 확인했지만 실제 package task graph·캐시 hit/miss·앱 빌드는 아직 검증되지 않았다. 앱별 scripts와 산출 경로가 정해진 뒤 확인한다.
+web·admin·server에는 `dev`·`build`·`typecheck` 등 scripts가 생겼고 server는 `start:prod`·`prisma:contract:emit`·`prisma:db:migrate`도 제공한다(server `build`는 `prisma contract emit && nest build`). 앱·패키지에 `lint`·`test` scripts가 없어 루트 `pnpm lint`·`test`는 아직 앱 코드를 검사하지 않는다. Turbo가 설정을 읽고 dry-run을 반환한 것은 확인했지만 실제 package task graph·캐시 hit/miss·앱 빌드는 아직 검증되지 않았다. 앱별 scripts와 산출 경로가 정해진 뒤 확인한다.
 
 ## TypeScript
 
@@ -44,9 +56,26 @@ web·admin·server에는 `dev`·`build`·`typecheck` 등 scripts가 생겼고 se
 - server의 상대 경로 import에는 `.js` 확장자를 붙인다(예: `import { AppModule } from './app.module.js'`). web·admin은 번들러가 처리하므로 붙이지 않는다.
 - `__dirname`·`require`·`module.exports` 대신 `import.meta.dirname`·`import`·`export`를 쓴다.
 - `apps/server/migrations`는 타입 검사에서 제외한다. Prisma가 생성하는 `migration.ts`의 import에 확장자가 없어 `nodenext` 검사를 통과하지 못한다.
-- `packages/*` manifest는 아직 `{}`이다. 패키지를 초기화할 때 같은 방식으로 `"type": "module"`을 넣는다.
+- `packages/*` 4개도 `"type": "module"`이다. shared의 상대 경로 import에도 `.js` 확장자를 붙인다(`nodenext` 빌드).
 
-web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`writeConfigurationDefaults`)과 `create-next-app` 기본값을 기준으로 두 앱 같은 내용으로 작성했다. base를 상속하고 `target: ES2017`, `lib: dom·dom.iterable·esnext`, `module: esnext`, `moduleResolution: bundler`, `jsx: react-jsx`, `isolatedModules`, `noEmit`, `allowJs`, `incremental`, `plugins: next`, 앱 내부 별칭 `@/*` → `./src/*`(개발 가이드의 "경로 별칭은 앱 내부에만")를 둔다. TypeScript 6은 `types` 기본값이 비어 있어 `types: ["node"]`를 명시한다. `include`에 `next-env.d.ts`, `.next/types`, `.next/dev/types`를 넣어 Next가 tsconfig를 자동 수정하지 않게 했다. 타입 패키지는 앱별 devDependencies에 `@types/node 26.6.11`(server와 동일), `@types/react 19.3.3`, `@types/react-dom 19.3.0`(둘 다 npm `ts6.0`·`latest` 태그, react-dom 타입 peer `@types/react ^19.3.0`)을 정확한 버전으로 선언했다. 2026-12-11 web·admin `typecheck` 통과와, `next build`가 tsconfig를 변경하지 않음을 확인했다. `next build`는 2026-12-14 빈 틀을 배포 확인용 임시 최소 코드로 채운 뒤 두 앱 모두 통과했다. 실제 화면 구현 후 다시 검증한다. Jest 도입 시 `types`에 jest 타입을 추가해야 한다. packages tsconfig는 아직 `{}`이다.
+web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`writeConfigurationDefaults`)과 `create-next-app` 기본값을 기준으로 두 앱 같은 내용으로 작성했다. base를 상속하고 `target: ES2017`, `lib: dom·dom.iterable·esnext`, `module: esnext`, `moduleResolution: bundler`, `jsx: react-jsx`, `isolatedModules`, `noEmit`, `allowJs`, `incremental`, `plugins: next`, 앱 내부 별칭 `@/*` → `./src/*`(개발 가이드의 "경로 별칭은 앱 내부에만")를 둔다. TypeScript 6은 `types` 기본값이 비어 있어 `types: ["node"]`를 명시한다. `include`에 `next-env.d.ts`, `.next/types`, `.next/dev/types`를 넣어 Next가 tsconfig를 자동 수정하지 않게 했다. 타입 패키지는 앱별 devDependencies에 `@types/node 26.6.11`(server와 동일), `@types/react 19.3.3`, `@types/react-dom 19.3.0`(둘 다 npm `ts6.0`·`latest` 태그, react-dom 타입 peer `@types/react ^19.3.0`)을 정확한 버전으로 선언했다. 2026-12-11 web·admin `typecheck` 통과와, `next build`가 tsconfig를 변경하지 않음을 확인했다. `next build`는 2026-12-14 빈 틀을 배포 확인용 임시 최소 코드로 채운 뒤 두 앱 모두 통과했다. 실제 화면 구현 후 다시 검증한다. Jest 도입 시 `types`에 jest 타입을 추가해야 한다.
+
+### 공용 패키지 구성 (2026-12-15)
+
+| 패키지             | 내보내는 것                                          | 쓰는 앱              | tsconfig                                                                                |
+| ------------------ | ---------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------- |
+| `@gilnyang/shared` | `tsc`로 빌드한 `dist/index.js`·`dist/index.d.ts`     | web·admin·**server** | `nodenext`, `target ES2022`, `lib ES2023`, `types: []`(DOM·Node 전역 없음), `dist` 출력 |
+| `@gilnyang/theme`  | TypeScript 소스 `src/index.ts`                       | web·admin            | web과 같은 `bundler`·`noEmit`                                                           |
+| `@gilnyang/ui`     | TypeScript 소스 `src/index.ts`                       | web·admin            | 위와 같고 `jsx: react-jsx`                                                              |
+| `@gilnyang/api`    | TypeScript 소스 `src/index.ts`(틀만, orval 설정은 A) | web·admin            | web과 같은 `bundler`·`noEmit`, `orval.config.ts` 포함                                   |
+
+- **shared만 빌드하는 이유:** server는 `tsc` 결과를 `node dist/main.js`로 실행하는데, Node는 `node_modules`(workspace 연결 포함) 안의 `.ts`를 실행하지 않는다. Next만 쓰는 theme·ui·api는 `transpilePackages`가 소스를 직접 변환하므로 빌드 단계를 두지 않는다. shared도 브라우저 대상 변환을 위해 `transpilePackages`에 둔다.
+- **shared는 순수 함수·상수만**(정책 05 §3.4) 둔다. `lib`에 DOM이 없고 `types`가 비어 있어 브라우저·Node 전용 API를 쓰면 타입 검사에서 걸린다.
+- **의존성:** 지금 코드가 쓰는 것만 선언한다. theme·ui는 `@vanilla-extract/css 1.21.3`(앱과 같은 버전), ui는 `react`·`react-dom`을 peerDependencies(`^19.0.0`)로 두고 타입 검사용으로 앱과 같은 버전을 devDependencies에 둔다. `dayjs`·Radix·vaul·orval 등은 구현 단계에서 추가한다.
+- **Turbo:** `dev`·`typecheck`·앱별 `build`(`@gilnyang/web#build`·`admin#build`)가 `^build`로 shared를 먼저 빌드한다. 패키지 이름이 붙은 task 설정은 공통 `build` 설정을 이어받지 않고 대체하므로 `dependsOn`을 따로 적어야 한다(처음 이를 빠뜨려 web·admin Docker 빌드가 shared를 찾지 못했다). `@gilnyang/shared#build`는 `dist/**`를 캐시한다. 개발 중 shared 변경을 반영하도록 shared에 `dev`(`tsc --watch`) script를 두었다. `pnpm dev`로 함께 뜨는지는 아직 확인하지 않았다.
+- **Docker:** server 실행 이미지는 `packages/shared/dist`를 복사한다. web·admin은 Next standalone 결과물에 패키지 코드가 함께 들어간다. `dist`는 `.gitignore`·`.dockerignore`로 제외되고 이미지 안에서 빌드된다.
+- **검증:** `pnpm install --frozen-lockfile`, `pnpm peers check`, 전체 typecheck(8개 작업), shared·server·web·admin build를 통과했다. 임시 export·import로 server 실행 출력, web·admin 렌더링 결과, 세 Docker 이미지 안의 import를 확인한 뒤 임시 코드를 되돌렸다. 패키지 내용(토큰·컴포넌트·`countGraphemes` 등)은 아직 스텁이다.
+- **vanilla-extract 플러그인(2026-12-15):** web·admin `next.config.ts`에 이미 설치된 `@vanilla-extract/next-plugin 2.5.2`를 `createVanillaExtractPlugin({ unstable_turbopack: { mode: 'on' } })`로 등록했다. 이 플러그인은 Turbopack 지원 기본값이 `'off'`(webpack만 설정)인데 Next 16은 기본으로 Turbopack을 쓰므로 Turbopack 처리를 켜야 한다. `'auto'`는 실행 폴더에서 Next 버전을 찾지 못하면 경고 없이 꺼져 스타일이 빠진 채 빌드가 성공할 수 있으므로, Next 16 고정을 전제로 항상 켜는 `'on'`을 쓴다(버전 확인 실패 시 경고만 출력). Next 15 이하로 내리면 이 값을 다시 검토한다. 옵션 이름에 `unstable_`가 붙어 있어 플러그인을 올릴 때 변경 여부를 확인한다. 임시 `.css.ts`로 ui 패키지와 web 앱 내부 스타일이 `next build`·`next dev`·web Docker 이미지에서 모두 실제 CSS로 만들어지고 클래스가 붙는 것을 확인했다(admin은 `next build`까지 확인). 임시 파일은 지웠다.
 
 ## ESLint
 

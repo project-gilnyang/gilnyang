@@ -1,32 +1,75 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — NestJS bootstrap, Swagger 및 전역 검증
 // 📍 이 파일: apps/server/src/main.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — app.module.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 기본 뼈대 작성(2026-12-15, 사용자 요청) — 앱 시작·종료만 있어요. 아래 TODO는 A 담당자가 이어서 구현해요.
+// 🔗 협력 및 연결 — app.module.ts, common/lifecycle/graceful-shutdown.ts.
+// 📚 근거 — 00 §5~7, 06 §1, 07 §4.9, 08 §2·§7.
+// ══════════════════════════════════════════════════════════════
 //
-// 00 §5~7, 06 §1 기준. 미구현 상태에서 요청 허용하지 말 것.
+// 🧭 이 파일이 하는 일
+//    서버 프로그램의 "시작 버튼"이에요. `node dist/main.js`를 실행하면 이 파일이 가장 먼저 실행돼요.
+//    1. AppModule(루트 모듈)로 NestJS 앱을 만들어요.
+//    2. 종료 처리(graceful shutdown)를 연결해요.
+//    3. 4000번 포트에서 요청을 기다려요.
+//
+// 🌐 요청이 들어오는 길 (08 §2)
+//    브라우저 → Cloudflare → nginx → web/admin(Next.js rewrites) → server:4000 (여기)
+//    server는 외부 포트가 없어서 docker compose 안에서만 접근할 수 있어요.
+//    그래서 CORS 설정이 필요 없어요 (06 §1.1).
+//
+// 📌 전역 설정을 추가할 때
+//    "모든 요청에 적용되는 설정"만 여기에 넣어요. 기능별 설정은 각 모듈에 넣어요.
+// ══════════════════════════════════════════════════════════════
+
+// NestJS 데코레이터(@Module, @Controller 등)가 동작하려면 가장 먼저 import해야 해요.
 import 'reflect-metadata';
-import { Controller, Get, Module } from '@nestjs/common';
+
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 
-// 임시: 배포 확인용 최소 구현이에요. A 담당자가 app.module.ts · health 모듈의 실제 구현으로 교체해 주세요.
-// /health만 응답하고 나머지 주소는 모두 404예요. DB 연결은 확인하지 않아요.
-@Controller('health')
-class TemporaryHealthController {
-  @Get()
-  check() {
-    return { status: 'ok' };
-  }
+import { AppModule } from './app.module.js';
+import { setupGracefulShutdown } from './common/lifecycle/graceful-shutdown.js';
+
+/**
+ * 서버 포트. docker-compose.yml의 헬스 체크(`http://127.0.0.1:4000/health`)와
+ * web·admin의 rewrites 목적지(`http://server:4000`)가 이 값을 기준으로 해요.
+ * 바꾸면 세 곳을 함께 바꿔야 해요.
+ */
+const PORT = 4000;
+
+/**
+ * 0.0.0.0 = 컨테이너의 모든 네트워크에서 요청을 받아요.
+ * localhost(127.0.0.1)로 두면 같은 compose의 web·admin 컨테이너가 접근하지 못해요.
+ */
+const HOST = '0.0.0.0';
+
+const logger = new Logger('Bootstrap');
+
+async function bootstrap(): Promise<void> {
+  // ① 앱 만들기 — AppModule에 등록된 모듈·컨트롤러·서비스를 모두 연결해요.
+  const app = await NestFactory.create(AppModule);
+
+  // ② 종료 처리 — 배포 때 처리 중인 요청을 끝내고 꺼지도록 해요.
+  //    자세한 순서는 graceful-shutdown.ts 주석을 봐 주세요.
+  setupGracefulShutdown(app);
+
+  // ③ 전역 설정 자리 (A 담당자가 정책에 맞춰 추가해요)
+  // TODO(A): 전역 DTO 검증 — common/pipes/validation.pipe.ts (`class-validator` 설치 필요, 06 §1.4)
+  //          app.useGlobalPipes(...)
+  // TODO(A): 공통 오류 응답 `{ code, message }` — common/filters/http-exception.filter.ts (06 §1.3)
+  //          app.useGlobalFilters(...)
+  // TODO(A): 프록시 신뢰 + 실제 사용자 IP는 `CF-Connecting-IP`로 읽기 (01 §7, `@nestjs/throttler`와 함께)
+  // TODO(A): Swagger 문서를 사용자(/api/v1)·어드민(/api/admin/v1)으로 나눠 생성 (07 §9 #4)
+  //          ⚠️ 문서 주소가 web·admin rewrites를 통해 외부에 열리지 않게 정해요.
+
+  // ④ 요청 받기 시작
+  await app.listen(PORT, HOST);
+  logger.log(`서버가 ${HOST}:${PORT}에서 시작됐어요.`);
 }
 
-@Module({ controllers: [TemporaryHealthController] })
-class TemporaryAppModule {}
-
-async function bootstrap() {
-  const app = await NestFactory.create(TemporaryAppModule);
-  app.enableShutdownHooks();
-  await app.listen(4000, '0.0.0.0');
-}
-
-void bootstrap();
+// 시작 중 오류(모듈 연결 실패, 포트 사용 중 등)가 나면 원인을 남기고 종료 코드 1로 끝내요.
+// 종료 코드가 0이 아니면 Docker가 "실패"로 보고 배포 로그에서 확인할 수 있어요.
+bootstrap().catch((error: unknown) => {
+  logger.error('서버를 시작하지 못했어요.', error instanceof Error ? error.stack : String(error));
+  process.exit(1);
+});
