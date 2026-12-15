@@ -6,7 +6,7 @@
 # ══════════════════════════════════════════════════════════════
 #
 # 🧭 이 파일이 하는 일 — 운영 컨테이너 1개.
-# 🔗 협력 및 연결 — jest.config.ts, package.json, prisma.config.ts, tsconfig.json. (같은 폴더 후보이며 실제 import는 필요한 것만)
+# 🔗 협력 및 연결 — package.json, prisma.config.ts, tsconfig.json. (같은 폴더 후보이며 실제 import는 필요한 것만)
 # 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 #
 # 💡 구현 순서 (구현 방법 제안; 정책과 충돌하면 정책 우선)

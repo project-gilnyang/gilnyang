@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — src/utils/date.ts
 // 📍 이 파일: packages/shared/src/utils/date.ts
-// 🔨 상태: 작성(2026-12-15). Jest 테스트는 Jest 준비 후 추가.
+// 🔨 상태: 작성(2026-12-15). 테스트: date.test.ts (Vitest).
 // 🔗 협력 및 연결 — 모든 담당의 "오늘"·자정·14일·급식 HH:MM·달력 계산. 시간대 값은 constants/policy.constants.ts의 SERVICE_TIME_ZONE.
 // 📚 근거 — 00 §5.3, 01, 03, 04(오늘·자정·월요일 시작), 05 §6.1, 07 §3(dayjs + utc·timezone·isoWeek + ko).
 //

@@ -2,7 +2,7 @@
 // 👤 담당: A — Prisma 버전 확정 후 구성
 // 📍 이 파일: apps/server/prisma.config.ts
 // 🔨 상태: Prisma 8 설정 골격 — contract 작성·DB 연결·마이그레이션은 담당자 검증 필요.
-// 🔗 협력 및 연결 — Dockerfile, jest.config.ts, package.json, tsconfig.json. (같은 폴더 후보이며 실제 import는 필요한 것만)
+// 🔗 협력 및 연결 — Dockerfile, package.json, tsconfig.json. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: Prisma 스키마 병합 (✅ 2026.12.04)
 //

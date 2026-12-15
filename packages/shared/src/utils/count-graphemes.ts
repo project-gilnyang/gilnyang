@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — src/utils/count-graphemes.ts
 // 📍 이 파일: packages/shared/src/utils/count-graphemes.ts
-// 🔨 상태: 작성(2026-12-15). Jest 테스트는 Jest 준비 후 추가.
+// 🔨 상태: 작성(2026-12-15). 테스트: count-graphemes.test.ts (Vitest).
 // 🔗 협력 및 연결 — 프론트 `useCharLimit`·zod `.refine()`(E·각 담당), 백엔드 `@GraphemeLength`(A). 글자 수 범위는 constants/policy.constants.ts의 TEXT_LENGTH.
 // 📚 근거 — 00 §5.4, 05 §6.1, 07 §4.4(Intl.Segmenter), 06 §1.4.
 //
