@@ -41,11 +41,11 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 
 ## 명령 및 Turborepo
 
-루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
+루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
 
 `turbo.json`은 strict env 모드, 공통 설정 파일 hash 의존성, `dev` persistent/no-cache, `build`의 `^build`, `lint`·`typecheck` 캐시, `test` 무캐시 및 `DATABASE_URL` 전달, web/admin 빌드의 `.next` outputs와 `NEXT_PUBLIC_*` env hash를 정의한다. `dev`와 테스트의 지정 변수는 `passThroughEnv`로 전달한다. 비밀값을 Turbo 설정에 넣지 않는다. 원격 캐시는 구성하지 않았다.
 
-web·admin·server에는 `dev`·`build`·`typecheck` 등 scripts가 생겼고 server는 `start:prod`·`prisma:contract:emit`·`prisma:db:migrate`도 제공한다(server `build`는 `prisma contract emit && nest build`). 앱·패키지에 `lint`·`test` scripts가 없어 루트 `pnpm lint`·`test`는 아직 앱 코드를 검사하지 않는다. Turbo가 설정을 읽고 dry-run을 반환한 것은 확인했지만 실제 package task graph·캐시 hit/miss·앱 빌드는 아직 검증되지 않았다. 앱별 scripts와 산출 경로가 정해진 뒤 확인한다.
+web·admin·server에는 `dev`·`build`·`typecheck` 등 scripts가 생겼고 server는 `start:prod`·`prisma:contract:emit`·`prisma:db:migrate`도 제공한다(server `build`는 `prisma contract emit && nest build`). 2026-12-15부터 7개 workspace 모두 `lint`(`eslint .`) script가 있어 루트 `pnpm lint`가 앱·패키지 코드를 검사하고, `test`는 `packages/shared`(Vitest)에만 있다. Turbo가 설정을 읽고 dry-run을 반환한 것은 확인했지만 실제 package task graph·캐시 hit/miss·앱 빌드는 아직 검증되지 않았다. 앱별 scripts와 산출 경로가 정해진 뒤 확인한다.
 
 ## TypeScript
 
@@ -93,7 +93,17 @@ web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`wri
 
 `eslint.config.mjs`는 Flat Config를 사용한다. 공통 TypeScript/JavaScript 규칙에 strict 검사, 명시적 `any`, 미사용 변수, 중복 import 검사를 적용한다. Node, Browser, Service Worker globals는 파일별로 분리한다. React 및 Hooks 검사는 `apps/web`, `apps/admin`, `packages/ui`; Next 전용 검사는 web/admin에만 적용하고 NestJS 서버에는 적용하지 않는다. `@eslint-react/eslint-plugin`은 ESLint 10 환경에서 React 규칙을 제공하고 `eslint-plugin-react-hooks`의 공식 Hooks 검사와 Next Core Web Vitals 규칙을 유지한다. `eslint-config-prettier/flat`은 마지막에 둔다.
 
-확인 상태: 일반 터미널에서 ESLint 10.16.0 설정 로드, 대표 lint/print-config 범위, Next/React 분리와 Prettier 충돌 검사를 수행했다. 전체 앱은 아직 초기화 전이다. Hooks 패키지 출력 metadata의 버전 표기와 manifest 버전 차이는 기존 검증 기록에 남아 있으므로 업그레이드 때 재확인한다.
+확인 상태: 일반 터미널에서 ESLint 10.16.0 설정 로드, 대표 lint/print-config 범위, Next/React 분리와 Prettier 충돌 검사를 수행했다.
+
+**workspace lint 연결(2026-12-15 사용자 요청):** 7개 workspace에 `"lint": "eslint ."`를 넣었다. 각 workspace에서 실행해도 ESLint 10이 위 폴더의 루트 `eslint.config.mjs`를 찾는다. 설정은 타입 정보를 쓰지 않아 Turbo `lint`에 `^build`를 두지 않는다. Prisma 생성물(`src/prisma/contract.d.ts`·`contract.json`, `migrations/snapshots/**`)은 검사에서 뺐고, 손으로 고칠 수 있는 `migration.ts`는 검사한다. Next 규칙 `no-html-link-for-pages`의 `settings.next.rootDir`는 실행 위치 기준이라 workspace 실행용 `./`를 추가했다(없으면 "Pages directory cannot be found" 경고). workspace 밖 JS/TS 파일은 `eslint.config.mjs`뿐이며 `lint:root`가 검사한다. 검증: `pnpm lint` 8개 작업 통과·두 번째 실행 8개 캐시 hit, 검사 파일 수 루트 실행과 workspace 합계 모두 424개(생성물 4개 제외), web·server·ui에 일부러 넣은 오류(`<a>` 내부 링크, `any`, 미사용 변수)를 각각 잡음(되돌림), `--print-config`로 web에 Next·React·Hooks 규칙, server에 Node 전역만 적용됨을 확인했다. Hooks 패키지 출력 metadata의 버전 표기와 manifest 버전 차이는 기존 검증 기록에 남아 있으므로 업그레이드 때 재확인한다.
+
+**커밋 전 검사 husky·lint-staged(2026-12-15 사용자 요청):** 정책 07 §3의 "`husky` + `lint-staged`"를 루트 devDependencies에 정확한 버전으로 설치했다. `husky 9.1.7`(최신 안정판, 2024-11, Node 18+), `lint-staged 17.7.0`(최신 안정판, 2026-12-06, Node 22.22.1+이라 Node 26.14.0 충족). 둘 다 배포 하루가 지나 `minimumReleaseAge`에 걸리지 않았고 예외를 추가하지 않았다.
+
+- 루트 `prepare`는 `husky || true`다. `pnpm install` 때 `core.hooksPath`를 `.husky/_`로 등록한다(`.husky/_`는 husky가 Git에서 제외). `.git`이 없는 Docker 빌드에서는 husky가 ".git can't be found"를 출력하고 등록을 건너뛴다(web·admin·server builder 단계 확인). server의 `--prod` 설치 단계는 pnpm 12가 루트 `prepare`를 실행하지 않아 husky가 없어도 문제없음을 확인했다. `|| true`는 husky가 설치되지 않은 환경에서 `prepare`가 실행될 때를 대비한 안전장치다.
+- `.husky/pre-commit`은 `pnpm exec lint-staged`만 실행한다. 설정은 루트 `package.json`의 `lint-staged`이며, 스테이징한 JS/TS 파일은 `eslint --fix --no-warn-ignored` 후 `prettier --write --ignore-unknown`, 나머지 파일은 Prettier만 실행한다. `.prettierignore`와 ESLint 검사 제외 목록을 그대로 따르므로 Prisma 생성물은 건드리지 않는다. typecheck·test는 느려서 넣지 않고 CI가 검사한다.
+- 커밋 메시지 검사(`commit-msg`, commitlint)는 정책 00 §12·08 §11의 "브랜치·커밋 메시지 규칙(전원, 논의 전)"이 정해진 뒤 추가한다.
+
+**CI 시간 알림·원격 캐시 보류(2026-12-15 사용자 결정):** 원격 캐시(Turbo·Docker 레이어)는 도입하지 않고, CI 전체 시간이 5분을 넘으면 검토한다(기준 측정값·선택지·주의점은 `AGENTS.md` "보류 및 금지 사항"). `ci.yml` 마지막 작업 `ci-duration`은 ci-check·docker가 끝난 뒤(실패해도) GitHub API로 이번 실행 시작 시각을 읽어 전체 시간을 실행 요약에 남기고, 300초를 넘으면 실행 경고와 PR 댓글(봇의 마지막 댓글을 고쳐 써 쌓이지 않음)을 남긴다. develop·main 병합 직후 실행은 PR이 없어 경고·요약만 남는다. 이 작업에만 `actions: read`·`pull-requests: write`를 주고 `continue-on-error`로 CI 결과에 영향을 주지 않는다. 시간 계산·분기·댓글 명령은 Linux 컨테이너에서 가짜 `gh`로 확인했다. PR #14에서 기준을 임시로 60초로 낮춰 실제 GitHub 동작을 확인했다: 시작 시각 조회와 전체 시간(2분 54초) 계산, 봇 댓글 작성, 다음 푸시(3분 6초)에서 새 댓글 없이 같은 댓글 수정. 확인 후 300초로 되돌렸다.
 
 React 규칙 대체 플러그인은 `eslint-plugin-react`와 일대일 규칙 호환을 보장하는 공식 React 팀 패키지가 아니다. 현 설정은 선택한 recommended-typescript preset을 사용하고, `rules-of-hooks`와 `exhaustive-deps`는 기존 공식 Hooks 플러그인에서 각각 error/warn으로 한 번만 적용한다. 이 차이 및 앱 초기화 후 전체 컴포넌트 적용 검증을 남은 확인 항목으로 취급한다.
 

@@ -44,6 +44,8 @@
 - **오류 코드(2026-12-15 사용자 요청):** `packages/shared`의 `error-codes.ts`에 정책 문서에 이미 있는 오류 `code` 14개(상태·문구·담당 포함)를 작성했다. 공통 목록 방식(X2)은 사용자 결정으로 확정해 정책 00·01·05·06에 반영했다(2026-12-15). 체크리스트의 서버 거절 중 정책에 code가 없는 것은 주석으로만 남겼고 각 담당이 이름을 정한다.
 - **countGraphemes·dayjs KST(2026-12-15 사용자 요청):** `packages/shared`에 `countGraphemes`(`Intl.Segmenter`)와 KST dayjs 설정(`dayjs 1.11.23`을 shared에만 설치, `utc`·`timezone`·`isoWeek`·`ko`, 기본 `Asia/Seoul`, `nowKst`·`todayKst`·`toKst`)을 작성했다. 모든 workspace는 dayjs를 `@gilnyang/shared`에서 가져온다. 여러 시간대·Docker `linux/amd64`·web·admin 번들에서 동작을 확인했다. 테스트는 아래 Vitest 항목을 따른다.
 - **Vitest·개발용 compose 삭제(2026-12-15 사용자 결정):** Jest를 지우고 Vitest(`vitest 5.1.2`, `vite 8.4.2`)를 `packages/shared`에만 설치해 `countGraphemes`·KST 날짜 테스트 21개를 작성했다(여러 시간대에서 통과). 앱 테스트는 나중에 Vitest로 추가한다. 2026.12.03 Vitest → Jest 변경을 되돌린 것이다. `docker-compose.dev.yml`을 지웠고, 로컬 개발은 로컬 DB 없이 SSM 터널로 공용 개발 DB에 접속해 `pnpm dev`로 한다. 정책 00·05·07·08에 반영했다.
+- **workspace lint(2026-12-15 사용자 요청):** 7개 workspace에 `lint`(`eslint .`) script를 넣어 `pnpm lint`와 CI가 앱·패키지 코드를 검사한다. Prisma 생성물은 검사에서 뺐다. 통과·캐시 hit·일부러 넣은 오류 검출을 확인했다.
+- **커밋 전 검사(2026-12-15 사용자 요청):** 루트에 `husky 9.1.7`·`lint-staged 17.7.0`을 설치했다. `git commit` 때 스테이징한 파일만 Prettier 정리·ESLint 검사를 한다. 커밋 메시지 규칙 검사는 팀 규칙이 정해진 뒤 추가한다.
 - **web 폴더 구조(2026-12-14):** Figma '서비스' 페이지 기준으로 `apps/web/src/app` 경로 27개를 세팅하고 web 빌드를 확인했다. 홈은 "준비중" 임시 화면이고 나머지는 스텁이며 화면 구현은 각 담당자가 한다. 세부 URL은 팀 확인 대상이다. 상세는 폴더 구조 가이드를 따른다.
 - **admin 폴더 구조(2026-12-14):** Figma '어드민' 페이지 기준으로 `apps/admin/src/app` 페이지 경로 16개와 전체 차단 `robots.ts`를 세팅하고 admin 빌드를 확인했다. 홈은 "준비중" 임시 화면이고 나머지는 스텁이며 화면 구현은 각 담당자가 한다. 세부 URL은 팀 확인 대상이다.
 - STEP 01-10 로컬 Git 저장소가 `main`/SHA-1로 초기화되고 local user 설정 및 실제 `.gitignore` 검증이 완료되었다. 이후 GitHub `origin` 연결과 commit/Push가 완료되어 작업 브랜치 → `develop` → `main` PR 순서로 병합한다.
@@ -77,3 +79,8 @@ STEP 01의 승인 순서는 버전 설치·합의, Git/Docker 설치, 호환성 
 - 현재 RDS는 인스턴스 하나뿐이며 이름은 prod이지만, 서비스 배포 전까지 실제 서비스 데이터가 없는 **개발용 공용 DB**로 쓴다(2026-12-11 사용자 확인). 팀원은 각자 로컬에서 SSM 포트포워딩으로 접속한다. 위 운영 DB 규칙은 서비스 배포로 실제 데이터가 들어가는 시점부터 이 DB에 적용한다. 2026-12-14 첫 배포는 "준비중" 화면뿐이라 실제 서비스 데이터는 아직 없다. 개발 기간 중 공용 DB에서 `prisma db update`를 쓰는 방식(누가·언제 적용할지)은 팀 결정 전이다.
 - Git add/commit/Push, 패키지 설치, AWS 리소스 생성은 별도 승인 전 수행하지 않는다.
 - 미구현 기능·정책·설정 후보를 실행 완료 상태로 표현하지 않는다.
+- **원격 캐시 보류(2026-12-15 사용자 결정):** Turbo 원격 캐시와 Docker 레이어 캐시는 지금 도입하지 않는다. **CI 전체 시간이 5분을 넘으면** 도입을 검토한다. `ci.yml`의 `ci-duration` 작업이 5분 초과 시 실행 경고와 PR 댓글로 알린다.
+  - 기준 시점 측정(2026-12-14~15 CI 4회): 전체 151~177초 = ci-check 약 50초(설치 약 15초·타입 9초 등) + docker 중 가장 늦은 server 96~118초. docker 작업은 ci-check가 끝난 뒤(`needs: check`) 시작한다.
+  - 두 캐시는 다른 것이다. Turbo 캐시는 lint·typecheck·build 결과(`dist/`·`.next/`·로그)를 지문(입력 해시)으로 저장해 ci-check를 줄이고, Docker 레이어 캐시는 이미지 단계(예: `pnpm install`)를 저장해 docker 작업을 줄인다. 서로의 시간에는 영향이 없다.
+  - **Docker 레이어 캐시(효과가 커서 먼저 검토):** CI docker 작업을 `docker/setup-buildx-action`·`build-push-action`과 `cache-from/cache-to: type=gha`로 바꾼다. 코드만 바꾼 PR에서 전체 약 100~120초로 예상(미측정). `package.json`·lockfile을 바꾸면 설치 단계부터 다시 실행해 효과가 없고, 저장소당 10GB 한도(server 이미지 약 1.5GB)에 주의한다. 기반 이미지가 오래된 채 남을 수 있어 CD에는 넣지 않는다.
+  - **Turbo 원격 캐시:** 먼저 로컬 캐시 검증(`inputs`·`outputs` 정확성)을 마친다. 빠뜨린 입력이 있으면 깨진 코드가 캐시로 통과할 수 있다. 처음에는 CI 전용 GitHub Actions 캐시(`.turbo/cache`)로 시작한다(예상 단축 0~10초). S3로 팀원과 공유하려면 Turbo 원격 캐시 API를 제공하는 캐시 서버가 필요하고(S3 직접 연결 불가), 지문에 OS가 들어가지 않아 다른 OS 결과물이 섞일 수 있으며, 캐시 오염을 막도록 쓰기는 develop·main CI만 허용한다. Docker 빌드에는 원격 캐시 토큰을 넘기지 않는다(운영 이미지 보호).
