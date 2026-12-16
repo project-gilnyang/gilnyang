@@ -25,12 +25,10 @@ import { Injectable, NotImplementedException } from '@nestjs/common';
 type Tx = unknown;
 @Injectable()
 export class GuardianApplicationService {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- 스텁: 실제 구현(12/18)에서 써요
   async approve(_tx: Tx, _applicationId: number, _adminId: number): Promise<never> {
     throw new NotImplementedException('승급 심사 처리는 아직 구현 전이에요 (D, 12/18 예정)');
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- 스텁: 실제 구현(12/18)에서 써요
   async reject(_tx: Tx, _applicationId: number, _adminId: number): Promise<never> {
     throw new NotImplementedException('승급 심사 처리는 아직 구현 전이에요 (D, 12/18 예정)');
   }
