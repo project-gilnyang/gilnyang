@@ -32,16 +32,12 @@ import type { SosCloseReason, SpotSosViewResult } from './feeding-sos.types.js';
 type Tx = unknown;
 @Injectable()
 export class SosService {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- 스텁: 실제 구현(12/18)에서 써요
   async closeActiveBySpot(_tx: Tx, _spotId: number, _reason: SosCloseReason): Promise<void> {}
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- 스텁: 실제 구현(12/18)에서 써요
   async closeActiveByRequester(_tx: Tx, _userId: number, _reason: SosCloseReason): Promise<void> {}
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- 스텁: 실제 구현(12/18)에서 써요
   async reopenByAcceptor(_tx: Tx, _userId: number): Promise<void> {}
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- 스텁: 실제 구현(12/18)에서 써요
   async getSpotSosView(_viewer: { id: number }, _spotId: number): Promise<SpotSosViewResult> {
     return { view: 'NEIGHBOR_NO_SOS', sos: null };
   }

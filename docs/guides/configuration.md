@@ -57,7 +57,7 @@ A 담당 사용자 결정이다. 쿠키 읽기 방식과 `@nestjs/config`는 정
 
 `turbo.json`은 strict env 모드, 공통 설정 파일 hash 의존성, `dev` persistent/no-cache, `build`의 `^build`, `lint`·`typecheck` 캐시, `test` 무캐시 및 `DATABASE_URL` 전달, web/admin 빌드의 `.next` outputs와 `NEXT_PUBLIC_*` env hash를 정의한다. `dev`와 테스트의 지정 변수는 `passThroughEnv`로 전달한다. 비밀값을 Turbo 설정에 넣지 않는다. 원격 캐시는 구성하지 않았다.
 
-web·admin·server에는 `dev`·`build`·`typecheck` 등 scripts가 생겼고 server는 `start:prod`·`prisma:contract:emit`·`prisma:db:migrate`도 제공한다(server `build`는 `prisma contract emit && nest build`). 2026-12-15부터 7개 workspace 모두 `lint`(`eslint .`) script가 있어 루트 `pnpm lint`가 앱·패키지 코드를 검사하고, `test`는 `packages/shared`(Vitest)에만 있다. task graph와 로컬 캐시 hit/miss는 아래 "Turbo 로컬 캐시 검증"에 기록했다.
+web·admin·server에는 `dev`·`build`·`typecheck` 등 scripts가 생겼고 server는 `start:prod`·`prisma:contract:emit`·`prisma:db:migrate`도 제공한다(server `build`는 `prisma contract emit && nest build`). 2026-12-15부터 7개 workspace 모두 `lint`(`eslint .`) script가 있어 루트 `pnpm lint`가 앱·패키지 코드를 검사하고, `test`는 `packages/shared`와 2026-12-16부터 server(Vitest)에 있다. task graph와 로컬 캐시 hit/miss는 아래 "Turbo 로컬 캐시 검증"에 기록했다.
 
 ## TypeScript
 
@@ -97,8 +97,14 @@ web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`wri
 - **테스트 도구(Vitest)·개발용 compose 삭제(2026-12-15 사용자 결정):** Jest를 쓰지 않고 Vitest를 `packages/shared`에만 설치했다(정책 00 §9·05·07·08 반영, 2026.12.03 Vitest → Jest 변경을 되돌림). 앱 테스트는 여유가 생기면 Vitest로 추가한다.
   - 버전: `vitest 5.1.2`(최신 안정판), `vite 8.4.2`(정확한 버전, devDependencies). 확인 시점 최신 `vite 8.4.3`은 2026-12-14 배포라 pnpm `minimumReleaseAge`(공급망 규칙)에 걸렸고, pnpm이 자동으로 넣는 예외를 쓰지 않으려고 바로 전 안정판을 골랐다.
   - shared `test` 스크립트는 `vitest run`이다. 빌드는 테스트 파일을 뺀 `tsconfig.build.json`을 쓰고(`dist`에 테스트 없음), `typecheck`는 테스트 파일까지 검사한다. `count-graphemes.test.ts`(글자 수)·`date.test.ts`(`vi.setSystemTime`으로 KST 자정 경계, `toKst`, 월요일 시작, `ko` 요일, 기본 시간대) 21개가 있다.
-  - Turbo `test` 작업과 CI 단계는 그대로이며, `test` 스크립트가 있는 shared만 실행된다. 앱·server의 `jest.config.ts`·`jest.setup.ts`와 server의 빈 `*.spec.ts` 24개는 지웠고, 다른 파일 머리말 주석의 해당 파일 이름도 지웠다.
+  - Turbo `test` 작업과 CI 단계는 그대로이며, `test` 스크립트가 있는 shared만 실행된다(2026-12-16 server 추가, 아래 "공통 설정 누락분"). 앱·server의 `jest.config.ts`·`jest.setup.ts`와 server의 빈 `*.spec.ts` 24개는 지웠고, 다른 파일 머리말 주석의 해당 파일 이름도 지웠다.
   - `docker-compose.dev.yml`은 지웠다. 로컬 개발은 로컬 DB 없이 SSM 포트포워딩으로 공용 개발 DB에 접속하고 `pnpm dev`로 실행한다(정책 08 §3 반영). `docker-compose.prod.yml`은 공용 DB에 `migrate`를 실행하고 ECR 이미지·인증서·`env/server.env`가 필요하므로 로컬에서 쓰지 않는다.
+- **공통 설정 누락분(2026-12-16, D 담당 사용자 요청·승인, 브랜치 `chore/common-setup`):** 각자 기능 개발 전에 빠져 있던 공통 설정 4가지를 채웠다. Prisma 연결·트랜잭션·`notify`·전역 검증 파이프·Swagger/orval·axios 인스턴스·가드는 넣지 않았다(A 확인 후 진행).
+  - **server Vitest:** shared와 같은 `vitest 5.1.2`·`vite 8.4.2`를 server devDependencies에 정확한 버전으로 설치했다(`minimumReleaseAge` 예외·peer 문제 없음). `test` 스크립트는 `vitest run`, 설정은 `apps/server/vitest.config.ts`(Node 환경, `src/**/*.test.ts`·`test/**/*.test.ts`)다. `tsconfig.build.json` exclude에 `**/*.test.ts`를 넣어 `dist`에 테스트 파일이 들어가지 않는다(이전에는 B의 `uploads.service.test.ts`가 `dist`에 들어갔다). 예시로 `src/care-logs/care-logs.service.test.ts` 1개를 두었다. **B의 테스트 3개(`src/uploads/uploads.service.test.ts`, develop 병합으로 들어온 `src/cat-analyses/ai-pipeline.adapters.test.ts`·`cutout-normalizer.service.test.ts`)는 Vitest가 아닌 `node:test`를 써서 Vitest 결정과 맞지 않으므로 `vitest.config.ts`에서 제외하고 TODO(B)를 남겼다(파일은 수정하지 않음, B 확인 필요).** DB가 필요한 통합 테스트 설정은 후속이다. 참고: server `nest build`는 `dist`를 먼저 비우지 않아 로컬에 예전 빌드 파일이 남을 수 있다(Docker 빌드는 매번 새로 만들어 해당 없음).
+  - **ScheduleModule:** `app.module.ts`에 `ScheduleModule.forRoot()`를 등록했다(정책 00 §7 Cron ①~④). 각 담당자는 `@Cron`(`timeZone: 'Asia/Seoul'`)을 쓰는 서비스만 만든다. 같은 파일에서 두 주석이 한 줄로 붙어 가려졌던 `ThrottlerModule` TODO(A)를 분리했다.
+  - **TanStack Query Provider:** web·admin의 기존 스텁 `src/providers/QueryProvider.tsx`(A)·`AppProviders.tsx`(E)를 채우고 `app/layout.tsx`에서 `<AppProviders>`로 감쌌다. 기본값은 정책 07 표대로 `refetchOnWindowFocus: true`, 4xx(axios 오류의 응답 상태)는 재시도 안 함(그 밖은 기본 3회), mutation 재시도 안 함이다. `QueryClient`는 `useState`로 한 번만 만든다(서버 렌더링 때 사용자 간 캐시 공유 방지). 세부 조정은 A가 한다.
+  - **lint `_` 매개변수:** `@typescript-eslint/no-unused-vars`에 `argsIgnorePattern: '^_'`를 넣어 이름이 `_`로 시작하는 **매개변수만** 미사용을 허용한다(스텁용). D 스텁의 `eslint-disable-next-line` 7줄을 지웠다. `_`로 시작하는 지역 변수와 `_`가 없는 미사용 매개변수는 계속 오류임을 확인했다.
+  - 검증: `pnpm lint`(8)·`typecheck`(8)·`test`(shared 21, server 1)·`build`(4) 통과, Prettier 검사 통과, server `dist`를 지우고 다시 빌드해 테스트 파일 없음, 가짜 `DATABASE_URL`로 server 실행 시 `ScheduleModule` 초기화·`/health` 200·SIGTERM 정상 종료, `pnpm-workspace.yaml`에 공급망 예외 없음. web·admin 화면에서 Query 훅의 실제 동작은 API가 없어 미검증이다.
   - **정책 00 §4.1과의 차이(사용자 결정):** Figma 변수를 기준으로 했다. §4.1의 placeholder `#868B94`는 Figma에서 `fg/neutral-subtle`이고 `fg/placeholder`는 `#B0B3BA`다. 비활성 글자 `#B0B3BA`는 Figma `fg/disabled` `#D1D3D8`과 다르다. 호박색 칩 글자 `#6F5210`과 선 `#DCDEE3`은 Figma 변수에 없다(선은 Figma에서 투명도가 있는 `stroke/*`). §4.1은 "새 색 추가 금지(위 토큰만)"인데 Figma 변수에는 §4.1 표에 없는 색이 더 많다. Figma 체크리스트상 §4.1 값은 시안 접근성 점검(2026.11.30) 결과이므로, 2026-12-15 정책 00 §4.1·05에는 색 표를 그대로 두고 구현 메모와 이 차이만 덧붙였다. 어느 값을 기준으로 할지는 팀 확인이 필요하다.
 
 ## ESLint

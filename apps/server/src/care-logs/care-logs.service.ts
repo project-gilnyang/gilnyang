@@ -47,9 +47,8 @@ export class CareLogService {
    *    실제 구현(12/18): 오늘(KST) care_logs · care_memos 삭제 → 지운 기록이 있으면 removedLog: true
    */
   // async 함수는 항상 Promise를 돌려줘요. 실제 구현은 DB를 기다려야(await) 하니 지금부터 모양을 맞춰 둬요.
-  // 매개변수 이름 앞의 _는 "아직 일부러 안 쓴다"는 표시예요. 우리 lint는 _만으로는 봐주지 않아서
-  // 아래 한 줄로 이 함수에서만 "안 쓰는 변수" 검사를 꺼요. 실제 구현 때 _와 이 줄을 함께 지워요.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- 스텁: 매개변수는 실제 구현(12/18)에서 써요
+  // 매개변수 이름 앞의 _는 "아직 일부러 안 쓴다"는 표시예요. lint가 _로 시작하는 매개변수는 봐줘요.
+  // 실제 구현 때 매개변수를 쓰게 되면 _를 지워요.
   async removeTodayBySpot(_tx: Tx, _spotId: number): Promise<RemoveTodayResult> {
     return { removedLog: false };
   }
