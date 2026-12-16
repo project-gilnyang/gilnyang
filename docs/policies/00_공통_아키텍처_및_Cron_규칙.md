@@ -214,6 +214,7 @@ flowchart TB
 | `adminAuthGuard`     | 운영자 로그인?                   | `401`                                                  |
 
 - ⚠️ **토큰에는 사용자 ID만.** `role` · `status`는 `authGuard`가 DB에서 읽은 값을 써요 → 승급 · 정지 · 해제가 **다음 요청부터 바로** 반영돼요.
+- 가드는 `UsersService` 같은 서비스를 주입하지 않고 **Prisma로 직접 조회**해요(주입하면 순환 참조, §6.5).
 - 점검 가드 예외: `GET /api/v1/maintenance`, 어드민 API 전체.
 
 ### 5.2 오류 응답 → 화면
@@ -287,7 +288,7 @@ flowchart TB
 ```mermaid
 flowchart LR
     A["D 코드 (급식 기록)"] -- "❌ UPDATE feeding_spots SET total_feed_count" --> DB[("feeding_spots")]
-    A -- "✅ SpotService.changeFeedCount(tx, spotId, +1)" --> S["C SpotService"]
+    A -- "✅ SpotCoreService.changeFeedCount(tx, spotId, +1)" --> S["C SpotCoreService"]
     S --> DB
 ```
 
@@ -311,11 +312,11 @@ flowchart LR
 | B    | `CatService.setHidden(tx, catId, hidden, adminId)`                               | 냥이 카드 운영자 숨김                                                | 없음 (작성자 알림은 C `A6`)                         | C `A6`                             |
 | B    | `CareService.removeAllByUser(tx, userId)`                                        | 탈퇴자의 안부 챙기기 삭제 + 카드별 수 -1                             | 없음                                                | A 탈퇴                             |
 | B    | `ImageUrlService.sign(key)`                                                      | 비공개 이미지 5분 서명 URL                                           | —                                                   | A · C · D · E                      |
-| C    | `SpotService.canView(user, spot)`                                                | 밥자리 열람 가능? (3km · 숨김 · 삭제 · 작성자 `ACTIVE`, 작성자 예외) | 없음                                                | D SOS                              |
+| C    | `SpotCoreService.canView(user, spot)`                                            | 밥자리 열람 가능? (3km · 숨김 · 삭제 · 작성자 `ACTIVE`, 작성자 예외) | 없음                                                | D SOS                              |
 | C    | `SpotService.findVisibleNear(user, bounds)`                                      | 지도용 밥자리 목록                                                   | 없음                                                | `GET /feeding-spots/nearby`        |
 | C    | `SpotService.setHidden(tx, spotId, hidden, adminId)`                             | 밥자리 운영자 숨김                                                   | 없음                                                | C `A6`                             |
 | C    | `SpotService.softDeleteAllByAuthor(tx, userId)`                                  | 탈퇴자 밥자리 모두 삭제 (+ D 함수로 SOS 마감 · 오늘 기록 정리)       | 없음 (SOS 알림은 D 함수)                            | A 탈퇴                             |
-| C    | `SpotService.changeFeedCount(tx, spotId, ±1)`                                    | 누적 급식 수 (0 미만 방지)                                           | 없음                                                | D 급식 기록 · SOS 완료 · 완료 취소 |
+| C    | `SpotCoreService.changeFeedCount(tx, spotId, ±1)`                                | 누적 급식 수 (0 미만 방지)                                           | 없음                                                | D 급식 기록 · SOS 완료 · 완료 취소 |
 | C    | `NeighborhoodService.setInitial(tx, userId, regions)`                            | 동네 1~2곳 + 14일 제한                                               | 없음                                                | D 승급 A · D `approve`             |
 | C    | `NeighborhoodService.findGuardianIdsWithin(lat, lng, km = 3, { excludeUserId })` | 반경 안 `ACTIVE` 수호집사 ID (PostGIS)                               | 없음                                                | B 응급 제보, D SOS                 |
 | D    | `SosService.closeActiveBySpot(tx, spotId, reason)`                               | 그 밥자리 활성 SOS 마감                                              | **함수 안**: 수락자 `SOS_CLOSED`                    | C 삭제 · 탈퇴 처리, C `A6`         |
@@ -346,9 +347,9 @@ flowchart LR
 | 공통 UI (`Modal` · `Snackbar` · `EmptyState` · `ErrorState` · `NotFoundPage` · `SafeImage` · `TermsNotice` · `useCharLimit`) · `AppLayout` · `TabBar` | E     | 전원                                  | 1~2주차                                |
 | docker compose · PR CI · main 보호 · CODEOWNERS                                                                                                       | E     | 전원                                  | 1주차                                  |
 | AWS · 도메인 · Cloudflare · 스켈레톤 배포                                                                                                             | E     | 전원                                  | 2주차                                  |
-| `Card v2` + `CatCardData` (목업)                                                                                                                      | B     | B `㊺`, C `④`                         | 1주차                                  |
+| `Card v2` + `CatCardData` (목업) — 💡 `packages/cat-card` (§6.5)                                                                                      | B     | B `㊺`, C `④` · 어드민 `A6`           | 1주차                                  |
 | 공용 업로드 API + `PhotoUploader` + `sign`                                                                                                            | B     | A · C · D                             | 2주차                                  |
-| `KakaoMap` · `StaticMap` · `LocationPicker`                                                                                                           | C     | B · C                                 | 1주차                                  |
+| `KakaoMap` · `StaticMap` · `LocationPicker` — 💡 `packages/map` (§6.5)                                                                                | C     | B · C · 어드민 `A6-3`                 | 1주차                                  |
 | `NeighborhoodSearch` + 동네 검색 API                                                                                                                  | C     | C `MY16~22`, D 위저드 · 승급          | 3주차까지                              |
 | `MonthCalendar`                                                                                                                                       | D     | D (`㊴` · `⑫`)                        | 1주차                                  |
 | 어드민 공통 셸                                                                                                                                        | E     | A · C · E 어드민                      | 3주차                                  |
@@ -362,6 +363,54 @@ flowchart LR
 | 기본          | 로그인 성공하면 **항상 홈**                                                        |
 | 예외          | **D의 위저드 Step 0 하나만** `returnTo`(앱 내부 경로만)를 넘겨 Step 1로 (A가 처리) |
 | 이미 수호집사 | 홈 + `이미 수호집사로 활동 중이에요.` — 판단은 D                                   |
+
+### 6.5 순환 참조 방지 (2026.12.16)
+
+§6.2 함수 표대로 구현하면 일부 module이 서로를 import하게 돼요. NestJS는 이 상태로 시작하지 못하므로(의존성 오류) 아래 원칙으로 미리 끊어요.
+
+**원칙: 남이 부르는 함수만 담은 작은 module(leaf)과, 남을 부르는 기능(API · 탈퇴 · 삭제 · 숨김) module을 나눠요.**
+
+| 규칙             | 내용                                                                                                                                                                                                                                                                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| leaf module      | 의존 관계의 맨 끝에 있는 module이에요. 남에게 불려 가기만 하고, import는 **다른 leaf만** 할 수 있어요(예: `UsersModule` → `uploads`의 `sign`, 프로필 사진). §6.2에서 남이 부르는 함수는 이런 작은 module에 둬요. 지금 leaf: `UsersModule` · `uploads`(`ImageUrlService`) · `SpotCoreModule`(`SpotCoreService`) · `NeighborhoodsModule` |
+| 엮는 처리는 위층 | 여러 담당을 부르는 처리(탈퇴 · 정지 · 밥자리 삭제 · 운영자 숨김 · 화면 조립)는 leaf를 import하는 위층 module에서 해요                                                                                                                                                                                                                  |
+| 읽기는 직접      | 다른 담당의 데이터를 읽기만 할 때는 서비스를 주입하지 말고 직접 `SELECT`해요(§6.1 허용). 단, 정책 판단은 §6.1대로 함수로만                                                                                                                                                                                                             |
+| `forwardRef`     | 임시방편으로만 써요. 쓰면 PR에 이유와 제거 계획을 적어요                                                                                                                                                                                                                                                                               |
+| 이벤트 방식      | 엮는 처리에는 쓰지 않아요. "한 트랜잭션 안에서 처리"(§6.1)와 맞지 않아요                                                                                                                                                                                                                                                               |
+
+**알려진 순환 후보와 해결**
+
+| #   | 고리                                                                                                                           | 확실도             | 해결                                                                                                                                                                                                                                                                                                                                                                                                                                        | 담당       |
+| --- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| 1   | C `FeedingSpotsModule` ↔ D `FeedingSosModule` (D→C `canView` · `changeFeedCount` / C→D `closeActiveBySpot` · `getSpotSosView`) | 확실               | C의 `canView` · `changeFeedCount`를 leaf인 **`SpotCoreService`(`SpotCoreModule`)**로 분리(§6.2 · 03 · 04 표기도 `SpotCoreService`). 이 module은 **D를 import하지 않음**. D를 부르는 밥자리 상세 · 삭제는 `FeedingSpotsModule`에 남김                                                                                                                                                                                                        | C (D 확인) |
+| 2   | C `FeedingSpotsModule` ↔ D `CareLogsModule` (D→C `changeFeedCount` / C→D `removeTodayBySpot`)                                  | 확실               | 1번 분리로 함께 해결                                                                                                                                                                                                                                                                                                                                                                                                                        | C (D 확인) |
+| 3   | A `UsersModule` ↔ B `CatsModule` (B→A `nextCatalogNo` / A→B `removeAllByUser`). 탈퇴는 B · C · D · E를 모두 부름               | module 배치에 따라 | 탈퇴 처리를 `UsersModule` 밖의 **탈퇴 전용 module**(예: `withdrawal`)에 둬요(`UsersModule`은 leaf). 주소는 `DELETE /users/me` 그대로, **controller · service만** 탈퇴 전용 module에 둬요(Nest는 다른 module의 controller도 같은 주소 접두사를 쓸 수 있어요). `ImageUrlService.sign`은 `CatsModule`이 아닌 공용 `uploads` module에 두고, `uploads`는 다른 담당을 import하지 않아요 — `sign`이 `CatsModule`에 있으면 탈퇴를 빼도 A→B가 남아요 | A · B      |
+| 4   | A 내부 `UsersModule` ↔ `NotificationsModule` · `AuthModule`                                                                    | module 배치에 따라 | 알림 · 인증은 사용자 정보(`push_enabled` · 상태 등)를 직접 `SELECT`. 탈퇴의 쿠키 · 세션 정리도 3번 탈퇴 전용 module에서                                                                                                                                                                                                                                                                                                                     | A          |
+| 5   | 밥자리 삭제 흐름 C → D → C (DI 오류는 아님)                                                                                    | 버그 위험          | `removeTodayBySpot`은 `{ removedLog }`만 돌려주고 **C를 부르지 않아요.** 급식 수 감소는 C가 해요(03). 함수 안에서 `changeFeedCount`까지 부르면 이중 감소 + 1번 순환이 다시 생겨요 — 주석과 테스트로 고정                                                                                                                                                                                                                                    | D          |
+| 6   | D 내부 `FeedingSosModule` → `CareLogsModule` (SOS 완료 · 완료 취소가 `SOS_NEIGHBOR` 기록을 넣고 지움, 04 §6.3)                 | 반대 방향이 생기면 | `CareLogsModule`은 `FeedingSosModule`을 import하지 않아요. 돌봄 탭 등에서 SOS 정보가 필요하면 직접 `SELECT`                                                                                                                                                                                                                                                                                                                                 | D          |
+
+**직접 `SELECT`로 고정하는 곳** — 서비스 호출로 바꾸면 순환이 생겨요.
+
+| 곳                                                                                        | 읽는 것                              | 서비스를 부르면 생기는 고리                                                                                           | 담당 |
+| ----------------------------------------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ---- |
+| A `GET /notifications/unread-count` (빨간 점 = 활동 + 공지)                               | E `notices` · `notice_reads`         | `Notifications` → `Notices` ↔ 이미 `Notices` → `Notifications`(`sendNoticePush`)                                      | A    |
+| A MY 홈 승급 콜아웃(심사 중 · 반려, `MY1~MY4`)                                            | D `guardian_applications`            | `Users` → `Guardian` ↔ 이미 `Guardian` → `Users`(`promote`), `Users`가 leaf에서 벗어남                                | A    |
+| A 가드 4종(`authGuard` · `suspendedUserGuard` · `guardianGuard` · `adminAuthGuard`, §5.1) | A `users` · `admins` (Prisma로 직접) | 가드가 `UsersService`를 주입하면 가드를 쓰는 모든 module이 `Users`를 import → `Uploads` → `Users` → `Uploads`(`sign`) | A    |
+
+> 그 밖의 "읽어서 표시"(C 밥자리 수정 잠금 → `feeding_sos`, E `A2` → 신청 테이블, C `A6` → `cats`)는 서비스로 바꿔도 한 방향이라 괜찮아요.
+
+**프론트엔드 (`apps/web` `features/` 폴더끼리)** — 💡 제안 — 팀 확인 필요
+
+| 규칙                                                                                                                                                                                                                                                                                                                                                                                   | 이유                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 여러 담당이 같이 쓰는 컴포넌트(`LocationPicker` · `StaticMap` · `KakaoMap`(C), `Card v2` · `CareToggle` · `PhotoUploader`(B), `NeighborhoodSearch`(C) 등)는 각 `features/<도메인>` 안이 아니라 **공용 폴더**(예: `apps/web/src/components/`)에 둬요. 주인 담당은 그대로                                                                                                                | B ㉝ · 고양이 상세 → C `LocationPicker` · `StaticMap`, C 홈 ④ → B `Card v2` · `CareToggle`. 각자 `features/cats` · `features/map`에 두면 두 폴더가 서로 import |
+| `features/<도메인>`은 다른 `features/*`를 import하지 않아요(공용 폴더 · `packages/*`만)                                                                                                                                                                                                                                                                                                | 같은 원칙(leaf ↔ 위층)을 프론트에도 적용                                                                                                                       |
+| 공용 폴더는 `features/*`를 import하지 않아요. 공용 컴포넌트에 필요한 훅은 `packages/api`(orval 생성물)나 공용 폴더 안에 둬요                                                                                                                                                                                                                                                           | 예: 공용 `CareToggle`이 `features/cats`의 훅을 import하면 `features/cats` → 공용 폴더 → `features/cats`                                                        |
+| 사용자 앱과 어드민이 **같이 쓰는** 컴포넌트는 `apps/web` 안이 아니라 `packages/`에 둬요: 지도(`KakaoMap` · `StaticMap` · `LocationPicker`, C — 어드민 `A6-3`) → `packages/map`, 냥이 카드(`Card v2` · `CatCardData`, B — 어드민 `A6`) → `packages/cat-card`. 사용자 앱에서만 쓰는 공용 컴포넌트(`CareToggle` · `PhotoUploader` · `NeighborhoodSearch` 등)는 `apps/web/src/components/` | `apps/admin`은 `apps/web`을 import할 수 없음                                                                                                                   |
+| `packages` 사이 import 방향: `ui` → `theme`만 / `map` · `cat-card` → `ui` · `theme`만 / `map`과 `cat-card`는 서로 import하지 않음 / `api` · `shared` · `theme`은 다른 패키지를 import하지 않음                                                                                                                                                                                         | `ui`가 `map`을 import하면 `ui` ↔ `map` 순환                                                                                                                    |
+| ESLint `import/no-cycle`로 검사해요                                                                                                                                                                                                                                                                                                                                                    | 묶어 내보내는 `index.ts` 순환은 불러오는 순서에 따라 값이 `undefined`가 되고 HMR이 깨짐                                                                        |
+
+> 한 방향이라 괜찮은 것: `NeighborhoodsModule`(B · D → C), `uploads`의 `ImageUrlService`(전원 → B, 위 3번 조건), 어드민 module들(`A2` · `A3` · `A6` → 각 서비스), `InviteCodesModule`(D → E), `map` → `cats` · `feeding-spots`. D나 E가 module을 하나로 합치면(예: `FeedingSos` + `Guardian`, `Notices` + `InviteCodes`) 탈퇴 · 승급 흐름에서 A와 새 고리가 생기니 합치지 않아요.
 
 ---
 
@@ -429,7 +478,7 @@ flowchart LR
 
 | 영역         | 사용                                                                                                                                                                                                                                   |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 저장소       | `pnpm` + `turborepo` 모노레포 — `apps/web` · `apps/admin` · `apps/server` · `packages/ui` · `theme` · `api` · `shared`. 세 앱 모두 ESM(`"type": "module"`, 2026-12-15 반영)                                                            |
+| 저장소       | `pnpm` + `turborepo` 모노레포 — `apps/web` · `apps/admin` · `apps/server` · `packages/ui` · `theme` · `api` · `shared` (+ 💡 `map` · `cat-card`, §6.5). 세 앱 모두 ESM(`"type": "module"`, 2026-12-15 반영)                            |
 | 프론트       | Next.js 16+ (App Router) · TypeScript · **vanilla-extract** · TanStack Query · zustand(화면 상태만, `persist` 금지) · react-hook-form + zod · axios(브라우저) · `fetch`(서버 SEO 페이지)                                               |
 | API 계약     | **REST** · NestJS `@nestjs/swagger` → `orval`로 타입 · 훅 · zod 자동 생성                                                                                                                                                              |
 | 백엔드       | NestJS · **Prisma 8**(RC 버전 고정, 2026-12-15 반영) · PostgreSQL 15+ (PostGIS) · `@nestjs/schedule` · `@nestjs/throttler` · `sharp` · AWS SDK(S3) · `@nestjs/jwt` · 요청 DTO는 `class-validator`, zod는 환경변수 · 외부 응답 검증에만 |
