@@ -135,12 +135,14 @@ React 규칙 대체 플러그인은 `eslint-plugin-react`와 일대일 규칙 �
 
 ## 환경 변수
 
-예시 파일은 루트 `.env.example`(Compose 치환), `apps/web/.env.example`, `apps/admin/.env.example`, `apps/server/.env.example`이다. 실제 `.env*` 비밀 파일은 Git 제외 대상이다. 예시 값은 비어 있고 기능 연결 전이다.
+예시 파일은 루트 `.env.example`(Compose 치환), `apps/web/.env.example`, `apps/admin/.env.example`, `apps/server/.env.example`이다. 실제 `.env*` 비밀 파일은 Git 제외 대상이다. 예시 값은 비어 있고 기능 연결 전이다. 로컬 복사 위치는 [개발 가이드](development.md)의 표를 따른다.
+
+- **정리(2026-12-16 사용자 요청):** 루트 `.env.example`은 지우지 않고 실제 쓰임에 맞게 `ECR`·`TAG` 설명으로 바꿨다(사용자 선택). 루트 `.env`는 compose의 `${변수}` 치환에만 쓰이고, EC2에서 `deploy.sh`가 배포 때마다 이 두 줄로 쓴다. 로컬 개발에는 필요 없다. 이전의 `TZ=UTC`는 compose가 직접 적고 있어 읽히지 않던 값이라 설명 주석으로 옮겼다. compose에 새 `${변수}`를 만들면 이 예시와 `deploy.sh`를 함께 맞춘다. web에는 `NEXT_PUBLIC_SITE_URL`(사용자 요청)을 추가했다. 공유 미리보기(OG)·sitemap·robots에 쓰는 사이트 전체 주소이며, 로컬 예시 값은 `http://localhost:3000`, 배포는 `apps/web/Dockerfile`의 ARG 기본값 `https://gilnyang.com`이 들어간다(GitHub Variable·`cd.yml` 변경 없음). 아직 이 값을 읽는 코드는 없다. admin은 검색 노출을 막고 공유 미리보기가 없어 넣지 않았다. VAPID 공개 키는 나중에 A가 추가한다. 앱 예시 3개는 확정된 사실(도메인, RDS, Prisma 8 로딩, Gemini·Bria 확정, 로컬 API 주소)과 어긋난 주석만 고쳤고 변수 이름과 값은 바꾸지 않았다.
 
 - 로컬 DB 컨테이너가 없어 루트 `POSTGRES_*`는 2026-12-15 지웠다. DB 접속은 server `DATABASE_URL` 하나로 한다(로컬은 SSM 터널 주소, 배포는 SSM에서 만든 `env/server.env`). URL 특수문자는 인코딩한다.
-- web/admin은 브라우저에 공개 가능한 Kakao 지도 키만 `NEXT_PUBLIC_*` 후보로 둔다. 브라우저 API는 같은 출처 상대 경로(`/api/v1`, `/api/admin/v1`)다. Docker 외부에서 Next 서버를 실행할 때 API 연결 방법은 미확정이다.
-- server 예시에는 `NODE_ENV`, `DATABASE_URL`, 분리된 사용자/관리자 JWT signing key 후보, OAuth 후보, Kakao REST API 후보, 탈퇴 hash salt, 서울 리전 및 공개/비공개 S3 버킷 후보가 있다. 잠정 변수명은 파일 주석의 담당자가 코드 연결 때 확인한다. AI 공급자·Bria 불일치·VAPID는 활성 변수로 추가하지 않았다.
-- 운영 AWS 인증은 IAM Role, 비밀은 SSM Parameter Store SecureString 정책을 따른다. 장기 AWS access/secret key 변수는 두지 않는다. 실제 OAuth 도메인, 운영 DB 위치, 버킷은 미확정이다.
+- web/admin은 브라우저에 공개 가능한 Kakao 지도 키만 `NEXT_PUBLIC_*` 후보로 둔다. 브라우저 API는 같은 출처 상대 경로(`/api/v1`, `/api/admin/v1`)다. `pnpm dev`에서는 `next.config.ts`가 같은 경로를 `http://localhost:4000`으로 넘기고, 이미지에서는 `http://server:4000`으로 넘긴다.
+- server 예시에는 `NODE_ENV`, `DATABASE_URL`, 분리된 사용자/관리자 JWT signing key 후보, OAuth 후보, Kakao REST API 후보, 탈퇴 hash salt, 서울 리전 및 공개/비공개 S3 버킷 후보가 있다. 잠정 변수명은 파일 주석의 담당자가 코드 연결 때 확인한다. Gemini(인식·AI 배경)와 Bria(배경 제거)는 정책 02 §6에서 확정되어 변수가 있으며 변수명은 B가 구현 때 확인한다. VAPID는 A가 웹 푸시 구현 때 추가한다.
+- 운영 AWS 인증은 IAM Role, 비밀은 SSM Parameter Store SecureString 정책을 따른다. 장기 AWS access/secret key 변수는 두지 않는다. 도메인은 `gilnyang.com`, DB는 RDS로 정해졌다. OAuth redirect URI 경로와 버킷 변수 연결은 미확정이다.
 - Prisma CLI의 env 로딩: `prisma.config.ts`가 `apps/server/.env.development`가 있을 때만 Node 내장 `process.loadEnvFile`로 읽는다(`dotenv` 미사용, 2026-12-11 사용자 결정으로 파일 이름 확정). CLI는 `apps/server`에서 실행해야 이 파일을 찾는다. 컨테이너는 Compose `env_file`로 주입되므로 파일이 없다. 로컬 `DATABASE_URL`은 SSM 포트포워딩 주소 `localhost:<로컬 포트>`와 `sslmode=no-verify`를 쓴다. NestJS 런타임의 env 로딩 방식은 A 담당이 같은 파일을 읽도록 맞춘다.
 
 ## Git 제외와 공유 설정

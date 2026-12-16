@@ -79,6 +79,10 @@ COPY --from=pruner /app/tsconfig.base.json ./tsconfig.base.json
 ARG NEXT_PUBLIC_KAKAO_MAP_KEY
 # 빌드 중인 next build가 읽을 수 있게 환경변수로 넘겨요 (비밀값은 이렇게 넣으면 안 돼요)
 ENV NEXT_PUBLIC_KAKAO_MAP_KEY=${NEXT_PUBLIC_KAKAO_MAP_KEY}
+# 사이트 전체 주소(OG 이미지·sitemap용). 배포 주소가 정해져 있어 기본값을 두었어요 (--build-arg로 바꿀 수 있어요)
+ARG NEXT_PUBLIC_SITE_URL=https://gilnyang.com
+# 위 값을 next build가 읽을 수 있게 환경변수로 넘겨요
+ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
 # turbo로 web 앱을 빌드 (그 전에 shared 같은 필요한 패키지를 먼저 빌드해요)
 RUN pnpm turbo run build --filter=@gilnyang/web
 
