@@ -1,11 +1,134 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: B — 요청·응답 DTO
+// 👤 담당: B — 요청·응답 DTO (도감 카드 발급)
 // 📍 이 파일: apps/server/src/cats/dto/post-cats.dto.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — delete-cats-catid-care.dto.ts, delete-cats-catid.dto.ts, get-cats-cared.dto.ts, get-cats-catid.dto.ts, patch-cats-catid.dto.ts, post-cats-catid-care.dto.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 02 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// POST /api/v1/cats | 가드 M, A, S
-// 발급 (분석 작업 1회 소비 · 도감 번호 · 레어 · 응급 알림)
-// class-validator + Swagger @ApiProperty; 실제 필드/타입은 담당 정책 §8 확인. 이모지 길이는 GraphemeLength.
-export {};
+// 🔨 상태: Level 2 스텁 — A @GraphemeLength 데코레이터 구현 후 교체 필요.
+// 🔗 협력 및 연결 — cats.controller.ts, cats.service.ts.
+// 📚 근거 — 00 §5.4, 02 §6.7·§8, 06 §2.1, @gilnyang/shared TEXT_LENGTH.
+// ══════════════════════════════════════════════════════════════
+
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { TEXT_LENGTH } from '@gilnyang/shared';
+import {
+  IsBoolean,
+  IsEnum,
+  IsLatitude,
+  IsLongitude,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+
+export const EAR_CUT_STATUS = {
+  YES: 'YES',
+  NONE: 'NONE',
+  UNKNOWN: 'UNKNOWN',
+} as const;
+
+export type EarCutStatus = (typeof EAR_CUT_STATUS)[keyof typeof EAR_CUT_STATUS];
+
+export const CAT_ATTRIBUTE = {
+  SUN: 'SUN',
+  FOREST: 'FOREST',
+  WATER: 'WATER',
+  MOON: 'MOON',
+} as const;
+
+export type CatAttribute = (typeof CAT_ATTRIBUTE)[keyof typeof CAT_ATTRIBUTE];
+
+export class PostCatsDto {
+  @ApiProperty({ example: '6d3f1a2b-4c5d-6e7f-8a9b-0c1d2e3f4a5b' })
+  @IsUUID()
+  analysisId: string;
+
+  // TODO(A): @GraphemeLength(TEXT_LENGTH.catName.min, TEXT_LENGTH.catName.max) 적용
+  @ApiProperty({
+    minLength: TEXT_LENGTH.catName.min,
+    maxLength: TEXT_LENGTH.catName.max,
+    example: '치즈',
+  })
+  @IsString()
+  @MinLength(TEXT_LENGTH.catName.min)
+  @MaxLength(TEXT_LENGTH.catName.max)
+  name: string;
+
+  @ApiProperty({ example: 'CHEESE' })
+  @IsString()
+  coatCode: string;
+
+  @ApiProperty({ enum: EAR_CUT_STATUS, example: EAR_CUT_STATUS.YES })
+  @IsEnum(EAR_CUT_STATUS)
+  earCut: EarCutStatus;
+
+  // TODO(A): @GraphemeLength(TEXT_LENGTH.catGreeting.min, TEXT_LENGTH.catGreeting.max) 적용
+  @ApiPropertyOptional({
+    maxLength: TEXT_LENGTH.catGreeting.max,
+    nullable: true,
+    example: '연남동 골목 대장',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(TEXT_LENGTH.catGreeting.max)
+  note?: string | null;
+
+  @ApiProperty({ example: 37.5635 })
+  @IsLatitude()
+  lat: number;
+
+  @ApiProperty({ example: 126.9235 })
+  @IsLongitude()
+  lng: number;
+
+  @ApiProperty({ example: '마포구 연남동' })
+  @IsString()
+  regionName: string;
+
+  @ApiProperty({ example: false })
+  @IsBoolean()
+  isEmergency: boolean;
+}
+
+export class PostCatsResponseDto {
+  @ApiProperty({ example: 101 })
+  id: number;
+
+  @ApiProperty({ example: 1 })
+  catalogNo: number;
+
+  @ApiProperty({ example: '치즈' })
+  name: string;
+
+  @ApiProperty({ example: 'CHEESE' })
+  coatCode: string;
+
+  @ApiProperty({ enum: CAT_ATTRIBUTE, example: CAT_ATTRIBUTE.SUN })
+  attribute: CatAttribute;
+
+  @ApiProperty({ enum: EAR_CUT_STATUS, example: EAR_CUT_STATUS.YES })
+  earCut: EarCutStatus;
+
+  @ApiPropertyOptional({ nullable: true, example: '연남동 골목 대장' })
+  note: string | null;
+
+  @ApiProperty({ example: '마포구 연남동' })
+  regionName: string;
+
+  @ApiProperty({ example: false })
+  isRare: boolean;
+
+  @ApiProperty({ example: true })
+  isFieldVerified: boolean;
+
+  @ApiProperty({ example: 'https://img.gilnyang.com/cutout/101.webp' })
+  cutoutImageUrl: string;
+
+  @ApiPropertyOptional({ nullable: true, example: null })
+  artBgUrl: string | null;
+
+  @ApiPropertyOptional({ nullable: true, example: null })
+  bodyBgUrl: string | null;
+
+  @ApiProperty({ example: '2026-12-01T09:12:00+09:00' })
+  createdAt: string;
+}

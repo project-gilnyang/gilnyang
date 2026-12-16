@@ -31,7 +31,7 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 
 - **server dependencies(정확한 버전):** `@nestjs/schedule 12.0.4`(Cron, 정책 00 §7), `@nestjs/throttler 6.8.0`(요청 제한, 01 §7), `class-validator 0.15.1`·`class-transformer 0.5.1`(요청 DTO 검증, 06 §1.4. `ValidationPipe`가 둘을 함께 요구), `sharp 0.35.6`(이미지 처리, 00 §9), `@aws-sdk/client-s3`·`@aws-sdk/s3-request-presigner 3.1189.0`(S3·5분 서명 URL, 02 §3.4·06 §1.5), `web-push 3.6.7`(웹 푸시·VAPID, 01), `zod 4.6.7`. devDependencies: `@types/web-push 3.6.4`.
 - **JWT(사용자 결정, 정책에 라이브러리 미지정):** server에 `@nestjs/jwt 12.0.5`를 추가했다. NestJS 공식 JWT 모듈이고 peer가 NestJS 12를 포함하며, 내부에서 `jsonwebtoken 9.0.3`과 그 타입을 함께 가져온다. 비밀번호 해시는 기존 `bcrypt 6.0.0`을 쓴다(정책 01은 `argon2` 또는 `bcrypt`). 로컬과 `linux/amd64` 이미지에서 토큰 서명·검증과 bcrypt 해시·비교를 확인했다. 쿠키 인증(06 §1.1)의 쿠키 읽기 방식은 아래 "인증 설정 결정 (2026-12-16)"을 따른다.
-- **web·admin:** `zod 4.6.7`(폼 규칙, 07 §3.4). `@heroicons/react 2.2.0`(기능 아이콘, 07 §3.5. 2026-12-15 사용자 요청으로 추가. 최신 안정판이며 peer `react >= 16`을 만족한다. 공급망 규칙 예외 없이 설치했고, peer 검사·`--frozen-lockfile`·두 앱에서 아이콘 import·렌더링·typecheck를 확인했다). 07 §3의 나머지 프론트 라이브러리(`@hookform/resolvers`, `@radix-ui/react-dialog`, `vaul`, `react-kakao-maps-sdk` 등)는 아직 설치하지 않았다.
+- **web·admin:** `zod 4.6.7`(폼 규칙, 07 §3.4). `@heroicons/react 2.2.0`(기능 아이콘, 07 §3.5. 2026-12-15 사용자 요청으로 추가. 최신 안정판이며 peer `react >= 16`을 만족한다. 공급망 규칙 예외 없이 설치했고, peer 검사·`--frozen-lockfile`·두 앱에서 아이콘 import·렌더링·typecheck를 확인했다). `react-kakao-maps-sdk 1.2.2`(카카오 지도, 07 §3·03 §6.1. 2026-12-16 사용자 승인으로 추가. 최신 안정판(2026-08-13 배포)이며 peer `react ^16.8 || … || ^19`를 만족한다. 필수 peer인 타입 패키지 `kakao.maps.d.ts 0.1.40`은 pnpm이 자동으로 함께 설치해 lockfile에만 기록되고 `package.json`에는 없다. 공급망 규칙 예외 없이 설치했고, `--frozen-lockfile`·typecheck·lint·web·admin build를 확인했다. 지도 화면 동작은 `KakaoMap` 래퍼 구현 후 확인한다. 클러스터 모듈은 정책에 따라 import하지 않는다). 07 §3의 나머지 프론트 라이브러리(`@hookform/resolvers`, `@radix-ui/react-dialog`, `vaul` 등)는 아직 설치하지 않았다.
 - **선정 근거:** 확인 시점(2026-12-15) npm 최신 안정판을 기준으로 했다. `@nestjs/schedule`·`@nestjs/throttler`의 peer는 NestJS 12를 포함하고, 모든 패키지의 engines가 Node 26과 맞는다. `pnpm peers check` 결과 문제가 없다. 예외 두 가지는 아래와 같다.
   - `web-push`는 최신 4.0.0(2026-11-06 새 메이저) 대신 3.6.7을 골랐다. 타입 패키지 `@types/web-push 3.6.4`가 3.x 기준이기 때문이다.
   - AWS SDK는 최신 3.1190.0 대신 3.1189.0을 골랐다. 3.1190.0과 내부 의존성은 나온 지 하루가 지나지 않아 pnpm 기본 공급망 규칙(`minimumReleaseAge`)에 걸린다. pnpm이 `pnpm-workspace.yaml`에 자동으로 넣은 `minimumReleaseAgeExclude` 예외는 보안 정책 우회라 되돌렸다.
@@ -41,13 +41,15 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 
 ### 인증 설정 결정 (2026-12-16)
 
-A 담당 사용자 결정이다. 쿠키 읽기 방식과 `@nestjs/config`는 정책에 정해져 있지 않아 A가 정했다. **패키지 설치까지만 마쳤고 코드에는 아직 적용하지 않았다.**
+A 담당 사용자 결정이다. 쿠키 읽기 방식과 `@nestjs/config`는 정책에 정해져 있지 않아 A가 정했다. **코드에는 `NODE_ENV`·`DATABASE_URL` 검증과 `cookieParser` 연결까지 적용했다.** 쿠키·토큰 코드는 아직 없다.
 
 - **server dependencies:** `@nestjs/config 12.1.1`(`ConfigModule`·`ConfigService`), `cookie-parser 1.4.7`. **devDependencies:** `@types/cookie-parser 1.4.10`, `@types/express 5.0.6`. 2026-12-16 확인한 npm 최신 안정판이며, `@nestjs/config`의 peer는 NestJS 11·12를 포함한다. `@types/express`는 쿠키 코드에서 Express의 `Request`·`Response` 타입을 쓰기 위한 것이다.
 - **환경변수 검증:** `@nestjs/config`의 `ConfigModule`에 `zod` 스키마를 연결하고 값은 `ConfigService`로 꺼낸다.
 - **쿠키:** `cookie-parser`로 읽는다. 쿠키 이름은 정책 01 §6.3 그대로(`__Host-gn_at`·`__Secure-gn_rt`·`__Host-gn_admin_at`) 쓰고, 로컬에서는 정책대로 환경변수로 접두사를 끌 수 있게 한다(변수 이름 미정).
+- **JWT 서명 키 3개:** `JWT_USER_ACCESS_SECRET_KEY`·`JWT_USER_REFRESH_SECRET_KEY`·`JWT_ADMIN_ACCESS_SECRET_KEY`를 서로 다른 값으로 쓴다. access와 refresh의 키를 나눠 refresh 토큰이 access 검증을 통과하지 못하게 한다. 사용자 요청으로 정책 01 §6.3·07 §4.9·08에 반영했다.
 - **환경변수 추가 순서:** 값이 필요한 기능을 작업할 때 스키마와 `apps/server/.env.example`에 키를 추가하고, `main`에 병합하기 전에 SSM `/gilnyang/prod/server/`에 등록한다. 배포 스크립트가 이 경로의 값을 모두 가져간다.
-- **검증:** 설치 버전 일치, server typecheck·lint, `pnpm peers check`, 두 패키지의 import를 확인했다. build·Docker 이미지는 확인하지 않았다(CI에서 검사).
+- **검증(설치):** 설치 버전 일치, server typecheck·lint, `pnpm peers check`, 두 패키지의 import를 확인했다.
+- **검증(코드 적용):** typecheck·lint·Prettier가 통과했다. 빌드 결과물을 실행해 `DATABASE_URL`이 없거나 형식이 틀리면 값 노출 없이 시작에 실패하고, 로컬 `.env.development`로는 `/health`가 200을 돌려주는 것을 확인했다. DB 접속과 Docker 이미지는 확인하지 않았다(이미지는 CI에서 검사).
 
 ## 명령 및 Turborepo
 
@@ -151,9 +153,9 @@ React 규칙 대체 플러그인은 `eslint-plugin-react`와 일대일 규칙 �
 
 - 로컬 DB 컨테이너가 없어 루트 `POSTGRES_*`는 2026-12-15 지웠다. DB 접속은 server `DATABASE_URL` 하나로 한다(로컬은 SSM 터널 주소, 배포는 SSM에서 만든 `env/server.env`). URL 특수문자는 인코딩한다.
 - web/admin은 브라우저에 공개 가능한 Kakao 지도 키만 `NEXT_PUBLIC_*` 후보로 둔다. 브라우저 API는 같은 출처 상대 경로(`/api/v1`, `/api/admin/v1`)다. `pnpm dev`에서는 `next.config.ts`가 같은 경로를 `http://localhost:4000`으로 넘기고, 이미지에서는 `http://server:4000`으로 넘긴다.
-- server 예시에는 `NODE_ENV`, `DATABASE_URL`, 분리된 사용자/관리자 JWT signing key 후보, OAuth 후보, Kakao REST API 후보, 탈퇴 hash salt, 서울 리전 및 공개/비공개 S3 버킷 후보가 있다. 잠정 변수명은 파일 주석의 담당자가 코드 연결 때 확인한다. Gemini(인식·AI 배경)와 Bria(배경 제거)는 정책 02 §6에서 확정되어 변수가 있으며 변수명은 B가 구현 때 확인한다. VAPID는 A가 웹 푸시 구현 때 추가한다.
+- server 예시에는 `NODE_ENV`, `DATABASE_URL`, JWT 서명 키 3개(사용자 access·refresh, 어드민 access), OAuth 후보, Kakao REST API 후보, 탈퇴 hash salt, 서울 리전 및 공개/비공개 S3 버킷 후보가 있다. 잠정 변수명은 파일 주석의 담당자가 코드 연결 때 확인한다. Gemini(인식·AI 배경)와 Bria(배경 제거)는 정책 02 §6에서 확정되어 변수가 있으며 변수명은 B가 구현 때 확인한다. VAPID는 A가 웹 푸시 구현 때 추가한다.
 - 운영 AWS 인증은 IAM Role, 비밀은 SSM Parameter Store SecureString 정책을 따른다. 장기 AWS access/secret key 변수는 두지 않는다. 도메인은 `gilnyang.com`, DB는 RDS로 정해졌다. OAuth redirect URI 경로와 버킷 변수 연결은 미확정이다.
-- Prisma CLI의 env 로딩: `prisma.config.ts`가 `apps/server/.env.development`가 있을 때만 Node 내장 `process.loadEnvFile`로 읽는다(`dotenv` 미사용, 2026-12-11 사용자 결정으로 파일 이름 확정). CLI는 `apps/server`에서 실행해야 이 파일을 찾는다. 컨테이너는 Compose `env_file`로 주입되므로 파일이 없다. 로컬 `DATABASE_URL`은 SSM 포트포워딩 주소 `localhost:<로컬 포트>`와 `sslmode=no-verify`를 쓴다. NestJS 런타임의 env 로딩 방식은 A 담당이 같은 파일을 읽도록 맞춘다.
+- Prisma CLI의 env 로딩: `prisma.config.ts`가 `apps/server/.env.development`가 있을 때만 Node 내장 `process.loadEnvFile`로 읽는다(`dotenv` 미사용, 2026-12-11 사용자 결정으로 파일 이름 확정). CLI는 `apps/server`에서 실행해야 이 파일을 찾는다. 컨테이너는 Compose `env_file`로 주입되므로 파일이 없다. 로컬 `DATABASE_URL`은 SSM 포트포워딩 주소 `localhost:<로컬 포트>`와 `sslmode=no-verify`를 쓴다. NestJS 런타임은 `ConfigModule`의 `envFilePath`로 같은 파일을 읽는다(2026-12-16).
 
 ## Git 제외와 공유 설정
 

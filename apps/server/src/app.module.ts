@@ -30,6 +30,8 @@ import { Module, type Type } from '@nestjs/common';
 import { RouterModule } from '@nestjs/core';
 
 import { HealthModule } from './health/health.module.js';
+import { ConfigModule } from '@nestjs/config';
+import { envSchema } from './config/env.validation.js';
 
 /**
  * 사용자 앱 API 모듈 (`gilnyang.com/api/v1/*`, 06 §2).
@@ -71,9 +73,12 @@ const ADMIN_API_MODULES: Type[] = [
     // TODO(A): PrismaModule — DB 연결. database/prisma.module.ts 구현 후 추가해요.
     //          연결 끊기는 onApplicationShutdown 훅에 넣어요 (common/lifecycle/graceful-shutdown.ts 참고).
     // TODO(A): ScheduleModule.forRoot() — Cron ①~④용 (`@nestjs/schedule` 설치 필요, 00 §7).
-    //          모든 @Cron에 timeZone: 'Asia/Seoul'. server 컨테이너는 1개로 유지해요 (08 §7).
-    // TODO(A): 환경변수 검증 — config/env.validation.ts
-    // TODO(A): ThrottlerModule — 요청 제한 (`@nestjs/throttler` 설치 필요, 01 §7)
+    //          모든 @Cron에 timeZone: 'Asia/Seoul'. server 컨테이너는 1개로 유지해요 (08 §7).    // TODO(A): ThrottlerModule — 요청 제한 (`@nestjs/throttler` 설치 필요, 01 §7)
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: '.env.development', //환경변수 파일의 경로 입력
+      validationSchema: envSchema, //환경변수 검사 규칙
+    }),
 
     // ── 헬스 체크 (/health, 앞부분 없음)
     HealthModule,
