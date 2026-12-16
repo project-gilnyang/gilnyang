@@ -30,14 +30,24 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 ### 앱 의존성 추가 기록 (2026-12-15)
 
 - **server dependencies(정확한 버전):** `@nestjs/schedule 12.0.4`(Cron, 정책 00 §7), `@nestjs/throttler 6.8.0`(요청 제한, 01 §7), `class-validator 0.15.1`·`class-transformer 0.5.1`(요청 DTO 검증, 06 §1.4. `ValidationPipe`가 둘을 함께 요구), `sharp 0.35.6`(이미지 처리, 00 §9), `@aws-sdk/client-s3`·`@aws-sdk/s3-request-presigner 3.1189.0`(S3·5분 서명 URL, 02 §3.4·06 §1.5), `web-push 3.6.7`(웹 푸시·VAPID, 01), `zod 4.6.7`. devDependencies: `@types/web-push 3.6.4`.
-- **JWT(사용자 결정, 정책에 라이브러리 미지정):** server에 `@nestjs/jwt 12.0.5`를 추가했다. NestJS 공식 JWT 모듈이고 peer가 NestJS 12를 포함하며, 내부에서 `jsonwebtoken 9.0.3`과 그 타입을 함께 가져온다. 비밀번호 해시는 기존 `bcrypt 6.0.0`을 쓴다(정책 01은 `argon2` 또는 `bcrypt`). 로컬과 `linux/amd64` 이미지에서 토큰 서명·검증과 bcrypt 해시·비교를 확인했다. 쿠키 인증(06 §1.1)에 필요한 쿠키 읽기 방식은 아직 정하지 않았다.
+- **JWT(사용자 결정, 정책에 라이브러리 미지정):** server에 `@nestjs/jwt 12.0.5`를 추가했다. NestJS 공식 JWT 모듈이고 peer가 NestJS 12를 포함하며, 내부에서 `jsonwebtoken 9.0.3`과 그 타입을 함께 가져온다. 비밀번호 해시는 기존 `bcrypt 6.0.0`을 쓴다(정책 01은 `argon2` 또는 `bcrypt`). 로컬과 `linux/amd64` 이미지에서 토큰 서명·검증과 bcrypt 해시·비교를 확인했다. 쿠키 인증(06 §1.1)의 쿠키 읽기 방식은 아래 "인증 설정 결정 (2026-12-16)"을 따른다.
 - **web·admin:** `zod 4.6.7`(폼 규칙, 07 §3.4). `@heroicons/react 2.2.0`(기능 아이콘, 07 §3.5. 2026-12-15 사용자 요청으로 추가. 최신 안정판이며 peer `react >= 16`을 만족한다. 공급망 규칙 예외 없이 설치했고, peer 검사·`--frozen-lockfile`·두 앱에서 아이콘 import·렌더링·typecheck를 확인했다). 07 §3의 나머지 프론트 라이브러리(`@hookform/resolvers`, `@radix-ui/react-dialog`, `vaul`, `react-kakao-maps-sdk` 등)는 아직 설치하지 않았다.
 - **선정 근거:** 확인 시점(2026-12-15) npm 최신 안정판을 기준으로 했다. `@nestjs/schedule`·`@nestjs/throttler`의 peer는 NestJS 12를 포함하고, 모든 패키지의 engines가 Node 26과 맞는다. `pnpm peers check` 결과 문제가 없다. 예외 두 가지는 아래와 같다.
   - `web-push`는 최신 4.0.0(2026-11-06 새 메이저) 대신 3.6.7을 골랐다. 타입 패키지 `@types/web-push 3.6.4`가 3.x 기준이기 때문이다.
   - AWS SDK는 최신 3.1190.0 대신 3.1189.0을 골랐다. 3.1190.0과 내부 의존성은 나온 지 하루가 지나지 않아 pnpm 기본 공급망 규칙(`minimumReleaseAge`)에 걸린다. pnpm이 `pnpm-workspace.yaml`에 자동으로 넣은 `minimumReleaseAgeExclude` 예외는 보안 정책 우회라 되돌렸다.
 - **zod 용도(사용자 결정, 2026-12-15 정책 00 §9에 반영):** 정책은 zod를 프론트(폼·orval 생성) 도구로 적고 있다. server에서는 **환경변수 검증과 외부 API 응답 검증에만** 쓴다. 요청 DTO 검증은 정책대로 `class-validator` + `@ApiProperty`로 하며 zod를 쓰지 않는다(Swagger → orval 흐름 유지). `nestjs-zod`는 확인 시점 최신 5.6.0의 peer가 NestJS 10·11, `@nestjs/swagger` 7·8·11까지여서 쓰지 않는다. zod를 import하는 workspace마다 각자 선언하고 버전은 모두 같게 맞춘다(나중에 `packages/api` 포함).
 - **검증:** `pnpm install --frozen-lockfile`, server typecheck·build, web·admin typecheck, 로컬 import 확인을 마쳤다. server Docker 이미지를 `linux/arm64`·`linux/amd64`로 빌드해 컨테이너 안에서 `sharp` 변환과 `web-push`·AWS SDK·`@nestjs/schedule` import를 확인했다. `pnpm audit --prod`(server)의 22건(high 21, moderate 1)은 모두 기존 Prisma 내부 경로(`prisma > @prisma/compute-sdk > … > tar`)이며 새 패키지에서 나온 것은 없다. 각 패키지의 실제 기능 연결(Cron 등록, 전역 검증 파이프, S3 호출, 푸시 발송)은 담당자 구현 때 검증한다.
-- **보류:** 앱 테스트 도구는 아래 "테스트 도구(Vitest)" 기록대로 나중에 Vitest로 추가한다. 쿠키 파싱 방식과 `@nestjs/config`는 정책에 정해져 있지 않아 A가 정한다. AI SDK(`@google/genai`·`openai`)와 `@tensorflow/tfjs-node`는 B의 스파이크 결과를 기다린다.
+- **보류:** 앱 테스트 도구는 아래 "테스트 도구(Vitest)" 기록대로 나중에 Vitest로 추가한다. AI SDK(`@google/genai`·`openai`)와 `@tensorflow/tfjs-node`는 B의 스파이크 결과를 기다린다.
+
+### 인증 설정 결정 (2026-12-16)
+
+A 담당 사용자 결정이다. 쿠키 읽기 방식과 `@nestjs/config`는 정책에 정해져 있지 않아 A가 정했다. **패키지 설치까지만 마쳤고 코드에는 아직 적용하지 않았다.**
+
+- **server dependencies:** `@nestjs/config 12.1.1`(`ConfigModule`·`ConfigService`), `cookie-parser 1.4.7`. **devDependencies:** `@types/cookie-parser 1.4.10`, `@types/express 5.0.6`. 2026-12-16 확인한 npm 최신 안정판이며, `@nestjs/config`의 peer는 NestJS 11·12를 포함한다. `@types/express`는 쿠키 코드에서 Express의 `Request`·`Response` 타입을 쓰기 위한 것이다.
+- **환경변수 검증:** `@nestjs/config`의 `ConfigModule`에 `zod` 스키마를 연결하고 값은 `ConfigService`로 꺼낸다.
+- **쿠키:** `cookie-parser`로 읽는다. 쿠키 이름은 정책 01 §6.3 그대로(`__Host-gn_at`·`__Secure-gn_rt`·`__Host-gn_admin_at`) 쓰고, 로컬에서는 정책대로 환경변수로 접두사를 끌 수 있게 한다(변수 이름 미정).
+- **환경변수 추가 순서:** 값이 필요한 기능을 작업할 때 스키마와 `apps/server/.env.example`에 키를 추가하고, `main`에 병합하기 전에 SSM `/gilnyang/prod/server/`에 등록한다. 배포 스크립트가 이 경로의 값을 모두 가져간다.
+- **검증:** 설치 버전 일치, server typecheck·lint, `pnpm peers check`, 두 패키지의 import를 확인했다. build·Docker 이미지는 확인하지 않았다(CI에서 검사).
 
 ## 명령 및 Turborepo
 
