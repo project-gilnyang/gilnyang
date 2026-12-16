@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — NestJS DI 연결
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.module.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: 공유 함수 스텁 연결(SosService export) — controller · repository · scheduler는 미연결.
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.repository.ts, feeding-sos.scheduler.ts, feeding-sos.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -22,4 +22,14 @@
 // `SosService.getSpotSosView(viewer, spotId)` | 밥자리 화면용 SOS 정보 `view` (읽기 전용) | 없음 | C 밥자리 상세
 // `CareLogService.removeTodayBySpot(tx, spotId)` | 그 밥자리 오늘 급식 기록 · 메모 삭제, `{ removedLog }` 반환 | 없음 | C 밥자리 삭제 · 탈퇴 처리
 // `GuardianApplicationService.approve` / `reject(tx, id, adminId)` | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`) | **함수 안**: 신청자 `PROMOTION_RESULT` | E `A2`
-export {};
+
+import { Module } from '@nestjs/common';
+import { SosService } from './feeding-sos.service.js';
+
+@Module({
+  imports: [],
+  controllers: [],
+  providers: [SosService],
+  exports: [SosService],
+})
+export class FeedingSosModule {}
