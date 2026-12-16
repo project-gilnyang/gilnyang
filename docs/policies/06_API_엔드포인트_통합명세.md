@@ -107,7 +107,7 @@ flowchart LR
 | 1   | POST   | `/auth/oauth/:provider`       | M        | 카카오 · 네이버 로그인/가입. 14일 재가입 차단 `⓪-2`, 정지 `403`, 신규 자동 닉네임, `returnTo`(위저드 Step 0만) |
 | 2   | POST   | `/auth/refresh`               | M        | refresh 쿠키 → 서명 · 90일 상한 · `status = ACTIVE` 확인 → 새 쿠키 2개. 실패 `401` + 쿠키 삭제                 |
 | 3   | POST   | `/auth/logout`                | M, A     | 쿠키 2개 삭제 + 이 브라우저 웹 푸시 구독 삭제                                                                  |
-| 4   | DELETE | `/users/me`                   | M, A, S  | 탈퇴 (익명화 · 14일 해시 · B · C · D · E 함수 호출)                                                            |
+| 4   | DELETE | `/users/me`                   | M, A, S  | 탈퇴 (익명화 · 14일 해시 · B · C · D · E 함수 호출). 코드는 `UsersModule`이 아닌 탈퇴 전용 module (00 §6.5)    |
 | 5   | GET    | `/me`                         | M, A, S  | 내 정보 + 최근 승급 신청 상태 (`MY1`~`MY4`)                                                                    |
 | 6   | PATCH  | `/me/profile`                 | M, A, S  | 닉네임 2~10자 · 사진. 중복 · 금칙어 → `MY6`                                                                    |
 | 7   | GET    | `/notifications`              | M, A, S  | 활동 알림 (커서 무한 스크롤)                                                                                   |

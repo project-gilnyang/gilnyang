@@ -153,8 +153,8 @@ const todayKst = dayjs().tz('Asia/Seoul').format('YYYY-MM-DD');
 
 | 하고 싶은 일                                   | 직접 하면 ❌                                | 이렇게 ✅                                               |
 | ---------------------------------------------- | ------------------------------------------- | ------------------------------------------------------- |
-| 급식 기록이 생기거나 지워질 때 누적 급식 수 ±1 | `UPDATE feeding_spots SET total_feed_count` | C `SpotService.changeFeedCount(tx, spotId, ±1)`         |
-| SOS 상세 · 수락 접근 판단                      | 3km 쿼리 직접 작성                          | C `SpotService.canView` (+ 수락자 예외는 D가 얹음)      |
+| 급식 기록이 생기거나 지워질 때 누적 급식 수 ±1 | `UPDATE feeding_spots SET total_feed_count` | C `SpotCoreService.changeFeedCount(tx, spotId, ±1)`     |
+| SOS 상세 · 수락 접근 판단                      | 3km 쿼리 직접 작성                          | C `SpotCoreService.canView` (+ 수락자 예외는 D가 얹음)  |
 | SOS 알림 받을 이웃 찾기                        | 쿼리 직접 작성                              | C `NeighborhoodService.findGuardianIdsWithin`           |
 | 초대 코드 사용 처리                            | `UPDATE invite_codes`                       | E `InviteCodeService.consume(tx, code, userId)`         |
 | 수호집사로 바꾸기                              | `UPDATE users SET role`                     | A `UserService.promote(tx, userId, type)`               |
@@ -913,8 +913,8 @@ D는 어드민 화면이 없어요. 승급 심사 `A2`는 E의 화면이 D의 `a
 | 가드 · 우회 로그인 · `afterCommit` · `NotificationService.notify` · `@GraphemeLength` | A    | 전체 · 알림                      |
 | `UserService.promote`                                                                 | A    | 승급 A · 승인                    |
 | `returnTo` 처리                                                                       | A    | 위저드 Step 0                    |
-| `SpotService.canView`                                                                 | C    | SOS 상세 · 수락                  |
-| `SpotService.changeFeedCount`                                                         | C    | 급식 기록 · SOS 완료 · 완료 취소 |
+| `SpotCoreService.canView`                                                             | C    | SOS 상세 · 수락                  |
+| `SpotCoreService.changeFeedCount`                                                     | C    | 급식 기록 · SOS 완료 · 완료 취소 |
 | `NeighborhoodService.findGuardianIdsWithin` · `setInitial`                            | C    | SOS 알림 대상 · 승급             |
 | `NeighborhoodSearch`                                                                  | C    | 위저드 · 승급 A · 승급 B Step 2  |
 | 밥자리 상세 `⑥` · 등록 `㊷` 화면                                                      | C    | 돌봄 탭에서 이동                 |
