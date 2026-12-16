@@ -1,18 +1,79 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: B — DB 접근
+// 👤 담당: B — 데이터 접근 계층 (`cat_analyses`)
 // 📍 이 파일: apps/server/src/cat-analyses/cat-analyses.repository.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — cat-analyses.controller.ts, cat-analyses.module.ts, cat-analyses.scheduler.ts, cat-analyses.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 02 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// Prisma 사용. 소유 테이블만 변경; 트랜잭션 클라이언트 전달.
-// Bria 배경 제거 결정 반영. 1시간 유효; Cron ④ 매시간 미사용 이미지 먼저 삭제 후 DB 삭제.
-// POST /api/v1/cat-analyses | 가드 M, A, S | 도감 사진 1장 + 해시 + 현장인증 → AI 분석 시작 (1시간 유효)
-// GET /api/v1/cat-analyses/:analysisId | 가드 M, A | 진행 상태 · 결과 (폴링)
-// POST /api/v1/cat-analyses/:analysisId/cancel | 가드 M, A | `취소하고 돌아가기`
-// 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
-// `CatService.publicFilter()` | 남에게 보여도 되는 카드 조건 | — | C 지도 핀
-// `CatService.setHidden(tx, catId, hidden, adminId)` | 냥이 카드 운영자 숨김 | 없음 (작성자 알림은 C `A6`) | C `A6`
-// `CareService.removeAllByUser(tx, userId)` | 탈퇴자의 안부 챙기기 삭제 + 카드별 수 -1 | 없음 | A 탈퇴
-// `ImageUrlService.sign(key)` | 비공개 이미지 5분 서명 URL | — | A · C · D · E
-export {};
+// 🔨 상태: Level 2 스텁 — A PrismaService 구현 후 실제 쿼리 연결 필요.
+// 🔗 협력 및 연결 — cat-analyses.service.ts, cat-analyses.scheduler.ts.
+// 📚 근거 — 02 §6.3·§10, ERD cat_analyses.
+// ══════════════════════════════════════════════════════════════
+
+import { Injectable, NotImplementedException } from '@nestjs/common';
+
+import type { AnalysisStage, AnalysisStatus } from './dto/get-cat-analyses-analysisid.dto.js';
+
+export interface CatAnalysisRecord {
+  id: string;
+  userId: number;
+  status: AnalysisStatus;
+  stage: AnalysisStage | null;
+  originalImageKey: string;
+  imageHash: string;
+  isFieldVerified: boolean;
+  cutoutImageUrl: string | null;
+  artBgUrl: string | null;
+  bodyBgUrl: string | null;
+  suggestedName: string | null;
+  suggestedCoatCode: string | null;
+  suggestedAttribute: string | null;
+  suggestedEarCut: string | null;
+  suggestedNote: string | null;
+  usedAt: Date | null;
+  expiresAt: Date;
+}
+
+@Injectable()
+export class CatAnalysesRepository {
+  // TODO(A): constructor(private readonly prisma: PrismaService) {}
+
+  async createPending(data: {
+    userId: number;
+    originalImageKey: string;
+    imageHash: string;
+    isFieldVerified: boolean;
+    expiresAt: Date;
+  }): Promise<CatAnalysisRecord> {
+    void data;
+    throw new NotImplementedException('CatAnalysesRepository.createPending is not implemented yet');
+  }
+
+  async findByIdAndUser(analysisId: string, userId: number): Promise<CatAnalysisRecord | null> {
+    void [analysisId, userId];
+    throw new NotImplementedException(
+      'CatAnalysesRepository.findByIdAndUser is not implemented yet',
+    );
+  }
+
+  async updateStage(analysisId: string, stage: AnalysisStage): Promise<void> {
+    void [analysisId, stage];
+    throw new NotImplementedException('CatAnalysesRepository.updateStage is not implemented yet');
+  }
+
+  async markResult(
+    analysisId: string,
+    data: Partial<CatAnalysisRecord> & { status: AnalysisStatus },
+  ): Promise<void> {
+    void [analysisId, data];
+    throw new NotImplementedException('CatAnalysesRepository.markResult is not implemented yet');
+  }
+
+  async findExpiredUnused(now: Date): Promise<CatAnalysisRecord[]> {
+    void now;
+    throw new NotImplementedException(
+      'CatAnalysesRepository.findExpiredUnused is not implemented yet',
+    );
+  }
+
+  async deleteByIds(ids: string[]): Promise<void> {
+    void ids;
+    throw new NotImplementedException('CatAnalysesRepository.deleteByIds is not implemented yet');
+  }
+}
