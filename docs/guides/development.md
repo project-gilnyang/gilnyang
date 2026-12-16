@@ -9,7 +9,15 @@
 1. Node.js `26.14.0`을 활성화하고 `node -v`로 확인한다. pnpm `12.28.0`을 설치/활성화하고 `pnpm -v`로 확인한다. 허용 범위는 root `package.json`에 선언되어 있다.
 2. 저장소 루트에서 `pnpm install --frozen-lockfile`을 실행한다. 의존성 승인을 우회하지 않는다. 최초 일반 터미널 설치와 frozen 검증은 성공 보고되었지만 현재 환경에서 다시 실행하지 않았다.
 3. 로컬 DB와 개발용 compose는 쓰지 않는다(2026-12-15 사용자 결정). DB가 필요하면 SSM 포트포워딩으로 공용 개발 DB(RDS)에 연결한 뒤 `pnpm dev`를 실행한다. `docker-compose.prod.yml`은 공용 DB에 마이그레이션을 실행하므로 로컬에서 쓰지 않는다.
-4. 실제 필요한 실행 주체의 `.env.example`을 참고해 로컬 `.env`를 만든다. 비밀값은 예시·Git에 기록하지 않는다. 기능별 미확정값은 정책 담당자 확인 전 임의로 만들지 않는다.
+4. 실행할 앱의 `.env.example`을 아래 위치로 복사해 값을 채운다. 비밀값은 예시·Git에 기록하지 않는다. 기능별 미확정값은 정책 담당자 확인 전 임의로 만들지 않는다.
+
+   | 예시 파일                  | 로컬에서 만들 파일                 | 배포에서 값이 오는 곳                                                                  |
+   | -------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------- |
+   | `apps/server/.env.example` | `apps/server/.env.development`     | SSM `/gilnyang/prod/server/` → `env/server.env`                                        |
+   | `apps/web/.env.example`    | `apps/web/.env.local`              | 지도 키: GitHub Variable → Docker 빌드 인자. `NEXT_PUBLIC_SITE_URL`: Dockerfile 기본값 |
+   | `apps/admin/.env.example`  | `apps/admin/.env.local`            | GitHub Variable → Docker 빌드 인자                                                     |
+   | 루트 `.env.example`        | 만들지 않음(로컬은 compose 미사용) | EC2에서 `deploy.sh`가 `ECR`·`TAG`로 씀                                                 |
+
 5. 앱 3개와 패키지 4개의 manifest·tsconfig는 초기화되었다. 아래 명령 중 `build`·`typecheck`는 실행을 확인했고, `lint`는 7개 workspace의 앱·패키지 코드를 검사하고, `test`는 `packages/shared`의 Vitest만 실행한다. 앱 화면과 API는 대부분 스텁이다.
 
 ## 명령
