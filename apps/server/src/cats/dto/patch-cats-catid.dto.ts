@@ -1,11 +1,69 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: B — 요청·응답 DTO
+// 👤 담당: B — 요청·응답 DTO (내 도감 카드 수정)
 // 📍 이 파일: apps/server/src/cats/dto/patch-cats-catid.dto.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — delete-cats-catid-care.dto.ts, delete-cats-catid.dto.ts, get-cats-cared.dto.ts, get-cats-catid.dto.ts, post-cats-catid-care.dto.ts, post-cats.dto.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 02 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// PATCH /api/v1/cats/:catId | 가드 M, A, S
-// 내 카드 수정 (사진 · 응급 · 레어 제외)
-// class-validator + Swagger @ApiProperty; 실제 필드/타입은 담당 정책 §8 확인. 이모지 길이는 GraphemeLength.
-export {};
+// 🔨 상태: Level 2 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔗 협력 및 연결 — cats.controller.ts, cats.service.ts.
+// 📚 근거 — 02 §6.9·§8, 06 §2.1.
+// ══════════════════════════════════════════════════════════════
+
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { TEXT_LENGTH } from '@gilnyang/shared';
+import {
+  IsEnum,
+  IsLatitude,
+  IsLongitude,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+
+import { EAR_CUT_STATUS, type EarCutStatus } from './post-cats.dto.js';
+
+export class PatchCatsCatIdDto {
+  @ApiPropertyOptional({ minLength: TEXT_LENGTH.catName.min, maxLength: TEXT_LENGTH.catName.max })
+  @IsOptional()
+  @IsString()
+  @MinLength(TEXT_LENGTH.catName.min)
+  @MaxLength(TEXT_LENGTH.catName.max)
+  name?: string;
+
+  @ApiPropertyOptional({ example: 'CHEESE' })
+  @IsOptional()
+  @IsString()
+  coatCode?: string;
+
+  @ApiPropertyOptional({ enum: EAR_CUT_STATUS })
+  @IsOptional()
+  @IsEnum(EAR_CUT_STATUS)
+  earCut?: EarCutStatus;
+
+  @ApiPropertyOptional({ maxLength: TEXT_LENGTH.catGreeting.max, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(TEXT_LENGTH.catGreeting.max)
+  note?: string | null;
+
+  @ApiPropertyOptional({ example: 37.5635 })
+  @IsOptional()
+  @IsLatitude()
+  lat?: number;
+
+  @ApiPropertyOptional({ example: 126.9235 })
+  @IsOptional()
+  @IsLongitude()
+  lng?: number;
+
+  @ApiPropertyOptional({ example: '마포구 연남동' })
+  @IsOptional()
+  @IsString()
+  regionName?: string;
+}
+
+export class PatchCatsCatIdResponseDto {
+  @ApiProperty({ example: 101 })
+  id: number;
+
+  @ApiProperty({ example: '2026-12-01T10:00:00+09:00' })
+  updatedAt: string;
+}
