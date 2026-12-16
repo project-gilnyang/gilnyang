@@ -47,7 +47,7 @@
 - **workspace lint(2026-12-15 사용자 요청):** 7개 workspace에 `lint`(`eslint .`) script를 넣어 `pnpm lint`와 CI가 앱·패키지 코드를 검사한다. Prisma 생성물은 검사에서 뺐다. 통과·캐시 hit·일부러 넣은 오류 검출을 확인했다.
 - **커밋 전 검사(2026-12-15 사용자 요청):** 루트에 `husky 9.1.7`·`lint-staged 17.7.0`을 설치했다. `git commit` 때 스테이징한 파일만 Prettier 정리·ESLint 검사를 한다. 커밋 메시지 규칙 검사는 팀 규칙이 정해진 뒤 추가한다.
 - **Turbo 로컬 캐시 검증(2026-12-15 사용자 요청):** build·lint·typecheck 재실행 시 17개 작업 hit(41초→4.4초), 바뀐 workspace와 그 소비자만 miss, 공통 설정 변경 시 전체 miss, theme·ui·api 변경 시 web·admin build miss, 복원된 `.next`·`dist`가 새 빌드와 동일함을 확인했다. `turbo.json` 수정은 필요 없었다. 상세는 통합 설정 가이드.
-- **브랜치·커밋 규칙(2026-12-16 팀 결정):** 커밋 `(접두사): 작업 내용`(범위 표기 금지), 브랜치 `(접두사)/브랜치-주제`(영문 소문자·숫자·하이픈), 접두사 `feat`·`fix`·`docs`·`refactor`·`test`·`chore`. commitlint `21.3.0`과 husky `commit-msg`·`pre-push`, CI(PR 브랜치 이름·새 커밋)로 검사하고 PR 제목은 검사하지 않는다. 정책 00 §12·08 §11·§13에 반영했다.
+- **브랜치·커밋 규칙(2026-12-16 팀 결정):** 커밋 `(접두사): 작업 내용`(범위 표기 금지), 브랜치 `(접두사)/브랜치-주제`(영문 소문자·숫자·하이픈), 접두사 `feat`·`fix`·`docs`·`refactor`·`test`·`chore`. commitlint `21.3.0`과 husky `commit-msg`·`pre-push`, CI(PR 브랜치 이름·새 커밋, develop → main PR은 커밋 검사 생략)로 검사하고 PR 제목은 검사하지 않는다. 정책 00 §12·08 §11·§13에 반영했다.
 - **web 폴더 구조(2026-12-14):** Figma '서비스' 페이지 기준으로 `apps/web/src/app` 경로 27개를 세팅하고 web 빌드를 확인했다. 홈은 "준비중" 임시 화면이고 나머지는 스텁이며 화면 구현은 각 담당자가 한다. 세부 URL은 팀 확인 대상이다. 상세는 폴더 구조 가이드를 따른다.
 - **admin 폴더 구조(2026-12-14):** Figma '어드민' 페이지 기준으로 `apps/admin/src/app` 페이지 경로 16개와 전체 차단 `robots.ts`를 세팅하고 admin 빌드를 확인했다. 홈은 "준비중" 임시 화면이고 나머지는 스텁이며 화면 구현은 각 담당자가 한다. 세부 URL은 팀 확인 대상이다.
 - STEP 01-10 로컬 Git 저장소가 `main`/SHA-1로 초기화되고 local user 설정 및 실제 `.gitignore` 검증이 완료되었다. 이후 GitHub `origin` 연결과 commit/Push가 완료되어 작업 브랜치 → `develop` → `main` PR 순서로 병합한다.

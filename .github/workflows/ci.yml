@@ -81,8 +81,9 @@ jobs:
       - name: 의존성 설치
         run: pnpm install --frozen-lockfile
 
+      # develop → main PR은 건너뛰어요: 그 커밋들은 develop에 들어올 때 이미 검사했어요 (2026-12-16 사용자 결정)
       - name: 커밋 메시지 규칙 (PR만, commitlint)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && github.head_ref != 'develop'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
