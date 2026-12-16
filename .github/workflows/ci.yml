@@ -9,7 +9,7 @@
 # 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 #
 # 💡 구현 순서 (구현 방법 제안; 정책과 충돌하면 정책 우선)
-#    1. frozen-lockfile 설치 → lint → 타입 검사 → 테스트(Vitest, 현재 packages/shared만) → build 순서로 구성. Prisma/API 계약/통합 검사 목록은 08 §8.2의 제안 여부 확인. main 보호는 GitHub 설정에서도 별도 적용.
+#    1. (PR) 브랜치 이름 검사 → frozen-lockfile 설치 → (PR) 커밋 메시지 검사(commitlint) → lint → 타입 검사 → 테스트(Vitest, 현재 packages/shared만) → build 순서로 구성. Prisma/API 계약/통합 검사 목록은 08 §8.2의 제안 여부 확인. main 보호는 GitHub 설정에서도 별도 적용.
 #
 # 🏁 완료 판정
 #    · 개발 환경에서 설정 검증 후 운영 적용
@@ -71,8 +71,23 @@ jobs:
           node -v
           pnpm -v
 
+      # 브랜치·커밋 규칙 (2026-12-16 팀 결정, 정책 00 §12 · 08 §11). PR에서만 검사해요
+      - name: 브랜치 이름 규칙 (PR만)
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_REF: ${{ github.head_ref }} # 값을 명령에 직접 넣지 않고 환경변수로 넘겨요
+        run: sh .github/scripts/check-branch-name.sh "$HEAD_REF"
+
       - name: 의존성 설치
         run: pnpm install --frozen-lockfile
+
+      - name: 커밋 메시지 규칙 (PR만, commitlint)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # PR에 새로 들어온 커밋만 검사해요 (예전 커밋은 검사하지 않음)
+        run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
 
       - name: 검사 범위 정하기 (PR은 바뀐 것만, main은 전체)
         run: |
