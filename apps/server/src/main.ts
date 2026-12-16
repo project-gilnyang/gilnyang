@@ -29,7 +29,7 @@ import { NestFactory } from '@nestjs/core';
 
 import { AppModule } from './app.module.js';
 import { setupGracefulShutdown } from './common/lifecycle/graceful-shutdown.js';
-
+import cookieParser from 'cookie-parser';
 /**
  * 서버 포트. docker-compose.yml의 헬스 체크(`http://127.0.0.1:4000/health`)와
  * web·admin의 rewrites 목적지(`http://server:4000`)가 이 값을 기준으로 해요.
@@ -61,6 +61,7 @@ async function bootstrap(): Promise<void> {
   // TODO(A): 프록시 신뢰 + 실제 사용자 IP는 `CF-Connecting-IP`로 읽기 (01 §7, `@nestjs/throttler`와 함께)
   // TODO(A): Swagger 문서를 사용자(/api/v1)·어드민(/api/admin/v1)으로 나눠 생성 (07 §9 #4)
   //          ⚠️ 문서 주소가 web·admin rewrites를 통해 외부에 열리지 않게 정해요.
+  app.use(cookieParser());
 
   // ④ 요청 받기 시작
   await app.listen(PORT, HOST);
