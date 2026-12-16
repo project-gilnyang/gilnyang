@@ -18,7 +18,7 @@
    | `apps/admin/.env.example`  | `apps/admin/.env.local`            | GitHub Variable → Docker 빌드 인자                                                     |
    | 루트 `.env.example`        | 만들지 않음(로컬은 compose 미사용) | EC2에서 `deploy.sh`가 `ECR`·`TAG`로 씀                                                 |
 
-5. 앱 3개와 패키지 4개의 manifest·tsconfig는 초기화되었다. 아래 명령 중 `build`·`typecheck`는 실행을 확인했고, `lint`는 7개 workspace의 앱·패키지 코드를 검사하고, `test`는 `packages/shared`의 Vitest만 실행한다. 앱 화면과 API는 대부분 스텁이다.
+5. 앱 3개와 패키지 4개의 manifest·tsconfig는 초기화되었다. 아래 명령 중 `build`·`typecheck`는 실행을 확인했고, `lint`는 7개 workspace의 앱·패키지 코드를 검사하고, `test`는 `packages/shared`와 `apps/server`의 Vitest를 실행한다(`web`·`admin` 테스트는 추후 추가). 앱 화면과 API는 대부분 스텁이다.
 
 ## 명령
 
@@ -30,7 +30,7 @@
 - 브랜치·커밋 규칙(2026-12-16 팀 결정): 브랜치는 `(접두사)/브랜치-주제`(영문 소문자·숫자·하이픈, 예: `feat/cat-feeding-spot`), 커밋은 `(접두사): 작업 내용`(예: `feat: 고양이 밥자리 관리`, 범위 표기 없음). 접두사는 `feat`·`fix`·`docs`·`refactor`·`test`·`chore`. 규칙에 맞지 않으면 커밋(`commit-msg`)과 푸시(`pre-push`)가 막히고 CI도 실패한다. 브랜치 이름은 `git branch -m <새 이름>`으로 바꾼다.
 - 커밋 전 검사: `git commit` 때 husky가 lint-staged를 실행해 스테이징한 파일만 Prettier로 정리하고 ESLint로 검사한다(자동으로 못 고치는 오류는 커밋을 막는다). 처음 클론하거나 이 설정을 pull한 뒤 `pnpm install`을 한 번 해야 훅이 켜진다. 급할 때는 `git commit --no-verify`로 건너뛸 수 있지만 CI가 같은 검사를 다시 한다. VS Code 등 GUI에서 커밋할 때 `pnpm`을 찾지 못하면(nvm 등으로 Node를 관리할 때 흔함) `~/.config/husky/init.sh`에 PATH 설정을 넣는다(직접 확인하지 않은 안내).
 
-Turbo/루트 명령은 하위 workspace의 같은 이름 script에 위임한다. 2026-12-15 기준 7개 workspace 모두 `package.json`이 채워졌고 `build`·`typecheck`는 Turbo로 실행된다(shared가 먼저 빌드됨). `lint` script는 7개 workspace 모두에 있고(`eslint .`), `test` script는 `packages/shared`(Vitest)에만 있다. 루트 `lint:root`는 ESLint 설정 파일만 확인한다. 앱과 패키지를 초기화한 뒤 task graph와 개별 스크립트를 검증한다.
+Turbo/루트 명령은 하위 workspace의 같은 이름 script에 위임한다. 2026-12-15 기준 7개 workspace 모두 `package.json`이 채워졌고 `build`·`typecheck`는 Turbo로 실행된다(shared가 먼저 빌드됨). `lint` script는 7개 workspace 모두에 있고(`eslint .`), `test` script는 `packages/shared`와 `apps/server`(Vitest)에 있다(`web`·`admin`은 추후 추가). 루트 `lint:root`는 ESLint 설정 파일만 확인한다. 앱과 패키지를 초기화한 뒤 task graph와 개별 스크립트를 검증한다.
 
 ## 작업별 절차
 

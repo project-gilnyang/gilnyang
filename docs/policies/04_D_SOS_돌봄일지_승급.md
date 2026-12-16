@@ -883,7 +883,7 @@ D는 어드민 화면이 없어요. 승급 심사 `A2`는 E의 화면이 D의 `a
 ```json
 {
   "intro": "연남동 골목에서 2년째 고양이 세 마리 밥을 챙기고 있어요.",
-  "imageKeys": ["private/evidence/42/a.jpg", "private/evidence/42/b.jpg"],
+  "imageKeys": ["private/evidence/42/a.webp", "private/evidence/42/b.webp"],
   "neighborhoods": [
     { "regionCode": "1144071000", "regionName": "마포구 연남동", "lat": 37.5635, "lng": 126.9235 }
   ]
