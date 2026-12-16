@@ -21,7 +21,7 @@
 
 ## 환경별 설정 구분
 
-루트 `.env.example`은 Docker Compose 변수 치환 템플릿이다. Compose가 읽은 값이 컨테이너에 자동 전달되는 것은 아니므로 Compose 서비스에서 명시 연결해야 한다. `apps/server/.env.example`은 서버 런타임 변수 후보를, web/admin 예시는 공개 가능한 지도 키 후보를 기록한다. 실제 `.env`는 Git 제외 대상이고 비밀을 문서·이미지·로그에 넣지 않는다. DB는 현재 RDS 인스턴스 하나(이름 prod)이며, 실제 서비스 데이터가 들어가기 전까지 개발용 공용 DB로 쓰고 팀원은 로컬에서 SSM 포트포워딩으로 접속한다(2026-12-11 사용자 확인). 포트포워딩 접속은 주소가 `localhost`라 RDS 인증서 호스트명과 맞지 않으므로 `sslmode=require`(현재 `pg`에서 `verify-full`로 처리)가 실패할 수 있어 `sslmode=no-verify` 후보를 검토 중이며, EC2 컨테이너 접속은 `verify-full`+RDS CA 번들로 정했다(2026-12-14 팀 결정). CA 번들은 server 이미지의 `/app/certs/rds-global-bundle.pem`에 있고, 첫 배포에서 `migrate`의 DB 접속이 성공했다. `DATABASE_URL` 중복, URL 특수문자 인코딩은 미확정이다.
+루트 `.env.example`은 Docker Compose 변수 치환 템플릿이며 현재 변수는 `ECR`·`TAG`뿐이다. 실제 루트 `.env`는 EC2에서 `deploy.sh`가 배포 때마다 쓰고, 로컬 개발에는 필요 없다(2026-12-16 정리). Compose가 읽은 값이 컨테이너에 자동 전달되는 것은 아니므로 Compose 서비스에서 명시 연결해야 한다. `apps/server/.env.example`은 서버 런타임 변수 후보를, web/admin 예시는 공개 가능한 지도 키 후보를 기록한다. 실제 `.env`는 Git 제외 대상이고 비밀을 문서·이미지·로그에 넣지 않는다. DB는 현재 RDS 인스턴스 하나(이름 prod)이며, 실제 서비스 데이터가 들어가기 전까지 개발용 공용 DB로 쓰고 팀원은 로컬에서 SSM 포트포워딩으로 접속한다(2026-12-11 사용자 확인). 포트포워딩 접속은 주소가 `localhost`라 RDS 인증서 호스트명과 맞지 않으므로 `sslmode=require`(현재 `pg`에서 `verify-full`로 처리)가 실패할 수 있어 로컬 접속은 `sslmode=no-verify`를 쓴다(2026-12-16 사용자 확인: SSM 포트포워딩 구간이 이미 암호화되어 인증서 이름 확인을 생략하며, DB 연결 자체는 계속 암호화된다), EC2 컨테이너 접속은 `verify-full`+RDS CA 번들로 정했다(2026-12-14 팀 결정). CA 번들은 server 이미지의 `/app/certs/rds-global-bundle.pem`에 있고, 첫 배포에서 `migrate`의 DB 접속이 성공했다. `DATABASE_URL` 중복, URL 특수문자 인코딩은 미확정이다.
 
 ## 후속 구현 및 검증
 
