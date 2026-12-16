@@ -45,7 +45,7 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 
 `turbo.json`은 strict env 모드, 공통 설정 파일 hash 의존성, `dev` persistent/no-cache, `build`의 `^build`, `lint`·`typecheck` 캐시, `test` 무캐시 및 `DATABASE_URL` 전달, web/admin 빌드의 `.next` outputs와 `NEXT_PUBLIC_*` env hash를 정의한다. `dev`와 테스트의 지정 변수는 `passThroughEnv`로 전달한다. 비밀값을 Turbo 설정에 넣지 않는다. 원격 캐시는 구성하지 않았다.
 
-web·admin·server에는 `dev`·`build`·`typecheck` 등 scripts가 생겼고 server는 `start:prod`·`prisma:contract:emit`·`prisma:db:migrate`도 제공한다(server `build`는 `prisma contract emit && nest build`). 2026-12-15부터 7개 workspace 모두 `lint`(`eslint .`) script가 있어 루트 `pnpm lint`가 앱·패키지 코드를 검사하고, `test`는 `packages/shared`(Vitest)에만 있다. Turbo가 설정을 읽고 dry-run을 반환한 것은 확인했지만 실제 package task graph·캐시 hit/miss·앱 빌드는 아직 검증되지 않았다. 앱별 scripts와 산출 경로가 정해진 뒤 확인한다.
+web·admin·server에는 `dev`·`build`·`typecheck` 등 scripts가 생겼고 server는 `start:prod`·`prisma:contract:emit`·`prisma:db:migrate`도 제공한다(server `build`는 `prisma contract emit && nest build`). 2026-12-15부터 7개 workspace 모두 `lint`(`eslint .`) script가 있어 루트 `pnpm lint`가 앱·패키지 코드를 검사하고, `test`는 `packages/shared`(Vitest)에만 있다. task graph와 로컬 캐시 hit/miss는 아래 "Turbo 로컬 캐시 검증"에 기록했다.
 
 ## TypeScript
 
@@ -104,6 +104,16 @@ web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`wri
 - 커밋 메시지 검사(`commit-msg`, commitlint)는 정책 00 §12·08 §11의 "브랜치·커밋 메시지 규칙(전원, 논의 전)"이 정해진 뒤 추가한다.
 
 **CI 시간 알림·원격 캐시 보류(2026-12-15 사용자 결정):** 원격 캐시(Turbo·Docker 레이어)는 도입하지 않고, CI 전체 시간이 5분을 넘으면 검토한다(기준 측정값·선택지·주의점은 `AGENTS.md` "보류 및 금지 사항"). `ci.yml` 마지막 작업 `ci-duration`은 ci-check·docker가 끝난 뒤(실패해도) GitHub API로 이번 실행 시작 시각을 읽어 전체 시간을 실행 요약에 남기고, 300초를 넘으면 실행 경고와 PR 댓글(봇의 마지막 댓글을 고쳐 써 쌓이지 않음)을 남긴다. develop·main 병합 직후 실행은 PR이 없어 경고·요약만 남는다. 이 작업에만 `actions: read`·`pull-requests: write`를 주고 `continue-on-error`로 CI 결과에 영향을 주지 않는다. 시간 계산·분기·댓글 명령은 Linux 컨테이너에서 가짜 `gh`로 확인했다. PR #14에서 기준을 임시로 60초로 낮춰 실제 GitHub 동작을 확인했다: 시작 시각 조회와 전체 시간(2분 54초) 계산, 봇 댓글 작성, 다음 푸시(3분 6초)에서 새 댓글 없이 같은 댓글 수정. 확인 후 300초로 되돌렸다.
+
+**Turbo 로컬 캐시 검증(2026-12-15 사용자 요청):** 임시 캐시 폴더(`--cache-dir`)로 처음부터 `turbo run build lint typecheck`를 실행해 확인했다. 테스트로 고친 파일은 모두 되돌렸고 `turbo.json`은 수정하지 않았다.
+
+- 재실행: server build(`cache: false`)를 뺀 17개 작업 모두 hit, 41초 → 4.4초.
+- 파일 변경 시 miss 범위: web 파일 → web build·lint·typecheck. shared 파일 → shared 전체, web·admin·server typecheck, web·admin build(앱 lint는 타입 정보를 쓰지 않아 hit). `eslint.config.mjs`·`tsconfig.base.json` → 전체(`globalDependencies`). theme·ui·api 파일 → 해당 패키지와 web·admin build·typecheck.
+- build 스크립트가 없는 theme·ui·api도 Turbo가 자리 작업(`@gilnyang/theme#build` 등)을 만들어 그 파일을 web·admin build 지문에 넣는다(`--dry=json`으로 확인). 그래서 transpilePackages 패키지를 고쳐도 옛 빌드를 재사용하지 않는다.
+- 결과물 복원: `--force`로 새로 빌드한 web `.next`(`.next/cache` 제외 2,538개 파일)와 지운 뒤 캐시에서 복원한 결과의 내용 해시가 같았고, standalone 심볼릭 링크 28개도 깨지지 않았다. shared `dist`도 같았다.
+- 환경변수: `NEXT_PUBLIC_KAKAO_MAP_KEY` 변경 → web·admin build miss(Turbo의 Next.js 자동 인식으로 web·admin lint·typecheck도 miss, 안전한 쪽의 과잉 무효화). 관계없는 변수·`DATABASE_URL` → 영향 없음. `apps/web/.env.local` 추가 → web build miss.
+- 참고: web build 지문에 `.env.example`도 들어가 예시만 고쳐도 다시 빌드한다(해 없음). server build 캐시를 켜려면 `outputs`(`dist/**`, Prisma 생성물)를 정해야 하며 지금은 4~6초라 켜지 않았다.
+- 미검증: 외부 패키지 버전 변경(lockfile) 시의 miss.
 
 React 규칙 대체 플러그인은 `eslint-plugin-react`와 일대일 규칙 호환을 보장하는 공식 React 팀 패키지가 아니다. 현 설정은 선택한 recommended-typescript preset을 사용하고, `rules-of-hooks`와 `exhaustive-deps`는 기존 공식 Hooks 플러그인에서 각각 error/warn으로 한 번만 적용한다. 이 차이 및 앱 초기화 후 전체 컴포넌트 적용 검증을 남은 확인 항목으로 취급한다.
 
