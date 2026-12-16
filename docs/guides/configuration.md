@@ -41,13 +41,15 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 
 ### 인증 설정 결정 (2026-12-16)
 
-A 담당 사용자 결정이다. 쿠키 읽기 방식과 `@nestjs/config`는 정책에 정해져 있지 않아 A가 정했다. **패키지 설치까지만 마쳤고 코드에는 아직 적용하지 않았다.**
+A 담당 사용자 결정이다. 쿠키 읽기 방식과 `@nestjs/config`는 정책에 정해져 있지 않아 A가 정했다. **코드에는 `NODE_ENV`·`DATABASE_URL` 검증과 `cookieParser` 연결까지 적용했다.** 쿠키·토큰 코드는 아직 없다.
 
 - **server dependencies:** `@nestjs/config 12.1.1`(`ConfigModule`·`ConfigService`), `cookie-parser 1.4.7`. **devDependencies:** `@types/cookie-parser 1.4.10`, `@types/express 5.0.6`. 2026-12-16 확인한 npm 최신 안정판이며, `@nestjs/config`의 peer는 NestJS 11·12를 포함한다. `@types/express`는 쿠키 코드에서 Express의 `Request`·`Response` 타입을 쓰기 위한 것이다.
 - **환경변수 검증:** `@nestjs/config`의 `ConfigModule`에 `zod` 스키마를 연결하고 값은 `ConfigService`로 꺼낸다.
 - **쿠키:** `cookie-parser`로 읽는다. 쿠키 이름은 정책 01 §6.3 그대로(`__Host-gn_at`·`__Secure-gn_rt`·`__Host-gn_admin_at`) 쓰고, 로컬에서는 정책대로 환경변수로 접두사를 끌 수 있게 한다(변수 이름 미정).
+- **JWT 서명 키 3개:** `JWT_USER_ACCESS_SECRET_KEY`·`JWT_USER_REFRESH_SECRET_KEY`·`JWT_ADMIN_ACCESS_SECRET_KEY`를 서로 다른 값으로 쓴다. access와 refresh의 키를 나눠 refresh 토큰이 access 검증을 통과하지 못하게 한다. 사용자 요청으로 정책 01 §6.3·07 §4.9·08에 반영했다.
 - **환경변수 추가 순서:** 값이 필요한 기능을 작업할 때 스키마와 `apps/server/.env.example`에 키를 추가하고, `main`에 병합하기 전에 SSM `/gilnyang/prod/server/`에 등록한다. 배포 스크립트가 이 경로의 값을 모두 가져간다.
-- **검증:** 설치 버전 일치, server typecheck·lint, `pnpm peers check`, 두 패키지의 import를 확인했다. build·Docker 이미지는 확인하지 않았다(CI에서 검사).
+- **검증(설치):** 설치 버전 일치, server typecheck·lint, `pnpm peers check`, 두 패키지의 import를 확인했다.
+- **검증(코드 적용):** typecheck·lint·Prettier가 통과했다. 빌드 결과물을 실행해 `DATABASE_URL`이 없거나 형식이 틀리면 값 노출 없이 시작에 실패하고, 로컬 `.env.development`로는 `/health`가 200을 돌려주는 것을 확인했다. DB 접속과 Docker 이미지는 확인하지 않았다(이미지는 CI에서 검사).
 
 ## 명령 및 Turborepo
 
@@ -151,9 +153,9 @@ React 규칙 대체 플러그인은 `eslint-plugin-react`와 일대일 규칙 �
 
 - 로컬 DB 컨테이너가 없어 루트 `POSTGRES_*`는 2026-12-15 지웠다. DB 접속은 server `DATABASE_URL` 하나로 한다(로컬은 SSM 터널 주소, 배포는 SSM에서 만든 `env/server.env`). URL 특수문자는 인코딩한다.
 - web/admin은 브라우저에 공개 가능한 Kakao 지도 키만 `NEXT_PUBLIC_*` 후보로 둔다. 브라우저 API는 같은 출처 상대 경로(`/api/v1`, `/api/admin/v1`)다. `pnpm dev`에서는 `next.config.ts`가 같은 경로를 `http://localhost:4000`으로 넘기고, 이미지에서는 `http://server:4000`으로 넘긴다.
-- server 예시에는 `NODE_ENV`, `DATABASE_URL`, 분리된 사용자/관리자 JWT signing key 후보, OAuth 후보, Kakao REST API 후보, 탈퇴 hash salt, 서울 리전 및 공개/비공개 S3 버킷 후보가 있다. 잠정 변수명은 파일 주석의 담당자가 코드 연결 때 확인한다. Gemini(인식·AI 배경)와 Bria(배경 제거)는 정책 02 §6에서 확정되어 변수가 있으며 변수명은 B가 구현 때 확인한다. VAPID는 A가 웹 푸시 구현 때 추가한다.
+- server 예시에는 `NODE_ENV`, `DATABASE_URL`, JWT 서명 키 3개(사용자 access·refresh, 어드민 access), OAuth 후보, Kakao REST API 후보, 탈퇴 hash salt, 서울 리전 및 공개/비공개 S3 버킷 후보가 있다. 잠정 변수명은 파일 주석의 담당자가 코드 연결 때 확인한다. Gemini(인식·AI 배경)와 Bria(배경 제거)는 정책 02 §6에서 확정되어 변수가 있으며 변수명은 B가 구현 때 확인한다. VAPID는 A가 웹 푸시 구현 때 추가한다.
 - 운영 AWS 인증은 IAM Role, 비밀은 SSM Parameter Store SecureString 정책을 따른다. 장기 AWS access/secret key 변수는 두지 않는다. 도메인은 `gilnyang.com`, DB는 RDS로 정해졌다. OAuth redirect URI 경로와 버킷 변수 연결은 미확정이다.
-- Prisma CLI의 env 로딩: `prisma.config.ts`가 `apps/server/.env.development`가 있을 때만 Node 내장 `process.loadEnvFile`로 읽는다(`dotenv` 미사용, 2026-12-11 사용자 결정으로 파일 이름 확정). CLI는 `apps/server`에서 실행해야 이 파일을 찾는다. 컨테이너는 Compose `env_file`로 주입되므로 파일이 없다. 로컬 `DATABASE_URL`은 SSM 포트포워딩 주소 `localhost:<로컬 포트>`와 `sslmode=no-verify`를 쓴다. NestJS 런타임의 env 로딩 방식은 A 담당이 같은 파일을 읽도록 맞춘다.
+- Prisma CLI의 env 로딩: `prisma.config.ts`가 `apps/server/.env.development`가 있을 때만 Node 내장 `process.loadEnvFile`로 읽는다(`dotenv` 미사용, 2026-12-11 사용자 결정으로 파일 이름 확정). CLI는 `apps/server`에서 실행해야 이 파일을 찾는다. 컨테이너는 Compose `env_file`로 주입되므로 파일이 없다. 로컬 `DATABASE_URL`은 SSM 포트포워딩 주소 `localhost:<로컬 포트>`와 `sslmode=no-verify`를 쓴다. NestJS 런타임은 `ConfigModule`의 `envFilePath`로 같은 파일을 읽는다(2026-12-16).
 
 ## Git 제외와 공유 설정
 
