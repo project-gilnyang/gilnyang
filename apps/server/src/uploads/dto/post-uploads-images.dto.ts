@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: B — 요청·응답 DTO
 // 📍 이 파일: apps/server/src/uploads/dto/post-uploads-images.dto.ts
-// 🔨 상태: Level 2 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: 구현 완료 — 컨트롤러·서비스 연동 검증 필요.
 // 🔗 협력 및 연결 — uploads.controller.ts, uploads.service.ts.
 // 📚 근거 — 02 §6.1·§8, 06 §2.1.
 // ══════════════════════════════════════════════════════════════
@@ -30,8 +30,8 @@ export class PostUploadsImagesDto {
 
 export class PostUploadsImagesResponseDto {
   @ApiProperty({
-    description: '비공개 S3 버킷에 저장된 객체 키',
-    example: 'private/spot/42/9f1c.jpg',
+    description: '비공개 S3 버킷에 저장된 객체 키 (WebP)',
+    example: 'private/spot/42/9f1c8a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b.webp',
   })
   key: string;
 }
