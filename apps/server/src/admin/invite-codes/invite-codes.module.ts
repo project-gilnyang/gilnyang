@@ -2,7 +2,7 @@
 // 👤 담당: E — NestJS DI 연결
 // 📍 이 파일: apps/server/src/admin/invite-codes/invite-codes.module.ts
 // 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — invite-codes.controller.ts, invite-codes.repository.ts, invite-codes.service.spec.ts, invite-codes.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
+// 🔗 협력 및 연결 — invite-codes.controller.ts, invite-codes.repository.ts, invite-codes.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
 // 어드민 담당 화면: A7 — 운영자 초대 코드 관리

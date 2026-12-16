@@ -8,8 +8,9 @@
 
 1. Node.js `26.14.0`을 활성화하고 `node -v`로 확인한다. pnpm `12.28.0`을 설치/활성화하고 `pnpm -v`로 확인한다. 허용 범위는 root `package.json`에 선언되어 있다.
 2. 저장소 루트에서 `pnpm install --frozen-lockfile`을 실행한다. 의존성 승인을 우회하지 않는다. 최초 일반 터미널 설치와 frozen 검증은 성공 보고되었지만 현재 환경에서 다시 실행하지 않았다.
-3. 실제 필요한 실행 주체의 `.env.example`을 참고해 로컬 `.env`를 만든다. 비밀값은 예시·Git에 기록하지 않는다. 기능별 미확정값은 정책 담당자 확인 전 임의로 만들지 않는다.
-4. 현재 하위 manifests와 앱 설정이 초기화되지 않았으므로 아래 실행 명령은 스크립트 연결을 위한 루트 진입점이다. 성공 가능한 앱 실행 명령으로 간주하지 않는다.
+3. 로컬 DB와 개발용 compose는 쓰지 않는다(2026-12-15 사용자 결정). DB가 필요하면 SSM 포트포워딩으로 공용 개발 DB(RDS)에 연결한 뒤 `pnpm dev`를 실행한다. `docker-compose.prod.yml`은 공용 DB에 마이그레이션을 실행하므로 로컬에서 쓰지 않는다.
+4. 실제 필요한 실행 주체의 `.env.example`을 참고해 로컬 `.env`를 만든다. 비밀값은 예시·Git에 기록하지 않는다. 기능별 미확정값은 정책 담당자 확인 전 임의로 만들지 않는다.
+5. 앱 3개와 패키지 4개의 manifest·tsconfig는 초기화되었다. 아래 명령 중 `build`·`typecheck`는 실행을 확인했고, `lint`는 7개 workspace의 앱·패키지 코드를 검사하고, `test`는 `packages/shared`의 Vitest만 실행한다. 앱 화면과 API는 대부분 스텁이다.
 
 ## 명령
 
@@ -18,13 +19,15 @@
 - 검사: `pnpm lint`, `pnpm typecheck`, `pnpm test`
 - 포맷 확인: `pnpm format:check`
 - 포맷 수정: `pnpm format`은 저장소 전체를 변경하므로 승인 범위와 경로를 먼저 확인한다.
+- 브랜치·커밋 규칙(2026-12-16 팀 결정): 브랜치는 `(접두사)/브랜치-주제`(영문 소문자·숫자·하이픈, 예: `feat/cat-feeding-spot`), 커밋은 `(접두사): 작업 내용`(예: `feat: 고양이 밥자리 관리`, 범위 표기 없음). 접두사는 `feat`·`fix`·`docs`·`refactor`·`test`·`chore`. 규칙에 맞지 않으면 커밋(`commit-msg`)과 푸시(`pre-push`)가 막히고 CI도 실패한다. 브랜치 이름은 `git branch -m <새 이름>`으로 바꾼다.
+- 커밋 전 검사: `git commit` 때 husky가 lint-staged를 실행해 스테이징한 파일만 Prettier로 정리하고 ESLint로 검사한다(자동으로 못 고치는 오류는 커밋을 막는다). 처음 클론하거나 이 설정을 pull한 뒤 `pnpm install`을 한 번 해야 훅이 켜진다. 급할 때는 `git commit --no-verify`로 건너뛸 수 있지만 CI가 같은 검사를 다시 한다. VS Code 등 GUI에서 커밋할 때 `pnpm`을 찾지 못하면(nvm 등으로 Node를 관리할 때 흔함) `~/.config/husky/init.sh`에 PATH 설정을 넣는다(직접 확인하지 않은 안내).
 
-Turbo/루트 명령은 하위 workspace의 같은 이름 script에 위임한다. 현재 7개 하위 `package.json`이 `{}`이고 앱별 scripts가 없으므로 `dev`, `build`, workspace lint/typecheck/test는 실제 실행 준비가 안 됐다. 루트 `lint:root`는 ESLint 설정 파일만 확인한다. 앱과 패키지를 초기화한 뒤 task graph와 개별 스크립트를 검증한다.
+Turbo/루트 명령은 하위 workspace의 같은 이름 script에 위임한다. 2026-12-15 기준 7개 workspace 모두 `package.json`이 채워졌고 `build`·`typecheck`는 Turbo로 실행된다(shared가 먼저 빌드됨). `lint` script는 7개 workspace 모두에 있고(`eslint .`), `test` script는 `packages/shared`(Vitest)에만 있다. 루트 `lint:root`는 ESLint 설정 파일만 확인한다. 앱과 패키지를 초기화한 뒤 task graph와 개별 스크립트를 검증한다.
 
 ## 작업별 절차
 
 - **앱/패키지 초기화:** 선택된 담당자가 기존 이름·기술 스택·공통 설정을 상속하고 실제 사용하는 의존성만 각 workspace에 선언한다. 내부 패키지는 `workspace:*`와 package exports로 연결한다. 경로 별칭은 앱 내부에만 둔다.
-- **환경 변수:** Compose 실행은 루트 `POSTGRES_*` 치환값을 사용하도록 설계하되, 컨테이너 내부 전달과 서버 직접 실행용 `DATABASE_URL`은 분리해 후속 Compose 단계에서 연결한다. web/admin 브라우저 요청은 정책에 따라 같은 출처 상대 경로를 사용한다. `NEXT_PUBLIC_*`에는 공개 허용 값만 둔다.
+- **환경 변수:** DB 접속은 server `DATABASE_URL` 하나로 한다. 로컬은 SSM 터널로 연 공용 개발 DB 주소를, 배포 컨테이너는 SSM에서 만든 `env/server.env` 값을 쓴다. web/admin 브라우저 요청은 정책에 따라 같은 출처 상대 경로를 사용한다. `NEXT_PUBLIC_*`에는 공개 허용 값만 둔다.
 - **Prisma (Prisma 8, 2026-12-11 결정):** 버전·근거는 [통합 설정 가이드](configuration.md)의 "Prisma 8 선정 기록"을 따른다. 계약 원본은 `apps/server/src/prisma/contract.prisma` 하나이며 ERD 및 소유권 규칙에 맞추고, 타 담당 모델 변경은 소유자와 협의한다. 명령은 server 패키지 기준으로 실행한다(`pnpm --filter @gilnyang/server <script>`; 레포 루트에서 `prisma`를 직접 실행하면 설정을 찾지 못한다).
   - 계약 수정 후: `prisma:contract:emit`으로 `contract.json`·`contract.d.ts`를 다시 만든다(직접 수정 금지). `build`에도 포함되어 있다. 두 생성물은 계약 원본과 함께 커밋한다.
   - 마이그레이션 작성: `prisma migration plan`으로 `migrations/app/`에 만들고 PR로 리뷰한다.
@@ -43,7 +46,7 @@ A~E 소유권은 [담당자 가이드](role-assignment.md), 상세 함수·테�
 - 공통 개발 설정 STEP 02-1~02-8 작성 및 공통 도구 설치 검증은 완료. 최초 포맷 정리에서 승인된 46개 파일은 정리했고, 별도 보존한 정책/가이드 문서는 그대로 둔다.
 - STEP 01-1~01-9 설정 및 공통 도구/frozen-lockfile 검증 완료. STEP 01-10은 로컬 저장소·ignore·정적 비밀검토까지 확인했으며, 원격·최초 commit/push는 미완료다.
 - 도메인 기능 구현은 완료되지 않았다. 많은 TS/TSX 파일은 `export {}` 기반 스텁이며 폴더가 존재한다고 기능이 구현된 것은 아니다.
-- `packages/*` 이름·의존성, packages tsconfig, lint/test scripts, 전체 Turbo 캐시, 실제 앱 코드로의 Docker 이미지 빌드와 compose 전체 실행(임시 코드로는 2026-12-11 통과), Prisma 정책 문서 개정, Pulumi 도입, CI 세부 설정, 실제 OAuth 도메인·외부 서비스 키는 후속 결정/검증 항목이다.
+- 패키지 내용 구현, 앱 test scripts, Turbo 원격 캐시(보류, AGENTS.md), 실제 앱 코드로의 Docker 이미지 빌드와 compose 전체 실행(임시 코드로는 2026-12-11 통과), Prisma 정책 문서 개정, CI 세부 설정, 실제 OAuth 도메인·외부 서비스 키는 후속 결정/검증 항목이다.
 
 ## STEP별 검증 기록
 
@@ -52,7 +55,7 @@ A~E 소유권은 [담당자 가이드](role-assignment.md), 상세 함수·테�
 | 01-5            | Node.js `26.14.0`, pnpm `12.28.0`; engines 허용 범위는 각각 `>=26 <27`, `>=12 <13`. `.nvmrc`, `packageManager` 기준 적용.                                                                                                                                                                                                                                                                 |
 | 01-6            | 루트 도구 버전은 [설정 가이드](configuration.md)의 선정 기록을 따른다. Next `16.5.1`, React/React DOM `19.3.1`; 앱별 runtime manifests에는 아직 선언하지 않았다.                                                                                                                                                                                                                          |
 | 01-7            | Workspace glob `apps/*`, `packages/*`가 7개 경로를 인식한다. 실제 하위 package manifests는 `{}`이므로 workspace package names와 `workspace:*` 연결은 미검증이다.                                                                                                                                                                                                                          |
-| 01-8            | Turbo `2.11.14`가 설정을 읽고 `envMode: strict` dry-run JSON을 반환했다. 하위 scripts가 비어 있어 task graph 및 cache hit/miss는 미검증이다.                                                                                                                                                                                                                                              |
+| 01-8            | Turbo `2.11.14`가 설정을 읽고 `envMode: strict` dry-run JSON을 반환했다. 당시 하위 scripts가 비어 있어 task graph 및 cache hit/miss는 미검증이었다(2026-12-15 로컬 캐시 검증 완료, 통합 설정 가이드).                                                                                                                                                                                     |
 | 01-9            | 사용자 일반 macOS 터미널에서 `pnpm install` 성공, 178개 패키지 추가, 설치/peer/build script 승인 오류·경고 없음. `pnpm install --frozen-lockfile` 성공과 설치 링크 복구도 사용자 확인. Node, pnpm, Turbo, TypeScript, ESLint, Prettier 실행 버전은 root 선언값과 일치했다. Codex 실행 환경은 DNS/store 접근 문제가 관찰됐으며 정확한 원인은 미확정; 그 환경에서 설치를 재시도하지 않는다. |
 | 02-1            | 루트 `tsconfig.base.json` 작성 완료. 앱별 tsconfig가 비어 있어 실제 TypeScript compile/typecheck는 미실행이다.                                                                                                                                                                                                                                                                            |
 | 02-2            | ESLint 10 React 플러그인 대체 적용. 설정 로드, 대표 lint/`--print-config`, web/admin/server/ui/shared 및 Service Worker 적용 범위, Prettier 충돌 점검을 일반 터미널에서 확인했다. 전체 앱 구현 후 재검증한다.                                                                                                                                                                             |

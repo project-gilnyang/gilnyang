@@ -5,7 +5,7 @@
 # ══════════════════════════════════════════════════════════════
 #
 # 🧭 이 파일이 하는 일 — EC2 nginx/web/admin/server; server 외부 포트 금지.
-# 🔗 협력 및 연결 — .env.example, .gitignore, docker-compose.dev.yml, docker-compose.prod.yml, package.json. (같은 폴더 후보이며 실제 import는 필요한 것만)
+# 🔗 협력 및 연결 — .env.example, .gitignore, docker-compose.prod.yml, package.json. (같은 폴더 후보이며 실제 import는 필요한 것만)
 # 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 #
 # 💡 구현 순서 (구현 방법 제안; 정책과 충돌하면 정책 우선)
@@ -26,24 +26,45 @@
 # 정책 확인 후 구현. 현재 실행용 설정 아님.
 
 # docker-compose.yml (공통)
+# 이 파일은 "어떤 컨테이너들을 어떻게 함께 띄울지"를 적은 설계도예요.
+# 운영(EC2)에서는 docker-compose.prod.yml과 겹쳐서 씁니다:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# 같은 이름의 항목은 prod 파일 값이 덮어쓰고, 없는 항목은 이 파일 값을 그대로 써요.
+
+# services: 띄울 컨테이너 목록. 이름(proxy, web …)이 곧 내부 주소가 돼요 (예: http://web:3000)
 services:
+  # ── proxy: 바깥 요청을 받아 web·admin으로 나눠 주는 입구 (nginx) ──
   proxy:
+    # Docker Hub의 nginx 공식 이미지(안정판)를 그대로 써요. 직접 빌드하지 않아요
     image: nginx:stable
-    ports: ['443:443'] # 외부에 열리는 포트는 이것 하나
+    # "EC2의 443 포트 → 컨테이너의 443 포트"로 연결. 외부에 열리는 포트는 이것 하나
+    ports: ['443:443']
+    # depends_on: 다른 컨테이너가 준비된 뒤에 시작하라는 순서 조건
     depends_on:
       web:
+        # web이 그냥 켜진 게 아니라 healthcheck를 통과(healthy)한 뒤에 시작
         condition: service_healthy
       admin:
+        # admin도 healthy가 된 뒤에 시작 (준비 안 된 앱으로 요청이 가지 않게)
         condition: service_healthy
 
+  # ── web: 사용자용 Next.js 앱 (포트 3000, 외부에는 proxy를 거쳐서만 열림) ──
   web:
+    # build: 이미지를 어떻게 만들지 (운영에서는 prod 파일의 image로 대체되어 빌드하지 않음)
     build:
+      # 빌드할 때 Docker에 넘길 폴더. 모노레포라 packages/도 필요해서 레포 루트(.)를 넘겨요
       context: .
+      # 그중 어떤 Dockerfile로 빌드할지
       dockerfile: apps/web/Dockerfile
+    # 컨테이너 안에 작은 init 프로세스를 1번으로 두어, 종료 신호 전달과 좀비 프로세스 정리를 맡겨요
     init: true
+    # environment: 컨테이너 안에서 쓸 환경변수
     environment:
+      # 서버 시간대는 UTC 그대로 두고, 한국 시간 계산은 코드에서 해요 (정책 00 §5.3)
       TZ: UTC
+    # healthcheck: Docker가 주기적으로 "이 앱 살아 있어?"를 확인하는 방법
     healthcheck:
+      # 컨테이너 안에서 node로 /healthz를 호출해 200이면 성공(0), 아니면 실패(1)로 끝내요
       test:
         [
           'CMD',
@@ -51,19 +72,29 @@ services:
           '-e',
           "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
+      # 15초마다 확인
       interval: 15s
+      # 한 번 확인할 때 5초 안에 응답이 없으면 실패로 봐요
       timeout: 5s
+      # 연속 5번 실패하면 unhealthy로 표시
       retries: 5
+      # 켜진 직후 30초 동안의 실패는 세지 않아요 (앱이 뜨는 시간)
       start_period: 30s
 
+  # ── admin: 관리자용 Next.js 앱 (포트 3001). 설정은 web과 같은 구조예요 ──
   admin:
     build:
+      # 빌드 폴더는 레포 루트
       context: .
+      # admin 전용 Dockerfile
       dockerfile: apps/admin/Dockerfile
+    # 종료 신호 전달·좀비 정리용 init 프로세스
     init: true
     environment:
+      # 서버 시간대 UTC (한국 시간은 코드에서)
       TZ: UTC
     healthcheck:
+      # 컨테이너 안에서 3001 포트의 /healthz 호출
       test:
         [
           'CMD',
@@ -71,32 +102,55 @@ services:
           '-e',
           "fetch('http://127.0.0.1:3001/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
+      # 15초마다 확인
       interval: 15s
+      # 5초 안에 응답 없으면 실패
       timeout: 5s
+      # 5번 연속 실패하면 unhealthy
       retries: 5
+      # 시작 후 30초는 실패를 세지 않음
       start_period: 30s
 
-  migrate: # DB 마이그레이션을 1회 실행하고 끝나는 서비스
+  # ── migrate: DB 마이그레이션을 1회 실행하고 끝나는 서비스 ──
+  migrate:
+    # server와 같은 이미지를 쓰지만, 실행하는 명령만 달라요
     build:
+      # 빌드 폴더는 레포 루트
       context: .
+      # server Dockerfile 재사용 (Prisma 파일이 이미지에 들어 있음)
       dockerfile: apps/server/Dockerfile
     environment:
+      # 서버 시간대 UTC
       TZ: UTC
-    command: ['pnpm', '--filter', '@gilnyang/server', 'exec', 'prisma', 'db', 'migrate'] # Prisma 8: 리뷰된 마이그레이션만 적용 (db update는 운영 금지)
+    # 이미지의 기본 실행 명령(CMD) 대신 이 명령을 실행해요
+    # Prisma 8: 리뷰된 마이그레이션만 적용 (db update는 운영 금지)
+    command: ['pnpm', '--filter', '@gilnyang/server', 'exec', 'prisma', 'db', 'migrate']
 
-  server: # ⚠️ 복제본(replicas)은 절대 1개에서 늘리지 않아요 (Cron 중복)
+  # ── server: NestJS API 서버 (포트 4000) ──
+  # ⚠️ 복제본(replicas)은 절대 1개에서 늘리지 않아요 (Cron 중복)
+  server:
     build:
+      # 빌드 폴더는 레포 루트
       context: .
+      # server 전용 Dockerfile
       dockerfile: apps/server/Dockerfile
-    init: true # 외부 포트(ports) 없음 → 내부 주소 <http://server:4000>
+    # 종료 신호 전달·좀비 정리용 init 프로세스
+    # 외부 포트(ports)가 없어요 → 같은 compose 안에서만 http://server:4000 으로 접근
+    init: true
     environment:
+      # 서버 시간대 UTC (한국 시간은 코드에서)
       TZ: UTC
+      # 운영 모드로 실행 (개발용 기능·자세한 오류 출력 끔)
       NODE_ENV: production
+    # 종료 신호(SIGTERM)를 보낸 뒤 30초까지 기다렸다가 강제 종료
+    # 앱은 25초 안에 처리 중인 요청을 마치고 스스로 종료해요 (graceful-shutdown.ts)
     stop_grace_period: 30s
     depends_on:
       migrate:
+        # migrate가 "성공적으로 끝난 뒤"에만 시작. 마이그레이션이 실패하면 server는 뜨지 않아요
         condition: service_completed_successfully
     healthcheck:
+      # 컨테이너 안에서 4000 포트의 /health 호출 (DB는 확인하지 않음)
       test:
         [
           'CMD',
@@ -104,7 +158,11 @@ services:
           '-e',
           "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
+      # 15초마다 확인
       interval: 15s
+      # 5초 안에 응답 없으면 실패
       timeout: 5s
+      # 5번 연속 실패하면 unhealthy
       retries: 5
+      # 시작 후 40초는 실패를 세지 않음 (서버는 뜨는 데 조금 더 걸려요)
       start_period: 40s

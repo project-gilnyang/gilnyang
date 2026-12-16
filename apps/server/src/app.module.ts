@@ -1,9 +1,90 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 루트 모듈, ScheduleModule 등록
 // 📍 이 파일: apps/server/src/app.module.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — main.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 기본 뼈대 작성(2026-12-15, 사용자 요청) — 주소 앞부분 구조와 헬스 체크만 연결했어요.
+//          도메인 모듈은 각 담당자가 구현한 뒤 아래 목록에 추가해요.
+// 🔗 협력 및 연결 — main.ts, health/health.module.ts, 각 도메인 *.module.ts.
+// 📚 근거 — 00 §5~7, 06 §1.1·§1.6, 08 §7.
+// ══════════════════════════════════════════════════════════════
 //
-// 00 §5~7, 06 §1 기준. 미구현 상태에서 요청 허용하지 말 것.
-export {};
+// 🧭 루트 모듈이 뭐예요?
+//    NestJS 앱의 "목차"예요. 여기에 import된 모듈만 앱에 포함돼요.
+//    모듈을 만들어도 여기에 추가하지 않으면 그 API 주소는 404가 나요.
+//
+// 🌐 주소 앞부분은 여기서 한 번에 붙여요 (06 §1.1)
+//    | 목록                | 붙는 앞부분        | 예시                                 |
+//    | ------------------- | ------------------ | ------------------------------------ |
+//    | USER_API_MODULES    | /api/v1            | @Controller('cats') → /api/v1/cats   |
+//    | ADMIN_API_MODULES   | /api/admin/v1      | @Controller('users') → /api/admin/v1/users |
+//    | HealthModule (단독) | 없음               | /health (Docker 헬스 체크 전용)      |
+//
+//    👉 컨트롤러에는 06 문서 표의 주소를 그대로 써요. `/api/v1`을 직접 쓰지 않아요.
+//       예) 06 §2.2 `GET /cats/:catId` → @Controller('cats') + @Get(':catId')
+//
+// ⚠️ 주의
+//    - 같은 앞부분에서 `/cats/cared`처럼 고정 주소는 `/cats/:catId`보다 먼저 등록해요 (06 §1.6).
+//    - 사용자 API는 점검 중 503, 어드민 API는 점검 제외예요. 가드는 각 컨트롤러에 붙여요 (06 §1.2).
+// ══════════════════════════════════════════════════════════════
+
+import { Module, type Type } from '@nestjs/common';
+import { RouterModule } from '@nestjs/core';
+
+import { HealthModule } from './health/health.module.js';
+
+/**
+ * 사용자 앱 API 모듈 (`gilnyang.com/api/v1/*`, 06 §2).
+ * 모듈을 구현하면 주석을 풀어 추가해요. 담당자는 06 §0 표를 따라요.
+ */
+const USER_API_MODULES: Type[] = [
+  // ── A: 인증 · 회원 · 알림 · 웹 푸시 · 점검
+  // AuthModule, UsersModule, NotificationsModule, WebPushModule, MaintenanceModule,
+  // ── B: 공용 업로드 · 도감 · AI · 고양이 상세 · 안부
+  // UploadsModule, CatAnalysesModule, CatsModule,
+  // ── C: 지도 · 밥자리 · 동네
+  // MapModule, FeedingSpotsModule, NeighborhoodsModule,
+  // ── D: 급식 SOS · 돌봄 일지 · 승급
+  // FeedingSosModule, CareLogsModule, GuardianModule,
+  // ── E: 공지 · 초대 코드
+  // NoticesModule, InviteCodesModule,
+];
+
+/**
+ * 어드민 API 모듈 (`admin.gilnyang.com/api/admin/v1/*`, 06 §3).
+ * 파일 위치는 apps/server/src/admin/<기능>/ 이에요.
+ * 사용자 API와 클래스 이름이 겹치면 import할 때 별칭을 붙여요.
+ *   예) import { UsersModule as AdminUsersModule } from './admin/users/users.module.js';
+ */
+const ADMIN_API_MODULES: Type[] = [
+  // ── A: 어드민 로그인(A1) · 회원 관리(A3) · 점검 설정(A5)
+  // AdminAuthModule, AdminUsersModule, AdminMaintenanceModule,
+  // ── C: 콘텐츠 관리(A6)
+  // AdminContentsModule,
+  // ── D·E: 승급 신청(A2 — 화면 E, 승인/반려 D)
+  // AdminGuardianApplicationsModule,
+  // ── E: 공지(A4) · 초대 코드(A7)
+  // AdminNoticesModule, AdminInviteCodesModule,
+];
+
+@Module({
+  imports: [
+    // ── 앱 전체 공통 모듈 (주소 없음)
+    // TODO(A): PrismaModule — DB 연결. database/prisma.module.ts 구현 후 추가해요.
+    //          연결 끊기는 onApplicationShutdown 훅에 넣어요 (common/lifecycle/graceful-shutdown.ts 참고).
+    // TODO(A): ScheduleModule.forRoot() — Cron ①~④용 (`@nestjs/schedule` 설치 필요, 00 §7).
+    //          모든 @Cron에 timeZone: 'Asia/Seoul'. server 컨테이너는 1개로 유지해요 (08 §7).
+    // TODO(A): 환경변수 검증 — config/env.validation.ts
+    // TODO(A): ThrottlerModule — 요청 제한 (`@nestjs/throttler` 설치 필요, 01 §7)
+
+    // ── 헬스 체크 (/health, 앞부분 없음)
+    HealthModule,
+
+    // ── API 모듈: imports에도 넣어야 앱에 포함되고, RouterModule이 주소 앞부분을 붙여요.
+    ...USER_API_MODULES,
+    ...ADMIN_API_MODULES,
+    RouterModule.register([
+      { path: 'api/v1', children: USER_API_MODULES },
+      { path: 'api/admin/v1', children: ADMIN_API_MODULES },
+    ]),
+  ],
+})
+export class AppModule {}
