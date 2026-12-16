@@ -1,0 +1,6 @@
+# 푸시하는 브랜치 이름을 검사해요 (태그·브랜치 삭제는 건너뜀)
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$local_ref" in
+    refs/heads/*) sh .github/scripts/check-branch-name.sh "${local_ref#refs/heads/}" || exit 1 ;;
+  esac
+done

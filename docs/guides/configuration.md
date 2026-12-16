@@ -101,7 +101,15 @@ web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`wri
 
 - 루트 `prepare`는 `husky || true`다. `pnpm install` 때 `core.hooksPath`를 `.husky/_`로 등록한다(`.husky/_`는 husky가 Git에서 제외). `.git`이 없는 Docker 빌드에서는 husky가 ".git can't be found"를 출력하고 등록을 건너뛴다(web·admin·server builder 단계 확인). server의 `--prod` 설치 단계는 pnpm 12가 루트 `prepare`를 실행하지 않아 husky가 없어도 문제없음을 확인했다. `|| true`는 husky가 설치되지 않은 환경에서 `prepare`가 실행될 때를 대비한 안전장치다.
 - `.husky/pre-commit`은 `pnpm exec lint-staged`만 실행한다. 설정은 루트 `package.json`의 `lint-staged`이며, 스테이징한 JS/TS 파일은 `eslint --fix --no-warn-ignored` 후 `prettier --write --ignore-unknown`, 나머지 파일은 Prettier만 실행한다. `.prettierignore`와 ESLint 검사 제외 목록을 그대로 따르므로 Prisma 생성물은 건드리지 않는다. typecheck·test는 느려서 넣지 않고 CI가 검사한다.
-- 커밋 메시지 검사(`commit-msg`, commitlint)는 정책 00 §12·08 §11의 "브랜치·커밋 메시지 규칙(전원, 논의 전)"이 정해진 뒤 추가한다.
+- 커밋 메시지·브랜치 이름 검사는 아래 "브랜치·커밋 규칙" 기록을 따른다.
+
+**브랜치·커밋 규칙(2026-12-16 팀 결정, 정책 00 §12·08 §11 반영):** 루트에 `@commitlint/cli`·`@commitlint/config-conventional` `21.3.0`(최신 안정판, 2026-11-28, Node 22.12+)을 정확한 버전으로 설치했다. `minimumReleaseAge` 예외 없음, peer 문제 없음.
+
+- `commitlint.config.mjs`: config-conventional을 바탕으로 접두사 6개(`feat`·`fix`·`docs`·`refactor`·`test`·`chore`)만 허용(`type-enum`), 접두사 소문자(`type-case`), 범위 표기 금지(`scope-empty`, 사용자 결정 "지금부터 불허"). 작업 내용은 한국어 문장이라 "소문자 케밥케이스"는 접두사에만 적용하고 `subject-case`는 껐다(`docs: Dockerfile …`처럼 영어 대문자로 시작해도 통과). 머리글 100자 등 나머지는 config-conventional 기본값이며 Merge·Revert 커밋은 기본으로 건너뛴다.
+- 브랜치 이름: `.github/scripts/check-branch-name.sh`가 `^(feat|fix|docs|refactor|test|chore)/[a-z0-9]+(-[a-z0-9]+)*$`로 검사하고 `main`·`develop`은 건너뛴다. 팀 예시 `fix/버그 수정`은 공백이 있어 Git 브랜치 이름이 될 수 없어, 사용자 결정으로 영문 소문자·숫자·하이픈만 허용한다. 스크립트는 배포 묶음으로 EC2에 올라가는 `infra/scripts/`가 아니라 `.github/scripts/`에 둔다.
+- husky: `.husky/commit-msg`가 `commitlint --edit`, `.husky/pre-push`가 푸시하는 브랜치(`refs/heads/*`)마다 이름 검사를 실행한다(태그·브랜치 삭제는 건너뜀).
+- CI(`ci-check`, PR에서만): 설치 전에 PR 브랜치 이름(`github.head_ref`를 환경변수로 전달), 설치 후 PR에 새로 들어온 커밋(`base.sha`~`head.sha`)을 commitlint로 검사한다. 예전 커밋(`ci:`·`feat(shared):` 등)은 검사하지 않는다. PR 제목은 검사하지 않는다(사용자 결정). Squash 병합 시 PR 제목이 커밋 메시지가 되므로 제목도 규칙대로 쓰는 것을 권장한다.
+- 검증: 메시지 10개(통과: `feat: 고양이 밥자리 관리`, `docs: Dockerfile 주석 추가`, Merge·Revert / 차단: 범위 표기, `ci:`·`style:`, 대문자 접두사, 콜론 없음), 브랜치 이름 16개(차단: 한글, 대문자, 밑줄, 하이픈으로 시작·끝, `ci/`·`hotfix/`, 두 단계 경로), 실제 `git commit` 차단·통과(테스트 커밋은 되돌림), `pre-push` 훅에 브랜치·태그·삭제 입력을 넣어 확인했다. CI 단계의 실제 동작은 PR에서 확인한다.
 
 **CI 시간 알림·원격 캐시 보류(2026-12-15 사용자 결정):** 원격 캐시(Turbo·Docker 레이어)는 도입하지 않고, CI 전체 시간이 5분을 넘으면 검토한다(기준 측정값·선택지·주의점은 `AGENTS.md` "보류 및 금지 사항"). `ci.yml` 마지막 작업 `ci-duration`은 ci-check·docker가 끝난 뒤(실패해도) GitHub API로 이번 실행 시작 시각을 읽어 전체 시간을 실행 요약에 남기고, 300초를 넘으면 실행 경고와 PR 댓글(봇의 마지막 댓글을 고쳐 써 쌓이지 않음)을 남긴다. develop·main 병합 직후 실행은 PR이 없어 경고·요약만 남는다. 이 작업에만 `actions: read`·`pull-requests: write`를 주고 `continue-on-error`로 CI 결과에 영향을 주지 않는다. 시간 계산·분기·댓글 명령은 Linux 컨테이너에서 가짜 `gh`로 확인했다. PR #14에서 기준을 임시로 60초로 낮춰 실제 GitHub 동작을 확인했다: 시작 시각 조회와 전체 시간(2분 54초) 계산, 봇 댓글 작성, 다음 푸시(3분 6초)에서 새 댓글 없이 같은 댓글 수정. 확인 후 300초로 되돌렸다.
 
