@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.ts
-// 🔨 상태: closeActiveBySpot·closeActiveByRequester 구현(2026-12-17, 알림은 A 확정 후). reopenByAcceptor·getSpotSosView·API 함수는 미구현.
+// 🔨 상태: closeActiveBySpot·closeActiveByRequester·reopenByAcceptor 구현(2026-12-17, 알림은 A 확정 후). getSpotSosView·API 함수는 미구현.
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.module.ts, feeding-sos.repository.ts, feeding-sos.scheduler.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -56,7 +56,15 @@ export class SosService {
     }
   }
 
-  async reopenByAcceptor(_tx: Tx, _userId: number): Promise<void> {}
+  async reopenByAcceptor(tx: Tx, userId: number): Promise<void> {
+    const reopened = await this.feedingSosRepository.reopenByAcceptor(tx, userId);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- 알림 TODO에서 씀, A afterCommit·notify 확정 후 지우기
+    for (const sos of reopened) {
+      // TODO(A afterCommit·notify 확정 후):
+      //   afterCommit(tx, () => this.notificationService.notify({
+      //     userId: sos.requesterId, type: 'SOS_REOPENED', targetType: 'SOS', targetId: sos.id, … }));
+    }
+  }
 
   async getSpotSosView(_viewer: { id: number }, _spotId: number): Promise<SpotSosViewResult> {
     return { view: 'NEIGHBOR_NO_SOS', sos: null };

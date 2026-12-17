@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.repository.ts
-// 🔨 상태: SOS 마감 함수 2개 구현, API용 함수는 미구현.
+// 🔨 상태: SOS 마감 함수 2개·reopenByAcceptor 구현, API용 함수는 미구현.
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.module.ts, feeding-sos.scheduler.ts, feeding-sos.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -35,6 +35,12 @@ export interface ClosedSos {
   acceptedByUserId: number | null;
 }
 
+/** 다시 열린 SOS 한 건에서 알림에 필요한 칸 */
+export interface ReopenedSos {
+  id: number;
+  requesterId: number;
+}
+
 // TODO(A 공통 Tx 확정 후): 공통 Tx import로 바꾸기
 type Tx = PostgresTransactionContext<Contract>;
 @Injectable()
@@ -57,5 +63,15 @@ export class FeedingSosRepository {
       .where((s) => s.status.in(['OPEN', 'ACCEPTED']))
       .select('id', 'acceptedByUserId')
       .updateAll({ status: 'CLOSED', closeReason: reason, closedAt: new Date() });
+  }
+
+  /** 그 사람이 수락 중인 SOS를 모두 OPEN으로 되돌리고, 바뀐 행을 돌려줘요. */
+  async reopenByAcceptor(tx: Tx, userId: number): Promise<ReopenedSos[]> {
+    return tx.orm.public.FeedingSos.where({
+      acceptedByUserId: userId,
+      status: 'ACCEPTED',
+    })
+      .select('id', 'requesterId')
+      .updateAll({ status: 'OPEN', acceptedByUserId: null, acceptedAt: null });
   }
 }
