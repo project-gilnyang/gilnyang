@@ -1,0 +1,185 @@
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
+
+import type { Tx } from '../common/transaction/transaction.types.js';
+import type { CatRecord, CatsRepository } from './cats.repository.js';
+import { CatsService } from './cats.service.js';
+import { CARED_SORT } from './dto/get-cats-cared.dto.js';
+import { CAT_ATTRIBUTE, EAR_CUT_STATUS } from './dto/post-cats.dto.js';
+
+function createSampleCat(overrides: Partial<CatRecord> = {}): CatRecord {
+  return {
+    id: 101,
+    authorId: 7,
+    analysisId: '6d3f1a2b-4c5d-6e7f-8a9b-0c1d2e3f4a5b',
+    catalogNo: 1,
+    name: '치즈',
+    coatCode: 'CHEESE',
+    attribute: CAT_ATTRIBUTE.SUN,
+    earCut: EAR_CUT_STATUS.YES,
+    note: '연남동 골목 대장',
+    lat: 37.5635,
+    lng: 126.9235,
+    regionName: '마포구 연남동',
+    isRare: false,
+    isFieldVerified: true,
+    isEmergency: false,
+    imageHash: 'a'.repeat(64),
+    cutoutImageUrl: 'https://img.gilnyang.com/cutout/101.webp',
+    artBgUrl: null,
+    bodyBgUrl: null,
+    careCount: 3,
+    isHiddenByAdmin: false,
+    hiddenByAdminId: null,
+    hiddenAt: null,
+    deletedAt: null,
+    createdAt: new Date('2026-12-17T10:00:00Z'),
+    updatedAt: new Date('2026-12-17T10:00:00Z'),
+    ...overrides,
+  };
+}
+
+describe('CatsService', () => {
+  it('publicFilter는 삭제/숨김 제외 및 ACTIVE·WITHDRAWN 작성자만 허용한다', () => {
+    const repository = {} as unknown as CatsRepository;
+    const service = new CatsService(repository);
+
+    expect(service.publicFilter()).toEqual({
+      deletedAt: null,
+      isHiddenByAdmin: false,
+      authorStatuses: ['ACTIVE', 'WITHDRAWN'],
+    });
+  });
+
+  it('setHidden은 대상 카드가 없으면 NotFoundException을 던진다', async () => {
+    const repository = {
+      setHidden: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false),
+    } as unknown as CatsRepository;
+    const service = new CatsService(repository);
+    const tx = {} as Tx;
+
+    await expect(service.setHidden(tx, 101, true, 99)).resolves.toBeUndefined();
+    await expect(service.setHidden(tx, 999, true, 99)).rejects.toThrow(NotFoundException);
+  });
+
+  it('createCat은 동일 imageHash가 있으면 레어 0%를 적용하고 응답 DTO를 반환한다', async () => {
+    let computedRare = true;
+    const createdCat = createSampleCat({ isRare: false });
+
+    const repository = {
+      createCatFromAnalysis: vi.fn(async (params) => {
+        computedRare = params.computeIsRare({
+          isFieldVerified: true,
+          hasDuplicateImageHash: true,
+        });
+        return { ...createdCat, isRare: computedRare };
+      }),
+    } as unknown as CatsRepository;
+
+    const service = new CatsService(repository);
+    const res = await service.createCat(7, {
+      analysisId: '6d3f1a2b-4c5d-6e7f-8a9b-0c1d2e3f4a5b',
+      name: ' 치즈 ',
+      coatCode: 'CHEESE',
+      earCut: EAR_CUT_STATUS.YES,
+      note: ' 골목 대장 ',
+      lat: 37.5635,
+      lng: 126.9235,
+      regionName: ' 마포구 연남동 ',
+      isEmergency: false,
+    });
+
+    expect(computedRare).toBe(false);
+    expect(res.isRare).toBe(false);
+    expect(res.attribute).toBe(CAT_ATTRIBUTE.SUN);
+    expect(res.catalogNo).toBe(1);
+  });
+
+  it('createCat은 유효하지 않은 coatCode면 BadRequestException을 던진다', async () => {
+    const repository = {} as unknown as CatsRepository;
+    const service = new CatsService(repository);
+
+    await expect(
+      service.createCat(7, {
+        analysisId: '6d3f1a2b-4c5d-6e7f-8a9b-0c1d2e3f4a5b',
+        name: '치즈',
+        coatCode: 'INVALID_COAT',
+        earCut: EAR_CUT_STATUS.YES,
+        lat: 37.5,
+        lng: 127.0,
+        regionName: '마포구 연남동',
+        isEmergency: false,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('getCatDetail은 숨김/정지/탈퇴 가시성 규칙을 정확히 적용한다', async () => {
+    const repository = {
+      findByIdWithAuthor: vi.fn(),
+      isCaredByUser: vi.fn().mockResolvedValue(true),
+    } as unknown as CatsRepository;
+    const service = new CatsService(repository);
+
+    // 1) 운영자 숨김: 남에게는 404, 본인에게는 조회 허용
+    vi.mocked(repository.findByIdWithAuthor).mockResolvedValue({
+      cat: createSampleCat({ isHiddenByAdmin: true, authorId: 7 }),
+      author: { id: 7, nickname: '집사', status: 'ACTIVE' },
+    });
+    await expect(service.getCatDetail(99, 101)).rejects.toThrow(NotFoundException);
+    const mineHidden = await service.getCatDetail(7, 101);
+    expect(mineHidden.isMine).toBe(true);
+    expect(mineHidden.isHiddenByAdmin).toBe(true);
+
+    // 2) 정지 작성자: 모두 404
+    vi.mocked(repository.findByIdWithAuthor).mockResolvedValue({
+      cat: createSampleCat({ authorId: 7 }),
+      author: { id: 7, nickname: '정지집사', status: 'SUSPENDED' },
+    });
+    await expect(service.getCatDetail(7, 101)).rejects.toThrow(NotFoundException);
+
+    // 3) 탈퇴 작성자: 조회 허용, 닉네임 '탈퇴한 사용자', 비로그인 허용
+    vi.mocked(repository.findByIdWithAuthor).mockResolvedValue({
+      cat: createSampleCat({ authorId: 7 }),
+      author: { id: 7, nickname: '원래닉', status: 'WITHDRAWN' },
+    });
+    const guestWithdrawn = await service.getCatDetail(null, 101);
+    expect(guestWithdrawn.authorNickname).toBe('탈퇴한 사용자');
+    expect(guestWithdrawn.isMine).toBe(false);
+    expect(guestWithdrawn.isCared).toBe(false);
+  });
+
+  it('updateCat과 deleteCat은 작성자 본인이 아니면 ForbiddenException을 던진다', async () => {
+    const repository = {
+      findByIdWithAuthor: vi.fn().mockResolvedValue({
+        cat: createSampleCat({ authorId: 7 }),
+        author: { id: 7, nickname: '집사', status: 'ACTIVE' },
+      }),
+      updateCat: vi.fn().mockResolvedValue(createSampleCat({ name: '새이름' })),
+      softDeleteCat: vi.fn().mockResolvedValue(true),
+    } as unknown as CatsRepository;
+    const service = new CatsService(repository);
+
+    await expect(service.updateCat(99, 101, { name: '해킹' })).rejects.toThrow(ForbiddenException);
+    await expect(service.deleteCat(99, 101)).rejects.toThrow(ForbiddenException);
+
+    const updated = await service.updateCat(7, 101, { name: '새이름' });
+    expect(updated.id).toBe(101);
+    const deleted = await service.deleteCat(7, 101);
+    expect(deleted).toEqual({ deleted: true });
+  });
+
+  it('getCaredCats는 정렬/커서 목록과 nextCursor를 반환한다', async () => {
+    const repository = {
+      findCaredCats: vi.fn().mockResolvedValue({
+        items: [createSampleCat({ isHiddenByAdmin: true })],
+        nextCursor: 55,
+      }),
+    } as unknown as CatsRepository;
+    const service = new CatsService(repository);
+
+    const res = await service.getCaredCats(7, { sort: CARED_SORT.LATEST, limit: 20 });
+    expect(res.nextCursor).toBe(55);
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0]?.isHiddenByAdmin).toBe(true);
+  });
+});

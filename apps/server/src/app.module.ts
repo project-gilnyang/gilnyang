@@ -33,6 +33,7 @@ import { HealthModule } from './health/health.module.js';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { CatAnalysesModule } from './cat-analyses/cat-analyses.module.js';
+import { CatsModule } from './cats/cats.module.js';
 import { envSchema } from './config/env.validation.js';
 import { PrismaModule } from './database/prisma.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
@@ -47,7 +48,7 @@ const USER_API_MODULES: Type[] = [
   // ── B: 공용 업로드 · 도감 · AI · 고양이 상세 · 안부
   UploadsModule,
   CatAnalysesModule,
-  // CatsModule,
+  CatsModule,
   // ── C: 지도 · 밥자리 · 동네
   // MapModule, FeedingSpotsModule, NeighborhoodsModule,
   // ── D: 급식 SOS · 돌봄 일지 · 승급
