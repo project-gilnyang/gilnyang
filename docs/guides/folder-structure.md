@@ -50,7 +50,7 @@ docs/        정책, ERD, 개발 가이드
 
 - 앱은 실제 사용하는 공용 패키지만 `workspace:*`로 선언하고, 패키지 이름은 `@gilnyang/web`, `@gilnyang/admin`, `@gilnyang/server`, `@gilnyang/ui`, `@gilnyang/theme`, `@gilnyang/api`, `@gilnyang/shared` 기준이다. 2026-12-15 현재 web·admin은 shared·theme·ui·api 4개를, server는 shared만 연결했다. 패키지별 제공 방식(shared만 `dist` 빌드)은 [통합 설정 가이드](configuration.md)의 "공용 패키지 구성"을 따른다.
 - 프론트엔드는 공용 UI·theme 및 API 클라이언트를 소비할 수 있다. 서버는 API 계약과 필요한 shared 코드를 소비할 수 있다. `ui`와 `theme`의 소유자는 E이며, 도메인 기능 소유권은 각 정책 담당자에게 남는다.
-- 공용 패키지는 앱을 의존하지 않는다. `packages/` 간 의존 방향은 `ui` → `theme`만 허용하며(추후 `cat-card` · `map` 추가 시 → `ui` · `theme`만 허용) 순환 참조를 만들지 않는다. 세부 방향은 정책 00 §6.5를 따른다.
+- 공용 패키지는 앱을 의존하지 않는다. `packages/` 간 의존 방향은 `ui` → `theme` · `shared`만 허용하며(추후 `cat-card` · `map` 추가 시 → `ui` · `theme`만 허용) 순환 참조를 만들지 않는다. 세부 방향은 정책 00 §6.5를 따른다.
 - 향후 어드민(`admin`)과 함께 재사용하는 공용 패키지 분리 대상으로 `packages/cat-card`(B 소유, 어드민 `A6`)와 `packages/map`(C 소유, 어드민 `A6-3`)를 둔다(정책 00 §6.5 · X6, 2026-12-17 확정).
 - TypeScript `paths` 별칭은 각 앱 내부 경로에만 사용한다. 다른 Workspace는 패키지 이름과 exports로 접근한다.
 - API 계약은 `docs/policies/06_API_엔드포인트_통합명세.md`가 기준이다. 생성 클라이언트는 Orval 절차에 따르며 생성물을 직접 편집하지 않는다.
