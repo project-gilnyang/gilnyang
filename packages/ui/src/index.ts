@@ -7,3 +7,4 @@
 //
 // 글자수는 countGraphemes; Snackbar 아이콘 없이 문구만(높이 44 · #2A3038 단일 색).
 export * from './components/KakaoMap';
+export * from './components/StaticMap';
