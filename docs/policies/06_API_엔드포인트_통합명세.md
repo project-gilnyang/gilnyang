@@ -107,7 +107,7 @@ flowchart LR
 | 1   | POST   | `/auth/oauth/:provider`       | M        | 카카오 · 네이버 로그인/가입. 14일 재가입 차단 `⓪-2`, 정지 `403`, 신규 자동 닉네임, `returnTo`(위저드 Step 0만) |
 | 2   | POST   | `/auth/refresh`               | M        | refresh 쿠키 → 서명 · 90일 상한 · `status = ACTIVE` 확인 → 새 쿠키 2개. 실패 `401` + 쿠키 삭제                 |
 | 3   | POST   | `/auth/logout`                | M, A     | 쿠키 2개 삭제 + 이 브라우저 웹 푸시 구독 삭제                                                                  |
-| 4   | DELETE | `/users/me`                   | M, A, S  | 탈퇴 (익명화 · 14일 해시 · B · C · D · E 함수 호출)                                                            |
+| 4   | DELETE | `/users/me`                   | M, A, S  | 탈퇴 (익명화 · 14일 해시 · B · C · D · E 함수 호출). 코드는 `UsersModule`이 아닌 탈퇴 전용 module (00 §6.5)    |
 | 5   | GET    | `/me`                         | M, A, S  | 내 정보 + 최근 승급 신청 상태 (`MY1`~`MY4`)                                                                    |
 | 6   | PATCH  | `/me/profile`                 | M, A, S  | 닉네임 2~10자 · 사진. 중복 · 금칙어 → `MY6`                                                                    |
 | 7   | GET    | `/notifications`              | M, A, S  | 활동 알림 (커서 무한 스크롤)                                                                                   |
@@ -120,19 +120,19 @@ flowchart LR
 
 ### 2.2 B — 공용 업로드 · 도감 · AI · 고양이 상세 · 안부 (11개)
 
-| #   | Method | 주소                               | 가드    | 하는 일                                                                               |
-| --- | ------ | ---------------------------------- | ------- | ------------------------------------------------------------------------------------- |
-| 1   | POST   | `/uploads/images`                  | M, A, S | **공용 업로드**: 프로필 · 승급 B 증빙 · 밥자리 사진 → EXIF 제거 → 비공개 버킷 → S3 키 |
-| 2   | POST   | `/cat-analyses`                    | M, A, S | 도감 사진 1장 + 해시 + 현장인증 + 촬영 월(선택, 1~12) → AI 분석 시작 (1시간 유효)     |
-| 3   | GET    | `/cat-analyses/:analysisId`        | M, A    | 진행 상태 · 결과 (폴링)                                                               |
-| 4   | POST   | `/cat-analyses/:analysisId/cancel` | M, A    | `취소하고 돌아가기`                                                                   |
-| 5   | POST   | `/cats`                            | M, A, S | 발급 (분석 작업 1회 소비 · 도감 번호 · 레어 · 응급 알림)                              |
-| 6   | PATCH  | `/cats/:catId`                     | M, A, S | 내 카드 수정 (사진 · 응급 · 레어 제외)                                                |
-| 7   | GET    | `/cats/cared`                      | M, A, S | 안부 탭 (`sort=latest\|oldest`, 숨김 배지 포함)                                       |
-| 8   | GET    | `/cats/:catId`                     | M, oA   | 상세. SEO 서버 렌더링(비로그인) + 브라우저 재조회(개인화). 숨김은 작성자만            |
-| 9   | DELETE | `/cats/:catId`                     | M, A, S | 내 카드 소프트 삭제                                                                   |
-| 10  | POST   | `/cats/:catId/care`                | M, A, S | 안부 챙기기 + `care_count + 1`                                                        |
-| 11  | DELETE | `/cats/:catId/care`                | M, A, S | 해제 + `care_count - 1`                                                               |
+| #   | Method | 주소                               | 가드    | 하는 일                                                                                               |
+| --- | ------ | ---------------------------------- | ------- | ----------------------------------------------------------------------------------------------------- |
+| 1   | POST   | `/uploads/images`                  | M, A, S | **공용 업로드**: 프로필 · 승급 B 증빙 · 밥자리 사진(`purpose` 선택) → EXIF 제거 → 비공개 버킷 → S3 키 |
+| 2   | POST   | `/cat-analyses`                    | M, A, S | 도감 사진 1장 + 해시 + 현장인증 + 촬영 월(선택, 1~12) → AI 분석 시작 (1시간 유효)                     |
+| 3   | GET    | `/cat-analyses/:analysisId`        | M, A    | 진행 상태 · 결과 (폴링)                                                                               |
+| 4   | POST   | `/cat-analyses/:analysisId/cancel` | M, A    | `취소하고 돌아가기`                                                                                   |
+| 5   | POST   | `/cats`                            | M, A, S | 발급 (분석 작업 1회 소비 · 도감 번호 · 레어 · 응급 알림)                                              |
+| 6   | PATCH  | `/cats/:catId`                     | M, A, S | 내 카드 수정 (사진 · 응급 · 레어 제외)                                                                |
+| 7   | GET    | `/cats/cared`                      | M, A, S | 안부 탭 (`sort=latest\|oldest`, 숨김 배지 포함)                                                       |
+| 8   | GET    | `/cats/:catId`                     | M, oA   | 상세. SEO 서버 렌더링(비로그인) + 브라우저 재조회(개인화). 숨김은 작성자만                            |
+| 9   | DELETE | `/cats/:catId`                     | M, A, S | 내 카드 소프트 삭제                                                                                   |
+| 10  | POST   | `/cats/:catId/care`                | M, A, S | 안부 챙기기 + `care_count + 1`                                                                        |
+| 11  | DELETE | `/cats/:catId/care`                | M, A, S | 해제 + `care_count - 1`                                                                               |
 
 ### 2.3 C — 지도 · 밥자리 · 동네 (10개)
 

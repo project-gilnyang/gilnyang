@@ -15,6 +15,9 @@ import '@gilnyang/theme';
 // Noto Sans KR 글꼴. html에 CSS 변수(--font-noto-sans-kr)를, body에 글꼴을 적용한다.
 import { notoSansKr } from '@/styles/fonts';
 
+// 서버 데이터 캐시(TanStack Query) 등 앱 전체 Provider.
+import { AppProviders } from '@/providers/AppProviders';
+
 // 임시: 배포 확인용 최소 구현이에요. 담당자가 실제 구현으로 교체해 주세요.
 export const metadata: Metadata = {
   title: '길냥',
@@ -24,7 +27,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ko" className={notoSansKr.variable}>
-      <body className={notoSansKr.className}>{children}</body>
+      <body className={notoSansKr.className}>
+        <AppProviders>{children}</AppProviders>
+      </body>
     </html>
   );
 }

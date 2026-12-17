@@ -13,7 +13,7 @@ import { S3StorageService } from './s3-storage.service.js';
 /** 비공개 이미지 서명 URL 유효 시간 (초, 5분) */
 export const PRIVATE_IMAGE_SIGN_TTL_SECONDS = 300;
 
-const DEFAULT_PUBLIC_CDN_BASE_URL = 'https://img.gilnyang.com';
+const PUBLIC_CDN_BASE_URL = 'https://img.gilnyang.com';
 
 @Injectable()
 export class ImageUrlService {
@@ -42,10 +42,6 @@ export class ImageUrlService {
       throw new BadRequestException('공개 URL을 생성할 이미지 키가 비어 있어요.');
     }
 
-    const baseUrl = (process.env.IMG_CDN_BASE_URL || DEFAULT_PUBLIC_CDN_BASE_URL).replace(
-      /\/+$/,
-      '',
-    );
-    return `${baseUrl}/${normalizedKey}`;
+    return `${PUBLIC_CDN_BASE_URL}/${normalizedKey}`;
   }
 }

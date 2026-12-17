@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: 공유 함수 스텁(closeActiveBySpot · closeActiveByRequester · reopenByAcceptor · getSpotSosView) — 실제 구현은 12/18 예정. API 함수는 미구현.
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.module.ts, feeding-sos.repository.ts, feeding-sos.scheduler.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -21,5 +21,24 @@
 // `SosService.reopenByAcceptor(tx, userId)` | 그 사람이 수락한 SOS를 `OPEN`으로 | **함수 안**: 요청자 `SOS_REOPENED` | A 탈퇴 · `A3` 정지
 // `SosService.getSpotSosView(viewer, spotId)` | 밥자리 화면용 SOS 정보 `view` (읽기 전용) | 없음 | C 밥자리 상세
 // `CareLogService.removeTodayBySpot(tx, spotId)` | 그 밥자리 오늘 급식 기록 · 메모 삭제, `{ removedLog }` 반환 | 없음 | C 밥자리 삭제 · 탈퇴 처리
+
+import { Injectable } from '@nestjs/common';
+
+import type { SosCloseReason, SpotSosViewResult } from './feeding-sos.types.js';
+
 // `GuardianApplicationService.approve` / `reject(tx, id, adminId)` | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`) | **함수 안**: 신청자 `PROMOTION_RESULT` | E `A2`
-export {};
+
+// TODO(A 확정 후): A의 트랜잭션 타입으로 바꿔요.
+type Tx = unknown;
+@Injectable()
+export class SosService {
+  async closeActiveBySpot(_tx: Tx, _spotId: number, _reason: SosCloseReason): Promise<void> {}
+
+  async closeActiveByRequester(_tx: Tx, _userId: number, _reason: SosCloseReason): Promise<void> {}
+
+  async reopenByAcceptor(_tx: Tx, _userId: number): Promise<void> {}
+
+  async getSpotSosView(_viewer: { id: number }, _spotId: number): Promise<SpotSosViewResult> {
+    return { view: 'NEIGHBOR_NO_SOS', sos: null };
+  }
+}

@@ -787,7 +787,7 @@ sequenceDiagram
         API->>DB: 마주친 위치 반경 3km 내 수호집사(작성자 제외) notifications INSERT
     end
     Note over API,DB: 트랜잭션 커밋
-    API-->>App: 완성 카드 반환 (일반 Card v2 또는 레어 B안)
+    API-->>App: 완성 카드 반환 (일반 CatCard 또는 레어 B안)
     App-->>User: ㊺ 새 냥이 카드 획득 오버레이 표시
 ```
 

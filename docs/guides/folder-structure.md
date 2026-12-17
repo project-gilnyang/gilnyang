@@ -13,7 +13,7 @@ packages/
   api/       OpenAPI 원본과 Orval 생성 클라이언트
   shared/    앱·서버가 합의해 공유하는 범용 코드
 infra/       배포 및 클라우드 구성의 작업 영역
- docs/       정책, ERD, 개발 가이드
+docs/        정책, ERD, 개발 가이드
 ```
 
 현재 pnpm Workspace glob은 `apps/*`, `packages/*`다. `infra`와 `docs`는 별도 Workspace가 아니다. 폴더가 존재한다는 사실은 앱이나 인프라 구현이 완료되었음을 뜻하지 않는다.
@@ -25,9 +25,10 @@ infra/       배포 및 클라우드 구성의 작업 영역
 - 프론트엔드 `src/features`: 화면 기능별 컴포넌트와 훅. `components`, `hooks`, `providers` 등은 앱 공통 UI 기반이며 도메인 소유권을 바꾸지 않는다.
 - `apps/server/src/<domain>`: 도메인 모듈. 필요에 따라 controller(HTTP), service(정책·유스케이스), repository(저장소 접근), DTO(요청 검증), module(의존성 연결), spec(테스트)를 둔다.
 - `apps/server/src/common`: 담당 A가 소유하는 공통 가드·오류·예외·인터셉터 등. 다른 담당은 공통 기능을 중복 구현하지 않고 계약을 호출한다.
+- `apps/server/src/config` · `database` · `health`: 서버 환경변수 검증(`env.validation.ts`), Prisma 연결 모듈, `/health` 체크를 둔다. OpenAPI 명세 생성 스크립트는 `apps/server/scripts/generate-openapi.ts`에 있다.
 - `apps/server/src/prisma`: Prisma 8 데이터 계약. `contract.prisma`(원본, 정책의 단일 `schema.prisma` 역할)와 `prisma contract emit` 생성물 `contract.json`·`contract.d.ts`(직접 수정 금지)를 둔다.
 - `apps/server/migrations`: Prisma 8 마이그레이션(`migrations/app/`에 생성). `apps/server/prisma.config.ts`가 위 경로를 설정한다. 시드는 `apps/server/scripts/seed.ts`다.
-- 정책 01·08의 `apps/server/prisma/schema.prisma` 경로는 Prisma 7 기준이며, 2026-12-11 Prisma 8 채택(사용자 결정)에 따라 위 구조로 바뀌었다. 정책 원문 개정은 팀 확인 대상이다.
+- 2026-12-11 Prisma 8 채택(사용자 결정) 및 2026-12-15 정책 반영에 따라 정책 00·01·07·08의 `schema.prisma` 표기도 `apps/server/src/prisma/contract.prisma` 기준으로 개정 완료되었다.
 - `apps/server/test`: 통합 테스트 지원 영역. fixture/helper/setup은 실제 테스트 설계에 맞춰 사용한다.
 - 앱의 `public`: 정적 파일. 실제 자산만 추가하고 가짜 이미지·생성물을 두지 않는다.
 

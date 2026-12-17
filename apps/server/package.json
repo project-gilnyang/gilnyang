@@ -9,6 +9,7 @@
     "start:prod": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
+    "test": "vitest run",
     "prisma:contract:emit": "prisma contract emit",
     "prisma:db:migrate": "prisma db migrate"
   },
@@ -16,6 +17,7 @@
     "@aws-sdk/client-s3": "3.1189.0",
     "@aws-sdk/s3-request-presigner": "3.1189.0",
     "@gilnyang/shared": "workspace:*",
+    "@google/genai": "3.9.0",
     "@nestjs/common": "12.6.3",
     "@nestjs/config": "12.1.1",
     "@nestjs/core": "12.6.3",
@@ -51,6 +53,8 @@
     "@types/express": "5.0.6",
     "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
-    "@types/web-push": "3.6.4"
+    "@types/web-push": "3.6.4",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
   }
 }

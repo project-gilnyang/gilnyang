@@ -62,7 +62,8 @@ export default defineConfig([
     extends: [...tseslint.configs.recommended],
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
-      '@typescript-eslint/no-unused-vars': 'error',
+      // 이름이 `_`로 시작하는 매개변수는 안 써도 괜찮아요 (스텁·인터페이스 맞추기용).
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       'no-duplicate-imports': 'error',
       'no-unused-vars': 'off',
     },
