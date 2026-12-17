@@ -6,4 +6,4 @@
 // 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
 // 글자수는 countGraphemes; Snackbar 아이콘 없이 문구만(높이 44 · #2A3038 단일 색).
-export {};
+export * from './components/KakaoMap';
