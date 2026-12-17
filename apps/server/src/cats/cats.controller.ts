@@ -1,8 +1,8 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: B — HTTP 진입점 (도감 발급 · 수정 · 상세 · 삭제 · 안부)
 // 📍 이 파일: apps/server/src/cats/cats.controller.ts
-// 🔨 상태: Level 2 스텁 — A 가드(M, A, S, oA) 및 ReqUser 데코레이터 연결 필요.
-// 🔗 협력 및 연결 — cats.module.ts, cats.service.ts, care.service.ts.
+// 🔨 상태: 구현 완료 — 가드(M, A, S, oA) 및 @ReqUser() 연결 완료.
+// 🔗 협력 및 연결 — cats.module.ts, cats.service.ts, care.service.ts, common/guards/.
 // 📚 근거 — 02 §6.7~6.11·§8, 06 §1.6·§2.1.
 // ══════════════════════════════════════════════════════════════
 
@@ -16,8 +16,15 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+
+import { ReqUser, type RequestUser } from '../common/decorators/req-user.decorator.js';
+import { AuthGuard } from '../common/guards/auth.guard.js';
+import { MaintenanceGuard } from '../common/guards/maintenance.guard.js';
+import { OptionalAuthGuard } from '../common/guards/optional-auth.guard.js';
+import { SuspendedUserGuard } from '../common/guards/suspended-user.guard.js';
 
 import { CareService } from './care.service.js';
 import { CatsService } from './cats.service.js';
@@ -38,13 +45,14 @@ export class CatsController {
   ) {}
 
   @Post()
-  // TODO(A): @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
+  @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
   @ApiOperation({ summary: '도감 카드 발급 (분석 작업 1회 소비)' })
   @ApiOkResponse({ type: PostCatsResponseDto })
-  async createCat(@Body() dto: PostCatsDto): Promise<PostCatsResponseDto> {
-    // TODO(A): @ReqUser() 연동
-    const userId = 0;
-    return this.catsService.createCat(userId, dto);
+  async createCat(
+    @ReqUser() user: RequestUser,
+    @Body() dto: PostCatsDto,
+  ): Promise<PostCatsResponseDto> {
+    return this.catsService.createCat(user.id, dto);
   }
 
   /**
@@ -52,73 +60,69 @@ export class CatsController {
    * 정적 경로 `GET /cats/cared`를 동적 경로 `GET /cats/:catId`보다 먼저 등록해야 한다.
    */
   @Get('cared')
-  // TODO(A): @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
+  @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
   @ApiOperation({ summary: '안부 탭 목록 조회' })
   @ApiOkResponse({ type: GetCatsCaredResponseDto })
-  async getCaredCats(@Query() query: GetCatsCaredQueryDto): Promise<GetCatsCaredResponseDto> {
-    // TODO(A): @ReqUser() 연동
-    const userId = 0;
-    return this.catsService.getCaredCats(userId, query);
+  async getCaredCats(
+    @ReqUser() user: RequestUser,
+    @Query() query: GetCatsCaredQueryDto,
+  ): Promise<GetCatsCaredResponseDto> {
+    return this.catsService.getCaredCats(user.id, query);
   }
 
   @Get(':catId')
-  // TODO(A): @UseGuards(MaintenanceGuard, OptionalAuthGuard)
+  @UseGuards(MaintenanceGuard, OptionalAuthGuard)
   @ApiOperation({ summary: '고양이 상세 조회 (비로그인 허용)' })
   @ApiOkResponse({ type: GetCatsCatIdResponseDto })
   async getCatDetail(
+    @ReqUser() user: RequestUser | undefined,
     @Param('catId', ParseIntPipe) catId: number,
   ): Promise<GetCatsCatIdResponseDto> {
-    // TODO(A): @ReqUser({ optional: true }) 연동
-    const viewerUserId: number | null = null;
-    return this.catsService.getCatDetail(viewerUserId, catId);
+    return this.catsService.getCatDetail(user?.id ?? null, catId);
   }
 
   @Patch(':catId')
-  // TODO(A): @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
+  @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
   @ApiOperation({ summary: '내 도감 카드 수정 (사진·응급·레어 제외)' })
   @ApiOkResponse({ type: PatchCatsCatIdResponseDto })
   async updateCat(
+    @ReqUser() user: RequestUser,
     @Param('catId', ParseIntPipe) catId: number,
     @Body() dto: PatchCatsCatIdDto,
   ): Promise<PatchCatsCatIdResponseDto> {
-    // TODO(A): @ReqUser() 연동
-    const userId = 0;
-    return this.catsService.updateCat(userId, catId, dto);
+    return this.catsService.updateCat(user.id, catId, dto);
   }
 
   @Delete(':catId')
-  // TODO(A): @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
+  @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
   @ApiOperation({ summary: '내 도감 카드 소프트 삭제' })
   @ApiOkResponse({ type: DeleteCatsCatIdResponseDto })
   async deleteCat(
+    @ReqUser() user: RequestUser,
     @Param('catId', ParseIntPipe) catId: number,
   ): Promise<DeleteCatsCatIdResponseDto> {
-    // TODO(A): @ReqUser() 연동
-    const userId = 0;
-    return this.catsService.deleteCat(userId, catId);
+    return this.catsService.deleteCat(user.id, catId);
   }
 
   @Post(':catId/care')
-  // TODO(A): @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
+  @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
   @ApiOperation({ summary: '안부 챙기기 등록 (+1)' })
   @ApiOkResponse({ type: PostCatsCatIdCareResponseDto })
   async addCare(
+    @ReqUser() user: RequestUser,
     @Param('catId', ParseIntPipe) catId: number,
   ): Promise<PostCatsCatIdCareResponseDto> {
-    // TODO(A): @ReqUser() 연동
-    const userId = 0;
-    return this.careService.addCare(userId, catId);
+    return this.careService.addCare(user.id, catId);
   }
 
   @Delete(':catId/care')
-  // TODO(A): @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
+  @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
   @ApiOperation({ summary: '안부 챙기기 해제 (-1)' })
   @ApiOkResponse({ type: DeleteCatsCatIdCareResponseDto })
   async removeCare(
+    @ReqUser() user: RequestUser,
     @Param('catId', ParseIntPipe) catId: number,
   ): Promise<DeleteCatsCatIdCareResponseDto> {
-    // TODO(A): @ReqUser() 연동
-    const userId = 0;
-    return this.careService.removeCare(userId, catId);
+    return this.careService.removeCare(user.id, catId);
   }
 }

@@ -9,3 +9,4 @@ export type { ButtonAppearance, ButtonProps, ButtonSize, ButtonVariant } from '.
 export { Modal } from './components/Modal';
 export type { ModalConfirmVariant, ModalProps } from './components/Modal';
 export * from './components/KakaoMap';
+export * from './components/StaticMap';

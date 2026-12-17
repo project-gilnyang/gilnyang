@@ -32,8 +32,11 @@ import { RouterModule } from '@nestjs/core';
 import { HealthModule } from './health/health.module.js';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
+import { CatAnalysesModule } from './cat-analyses/cat-analyses.module.js';
+import { CatsModule } from './cats/cats.module.js';
 import { envSchema } from './config/env.validation.js';
 import { PrismaModule } from './database/prisma.module.js';
+import { UploadsModule } from './uploads/uploads.module.js';
 
 /**
  * 사용자 앱 API 모듈 (`gilnyang.com/api/v1/*`, 06 §2).
@@ -43,7 +46,9 @@ const USER_API_MODULES: Type[] = [
   // ── A: 인증 · 회원 · 알림 · 웹 푸시 · 점검
   // AuthModule, UsersModule, NotificationsModule, WebPushModule, MaintenanceModule,
   // ── B: 공용 업로드 · 도감 · AI · 고양이 상세 · 안부
-  // UploadsModule, CatAnalysesModule, CatsModule,
+  UploadsModule,
+  CatAnalysesModule,
+  CatsModule,
   // ── C: 지도 · 밥자리 · 동네
   // MapModule, FeedingSpotsModule, NeighborhoodsModule,
   // ── D: 급식 SOS · 돌봄 일지 · 승급

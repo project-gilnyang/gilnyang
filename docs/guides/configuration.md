@@ -37,7 +37,7 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
   - AWS SDK는 최신 3.1190.0 대신 3.1189.0을 골랐다. 3.1190.0과 내부 의존성은 나온 지 하루가 지나지 않아 pnpm 기본 공급망 규칙(`minimumReleaseAge`)에 걸린다. pnpm이 `pnpm-workspace.yaml`에 자동으로 넣은 `minimumReleaseAgeExclude` 예외는 보안 정책 우회라 되돌렸다.
 - **zod 용도(사용자 결정, 2026-12-15 정책 00 §9에 반영):** 정책은 zod를 프론트(폼·orval 생성) 도구로 적고 있다. server에서는 **환경변수 검증과 외부 API 응답 검증에만** 쓴다. 요청 DTO 검증은 정책대로 `class-validator` + `@ApiProperty`로 하며 zod를 쓰지 않는다(Swagger → orval 흐름 유지). `nestjs-zod`는 확인 시점 최신 5.6.0의 peer가 NestJS 10·11, `@nestjs/swagger` 7·8·11까지여서 쓰지 않는다. zod를 import하는 workspace마다 각자 선언하고 버전은 모두 같게 맞춘다(나중에 `packages/api` 포함).
 - **검증:** `pnpm install --frozen-lockfile`, server typecheck·build, web·admin typecheck, 로컬 import 확인을 마쳤다. server Docker 이미지를 `linux/arm64`·`linux/amd64`로 빌드해 컨테이너 안에서 `sharp` 변환과 `web-push`·AWS SDK·`@nestjs/schedule` import를 확인했다. `pnpm audit --prod`(server)의 22건(high 21, moderate 1)은 모두 기존 Prisma 내부 경로(`prisma > @prisma/compute-sdk > … > tar`)이며 새 패키지에서 나온 것은 없다. 각 패키지의 실제 기능 연결(Cron 등록, 전역 검증 파이프, S3 호출, 푸시 발송)은 담당자 구현 때 검증한다.
-- **보류:** 앱 테스트 도구는 아래 "테스트 도구(Vitest)" 기록대로 나중에 Vitest로 추가한다. AI SDK(`@google/genai`·`openai`)와 `@tensorflow/tfjs-node`는 B의 스파이크 결과를 기다린다.
+- **보류 및 확정:** 앱(web·admin) 테스트 도구는 아래 "테스트 도구(Vitest)" 기록대로 나중에 Vitest로 추가한다. AI SDK는 B 스파이크 결과 `@google/genai 3.9.0`이 확정·설치되었고(`@tensorflow/tfjs-node`·`openai` 미사용), server에는 `@nestjs/swagger 12.1.3`·`helmet 8.3.0`도 설치되어 있다.
 
 ### 인증 설정 결정 (2026-12-16)
 
@@ -62,7 +62,17 @@ A 담당 사용자 요청이다. Prisma 8 런타임은 `PrismaClient`·`$connect
 - **`Tx` 타입:** `common/transaction/transaction.types.ts`가 `db.transaction` 콜백이 받는 `tx`의 타입을 `Tx`로 내보낸다. 다른 담당은 `tx`를 받는 함수 매개변수에 `import type { Tx }`로 쓴다. D 스텁(`care-logs`·`feeding-sos`·`guardian`)의 임시 `type Tx = unknown;`은 각 담당이 교체한다. 정책 01의 `afterCommit` 코드는 개념 예시이고 `common/transaction/after-commit.ts`는 아직 스텁이다.
 - **로컬 접속:** `.env.development`의 `DATABASE_URL`에 비밀번호와 터널의 로컬 포트를 넣는다(실습용처럼 비밀번호 없는 주소를 넣으면 `client password must be a string` 오류가 난다). 로컬 터널 주소는 `localhost`라서 `sslmode=no-verify`를 쓴다.
 - **검증:** typecheck·ESLint·Prettier 통과, `pnpm build` 후 `dist/prisma/contract.json` 포함 확인, 빌드 결과(`node dist/main.js`)를 SSM 터널로 실행해 `DB 연결 성공`, SIGTERM 수신 시 `DB 연결 종료` 로그와 종료 코드 0을 확인했다.
-- **미검증·후속:** `/health`의 DB 확인(`SELECT 1`)은 배포 헬스 체크에 영향을 주므로 제한 시간과 실패 시 동작을 팀과 정한 뒤 별도 PR로 한다. `db.transaction` 실제 실행, `afterCommit` 구현, 시드(`scripts/seed.ts`)는 하지 않았다. `Ctrl+C`(SIGINT) 종료 코드는 터미널에서 130으로 보였고 `kill -TERM` 방식으로는 0이었다(운영은 SIGTERM).
+- **미검증·후속:** `/health`의 DB 확인(`SELECT 1`)은 배포 헬스 체크에 영향을 주므로 제한 시간과 실패 시 동작을 팀과 정한 뒤 별도 PR로 한다. `db.transaction` 실제 실행과 `afterCommit` 구현은 하지 않았다(시드는 아래 "시드" 항목). `Ctrl+C`(SIGINT) 종료 코드는 터미널에서 130으로 보였고 `kill -TERM` 방식으로는 0이었다(운영은 SIGTERM).
+
+### 시드 (2026-12-17)
+
+A 담당 사용자 요청·승인이다. 정책 01 "개발용 로그인 우회 · 시드"의 시드 부분이며 `login-as` 우회는 토큰·쿠키 작업 뒤에 한다.
+
+- **파일·실행:** `apps/server/scripts/seed.ts`, `pnpm seed`(= `node --env-file=.env.development scripts/seed.ts`, Node의 TypeScript 직접 실행). `apps/server`에서 SSM 터널을 연 상태로 실행한다.
+- **넣는 데이터:** 집사(`테스트집사`)·수호집사(`테스트수호`, `promotionType=EVIDENCE`, `promotedAt`)·정지 사용자(`테스트정지`, `suspendedAt`)와 추가 사용자 집사2·집사3·수호집사2(두 명 이상이 필요한 SOS·초대 코드·알림·동네 범위 시험용, 2026-12-17 사용자 결정으로 6명), 운영자 1명. 새 사용자는 목록 맨 아래에 추가하며 이미 만든 사용자는 건너뛰므로 기존 id는 바뀌지 않는다. 사용자는 `provider='dev'`, `socialId='seed-butler'` 등으로 구분해 실제 카카오·네이버 계정과 겹치지 않고, 시드 사용자만 골라 지울 수 있다(사용자 결정 A안). id는 지정하지 않고 집사를 먼저 넣어 빈 테이블이면 1이 된다(가드 틀 `DEV_USER.id`와 맞추기 위함). 수호집사의 동네는 C 함수 이후로 미뤘다.
+- **운영자 계정:** 이메일·비밀번호는 로컬 `.env.development`의 `SEED_ADMIN_EMAIL`·`SEED_ADMIN_PASSWORD`로만 받는다. 서버는 읽지 않으므로 SSM에 등록하지 않고 커밋하지 않는다. DB에는 `bcrypt`(비용 12) 해시만 저장한다. 검증 규칙은 중프(bias-photo) `auth.dto.js`를 참고했다: 이메일 형식·소문자 변환·120자 이하(`admins.email` 길이), 비밀번호 8~12자·영문+숫자. 정책 01 §7.1에는 비밀번호 규칙이 없고, 이 규칙을 A1 로그인 DTO(`class-validator`)에 그대로 쓸지는 정해지지 않았다.
+- **안전장치:** `NODE_ENV=development`가 아니면 실행하지 않는다. 이미 있으면 건너뛰고(운영자 비밀번호도 바꾸지 않음) 삭제·초기화는 하지 않는다. 한 트랜잭션이라 실패하면 전체를 되돌린다. 비밀번호·해시·접속 정보는 출력하지 않는다.
+- **검증:** typecheck·lint·Prettier 통과, 환경변수 오류·운영 차단 경로를 DB 접속 없이 확인했다. 공용 개발 DB에 실행해 사용자 6명(처음 3명은 같은 `created_at`으로 한 트랜잭션)과 운영자 1명이 들어갔고, 재실행 시 모두 건너뛰는 것과 DBeaver의 데이터를 확인했다(`db.transaction` 실제 동작 포함). 공용 DB라서 팀에 알린 뒤 실행한다.
 
 ## 명령 및 Turborepo
 
@@ -96,7 +106,7 @@ web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`wri
 
 - **shared만 빌드하는 이유:** server는 `tsc` 결과를 `node dist/main.js`로 실행하는데, Node는 `node_modules`(workspace 연결 포함) 안의 `.ts`를 실행하지 않는다. Next만 쓰는 theme·ui·api는 `transpilePackages`가 소스를 직접 변환하므로 빌드 단계를 두지 않는다. shared도 브라우저 대상 변환을 위해 `transpilePackages`에 둔다.
 - **shared는 순수 함수·상수만**(정책 05 §3.4) 둔다. `lib`에 DOM이 없고 `types`가 비어 있어 브라우저·Node 전용 API를 쓰면 타입 검사에서 걸린다.
-- **의존성:** 지금 코드가 쓰는 것만 선언한다. theme·ui는 `@vanilla-extract/css 1.21.3`(앱과 같은 버전), ui는 `react`·`react-dom`을 peerDependencies(`^19.0.0`)로 두고 타입 검사용으로 앱과 같은 버전을 devDependencies에 둔다. `dayjs`·Radix·vaul·orval 등은 구현 단계에서 추가한다.
+- **의존성:** 지금 코드가 쓰는 것만 선언한다. theme·ui는 `@vanilla-extract/css 1.21.3`(앱과 같은 버전), ui는 `react`·`react-dom`·`react-kakao-maps-sdk 1.2.2`를 peerDependencies로 두고 타입 검사용으로 devDependencies에도 둔다. `dayjs`·Radix·vaul·orval 등은 구현 단계에서 추가한다.
 - **Turbo:** `dev`·`typecheck`·앱별 `build`(`@gilnyang/web#build`·`admin#build`)가 `^build`로 shared를 먼저 빌드한다. 패키지 이름이 붙은 task 설정은 공통 `build` 설정을 이어받지 않고 대체하므로 `dependsOn`을 따로 적어야 한다(처음 이를 빠뜨려 web·admin Docker 빌드가 shared를 찾지 못했다). `@gilnyang/shared#build`는 `dist/**`를 캐시한다. 개발 중 shared 변경을 반영하도록 shared에 `dev`(`tsc --watch`) script를 두었다. `pnpm dev`로 함께 뜨는지는 아직 확인하지 않았다.
 - **Docker:** server 실행 이미지는 `packages/shared/dist`를 복사한다. web·admin은 Next standalone 결과물에 패키지 코드가 함께 들어간다. `dist`는 `.gitignore`·`.dockerignore`로 제외되고 이미지 안에서 빌드된다.
 - **검증:** `pnpm install --frozen-lockfile`, `pnpm peers check`, 전체 typecheck(8개 작업), shared·server·web·admin build를 통과했다. 임시 export·import로 server 실행 출력, web·admin 렌더링 결과, 세 Docker 이미지 안의 import를 확인한 뒤 임시 코드를 되돌렸다. 패키지 내용(토큰·컴포넌트·`countGraphemes` 등)은 아직 스텁이다.
@@ -113,7 +123,7 @@ web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`wri
   - Turbo `test` 작업과 CI 단계는 그대로이며, `test` 스크립트가 있는 shared만 실행된다(2026-12-16 server 추가, 아래 "공통 설정 누락분"). 앱·server의 `jest.config.ts`·`jest.setup.ts`와 server의 빈 `*.spec.ts` 24개는 지웠고, 다른 파일 머리말 주석의 해당 파일 이름도 지웠다.
   - `docker-compose.dev.yml`은 지웠다. 로컬 개발은 로컬 DB 없이 SSM 포트포워딩으로 공용 개발 DB에 접속하고 `pnpm dev`로 실행한다(정책 08 §3 반영). `docker-compose.prod.yml`은 공용 DB에 `migrate`를 실행하고 ECR 이미지·인증서·`env/server.env`가 필요하므로 로컬에서 쓰지 않는다.
 - **공통 설정 누락분(2026-12-16, D 담당 사용자 요청·승인, 브랜치 `chore/common-setup`):** 각자 기능 개발 전에 빠져 있던 공통 설정 4가지를 채웠다. Prisma 연결·트랜잭션·`notify`·전역 검증 파이프·Swagger/orval·axios 인스턴스·가드는 넣지 않았다(A 확인 후 진행).
-  - **server Vitest:** shared와 같은 `vitest 5.1.2`·`vite 8.4.2`를 server devDependencies에 정확한 버전으로 설치했다(`minimumReleaseAge` 예외·peer 문제 없음). `test` 스크립트는 `vitest run`, 설정은 `apps/server/vitest.config.ts`(Node 환경, `src/**/*.test.ts`·`test/**/*.test.ts`)다. `tsconfig.build.json` exclude에 `**/*.test.ts`를 넣어 `dist`에 테스트 파일이 들어가지 않는다(이전에는 B의 `uploads.service.test.ts`가 `dist`에 들어갔다). 예시로 `src/care-logs/care-logs.service.test.ts` 1개를 두었다. **B의 테스트 3개(`src/uploads/uploads.service.test.ts`, develop 병합으로 들어온 `src/cat-analyses/ai-pipeline.adapters.test.ts`·`cutout-normalizer.service.test.ts`)는 Vitest가 아닌 `node:test`를 써서 Vitest 결정과 맞지 않으므로 `vitest.config.ts`에서 제외하고 TODO(B)를 남겼다(파일은 수정하지 않음, B 확인 필요).** DB가 필요한 통합 테스트 설정은 후속이다. 참고: server `nest build`는 `dist`를 먼저 비우지 않아 로컬에 예전 빌드 파일이 남을 수 있다(Docker 빌드는 매번 새로 만들어 해당 없음).
+  - **server Vitest:** shared와 같은 `vitest 5.1.2`·`vite 8.4.2`(및 2026-12-17 커버리지 측정용 `@vitest/coverage-v8 5.1.2`)를 server devDependencies에 정확한 버전으로 설치했다(`minimumReleaseAge` 예외·peer 문제 없음). `test` 스크립트는 `vitest run`, 설정은 `apps/server/vitest.config.ts`(Node 환경, `src/**/*.test.ts`·`test/**/*.test.ts`)다. `tsconfig.build.json` exclude에 `**/*.test.ts`를 넣어 `dist`에 테스트 파일이 들어가지 않는다. 2026-12-17 B의 기존 `node:test` 3개(`uploads.service.test.ts`, `cat-analyses/ai-pipeline.adapters.test.ts`, `cutout-normalizer.service.test.ts`)도 모두 Vitest로 전환되어 `vitest.config.ts` 제외 목록을 제거했다(현재 `cat-analyses`·`uploads`·`care-logs` 총 6개 테스트 파일). DB가 필요한 통합 테스트 설정은 후속이다. 참고: server `nest build`는 `dist`를 먼저 비우지 않아 로컬에 예전 빌드 파일이 남을 수 있다(Docker 빌드는 매번 새로 만들어 해당 없음).
   - **ScheduleModule:** `app.module.ts`에 `ScheduleModule.forRoot()`를 등록했다(정책 00 §7 Cron ①~④). 각 담당자는 `@Cron`(`timeZone: 'Asia/Seoul'`)을 쓰는 서비스만 만든다. 같은 파일에서 두 주석이 한 줄로 붙어 가려졌던 `ThrottlerModule` TODO(A)를 분리했다.
   - **TanStack Query Provider:** web·admin의 기존 스텁 `src/providers/QueryProvider.tsx`(A)·`AppProviders.tsx`(E)를 채우고 `app/layout.tsx`에서 `<AppProviders>`로 감쌌다. 기본값은 정책 07 표대로 `refetchOnWindowFocus: true`, 4xx(axios 오류의 응답 상태)는 재시도 안 함(그 밖은 기본 3회), mutation 재시도 안 함이다. `QueryClient`는 `useState`로 한 번만 만든다(서버 렌더링 때 사용자 간 캐시 공유 방지). 세부 조정은 A가 한다.
   - **lint `_` 매개변수:** `@typescript-eslint/no-unused-vars`에 `argsIgnorePattern: '^_'`를 넣어 이름이 `_`로 시작하는 **매개변수만** 미사용을 허용한다(스텁용). D 스텁의 `eslint-disable-next-line` 7줄을 지웠다. `_`로 시작하는 지역 변수와 `_`가 없는 미사용 매개변수는 계속 오류임을 확인했다.
