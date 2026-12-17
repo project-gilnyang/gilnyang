@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — HTTP 진입점
 // 📍 이 파일: apps/server/src/health/health.controller.ts
-// 🔨 상태: 기본 뼈대 작성(2026-12-15, 사용자 요청) — 배포 확인용 응답을 정식 모듈로 옮겼어요.
+// 🔨 상태: 기본 뼈대 작성(2026-12-15) — 배포 확인용 응답을 정식 모듈로 옮겼어요.
 // 🔗 협력 및 연결 — health.module.ts, health.service.ts.
 // 📚 근거 — 08 §2, docker-compose.yml `server.healthcheck`, infra/scripts/health-check.sh.
 // ══════════════════════════════════════════════════════════════

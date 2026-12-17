@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 비즈니스 정책
 // 📍 이 파일: apps/server/src/health/health.service.ts
-// 🔨 상태: 기본 뼈대 작성(2026-12-15, 사용자 요청) — 종료 중 여부만 확인해요. DB 확인은 TODO예요.
+// 🔨 상태: 기본 뼈대 작성(2026-12-15) — 종료 중 여부만 확인해요. DB 확인은 TODO예요.
 // 🔗 협력 및 연결 — health.controller.ts, health.module.ts, common/lifecycle/graceful-shutdown.ts.
 // 📚 근거 — 08 §2, docker-compose.yml `server.healthcheck`.
 // ══════════════════════════════════════════════════════════════
