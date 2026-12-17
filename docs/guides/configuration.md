@@ -74,6 +74,19 @@ A 담당 사용자 요청·승인이다. 정책 01 "개발용 로그인 우회 �
 - **안전장치:** `NODE_ENV=development`가 아니면 실행하지 않는다. 이미 있으면 건너뛰고(운영자 비밀번호도 바꾸지 않음) 삭제·초기화는 하지 않는다. 한 트랜잭션이라 실패하면 전체를 되돌린다. 비밀번호·해시·접속 정보는 출력하지 않는다.
 - **검증:** typecheck·lint·Prettier 통과, 환경변수 오류·운영 차단 경로를 DB 접속 없이 확인했다. 공용 개발 DB에 실행해 사용자 6명(처음 3명은 같은 `created_at`으로 한 트랜잭션)과 운영자 1명이 들어갔고, 재실행 시 모두 건너뛰는 것과 DBeaver의 데이터를 확인했다(`db.transaction` 실제 동작 포함). 공용 DB라서 팀에 알린 뒤 실행한다.
 
+### 토큰·쿠키 환경변수 (2026-12-17)
+
+A 담당 사용자 요청이며 토큰·쿠키 작업의 1~2단계다(정책 01 §6.3). 1단계는 환경변수·상수, 2단계는 `TokenService`다. 쿠키 발급·삭제(`CookieService`)는 아직 없고 다음 PR에서 한다.
+
+- **서명 키 3개(필수):** `JWT_USER_ACCESS_SECRET_KEY`·`JWT_USER_REFRESH_SECRET_KEY`·`JWT_ADMIN_ACCESS_SECRET_KEY`는 32자 이상이고 **셋 다 서로 달라야** 한다(어긋나면 서버가 시작하지 않고 오류에는 변수 이름만 나온다). 팀이 공유한 개발용 값을 각자 `.env.development`에 넣는다. **운영용 키는 개발용과 다른 값**으로 `main` 병합 전에 SSM `/gilnyang/prod/server/`에 등록해야 하며, 없으면 배포된 서버가 시작하지 않는다.
+- **유효 기간(선택, 초):** `JWT_USER_ACCESS_TTL_SECONDS`·`JWT_USER_REFRESH_TTL_SECONDS`·`JWT_USER_REFRESH_MAX_LIFETIME_SECONDS`·`JWT_ADMIN_ACCESS_TTL_SECONDS`. 정하지 않으면 `apps/server/src/common/constants/auth-constant.ts`의 정책 값(30분·14일·90일·8시간)을 쓴다. 정책 01 §6.3이 "유효 기간 숫자는 모두 환경 변수"로 정해서 상수를 환경변수 기본값으로 연결했다. 시계 차이 30초 여유(`TOKEN_CLOCK_TOLERANCE_SECONDS`)는 환경변수가 아닌 고정 상수다.
+- **`AUTH_COOKIE_PREFIX_ENABLED`(선택, 기본 `true`):** `false`이면 쿠키 이름의 `__Host-`·`__Secure-` 접두사와 `Secure`를 끈다. 접두사 쿠키는 HTTPS가 아니면 브라우저가 저장을 거부할 수 있어 로컬 HTTP용으로 둔 스위치다(정책 01 §6.3 "환경 변수로 접두사를 끌 수 있게"). 운영은 기본값(켬)이다. 환경변수는 문자열이라 `'true'`·`'false'`만 받고 `z.coerce.boolean()`은 쓰지 않는다(`'false'`도 true가 된다).
+- **상수 파일:** 시간 단위 상수는 `apps/server/src/common/constants/time.ts`(server에만 둠, 프론트에서 쓸 일이 없음), 토큰 유효 기간은 `auth-constant.ts`다. 둘 다 중프(bias-photo)의 `time.js`·`auth-constant.js`를 TypeScript로 옮겨 정책 값으로 바꿨다. 중프의 로그인 시도 제한 상수는 정책에 없어 가져오지 않았다.
+- **이름 결정(사용자 결정):** refresh 토큰에 넣는 "처음 로그인 시각" 필드 이름은 `fia`(first issued at)로 한다. 정책에는 이름이 없다.
+- **`TokenService`(`apps/server/src/auth/token.service.ts`):** `@nestjs/jwt`의 `JwtService`로 사용자 access·refresh, 어드민 access 토큰을 발급·검증한다. 서명 키·유효 기간은 `ConfigService`로 읽고, 발급은 id만 받으며, 검증 실패(위조·만료·형식 오류)는 예외 대신 `null`이다. 알고리즘은 `HS256`으로 고정하고 시계 차이 30초를 허용한다. refresh는 `fia` 기준 90일 상한을 넘으면 거절하고, 갱신 시 `fia`를 그대로 넘긴다. `AuthModule`에 `JwtModule.register({})`(키는 호출마다 넘김)와 `TokenService`를 등록·export하고 `app.module.ts`의 사용자 API 모듈에 `AuthModule`을 넣었다(컨트롤러가 없어 라우트는 없음).
+- **토큰 필드 이름(사용자 결정, 정책 미개정):** 정책 01 §6.3은 id를 `sub`로 적었지만 사용자 토큰은 `userId`, 어드민 토큰은 `adminId`로 쓴다. 검증 결과를 그대로 `userId`로 읽어 이름을 바꿔 옮기지 않기 위해서다. 토큰에는 id(와 `iat`·`exp`, refresh는 `fia`)만 넣고 role·status는 넣지 않는다(가드가 매 요청 DB에서 읽음).
+- **검증:** typecheck·lint·Prettier, Vitest `env.validation.test.ts` 10개(기본값 적용, 문자열 숫자 덮어쓰기, 잘못된 값 거절, `'false'` 처리, 키 짧음·누락, 키 3쌍 중복 거절, 오류에 키 값 미노출)와 `token.service.test.ts` 12개(종류별 발급·검증, 다른 키·다른 알고리즘·변조·잘못된 형식 거절, 만료 경계 ±30초, refresh 90일 상한·`fia` 유지)를 확인했다. `AuthModule` 등록 후 서버 시작(DB는 꺼 둠)에서 DI 오류가 없음을 사용자가 확인했다. `main` 병합 시 SSM 키가 없을 때의 배포 동작은 확인하지 않았다.
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
