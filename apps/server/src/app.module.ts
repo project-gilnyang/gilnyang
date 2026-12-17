@@ -37,6 +37,7 @@ import { CatsModule } from './cats/cats.module.js';
 import { envSchema } from './config/env.validation.js';
 import { PrismaModule } from './database/prisma.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
+import { AuthModule } from './auth/auth.module.js';
 
 /**
  * 사용자 앱 API 모듈 (`gilnyang.com/api/v1/*`, 06 §2).
@@ -44,7 +45,8 @@ import { UploadsModule } from './uploads/uploads.module.js';
  */
 const USER_API_MODULES: Type[] = [
   // ── A: 인증 · 회원 · 알림 · 웹 푸시 · 점검
-  // AuthModule, UsersModule, NotificationsModule, WebPushModule, MaintenanceModule,
+  // UsersModule, NotificationsModule, WebPushModule, MaintenanceModule,
+  AuthModule,
   // ── B: 공용 업로드 · 도감 · AI · 고양이 상세 · 안부
   UploadsModule,
   CatAnalysesModule,
