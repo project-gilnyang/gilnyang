@@ -7,3 +7,4 @@
 export { Button } from './components/Button';
 export type { ButtonAppearance, ButtonProps, ButtonSize, ButtonVariant } from './components/Button';
 export * from './components/KakaoMap';
+export * from './components/StaticMap';

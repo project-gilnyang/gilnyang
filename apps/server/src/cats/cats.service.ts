@@ -1,26 +1,48 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: B — 비즈니스 정책 (도감 발급 · 수정 · 조회 · 삭제 · 타 담당 계약)
 // 📍 이 파일: apps/server/src/cats/cats.service.ts
-// 🔨 상태: Level 2 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — cats.controller.ts, cats.repository.ts, cat-analyses.repository.ts, A(UserService·NotificationService·afterCommit), C(NeighborhoodService).
-// 📚 근거 — 00 §6, 02 §5.7·§6.7~6.9·§9, 06 §2.1.
+// 🔨 상태: 구현 완료 — 응급 알림(A·C 연동 TODO) 제외 도감 CRUD · 계약 3종 구현.
+// 🔗 협력 및 연결 — cats.controller.ts, cats.repository.ts, cat-analyses/, A·C 연동 TODO.
+// 📚 근거 — 00 §6, 02 §5.7·§6.7~6.11·§9, 06 §2.1.
 // ══════════════════════════════════════════════════════════════
 
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
 
-import { CatsRepository, PUBLIC_CAT_FILTER, type PublicCatFilter } from './cats.repository.js';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+
+import { resolveCoatAttribute } from '../cat-analyses/cat-metadata.constants.js';
+import type { Tx } from '../common/transaction/transaction.types.js';
+import {
+  CatsRepository,
+  PUBLIC_CAT_FILTER,
+  type CatRecord,
+  type PublicCatFilter,
+} from './cats.repository.js';
 import type { DeleteCatsCatIdResponseDto } from './dto/delete-cats-catid.dto.js';
-import type { GetCatsCaredQueryDto, GetCatsCaredResponseDto } from './dto/get-cats-cared.dto.js';
+import {
+  CARED_SORT,
+  type CaredCatItemDto,
+  type GetCatsCaredQueryDto,
+  type GetCatsCaredResponseDto,
+} from './dto/get-cats-cared.dto.js';
 import type { GetCatsCatIdResponseDto } from './dto/get-cats-catid.dto.js';
 import type { PatchCatsCatIdDto, PatchCatsCatIdResponseDto } from './dto/patch-cats-catid.dto.js';
 import type { PostCatsDto, PostCatsResponseDto } from './dto/post-cats.dto.js';
+
+const BASE_RARE_PERCENT = 2;
+const FIELD_VERIFIED_RARE_PERCENT = 4;
 
 @Injectable()
 export class CatsService {
   constructor(private readonly repository: CatsRepository) {}
 
   /**
-   * [담당 간 계약] C 지도 핀 등에서 사용하는 공개 가능 카드 Prisma where 조건.
+   * [담당 간 계약] C 지도 핀 등에서 사용하는 공개 가능 카드 필터 조건.
    */
   publicFilter(): PublicCatFilter {
     return PUBLIC_CAT_FILTER;
@@ -30,14 +52,60 @@ export class CatsService {
    * [담당 간 계약] 어드민 A6에서 냥이 카드 숨김/숨김 해제 처리.
    * 작성자 알림 발송은 호출 측(C A6) 책임이다.
    */
-  async setHidden(tx: unknown, catId: number, hidden: boolean, adminId: number): Promise<void> {
-    void [tx, catId, hidden, adminId];
-    throw new NotImplementedException('CatsService.setHidden is not implemented yet');
+  async setHidden(tx: Tx, catId: number, hidden: boolean, adminId: number): Promise<void> {
+    const updated = await this.repository.setHidden(tx, catId, hidden, adminId);
+    if (!updated) {
+      throw new NotFoundException('고양이 카드를 찾을 수 없어요.');
+    }
   }
 
   async createCat(userId: number, dto: PostCatsDto): Promise<PostCatsResponseDto> {
-    void [userId, dto];
-    throw new NotImplementedException('CatsService.createCat is not implemented yet');
+    const attribute = resolveCoatAttribute(dto.coatCode);
+    if (!attribute) {
+      throw new BadRequestException('올바르지 않은 모색 코드예요.');
+    }
+
+    const cat = await this.repository.createCatFromAnalysis({
+      userId,
+      analysisId: dto.analysisId,
+      name: dto.name.trim(),
+      coatCode: dto.coatCode,
+      attribute,
+      earCut: dto.earCut,
+      note: dto.note?.trim() || null,
+      lat: dto.lat,
+      lng: dto.lng,
+      regionName: dto.regionName.trim(),
+      isEmergency: dto.isEmergency,
+      computeIsRare: ({ isFieldVerified, hasDuplicateImageHash }) => {
+        if (hasDuplicateImageHash) {
+          return false;
+        }
+        const percent = isFieldVerified ? FIELD_VERIFIED_RARE_PERCENT : BASE_RARE_PERCENT;
+        return randomInt(100) < percent;
+      },
+    });
+
+    if (cat.isEmergency) {
+      // TODO(A·C): NeighborhoodService.findGuardianIdsWithin + NotificationService.notify(EMERGENCY_CAT) 연결
+    }
+
+    return {
+      id: cat.id,
+      catalogNo: cat.catalogNo,
+      name: cat.name,
+      coatCode: cat.coatCode,
+      attribute: cat.attribute,
+      earCut: cat.earCut,
+      note: cat.note,
+      regionName: cat.regionName,
+      isRare: cat.isRare,
+      isFieldVerified: cat.isFieldVerified,
+      cutoutImageUrl: cat.cutoutImageUrl,
+      artBgUrl: cat.artBgUrl,
+      bodyBgUrl: cat.bodyBgUrl,
+      createdAt: cat.createdAt.toISOString(),
+    };
   }
 
   async updateCat(
@@ -45,25 +113,137 @@ export class CatsService {
     catId: number,
     dto: PatchCatsCatIdDto,
   ): Promise<PatchCatsCatIdResponseDto> {
-    void [userId, catId, dto];
-    throw new NotImplementedException('CatsService.updateCat is not implemented yet');
+    const detail = await this.repository.findByIdWithAuthor(catId);
+    if (!detail || detail.cat.deletedAt !== null) {
+      throw new NotFoundException('고양이 카드를 찾을 수 없어요.');
+    }
+    if (detail.cat.authorId !== userId) {
+      throw new ForbiddenException('내가 등록한 카드만 수정할 수 있어요.');
+    }
+
+    const updatePayload: Partial<
+      Pick<
+        CatRecord,
+        'name' | 'coatCode' | 'attribute' | 'earCut' | 'note' | 'lat' | 'lng' | 'regionName'
+      >
+    > = {};
+
+    if (dto.name !== undefined) updatePayload.name = dto.name.trim();
+    if (dto.coatCode !== undefined) {
+      const attribute = resolveCoatAttribute(dto.coatCode);
+      if (!attribute) {
+        throw new BadRequestException('올바르지 않은 모색 코드예요.');
+      }
+      updatePayload.coatCode = dto.coatCode;
+      updatePayload.attribute = attribute;
+    }
+    if (dto.earCut !== undefined) updatePayload.earCut = dto.earCut;
+    if (dto.note !== undefined) updatePayload.note = dto.note?.trim() || null;
+    if (dto.lat !== undefined) updatePayload.lat = dto.lat;
+    if (dto.lng !== undefined) updatePayload.lng = dto.lng;
+    if (dto.regionName !== undefined) updatePayload.regionName = dto.regionName.trim();
+
+    const updated = await this.repository.updateCat(catId, userId, updatePayload);
+    if (!updated) {
+      throw new NotFoundException('고양이 카드를 찾을 수 없어요.');
+    }
+
+    return {
+      id: updated.id,
+      updatedAt: updated.updatedAt.toISOString(),
+    };
   }
 
   async getCaredCats(
     userId: number,
     query: GetCatsCaredQueryDto,
   ): Promise<GetCatsCaredResponseDto> {
-    void [userId, query];
-    throw new NotImplementedException('CatsService.getCaredCats is not implemented yet');
+    const sort = query.sort ?? CARED_SORT.LATEST;
+    const limit = query.limit ?? 20;
+
+    const { items, nextCursor } = await this.repository.findCaredCats(userId, {
+      sort,
+      cursor: query.cursor,
+      limit,
+    });
+
+    const mappedItems: CaredCatItemDto[] = items.map((cat) => ({
+      id: cat.id,
+      catalogNo: cat.catalogNo,
+      name: cat.name,
+      coatCode: cat.coatCode,
+      attribute: cat.attribute,
+      earCut: cat.earCut,
+      regionName: cat.regionName,
+      isRare: cat.isRare,
+      isFieldVerified: cat.isFieldVerified,
+      cutoutImageUrl: cat.cutoutImageUrl,
+      artBgUrl: cat.artBgUrl,
+      bodyBgUrl: cat.bodyBgUrl,
+      careCount: cat.careCount,
+      isHiddenByAdmin: cat.isHiddenByAdmin,
+    }));
+
+    return {
+      items: mappedItems,
+      nextCursor,
+    };
   }
 
   async getCatDetail(viewerUserId: number | null, catId: number): Promise<GetCatsCatIdResponseDto> {
-    void [viewerUserId, catId];
-    throw new NotImplementedException('CatsService.getCatDetail is not implemented yet');
+    const detail = await this.repository.findByIdWithAuthor(catId);
+    if (!detail || detail.cat.deletedAt !== null || detail.author.status === 'SUSPENDED') {
+      throw new NotFoundException('고양이 카드를 찾을 수 없어요.');
+    }
+
+    const isMine = viewerUserId !== null && detail.cat.authorId === viewerUserId;
+    if (detail.cat.isHiddenByAdmin && !isMine) {
+      throw new NotFoundException('고양이 카드를 찾을 수 없어요.');
+    }
+
+    const isCared =
+      viewerUserId !== null ? await this.repository.isCaredByUser(viewerUserId, catId) : false;
+
+    const authorNickname =
+      detail.author.status === 'WITHDRAWN' ? '탈퇴한 사용자' : detail.author.nickname;
+
+    return {
+      id: detail.cat.id,
+      catalogNo: detail.cat.catalogNo,
+      name: detail.cat.name,
+      coatCode: detail.cat.coatCode,
+      attribute: detail.cat.attribute,
+      earCut: detail.cat.earCut,
+      note: detail.cat.note,
+      regionName: detail.cat.regionName,
+      isRare: detail.cat.isRare,
+      isFieldVerified: detail.cat.isFieldVerified,
+      cutoutImageUrl: detail.cat.cutoutImageUrl,
+      artBgUrl: detail.cat.artBgUrl,
+      bodyBgUrl: detail.cat.bodyBgUrl,
+      careCount: detail.cat.careCount,
+      authorNickname,
+      isMine,
+      isCared,
+      isHiddenByAdmin: detail.cat.isHiddenByAdmin,
+      createdAt: detail.cat.createdAt.toISOString(),
+    };
   }
 
   async deleteCat(userId: number, catId: number): Promise<DeleteCatsCatIdResponseDto> {
-    void [userId, catId];
-    throw new NotImplementedException('CatsService.deleteCat is not implemented yet');
+    const detail = await this.repository.findByIdWithAuthor(catId);
+    if (!detail || detail.cat.deletedAt !== null) {
+      throw new NotFoundException('고양이 카드를 찾을 수 없어요.');
+    }
+    if (detail.cat.authorId !== userId) {
+      throw new ForbiddenException('내가 등록한 카드만 삭제할 수 있어요.');
+    }
+
+    const deleted = await this.repository.softDeleteCat(catId, userId, new Date());
+    if (!deleted) {
+      throw new NotFoundException('고양이 카드를 찾을 수 없어요.');
+    }
+
+    return { deleted: true };
   }
 }

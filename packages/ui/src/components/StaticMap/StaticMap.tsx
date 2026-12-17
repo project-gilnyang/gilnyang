@@ -1,0 +1,56 @@
+'use client';
+
+// 👤 담당: C — 지도 공통 컴포넌트 (정책 03 §6.1)
+// 📍 이 파일: packages/ui/src/components/StaticMap/StaticMap.tsx
+//
+// 움직이지 않는 지도 미리보기(이미지 지도). 쓰는 곳: B 고양이 상세 ⑤, 밥자리 상세.
+// 키 확인·스크립트 로딩·오류 화면은 KakaoMap과 같은 MapGate를 쓴다.
+//
+// ⚠️ 클러스터 모듈 금지: MarkerClusterer를 import하지 않고 libraries 옵션을 넘기지 않는다. (정책 03 §6.1, 07 §3.7)
+//
+// 💡 크기는 부모가 정한다(부모 영역을 100%로 채운다). 부모에 height를 주지 않으면 높이가 0이다.
+// 💡 props를 숫자 두 개(lat, lng)로 받는 이유: 서버 컴포넌트(B 상세 화면)에서 넘기기 쉽게 하려고.
+// 💡 props 이름·기본값은 정책에 없어 제안한 값이다. 마커 모양(SDK 기본 마커 vs 📍)도 팀 확인이 필요하다.
+import { StaticMap as SdkStaticMap } from 'react-kakao-maps-sdk';
+
+import { MapGate } from '../KakaoMap/MapGate';
+import * as styles from './StaticMap.css';
+
+/** 기본 확대 수준. 숫자가 작을수록 가까이 본다. 팀 확인 필요(KakaoMap과 같은 값). */
+const DEFAULT_LEVEL = 3;
+
+export interface StaticMapProps {
+  lat: number;
+  lng: number;
+  level?: number;
+  className?: string;
+  /** 스크린리더용 설명. */
+  ariaLabel?: string;
+}
+
+export function StaticMap({
+  lat,
+  lng,
+  level = DEFAULT_LEVEL,
+  className,
+  ariaLabel = '지도 미리보기',
+}: StaticMapProps) {
+  return (
+    <MapGate className={className}>
+      <div
+        role="img"
+        aria-label={ariaLabel}
+        className={[styles.wrapper, className].filter(Boolean).join(' ')}
+      >
+        <SdkStaticMap
+          // 💡 좌표·확대 수준이 바뀌면 지도를 새로 만든다. (SDK가 props 변경에 반응하는지 확인 전이라 안전하게 key 사용)
+          key={`${lat},${lng},${level}`}
+          center={{ lat, lng }}
+          level={level}
+          marker // 중심에 SDK 기본 마커. 마커 모양은 팀 확인 필요.
+          className={styles.map}
+        />
+      </div>
+    </MapGate>
+  );
+}
