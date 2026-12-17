@@ -515,6 +515,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@gilnyang/theme':
+        specifier: workspace:*
+        version: link:../theme
       '@vanilla-extract/css':
         specifier: 1.21.3
         version: 1.21.3
