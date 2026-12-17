@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — NestJS DI 연결
 // 📍 이 파일: apps/server/src/neighborhoods/neighborhoods.module.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: 공유 함수 스텁 provider 등록·export. 컨트롤러는 미구현.
 // 🔗 협력 및 연결 — neighborhoods.controller.ts, neighborhoods.repository.ts, neighborhoods.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.12 동네 검색 `NeighborhoodSearch` (1~3주차에 먼저 — D가 기다림)
@@ -13,12 +13,22 @@
 // POST /api/v1/me/neighborhoods | 가드 M, A, G, S | 동네 2 추가 (+14일)
 // PATCH /api/v1/me/neighborhoods/:slot | 가드 M, A, G, S | 동네 바꾸기 (14일 안이면 `400`)
 // 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
-// `SpotService.canView(user, spot)` | 밥자리 열람 가능? (3km · 숨김 · 삭제 · 작성자 `ACTIVE`, 작성자 예외) | 없음 | D SOS
+// `SpotCoreService.canView(user, spot)` | 밥자리 열람 가능? (3km · 숨김 · 삭제 · 작성자 `ACTIVE`, 작성자 예외) | 없음 | D SOS
 // `SpotService.findVisibleNear(user, bounds)` | 지도용 밥자리 목록 | 없음 | `GET /feeding-spots/nearby`
 // `SpotService.setHidden(tx, spotId, hidden, adminId)` | 밥자리 운영자 숨김 | 없음 | C `A6`
 // `SpotService.softDeleteAllByAuthor(tx, userId)` | 탈퇴자 밥자리 모두 삭제 (+ D 함수로 SOS 마감 · 오늘 기록 정리) | 없음 (SOS 알림은 D 함수) | A 탈퇴
-// `SpotService.changeFeedCount(tx, spotId, ±1)` | 누적 급식 수 (0 미만 방지) | 없음 | D 급식 기록 · SOS 완료 · 완료 취소
+// `SpotCoreService.changeFeedCount(tx, spotId, ±1)` | 누적 급식 수 (0 미만 방지) | 없음 | D 급식 기록 · SOS 완료 · 완료 취소
 // `NeighborhoodService.setInitial(tx, userId, regions)` | 동네 1~2곳 + 14일 제한 | 없음 | D 승급 A · D `approve`
 // `NeighborhoodService.findGuardianIdsWithin(lat, lng, km = 3, { excludeUserId })` | 반경 안 `ACTIVE` 수호집사 ID (PostGIS) | 없음 | B 응급 제보, D SOS
 // `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
-export {};
+import { Module } from '@nestjs/common';
+
+import { NeighborhoodService } from './neighborhoods.service.js';
+
+// 컨트롤러·리포지토리는 아직 없다(API 구현 때 추가). app.module.ts 등록도 한다.
+// 다른 담당 모듈은 imports에 NeighborhoodsModule을 넣으면 NeighborhoodService를 주입받을 수 있다.
+@Module({
+  providers: [NeighborhoodService],
+  exports: [NeighborhoodService],
+})
+export class NeighborhoodsModule {}
