@@ -38,14 +38,14 @@
 
 ### 1.2 가드 약어 (이 문서 표에서 사용 — 모두 A가 만듦)
 
-| 약어    | 가드                  | 실패                 |
-| ------- | --------------------- | -------------------- |
-| **M**   | `maintenanceGuard`    | `503 MAINTENANCE`    |
-| **A**   | `authGuard` (DB 조회) | `401`                |
-| **oA**  | `optionalAuth`        | — (비로그인도 통과)  |
-| **S**   | `suspendedUserGuard`  | `403 USER_SUSPENDED` |
-| **G**   | `guardianGuard`       | `403`                |
-| **Adm** | `adminAuthGuard`      | `401`                |
+| 약어    | 가드                  | 실패                                                    |
+| ------- | --------------------- | ------------------------------------------------------- |
+| **M**   | `maintenanceGuard`    | `503 MAINTENANCE`                                       |
+| **A**   | `authGuard` (DB 조회) | `401`                                                   |
+| **oA**  | `optionalAuth`        | — (비로그인도 통과). 정지 사용자면 `403 USER_SUSPENDED` |
+| **S**   | `suspendedUserGuard`  | `403 USER_SUSPENDED`                                    |
+| **G**   | `guardianGuard`       | `403`                                                   |
+| **Adm** | `adminAuthGuard`      | `401`                                                   |
 
 ### 1.3 오류 응답 형식 · 화면
 
@@ -102,49 +102,49 @@ flowchart LR
 
 ### 2.1 A — 인증 · 회원 · 알림 · 웹 푸시 · 점검 (13개)
 
-| #   | Method | 주소                          | 가드     | 하는 일                                                                                                        |
-| --- | ------ | ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
-| 1   | POST   | `/auth/oauth/:provider`       | M        | 카카오 · 네이버 로그인/가입. 14일 재가입 차단 `⓪-2`, 정지 `403`, 신규 자동 닉네임, `returnTo`(위저드 Step 0만) |
-| 2   | POST   | `/auth/refresh`               | M        | refresh 쿠키 → 서명 · 90일 상한 · `status = ACTIVE` 확인 → 새 쿠키 2개. 실패 `401` + 쿠키 삭제                 |
-| 3   | POST   | `/auth/logout`                | M, A     | 쿠키 2개 삭제 + 이 브라우저 웹 푸시 구독 삭제                                                                  |
-| 4   | DELETE | `/users/me`                   | M, A, S  | 탈퇴 (익명화 · 14일 해시 · B · C · D · E 함수 호출). 코드는 `UsersModule`이 아닌 탈퇴 전용 module (00 §6.5)    |
-| 5   | GET    | `/me`                         | M, A, S  | 내 정보 + 최근 승급 신청 상태 (`MY1`~`MY4`)                                                                    |
-| 6   | PATCH  | `/me/profile`                 | M, A, S  | 닉네임 2~10자 · 사진. 중복 · 금칙어 → `MY6`                                                                    |
-| 7   | GET    | `/notifications`              | M, A, S  | 활동 알림 (커서 무한 스크롤)                                                                                   |
-| 8   | PATCH  | `/notifications/:id/read`     | M, A, S  | 한 건 읽음                                                                                                     |
-| 9   | GET    | `/notifications/unread-count` | M, A, S  | 빨간 점 (활동 + 공지)                                                                                          |
-| 10  | POST   | `/me/push-subscriptions`      | M, A, S  | 웹 푸시 구독 (`endpoint` UPSERT)                                                                               |
-| 11  | DELETE | `/me/push-subscriptions`      | M, A     | 구독 삭제                                                                                                      |
-| 12  | PATCH  | `/me/push-setting`            | M, A, S  | 알림 받기 켜기 · 끄기                                                                                          |
-| 13  | GET    | `/maintenance`                | **없음** | 점검 여부 (점검 중에도 응답)                                                                                   |
+| #   | Method | 주소                          | 가드     | 하는 일                                                                                                                                        |
+| --- | ------ | ----------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | POST   | `/auth/oauth/:provider`       | M        | 카카오 · 네이버 로그인/가입. 14일 재가입 차단 `⓪-2`, 정지 `403`, 신규 자동 닉네임, `returnTo`(위저드 Step 0만)                                 |
+| 2   | POST   | `/auth/refresh`               | M        | refresh 쿠키 → 서명 · 90일 상한 · `status = ACTIVE` 확인 → 새 쿠키 2개. 정지면 `403 USER_SUSPENDED`(쿠키 유지), 그 밖의 실패 `401` + 쿠키 삭제 |
+| 3   | POST   | `/auth/logout`                | M, A     | 쿠키 2개 삭제 + 이 브라우저 웹 푸시 구독 삭제                                                                                                  |
+| 4   | DELETE | `/users/me`                   | M, A, S  | 탈퇴 (익명화 · 14일 해시 · B · C · D · E 함수 호출). 코드는 `UsersModule`이 아닌 탈퇴 전용 module (00 §6.5)                                    |
+| 5   | GET    | `/me`                         | M, A, S  | 내 정보 + 최근 승급 신청 상태 (`MY1`~`MY4`)                                                                                                    |
+| 6   | PATCH  | `/me/profile`                 | M, A, S  | 닉네임 2~10자 · 사진. 중복 · 금칙어 → `MY6`                                                                                                    |
+| 7   | GET    | `/notifications`              | M, A, S  | 활동 알림 (커서 무한 스크롤)                                                                                                                   |
+| 8   | PATCH  | `/notifications/:id/read`     | M, A, S  | 한 건 읽음                                                                                                                                     |
+| 9   | GET    | `/notifications/unread-count` | M, A, S  | 빨간 점 (활동 + 공지)                                                                                                                          |
+| 10  | POST   | `/me/push-subscriptions`      | M, A, S  | 웹 푸시 구독 (`endpoint` UPSERT)                                                                                                               |
+| 11  | DELETE | `/me/push-subscriptions`      | M, A     | 구독 삭제                                                                                                                                      |
+| 12  | PATCH  | `/me/push-setting`            | M, A, S  | 알림 받기 켜기 · 끄기                                                                                                                          |
+| 13  | GET    | `/maintenance`                | **없음** | 점검 여부 (점검 중에도 응답)                                                                                                                   |
 
 ### 2.2 B — 공용 업로드 · 도감 · AI · 고양이 상세 · 안부 (11개)
 
-| #   | Method | 주소                               | 가드    | 하는 일                                                                                               |
-| --- | ------ | ---------------------------------- | ------- | ----------------------------------------------------------------------------------------------------- |
-| 1   | POST   | `/uploads/images`                  | M, A, S | **공용 업로드**: 프로필 · 승급 B 증빙 · 밥자리 사진(`purpose` 선택) → EXIF 제거 → 비공개 버킷 → S3 키 |
-| 2   | POST   | `/cat-analyses`                    | M, A, S | 도감 사진 1장 + 해시 + 현장인증 + 촬영 월(선택, 1~12) → AI 분석 시작 (1시간 유효)                     |
-| 3   | GET    | `/cat-analyses/:analysisId`        | M, A    | 진행 상태 · 결과 (폴링)                                                                               |
-| 4   | POST   | `/cat-analyses/:analysisId/cancel` | M, A    | `취소하고 돌아가기`                                                                                   |
-| 5   | POST   | `/cats`                            | M, A, S | 발급 (분석 작업 1회 소비 · 도감 번호 · 레어 · 응급 알림)                                              |
-| 6   | PATCH  | `/cats/:catId`                     | M, A, S | 내 카드 수정 (사진 · 응급 · 레어 제외)                                                                |
-| 7   | GET    | `/cats/cared`                      | M, A, S | 안부 탭 (`sort=latest\|oldest`, 숨김 배지 포함)                                                       |
-| 8   | GET    | `/cats/:catId`                     | M, oA   | 상세. SEO 서버 렌더링(비로그인) + 브라우저 재조회(개인화). 숨김은 작성자만                            |
-| 9   | DELETE | `/cats/:catId`                     | M, A, S | 내 카드 소프트 삭제                                                                                   |
-| 10  | POST   | `/cats/:catId/care`                | M, A, S | 안부 챙기기 + `care_count + 1`                                                                        |
-| 11  | DELETE | `/cats/:catId/care`                | M, A, S | 해제 + `care_count - 1`                                                                               |
+| #   | Method | 주소                               | 가드    | 하는 일                                                                                                                                  |
+| --- | ------ | ---------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | POST   | `/uploads/images`                  | M, A, S | **공용 업로드**: 프로필 · 승급 B 증빙 · 밥자리 사진(`purpose` 선택, 파일 필드 `file`, 20MB 초과 `413`) → EXIF 제거 → 비공개 버킷 → S3 키 |
+| 2   | POST   | `/cat-analyses`                    | M, A, S | 도감 사진 1장 + 해시 + 현장인증 + 촬영 월(선택, 1~12) → AI 분석 시작 (1시간 유효, 파일 필드 `file`, 20MB 초과 `413`)                     |
+| 3   | GET    | `/cat-analyses/:analysisId`        | M, A    | 진행 상태 · 결과 (폴링)                                                                                                                  |
+| 4   | POST   | `/cat-analyses/:analysisId/cancel` | M, A    | `취소하고 돌아가기`                                                                                                                      |
+| 5   | POST   | `/cats`                            | M, A, S | 발급 (분석 작업 1회 소비 · 도감 번호 · 레어 · 응급 알림)                                                                                 |
+| 6   | PATCH  | `/cats/:catId`                     | M, A, S | 내 카드 수정 (사진 · 응급 · 레어 제외)                                                                                                   |
+| 7   | GET    | `/cats/cared`                      | M, A, S | 안부 탭 (`sort=latest\|oldest`, `cursor` · `limit` 기본 20 · 최대 50, 숨김 배지 포함)                                                    |
+| 8   | GET    | `/cats/:catId`                     | M, oA   | 상세. SEO 서버 렌더링(비로그인) + 브라우저 재조회(개인화). 숨김은 작성자만                                                               |
+| 9   | DELETE | `/cats/:catId`                     | M, A, S | 내 카드 소프트 삭제                                                                                                                      |
+| 10  | POST   | `/cats/:catId/care`                | M, A, S | 안부 챙기기 + `care_count + 1`                                                                                                           |
+| 11  | DELETE | `/cats/:catId/care`                | M, A, S | 해제 + `care_count - 1`                                                                                                                  |
 
 ### 2.3 C — 지도 · 밥자리 · 동네 (10개)
 
 | #   | Method | 주소                      | 가드       | 하는 일                                                                                                      |
 | --- | ------ | ------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------ |
 | 1   | GET    | `/map/pins`               | M, oA      | **고양이 핀만** (화면 범위, `caredOnly`, 최대 300 + `truncated`). B `publicFilter`로 정지 · 숨김 · 삭제 제외 |
-| 2   | GET    | `/feeding-spots/nearby`   | M, A, G, S | 3km 안 밥자리 핀 (**지도 밥자리 핀의 유일한 출처**)                                                          |
+| 2   | GET    | `/feeding-spots/nearby`   | M, A, G, S | 3km 안 밥자리 핀 (**지도 밥자리 핀의 유일한 출처**, 최대 300 · `truncated`)                                  |
 | 3   | POST   | `/feeding-spots`          | M, A, G, S | 등록 (사진 1~3 · 별칭 ≤20 · 메모 ≤200 · 서버 3km 검증)                                                       |
 | 4   | GET    | `/feeding-spots/:spotId`  | M, A, G, S | 상세 + `view`(D `getSpotSosView`). 이웃 응답에 `address` 없음                                                |
 | 5   | PATCH  | `/feeding-spots/:spotId`  | M, A, G, S | 수정 (활성 SOS면 위치 변경 `400`)                                                                            |
-| 6   | DELETE | `/feeding-spots/:spotId`  | M, A, G, S | 삭제 (`expectedSosStatus` → `409`, D 함수로 SOS 마감 · 오늘 기록 정리)                                       |
-| 7   | GET    | `/neighborhoods/search`   | M, A       | 행정동 검색 (위저드 · 마이 공용)                                                                             |
+| 6   | DELETE | `/feeding-spots/:spotId`  | M, A, G, S | 삭제 (쿼리 `expectedSosStatus=NONE\|OPEN\|ACCEPTED` → `409`, D 함수로 SOS 마감 · 오늘 기록 정리)             |
+| 7   | GET    | `/neighborhoods/search`   | M, A, S    | 행정동 검색 (위저드 · 마이 공용)                                                                             |
 | 8   | GET    | `/me/neighborhoods`       | M, A, G, S | 활동 동네                                                                                                    |
 | 9   | POST   | `/me/neighborhoods`       | M, A, G, S | 동네 2 추가 (+14일)                                                                                          |
 | 10  | PATCH  | `/me/neighborhoods/:slot` | M, A, G, S | 동네 바꾸기 (14일 안이면 `400`)                                                                              |
@@ -158,7 +158,7 @@ flowchart LR
 | 3   | POST   | `/feeding-sos/:sosId/close`           | M, A, G, S | 요청자 마감 (`expectedStatus` → `409`)                                                 |
 | 4   | POST   | `/feeding-sos/:sosId/accept`          | M, A, G, S | 수락 (원자 UPDATE, 남이 먼저면 `409` → `㉑`)                                           |
 | 5   | POST   | `/feeding-sos/:sosId/give-up`         | M, A, G, S | 포기 → `OPEN` (자정 전)                                                                |
-| 6   | POST   | `/feeding-sos/:sosId/complete`        | M, A, G, S | 완료 → 이웃 급식 기록 + C `changeFeedCount` (자정 전)                                  |
+| 6   | POST   | `/feeding-sos/:sosId/complete`        | M, A, G, S | 완료 → 이웃 급식 기록 + C `changeFeedCount` (대상일 당일)                              |
 | 7   | POST   | `/feeding-sos/:sosId/cancel-complete` | M, A, G, S | 완료 취소 (자정 전 · 새 SOS 있으면 `⑳-2`)                                              |
 | 8   | GET    | `/care-logs/calendar`                 | M, A, G, S | 달력 범위 + 주황 점 날짜                                                               |
 | 9   | GET    | `/care-logs?date=`                    | M, A, G, S | 그날 밥자리 · 급식 상태 · 메모 · `hasEverCreatedSpot`                                  |

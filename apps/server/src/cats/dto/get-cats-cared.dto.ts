@@ -25,7 +25,9 @@ export class GetCatsCaredQueryDto {
   @IsEnum(CARED_SORT)
   sort?: CaredSort = CARED_SORT.LATEST;
 
-  @ApiPropertyOptional({ description: '커서(마지막 항목 ID)' })
+  @ApiPropertyOptional({
+    description: '커서: 직전 응답의 nextCursor(마지막 고양이 ID). 고양이 등록 순서로 정렬',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()

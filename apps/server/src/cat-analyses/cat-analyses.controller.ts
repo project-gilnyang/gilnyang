@@ -38,7 +38,7 @@ export class CatAnalysesController {
 
   @Post()
   @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
-  @ApiOperation({ summary: '도감 사진 AI 분석 시작 (1시간 유효)' })
+  @ApiOperation({ summary: '도감 사진 AI 분석 시작 (1시간 유효, 파일 필드 file, 20MB 초과 413)' })
   @ApiConsumes('multipart/form-data')
   @ApiOkResponse({ type: PostCatAnalysesResponseDto })
   @UseInterceptors(

@@ -247,18 +247,20 @@ export class CatsRepository {
     userId: number,
     params: { sort: CaredSort; cursor?: number; limit: number },
   ): Promise<{ items: CatRecord[]; nextCursor: number | null }> {
+    // 정렬 기준은 고양이 등록 순서(02 §6.15). cats.id는 등록할 때마다 1씩 늘어나므로
+    // 챙긴 순서(cat_cares.id)가 아니라 cat_id로 정렬하고, 커서도 마지막 고양이 ID를 쓴다.
     const isOldest = params.sort === CARED_SORT.OLDEST;
     let query = this.prisma.db.orm.public.CatCare.where({ userId });
 
     if (params.cursor !== undefined) {
       const cursor = params.cursor;
-      query = query.where((c) => (isOldest ? c.id.gt(cursor) : c.id.lt(cursor)));
+      query = query.where((c) => (isOldest ? c.catId.gt(cursor) : c.catId.lt(cursor)));
     }
 
-    const cares = await query.orderBy((c) => (isOldest ? c.id.asc() : c.id.desc())).all();
+    const cares = await query.orderBy((c) => (isOldest ? c.catId.asc() : c.catId.desc())).all();
 
     const items: CatRecord[] = [];
-    let lastCareId: number | null = null;
+    let lastCatId: number | null = null;
     let hasMore = false;
 
     for (const care of cares) {
@@ -277,12 +279,12 @@ export class CatsRepository {
       }
 
       items.push(cat);
-      lastCareId = care.id;
+      lastCatId = care.catId;
     }
 
     return {
       items,
-      nextCursor: hasMore ? lastCareId : null,
+      nextCursor: hasMore ? lastCatId : null,
     };
   }
 
