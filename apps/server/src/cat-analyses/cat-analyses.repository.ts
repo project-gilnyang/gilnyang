@@ -8,14 +8,13 @@
 
 import { Injectable, NotImplementedException } from '@nestjs/common';
 
-import type { AnalysisStage, AnalysisStatus } from './dto/get-cat-analyses-analysisid.dto.js';
+import type { AnalysisStatus } from './dto/get-cat-analyses-analysisid.dto.js';
 
 export interface CatAnalysisRecord {
   id: string;
   userId: number;
   status: AnalysisStatus;
-  stage: AnalysisStage | null;
-  originalImageKey: string;
+  sourceImageUrl: string;
   imageHash: string;
   isFieldVerified: boolean;
   cutoutImageUrl: string | null;
@@ -36,7 +35,7 @@ export class CatAnalysesRepository {
 
   async createPending(data: {
     userId: number;
-    originalImageKey: string;
+    sourceImageUrl: string;
     imageHash: string;
     isFieldVerified: boolean;
     expiresAt: Date;
@@ -52,10 +51,7 @@ export class CatAnalysesRepository {
     );
   }
 
-  async updateStage(analysisId: string, stage: AnalysisStage): Promise<void> {
-    void [analysisId, stage];
-    throw new NotImplementedException('CatAnalysesRepository.updateStage is not implemented yet');
-  }
+  // 참고: stage는 현재 ERD cat_analyses 컬럼에 없으므로 DB 저장 대신 인메모리/추후 결정으로 둔다.
 
   async markResult(
     analysisId: string,
