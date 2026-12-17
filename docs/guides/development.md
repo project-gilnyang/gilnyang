@@ -42,6 +42,7 @@ Turbo/루트 명령은 하위 workspace의 같은 이름 script에 위임한다.
   - 운영 DB 반영: `prisma:db:migrate`(`prisma db migrate`)만 사용한다. 운영 DB에는 `prisma db update`나 DB 초기화·삭제를 사용하지 않는다. `prisma generate`·`migrate deploy`·`migrate dev`는 Prisma 8에 없다.
   - 현재 RDS(이름 prod, 인스턴스 1개)는 서비스 배포 전까지 실제 데이터가 없는 개발용 공용 DB다(2026-12-11 사용자 확인). 운영 DB 규칙은 배포로 실제 데이터가 들어가는 시점부터 적용한다. 공용 DB라서 한 사람의 `db update`가 다른 팀원의 미병합 스키마 변경을 덮을 수 있으므로, 개발 기간 중 `db update` 사용 방식은 팀 결정 전이다.
   - 서버 코드에서 DB 쓰기(2026-12-17): `PrismaModule`이 `@Global()`이라 `imports` 없이 `PrismaService`를 주입한다. 조회는 `this.prisma.db.orm.public.<모델>`, 트랜잭션은 `this.prisma.db.transaction(async (tx) => ...)`, `tx`를 받는 함수의 매개변수 타입은 `import type { Tx } from '.../common/transaction/transaction.types.js'`다. 로컬은 SSM 터널을 연 뒤 `.env.development`의 `DATABASE_URL`에 비밀번호와 터널 포트를 넣고 서버를 켜서 `DB 연결 성공` 로그로 확인한다(터널이 없으면 `DB 연결 실패`만 남기고 서버는 시작한다).
+  - 시드(2026-12-17): `.env.development`에 `SEED_ADMIN_EMAIL`·`SEED_ADMIN_PASSWORD`를 넣고(커밋 금지) SSM 터널을 연 상태에서 `apps/server`에서 `pnpm seed`를 실행한다. 공용 개발 DB에 사용자 6명(집사 3·수호집사 2·정지 1)과 운영자 1명이 들어가며, 이미 있으면 건너뛴다. 실행 전에 팀에 알린다. 상세는 [통합 설정 가이드](configuration.md)의 "시드".
   - 마이그레이션 생성·적용의 세부 절차와 PostGIS 확장 등록은 A가 확정한 뒤 이 문서에 보완한다.
 - **Swagger/Orval:** API 설계와 경로는 정책 06을 기준으로 한다. 서버 명세 생성, Orval 실행 script, 생성 위치·commit 방식은 앱 초기화 시 A와 결정한다. 생성 코드는 직접 수정하지 않고 원본 계약에서 다시 생성한다.
 - **Git 협업:** 로컬 `main` 및 SHA-1 저장소는 초기화됐고 기존 커밋은 없다. 정책은 브랜치/커밋 이름 규칙을 아직 정하지 않았다. GitHub 원격 연결은 실행 환경 제약으로 미완료, 팀원 초대와 권한 설정도 후속이다. main 보호/PR/CI 원칙은 정책 05·08을 확인한다. 현재 `git add`, commit, push는 하지 않았다.
