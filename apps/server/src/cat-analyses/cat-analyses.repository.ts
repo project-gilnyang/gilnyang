@@ -1,13 +1,14 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: B — 데이터 접근 계층 (`cat_analyses`)
 // 📍 이 파일: apps/server/src/cat-analyses/cat-analyses.repository.ts
-// 🔨 상태: Level 2 스텁 — A PrismaService 구현 후 실제 쿼리 연결 필요.
-// 🔗 협력 및 연결 — cat-analyses.service.ts, cat-analyses.scheduler.ts.
+// 🔨 상태: PrismaService 연동 완료 — 실 DB 통합 테스트는 별도 검증 필요.
+// 🔗 협력 및 연결 — cat-analyses.service.ts, cat-analyses.scheduler.ts, database/prisma.service.ts.
 // 📚 근거 — 02 §6.3·§10, ERD cat_analyses.
 // ══════════════════════════════════════════════════════════════
 
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 
+import { PrismaService } from '../database/prisma.service.js';
 import type { AnalysisStatus } from './dto/get-cat-analyses-analysisid.dto.js';
 
 export interface CatAnalysisRecord {
@@ -31,7 +32,7 @@ export interface CatAnalysisRecord {
 
 @Injectable()
 export class CatAnalysesRepository {
-  // TODO(A): constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async createPending(data: {
     userId: number;
@@ -40,27 +41,34 @@ export class CatAnalysesRepository {
     isFieldVerified: boolean;
     expiresAt: Date;
   }): Promise<CatAnalysisRecord> {
-    void data;
-    throw new NotImplementedException('CatAnalysesRepository.createPending is not implemented yet');
+    return this.prisma.db.orm.public.CatAnalysis.create({
+      userId: data.userId,
+      status: 'PROCESSING',
+      sourceImageUrl: data.sourceImageUrl,
+      imageHash: data.imageHash,
+      isFieldVerified: data.isFieldVerified,
+      expiresAt: data.expiresAt,
+    });
   }
 
   async findByIdAndUser(analysisId: string, userId: number): Promise<CatAnalysisRecord | null> {
-    void [analysisId, userId];
-    throw new NotImplementedException(
-      'CatAnalysesRepository.findByIdAndUser is not implemented yet',
-    );
+    return this.prisma.db.orm.public.CatAnalysis.where({ id: analysisId, userId }).first();
   }
 
   async expireActiveByUser(userId: number, now: Date): Promise<void> {
-    void [userId, now];
-    throw new NotImplementedException(
-      'CatAnalysesRepository.expireActiveByUser is not implemented yet',
-    );
+    await this.prisma.db.orm.public.CatAnalysis.where({ userId, status: 'PROCESSING' })
+      .where((c) => c.usedAt.isNull())
+      .updateAndCount({ expiresAt: now });
   }
 
   async markCancelled(analysisId: string, userId: number, now: Date): Promise<boolean> {
-    void [analysisId, userId, now];
-    throw new NotImplementedException('CatAnalysesRepository.markCancelled is not implemented yet');
+    const updatedCount = await this.prisma.db.orm.public.CatAnalysis.where({
+      id: analysisId,
+      userId,
+    })
+      .where((c) => c.usedAt.isNull())
+      .updateAndCount({ expiresAt: now });
+    return updatedCount > 0;
   }
 
   // 참고: stage는 현재 ERD cat_analyses 컬럼에 없으므로 인메모리 상태로 관리한다.
@@ -69,19 +77,19 @@ export class CatAnalysesRepository {
     analysisId: string,
     data: Partial<CatAnalysisRecord> & { status: AnalysisStatus },
   ): Promise<void> {
-    void [analysisId, data];
-    throw new NotImplementedException('CatAnalysesRepository.markResult is not implemented yet');
+    await this.prisma.db.orm.public.CatAnalysis.where({ id: analysisId }).update(data);
   }
 
   async findExpiredUnused(now: Date): Promise<CatAnalysisRecord[]> {
-    void now;
-    throw new NotImplementedException(
-      'CatAnalysesRepository.findExpiredUnused is not implemented yet',
-    );
+    return this.prisma.db.orm.public.CatAnalysis.where((c) => c.usedAt.isNull())
+      .where((c) => c.expiresAt.lte(now))
+      .all();
   }
 
   async deleteByIds(ids: string[]): Promise<void> {
-    void ids;
-    throw new NotImplementedException('CatAnalysesRepository.deleteByIds is not implemented yet');
+    if (ids.length === 0) {
+      return;
+    }
+    await this.prisma.db.orm.public.CatAnalysis.where((c) => c.id.in(ids)).deleteAndCount();
   }
 }
