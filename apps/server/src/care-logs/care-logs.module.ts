@@ -22,10 +22,12 @@
 import { Module } from '@nestjs/common';
 
 import { CareLogService } from './care-logs.service.js';
+import { CareLogsRepository } from './care-logs.repository.js';
 
 @Module({
-  providers: [CareLogService],
+  imports: [],
+  controllers: [],
+  providers: [CareLogService, CareLogsRepository],
   exports: [CareLogService],
-  // TODO(D): controller · repository를 구현하면 controllers와 providers에 추가해요.
 })
 export class CareLogsModule {}

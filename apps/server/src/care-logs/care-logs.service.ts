@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.ts
-// 🔨 상태: 공유 함수 스텁(removeTodayBySpot) — 실제 구현은 12/18 예정. API 함수는 미구현.
+// 🔨 상태: removeTodayBySpot 구현(2026-12-17), API 함수는 미구현.
 // 🔗 협력 및 연결 — care-logs.controller.ts, care-logs.module.ts, care-logs.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -20,13 +20,9 @@
 // `CareLogService.removeTodayBySpot(tx, spotId)` | 그 밥자리 오늘 급식 기록 · 메모 삭제, `{ removedLog }` 반환 | 없음 | C 밥자리 삭제 · 탈퇴 처리
 // `GuardianApplicationService.approve` / `reject(tx, id, adminId)` | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`) | **함수 안**: 신청자 `PROMOTION_RESULT` | E `A2`
 import { Injectable } from '@nestjs/common';
-
-// ── 임시 트랜잭션 타입 ─────────────────────────────────────────
-// 트랜잭션(tx)의 실제 타입은 A가 common/transaction에서 정해요(아직 없음).
-// unknown은 "아무 값이나 받을 수 있지만, 안에서 함부로 쓸 수는 없는" 타입이라
-// 부르는 쪽(C)이 무엇을 넘겨도 타입 오류가 나지 않아요.
-// TODO(A 확정 후): A의 트랜잭션 타입으로 바꿔요.
-type Tx = unknown;
+import { CareLogsRepository } from './care-logs.repository.js';
+import { todayKst } from '@gilnyang/shared';
+import type { Tx } from '../common/transaction/transaction.types.js';
 
 /** removeTodayBySpot의 결과. C가 누적 급식 수를 줄일지(-1) 판단할 때 써요(정책 04 §9.1). */
 export interface RemoveTodayResult {
@@ -38,18 +34,17 @@ export interface RemoveTodayResult {
 // 클래스 이름은 정책 문서의 이름(CareLogService)을 그대로 써요. 파일 이름과 달라도 괜찮아요.
 @Injectable()
 export class CareLogService {
+  constructor(private readonly careLogsRepository: CareLogsRepository) {}
+
   /**
    * 밥자리의 오늘(KST) 급식 기록과 돌봄 메모를 지워요. (정책 04 §9.1)
    * 부르는 곳: C 밥자리 삭제 · softDeleteAllByAuthor (같은 트랜잭션 안에서)
-   *
-   * 🚧 스텁: 아직 아무것도 지우지 않고 "지운 기록 없음"을 돌려줘요.
-   *    C가 밥자리 삭제를 개발하는 동안 이 함수를 불러도 오류가 나지 않게 하려는 거예요.
-   *    실제 구현(12/18): 오늘(KST) care_logs · care_memos 삭제 → 지운 기록이 있으면 removedLog: true
+   * 급식 기록을 지웠으면 removedLog: true → C가 누적 급식 수를 -1 해요.
    */
-  // async 함수는 항상 Promise를 돌려줘요. 실제 구현은 DB를 기다려야(await) 하니 지금부터 모양을 맞춰 둬요.
-  // 매개변수 이름 앞의 _는 "아직 일부러 안 쓴다"는 표시예요. lint가 _로 시작하는 매개변수는 봐줘요.
-  // 실제 구현 때 매개변수를 쓰게 되면 _를 지워요.
-  async removeTodayBySpot(_tx: Tx, _spotId: number): Promise<RemoveTodayResult> {
-    return { removedLog: false };
+  async removeTodayBySpot(tx: Tx, spotId: number): Promise<RemoveTodayResult> {
+    const today = todayKst();
+    const deletedLogCount = await this.careLogsRepository.deleteLogBySpotAndDate(tx, spotId, today);
+    await this.careLogsRepository.deleteMemoBySpotAndDate(tx, spotId, today);
+    return { removedLog: deletedLogCount > 0 };
   }
 }
