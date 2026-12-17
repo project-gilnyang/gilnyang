@@ -51,6 +51,19 @@ A 담당 사용자 결정이다. 쿠키 읽기 방식과 `@nestjs/config`는 정
 - **검증(설치):** 설치 버전 일치, server typecheck·lint, `pnpm peers check`, 두 패키지의 import를 확인했다.
 - **검증(코드 적용):** typecheck·lint·Prettier가 통과했다. 빌드 결과물을 실행해 `DATABASE_URL`이 없거나 형식이 틀리면 값 노출 없이 시작에 실패하고, 로컬 `.env.development`로는 `/health`가 200을 돌려주는 것을 확인했다. DB 접속과 Docker 이미지는 확인하지 않았다(이미지는 CI에서 검사).
 
+### Prisma 연결 (2026-12-17)
+
+A 담당 사용자 요청이다. Prisma 8 런타임은 `PrismaClient`·`$connect`·`$transaction`이 없는 구조라 정책 00·01의 해당 표현과 모양이 다르다. 정책 원문은 수정하지 않았다(사용자 결정, 정책 미개정).
+
+- **구성:** `apps/server/src/database/prisma.service.ts`가 `postgres<Contract>({ contract, url, extensions: [postgis] })`로 클라이언트를 만들어 `db`로 노출한다. `contract`는 `contractFromJson<Contract>(contract.json)`, `url`은 `ConfigService`의 `DATABASE_URL`이다. `extensions: [postgis]`가 없으면 클라이언트 생성이 실패한다. `prisma.module.ts`는 `@Global()`이라 다른 모듈은 `imports` 없이 `PrismaService`만 주입하면 되고, `app.module.ts`에 등록했다.
+- **사용:** 조회는 `this.prisma.db.orm.public.<모델>`, 트랜잭션은 `this.prisma.db.transaction(async (tx) => ...)`이다.
+- **연결 시점:** 풀은 첫 조회 때 열린다(`connect()`는 접속 확인이 아니다). 그래서 시작 로그용으로 `User.first()`를 한 번 실행해 `DB 연결 성공`·`DB 연결 실패`를 남기고, 실패해도 던지지 않아 터널이 없는 팀원도 서버는 시작한다. `DATABASE_URL`이나 비밀번호는 로그에 남기지 않는다.
+- **종료:** `onApplicationShutdown`에서 `db.close()`를 호출하고 `DB 연결 종료`를 남긴다. 처리 중인 요청이 끝난 뒤에 실행되도록 `onModuleDestroy`가 아닌 이 훅을 쓴다(`graceful-shutdown.ts` 순서).
+- **`Tx` 타입:** `common/transaction/transaction.types.ts`가 `db.transaction` 콜백이 받는 `tx`의 타입을 `Tx`로 내보낸다. 다른 담당은 `tx`를 받는 함수 매개변수에 `import type { Tx }`로 쓴다. D 스텁(`care-logs`·`feeding-sos`·`guardian`)의 임시 `type Tx = unknown;`은 각 담당이 교체한다. 정책 01의 `afterCommit` 코드는 개념 예시이고 `common/transaction/after-commit.ts`는 아직 스텁이다.
+- **로컬 접속:** `.env.development`의 `DATABASE_URL`에 비밀번호와 터널의 로컬 포트를 넣는다(실습용처럼 비밀번호 없는 주소를 넣으면 `client password must be a string` 오류가 난다). 로컬 터널 주소는 `localhost`라서 `sslmode=no-verify`를 쓴다.
+- **검증:** typecheck·ESLint·Prettier 통과, `pnpm build` 후 `dist/prisma/contract.json` 포함 확인, 빌드 결과(`node dist/main.js`)를 SSM 터널로 실행해 `DB 연결 성공`, SIGTERM 수신 시 `DB 연결 종료` 로그와 종료 코드 0을 확인했다.
+- **미검증·후속:** `/health`의 DB 확인(`SELECT 1`)은 배포 헬스 체크에 영향을 주므로 제한 시간과 실패 시 동작을 팀과 정한 뒤 별도 PR로 한다. `db.transaction` 실제 실행, `afterCommit` 구현, 시드(`scripts/seed.ts`)는 하지 않았다. `Ctrl+C`(SIGINT) 종료 코드는 터미널에서 130으로 보였고 `kill -TERM` 방식으로는 0이었다(운영은 SIGTERM).
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
