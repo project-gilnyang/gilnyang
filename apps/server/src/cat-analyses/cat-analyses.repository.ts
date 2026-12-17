@@ -51,7 +51,19 @@ export class CatAnalysesRepository {
     );
   }
 
-  // 참고: stage는 현재 ERD cat_analyses 컬럼에 없으므로 DB 저장 대신 인메모리/추후 결정으로 둔다.
+  async expireActiveByUser(userId: number, now: Date): Promise<void> {
+    void [userId, now];
+    throw new NotImplementedException(
+      'CatAnalysesRepository.expireActiveByUser is not implemented yet',
+    );
+  }
+
+  async markCancelled(analysisId: string, userId: number, now: Date): Promise<boolean> {
+    void [analysisId, userId, now];
+    throw new NotImplementedException('CatAnalysesRepository.markCancelled is not implemented yet');
+  }
+
+  // 참고: stage는 현재 ERD cat_analyses 컬럼에 없으므로 인메모리 상태로 관리한다.
 
   async markResult(
     analysisId: string,
