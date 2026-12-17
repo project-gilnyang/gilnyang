@@ -21,6 +21,7 @@ import {
   CatsRepository,
   PUBLIC_CAT_FILTER,
   type CatRecord,
+  type CatWithAuthor,
   type PublicCatFilter,
 } from './cats.repository.js';
 import type { DeleteCatsCatIdResponseDto } from './dto/delete-cats-catid.dto.js';
@@ -33,6 +34,20 @@ import {
 import type { GetCatsCatIdResponseDto } from './dto/get-cats-catid.dto.js';
 import type { PatchCatsCatIdDto, PatchCatsCatIdResponseDto } from './dto/patch-cats-catid.dto.js';
 import type { PostCatsDto, PostCatsResponseDto } from './dto/post-cats.dto.js';
+
+/**
+ * 남의 카드 수정 · 삭제 시도 처리 (02 §3.2).
+ * - 남에게 보이는 카드(공개)는 존재를 숨기지 않으므로 403
+ * - 운영자 숨김 카드 · 정지된 작성자의 카드는 남에게 없는 카드와 같으므로 404
+ */
+function assertAuthor(detail: CatWithAuthor, userId: number, forbiddenMessage: string): void {
+  if (detail.cat.authorId === userId) return;
+  const isVisibleToOthers = !detail.cat.isHiddenByAdmin && detail.author.status !== 'SUSPENDED';
+  if (!isVisibleToOthers) {
+    throw new NotFoundException('고양이 카드를 찾을 수 없어요.');
+  }
+  throw new ForbiddenException(forbiddenMessage);
+}
 
 const BASE_RARE_PERCENT = 2;
 const FIELD_VERIFIED_RARE_PERCENT = 4;
@@ -117,9 +132,7 @@ export class CatsService {
     if (!detail || detail.cat.deletedAt !== null) {
       throw new NotFoundException('고양이 카드를 찾을 수 없어요.');
     }
-    if (detail.cat.authorId !== userId) {
-      throw new ForbiddenException('내가 등록한 카드만 수정할 수 있어요.');
-    }
+    assertAuthor(detail, userId, '내가 등록한 카드만 수정할 수 있어요.');
 
     const updatePayload: Partial<
       Pick<
@@ -235,9 +248,7 @@ export class CatsService {
     if (!detail || detail.cat.deletedAt !== null) {
       throw new NotFoundException('고양이 카드를 찾을 수 없어요.');
     }
-    if (detail.cat.authorId !== userId) {
-      throw new ForbiddenException('내가 등록한 카드만 삭제할 수 있어요.');
-    }
+    assertAuthor(detail, userId, '내가 등록한 카드만 삭제할 수 있어요.');
 
     const deleted = await this.repository.softDeleteCat(catId, userId, new Date());
     if (!deleted) {

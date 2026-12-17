@@ -93,7 +93,7 @@ flowchart LR
 | 귀컷                       | 중성화(TNR)한 길고양이 귀 끝을 자른 표시. `YES` · `NONE` · `UNKNOWN`                                                                                                                                                |
 | 현장인증                   | 앨범이 아니라 **카메라로 바로 찍어** 등록한 경우. 카드에 `✅ 현장인증` 칩, 레어 확률 2배                                                                                                                            |
 | 레어 카드                  | 낮은 확률로 나오는 금박 + 홀로그램 카드 (B안)                                                                                                                                                                       |
-| `image_hash`               | 업로드한 사진 파일의 SHA-256 값. 같은 사진 재등록을 알아보는 데 씀                                                                                                                                                  |
+| `image_hash`               | 서버가 정리한 원본 사진(WebP)의 SHA-256 값. 같은 사진 재등록을 알아보는 데 씀                                                                                                                                       |
 | 도감 번호                  | 사람마다 `NO. 001`부터 늘어나는 번호. 삭제해도 다시 쓰지 않음                                                                                                                                                       |
 | 안부 챙기기                | 고양이를 "계속 챙기는 목록"에 추가하는 것(`♡`). 좋아요와 비슷                                                                                                                                                       |
 | 인기냥                     | 안부 챙김 수(`care_count`)가 **5 이상**. `🔥 동네 인기냥` 배지                                                                                                                                                      |
@@ -268,8 +268,8 @@ stateDiagram-v2
 | `id`                                                                                                                 | UUID        | 분석 작업 ID (프론트에 노출)                                       |
 | `user_id`                                                                                                            | INT         | 요청한 사람                                                        |
 | `status`                                                                                                             | VARCHAR     | `PROCESSING` · `SUCCEEDED` · `FAILED_RECOGNITION` · `FAILED_ERROR` |
-| `source_image_url`                                                                                                   | TEXT        | 원본(리사이즈된 JPG)의 **S3 키** — 비공개                          |
-| `image_hash`                                                                                                         | CHAR(64)    | 업로드 파일 SHA-256                                                |
+| `source_image_url`                                                                                                   | TEXT        | 원본(리사이즈된 WebP)의 **S3 키** — 비공개                         |
+| `image_hash`                                                                                                         | CHAR(64)    | 원본 WebP의 SHA-256 (서버 계산)                                    |
 | `is_field_verified`                                                                                                  | BOOLEAN     | 카메라 촬영이면 `TRUE`                                             |
 | `cutout_image_url`                                                                                                   | TEXT        | **정리 · 자르기까지 끝난** 누끼 WebP (공개)                        |
 | `art_bg_url` · `body_bg_url`                                                                                         | TEXT        | AI 배경. 20초 넘거나 실패하면 `NULL`                               |
@@ -400,7 +400,7 @@ flowchart TD
 | 촬영 구분            | `capture` 속성 경로로 찍은 경우 → `is_field_verified = TRUE`                                                                                                                                                    |
 | 카메라 권한 화면     | 없음 (브라우저 기본 파일 선택 · 촬영 창을 써서 권한 요청 불필요)                                                                                                                                                |
 | 잘못된 파일          | `PhotoUploader`와 달리 **선택 자체를 초기화**                                                                                                                                                                   |
-| 해시                 | 서버가 **업로드된 파일 바이트**로 SHA-256 계산                                                                                                                                                                  |
+| 해시                 | 서버가 계산해요(프론트는 보내지 않음). 회전 보정 · 긴 변 2048px · WebP로 정리한 **저장 원본**의 SHA-256 (✅ 2026-12-17)                                                                                         |
 | 촬영 월 `takenMonth` | EXIF가 지워지기 **전에** 촬영 시각에서 **월(1~12)만** 읽어 함께 보내요. 없거나 못 읽으면 보내지 않아요. 위치 · 날짜 · 시각은 보내지 않아요. AI 배경의 계절을 정할 때만 쓰고 **저장하지 않아요**(§6.4 계절 규칙) |
 
 ⚠️ `is_field_verified`는 프론트가 보낸 값이지만, 카드에는 **서버가 `cat_analyses`에 저장한 값**만 옮겨요. `POST /cats` 본문으로 다시 받지 않아요(레어 확률 조작 방지).
@@ -892,19 +892,19 @@ B는 어드민 화면이 없어요. 냥이 카드 숨김 · 해제는 **C의 `A6
 
 > 사용자 API 앞에 `/api/v1`. 가드 약어: **M** maintenance · **A** auth · **oA** optionalAuth · **S** suspended
 
-| #   | Method | 주소                               | 가드    | 하는 일                                                                        |
-| --- | ------ | ---------------------------------- | ------- | ------------------------------------------------------------------------------ |
-| 1   | POST   | `/uploads/images`                  | M, A, S | **공용 업로드**: 프로필 · 증빙 · 밥자리 사진 → EXIF 제거 → 비공개 버킷 → S3 키 |
-| 2   | POST   | `/cat-analyses`                    | M, A, S | 도감 사진 1장(multipart) + 촬영 여부 + 촬영 월(선택, 1~12) + 해시 + 분석 시작  |
-| 3   | GET    | `/cat-analyses/:analysisId`        | M, A    | 진행 상태 · 결과 (폴링)                                                        |
-| 4   | POST   | `/cat-analyses/:analysisId/cancel` | M, A    | `취소하고 돌아가기`                                                            |
-| 5   | POST   | `/cats`                            | M, A, S | 도감 발급                                                                      |
-| 6   | PATCH  | `/cats/:catId`                     | M, A, S | 내 카드 수정 (사진 제외)                                                       |
-| 7   | GET    | `/cats/cared?sort=latest\|oldest`  | M, A, S | 안부 탭 목록 (`cursor` · `limit` 기본 20 · 최대 50, §6.15)                     |
-| 8   | GET    | `/cats/:catId`                     | M, oA   | 고양이 상세 (SEO 서버 렌더링 + 브라우저 재조회)                                |
-| 9   | DELETE | `/cats/:catId`                     | M, A, S | 내 카드 삭제                                                                   |
-| 10  | POST   | `/cats/:catId/care`                | M, A, S | 안부 챙기기 추가                                                               |
-| 11  | DELETE | `/cats/:catId/care`                | M, A, S | 안부 챙기기 해제                                                               |
+| #   | Method | 주소                               | 가드    | 하는 일                                                                                   |
+| --- | ------ | ---------------------------------- | ------- | ----------------------------------------------------------------------------------------- |
+| 1   | POST   | `/uploads/images`                  | M, A, S | **공용 업로드**: 프로필 · 증빙 · 밥자리 사진 → EXIF 제거 → 비공개 버킷 → S3 키            |
+| 2   | POST   | `/cat-analyses`                    | M, A, S | 도감 사진 1장(multipart) + 촬영 여부 + 촬영 월(선택, 1~12) → 분석 시작 (해시는 서버 계산) |
+| 3   | GET    | `/cat-analyses/:analysisId`        | M, A    | 진행 상태 · 결과 (폴링)                                                                   |
+| 4   | POST   | `/cat-analyses/:analysisId/cancel` | M, A    | `취소하고 돌아가기`                                                                       |
+| 5   | POST   | `/cats`                            | M, A, S | 도감 발급                                                                                 |
+| 6   | PATCH  | `/cats/:catId`                     | M, A, S | 내 카드 수정 (사진 제외)                                                                  |
+| 7   | GET    | `/cats/cared?sort=latest\|oldest`  | M, A, S | 안부 탭 목록 (`cursor` · `limit` 기본 20 · 최대 50, §6.15)                                |
+| 8   | GET    | `/cats/:catId`                     | M, oA   | 고양이 상세 (SEO 서버 렌더링 + 브라우저 재조회)                                           |
+| 9   | DELETE | `/cats/:catId`                     | M, A, S | 내 카드 삭제                                                                              |
+| 10  | POST   | `/cats/:catId/care`                | M, A, S | 안부 챙기기 추가                                                                          |
+| 11  | DELETE | `/cats/:catId/care`                | M, A, S | 안부 챙기기 해제                                                                          |
 
 ⚠️ **주소 등록 순서**: `GET /cats/cared`를 `GET /cats/:catId`**보다 먼저** 등록하세요. 반대로 하면 `cared`를 고양이 ID로 읽어 버려요.
 
