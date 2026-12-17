@@ -146,13 +146,13 @@ flowchart LR
 
 ### 3.4 공용 패키지 규칙
 
-| 패키지                                  | 들어가는 것                                                                                                                                                                     | 규칙                                                                        |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `packages/shared`                       | `countGraphemes`, dayjs KST 설정(`utc` · `timezone` · `isoWeek` · `ko`, 기본 `Asia/Seoul`), 정책 상수(글자 수 범위 · 3km · 14일 등), `error-codes.ts`, 모색 13종 상수(내용은 B) | **순수 함수 · 상수만** (브라우저 · Node 둘 다 import). 프레임워크 코드 금지 |
-| `packages/theme`                        | 디자인 토큰 (`createGlobalTheme(':root', …)`)                                                                                                                                   | 토큰은 §3.1 값 그대로. 테마 1개                                             |
-| `packages/ui`                           | 공통 컴포넌트 + 어드민 공통 셸                                                                                                                                                  | vanilla-extract. 각 앱 `transpilePackages`에 추가                           |
-| 💡 `packages/map` · `packages/cat-card` | 지도(C) · 냥이 카드(B) — 사용자 앱과 어드민이 같이 쓰는 담당 컴포넌트 (00 §6.5). 내용 주인은 C · B, 패키지 뼈대는 E                                                             | `ui` · `theme`만 import. 각 앱 `transpilePackages`에 추가                   |
-| `packages/api`                          | orval 생성물 (설정은 A)                                                                                                                                                         | **직접 수정 금지**                                                          |
+| 패키지                               | 들어가는 것                                                                                                                                                                     | 규칙                                                                        |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `packages/shared`                    | `countGraphemes`, dayjs KST 설정(`utc` · `timezone` · `isoWeek` · `ko`, 기본 `Asia/Seoul`), 정책 상수(글자 수 범위 · 3km · 14일 등), `error-codes.ts`, 모색 13종 상수(내용은 B) | **순수 함수 · 상수만** (브라우저 · Node 둘 다 import). 프레임워크 코드 금지 |
+| `packages/theme`                     | 디자인 토큰 (`createGlobalTheme(':root', …)`)                                                                                                                                   | 토큰은 §3.1 값 그대로. 테마 1개                                             |
+| `packages/ui`                        | 공통 컴포넌트 + 어드민 공통 셸                                                                                                                                                  | vanilla-extract. 각 앱 `transpilePackages`에 추가                           |
+| `packages/map` · `packages/cat-card` | 지도(C) · 냥이 카드(B) — 사용자 앱과 어드민이 같이 쓰는 담당 컴포넌트 (00 §6.5). 내용 주인은 C · B, 패키지 뼈대는 E                                                             | `ui` · `theme`만 import. 각 앱 `transpilePackages`에 추가                   |
+| `packages/api`                       | orval 생성물 (설정은 A)                                                                                                                                                         | **직접 수정 금지**                                                          |
 
 ```ts
 // packages/shared/countGraphemes.ts — 이모지 1개 = 1자
@@ -254,8 +254,8 @@ flowchart LR
     SV["apps/server"] --> SH
     SV -- "Swagger" --> API
     UI --> TH
-    WEB -.-> MAP["💡 packages/map"]
-    WEB -.-> CC["💡 packages/cat-card"]
+    WEB -.-> MAP["packages/map"]
+    WEB -.-> CC["packages/cat-card"]
     ADM -.-> MAP
     ADM -.-> CC
     MAP --> UI
