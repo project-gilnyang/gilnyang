@@ -18,9 +18,10 @@ export const ANALYSIS_STATUS = {
 export type AnalysisStatus = (typeof ANALYSIS_STATUS)[keyof typeof ANALYSIS_STATUS];
 
 export const ANALYSIS_STAGE = {
-  RECOGNITION: 'RECOGNITION',
+  CHECKING: 'CHECKING',
   CUTOUT: 'CUTOUT',
-  BACKGROUND: 'BACKGROUND',
+  COAT: 'COAT',
+  NAMING: 'NAMING',
 } as const;
 
 export type AnalysisStage = (typeof ANALYSIS_STAGE)[keyof typeof ANALYSIS_STAGE];
@@ -66,4 +67,10 @@ export class GetCatAnalysisResponseDto {
 
   @ApiPropertyOptional({ type: SuggestedCatInfoDto, nullable: true })
   suggested: SuggestedCatInfoDto | null;
+
+  @ApiProperty({
+    description: '분석 결과 만료 시각 (ISO 8601)',
+    example: '2026-12-03T15:12:00+09:00',
+  })
+  expiresAt: string;
 }

@@ -11,16 +11,22 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@vanilla-extract/css": "1.21.3"
+    "@gilnyang/shared": "workspace:*",
+    "@gilnyang/theme": "workspace:*",
+    "@vanilla-extract/css": "1.21.3",
+    "@vanilla-extract/recipes": "0.5.7",
+    "clsx": "2.1.1"
   },
   "peerDependencies": {
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-kakao-maps-sdk": "1.2.2"
   },
   "devDependencies": {
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "react-kakao-maps-sdk": "1.2.2"
   }
 }
