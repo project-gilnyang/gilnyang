@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/guardian/guardian.service.ts
-// 🔨 상태: reject 구현(2026-12-17, 알림은 A 확정 후). approve는 스텁(A promote·C setInitial 대기), API 함수는 미구현.
+// 🔨 상태: reject·approve 구현(2026-12-17). approve의 setInitial·promote·알림은 A·C 확정 후. API 함수는 미구현.
 // 🔗 협력 및 연결 — guardian.controller.ts, guardian.module.ts, guardian.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.17 승급 심사 처리 — `GuardianApplicationService.approve` · `reject` (✅ 2026.12.04)
@@ -19,7 +19,7 @@
 // `CareLogService.removeTodayBySpot(tx, spotId)` | 그 밥자리 오늘 급식 기록 · 메모 삭제, `{ removedLog }` 반환 | 없음 | C 밥자리 삭제 · 탈퇴 처리
 // `GuardianApplicationService.approve` / `reject(tx, id, adminId)` | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`) | **함수 안**: 신청자 `PROMOTION_RESULT` | E `A2`
 
-import { ConflictException, Injectable, NotImplementedException } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { GuardianRepository } from './guardian.repository.js';
 import { ERROR_CODE } from '@gilnyang/shared';
@@ -28,8 +28,29 @@ import { ERROR_CODE } from '@gilnyang/shared';
 export class GuardianApplicationService {
   constructor(private readonly guardianRepository: GuardianRepository) {}
 
-  async approve(_tx: Tx, _applicationId: number, _adminId: number): Promise<never> {
-    throw new NotImplementedException('승급 심사 처리는 아직 구현 전이에요 (D, 12/18 예정)');
+  async approve(tx: Tx, applicationId: number, adminId: number): Promise<void> {
+    const approved = await this.guardianRepository.approvePending(tx, applicationId, adminId);
+    if (approved.length === 0) {
+      throw new ConflictException({ code: ERROR_CODE.APPLICATION_STATE_CHANGED });
+    }
+
+    const [application] = approved;
+    const applicant = await this.guardianRepository.findApplicantForReview(tx, application.userId);
+    // 승급 A로 이미 수호집사 · 정지 · 탈퇴 (04 §6.17 경합)
+    if (!applicant || applicant.status !== 'ACTIVE' || applicant.role !== 'BUTLER') {
+      throw new ConflictException({ code: ERROR_CODE.APPLICATION_STATE_CHANGED });
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- C setInitial TODO에서 씀, 확정 후 지우기
+    const regions = await this.guardianRepository.findApplicationRegions(tx, applicationId);
+
+    // TODO(C setInitial 확정 후): 신청 동네 1~2곳 + 14일 제한
+    //   await this.neighborhoodService.setInitial(tx, application.userId, regions);
+    // TODO(A promote 확정 후): 수호집사로
+    //   await this.userService.promote(tx, application.userId, 'EVIDENCE');
+    // TODO(A afterCommit·notify 확정 후):
+    //   afterCommit(tx, () => this.notificationService.notify({
+    //     userId: application.userId, type: 'PROMOTION_RESULT', … }));
   }
 
   async reject(tx: Tx, applicationId: number, adminId: number): Promise<void> {
