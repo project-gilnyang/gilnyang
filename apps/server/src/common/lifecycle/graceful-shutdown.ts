@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 서버 종료 처리 (graceful shutdown)
 // 📍 이 파일: apps/server/src/common/lifecycle/graceful-shutdown.ts
-// 🔨 상태: 기본 뼈대 작성(2026-12-15, 사용자 요청) — 종료 신호 처리만 있어요. A 담당자 리뷰 필요.
+// 🔨 상태: 기본 뼈대 작성(2026-12-15) — 종료 신호 처리만 있어요. A 담당자 리뷰 필요.
 // 🔗 협력 및 연결 — main.ts(호출), health/health.service.ts(isShuttingDown 사용).
 // 📚 근거 — 08 배포(docker compose `stop_grace_period: 30s`, `init: true`).
 // ══════════════════════════════════════════════════════════════

@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — NestJS DI 연결
 // 📍 이 파일: apps/server/src/health/health.module.ts
-// 🔨 상태: 기본 뼈대 작성(2026-12-15, 사용자 요청) — DB 확인은 아직 없어요.
+// 🔨 상태: 기본 뼈대 작성(2026-12-15) — DB 확인은 아직 없어요.
 // 🔗 협력 및 연결 — health.controller.ts, health.service.ts, app.module.ts.
 // 📚 근거 — 08 §2(헬스 체크), docker-compose.yml `server.healthcheck`.
 // ══════════════════════════════════════════════════════════════

@@ -8,7 +8,7 @@
 //
 // 권한·상태·트랜잭션 처리. 남의 테이블 쓰기는 주인 함수에 tx 전달. 알림 afterCommit.
 // 동네 1~2곳, 변경 14일 제한, 중심 반경 3km; PostGIS 사용.
-// GET /api/v1/neighborhoods/search | 가드 M, A | 행정동 검색 (위저드 · 마이 공용)
+// GET /api/v1/neighborhoods/search | 가드 M, A, S | 행정동 검색 (위저드 · 마이 공용)
 // GET /api/v1/me/neighborhoods | 가드 M, A, G, S | 활동 동네
 // POST /api/v1/me/neighborhoods | 가드 M, A, G, S | 동네 2 추가 (+14일)
 // PATCH /api/v1/me/neighborhoods/:slot | 가드 M, A, G, S | 동네 바꾸기 (14일 안이면 `400`)
@@ -20,6 +20,7 @@
 // `SpotService.changeFeedCount(tx, spotId, ±1)` | 누적 급식 수 (0 미만 방지) | 없음 | D 급식 기록 · SOS 완료 · 완료 취소
 // `NeighborhoodService.setInitial(tx, userId, regions)` | 동네 1~2곳 + 14일 제한 | 없음 | D 승급 A · D `approve`
 // `NeighborhoodService.findGuardianIdsWithin(lat, lng, km = 3, { excludeUserId })` | 반경 안 `ACTIVE` 수호집사 ID (PostGIS) | 없음 | B 응급 제보, D SOS
+// `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
 import { Injectable } from '@nestjs/common';
 
 import type { Tx } from '../common/transaction/transaction.types.js';
