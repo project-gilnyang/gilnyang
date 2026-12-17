@@ -8,7 +8,7 @@
 
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 
-const DEFAULT_BRIA_BASE_URL = 'https://engine.prod.bria-api.com/v2/image/edit';
+const BRIA_BASE_URL = 'https://engine.prod.bria-api.com/v2/image/edit';
 const POLL_INTERVAL_MS = 1500;
 const POLL_TIMEOUT_MS = 50_000;
 const HTTP_TIMEOUT_MS = 30_000;
@@ -40,13 +40,8 @@ export class BriaBackgroundClient {
       );
     }
 
-    const baseUrl = (process.env.BRIA_BASE_URL?.trim() || DEFAULT_BRIA_BASE_URL).replace(
-      /\/+$/,
-      '',
-    );
-
     const subRes = await this.fetchWithRetry(
-      `${baseUrl}/remove_background`,
+      `${BRIA_BASE_URL}/remove_background`,
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
