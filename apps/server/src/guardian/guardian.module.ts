@@ -21,11 +21,12 @@
 
 import { Module } from '@nestjs/common';
 import { GuardianApplicationService } from './guardian.service.js';
+import { GuardianRepository } from './guardian.repository.js';
 
 @Module({
   imports: [],
   controllers: [],
-  providers: [GuardianApplicationService],
+  providers: [GuardianApplicationService, GuardianRepository],
   exports: [GuardianApplicationService],
 })
 export class GuardianModule {}
