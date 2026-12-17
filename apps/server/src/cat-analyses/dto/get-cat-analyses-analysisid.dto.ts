@@ -67,4 +67,10 @@ export class GetCatAnalysisResponseDto {
 
   @ApiPropertyOptional({ type: SuggestedCatInfoDto, nullable: true })
   suggested: SuggestedCatInfoDto | null;
+
+  @ApiProperty({
+    description: '분석 결과 만료 시각 (ISO 8601)',
+    example: '2026-12-03T15:12:00+09:00',
+  })
+  expiresAt: string;
 }
