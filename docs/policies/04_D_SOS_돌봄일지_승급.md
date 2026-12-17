@@ -577,24 +577,24 @@ flowchart TD
 
 > 왜 막나요? 완료된 SOS가 `ACCEPTED`로 돌아가면 "밥자리당 활성 SOS 1개" 규칙과 부딪혀요. DB 부분 유니크 인덱스도 막아 주지만, 사용자에게는 `⑳-2`로 안내해요.
 
-💡 **제안 — 팀 확인 필요**: **급식 완료는 대상일 당일에만** 누를 수 있게 하는 것을 제안해요. 지금 규칙("자정 전까지")만으로는 다음 주 SOS를 오늘 완료할 수 있고, 그러면 급식 기록이 미래 날짜(`target_date`)에 생겨요. 수락 · 포기는 대상일 전에도 가능하게 둬요.
+✅ **확정 (2026-12-17 D 채택)**: **급식 완료는 대상일 당일에만** 누를 수 있어요. 지금 규칙("자정 전까지")만으로는 다음 주 SOS를 오늘 완료할 수 있고, 그러면 급식 기록이 미래 날짜(`target_date`)에 생기기 때문이에요. 수락 · 포기는 대상일 전에도 가능해요.
 
 ### 6.10 Cron ② 직전의 경합 방어
 
-| 위험                                                 | 방어                                                                      |
-| ---------------------------------------------------- | ------------------------------------------------------------------------- |
-| 00:00:02에 수락자가 `완료` 요청, Cron ②는 00:05에 돎 | 포기 · 완료 · 완료 취소 API가 **직접** `target_date < 오늘(KST)`이면 거절 |
+| 위험                                                 | 방어                                                                                                               |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 00:00:02에 수락자가 `완료` 요청, Cron ②는 00:05에 돎 | 포기 · 완료 취소 API는 **직접** `target_date < 오늘(KST)`이면 거절, 완료는 **`target_date != 오늘(KST)`**이면 거절 |
 
 ```sql
--- 완료 API 예
+-- 완료 API 예 (대상일 당일에만 허용)
 UPDATE feeding_sos
 SET status = 'COMPLETED', completed_at = NOW()
 WHERE id = $1
   AND accepted_by_user_id = $2
   AND status = 'ACCEPTED'
-  AND target_date >= (NOW() AT TIME ZONE 'Asia/Seoul')::date
+  AND target_date = (NOW() AT TIME ZONE 'Asia/Seoul')::date
 RETURNING spot_id, target_date, requester_id;
--- 0행이면 지금 상태를 보고 400(자정 지남) 또는 409
+-- 0행이면 지금 상태를 보고 400(대상일 아님/자정 지남) 또는 409
 ```
 
 ### 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -613,17 +613,20 @@ RETURNING spot_id, target_date, requester_id;
 
 ### 6.12 밥자리 화면용 SOS 정보 — `SosService.getSpotSosView(viewer, spotId)` (✅ 2026.12.04)
 
-> C의 밥자리 상세 `⑥`~`⑩-2` 아래쪽 버튼은 SOS 상태에 따라 달라져요. "내가 수락했나", "오늘 내가 완료했고 자정 전인가" 같은 판단은 D만 알고 있어서 **D가 읽기 전용 함수로 제공**해요. C는 이 결과로만 분기해요.
+> C의 밥자리 상세 `⑥`~`⑩-2` 아래쪽 버튼은 SOS 상태에 따라 달라져요. "내가 수락했나", "오늘(`completedAt` KST) 완료인가", "새 활성 SOS가 우선인가" 같은 판단은 D만 알고 있어서 **D가 읽기 전용 함수로 제공**해요. C는 이 결과로만 분기해요.
+>
+> - **계약 전제 (2026-12-17 확정):** 밥자리(`feeding_spots`)가 없으면 **404**(C가 존재를 먼저 확인하고 호출), D는 `feeding_spots`의 `authorId` · `isHiddenByAdmin`만 직접 읽고 C 서비스에 의존하지 않아요.
+> - **우선순위:** 오늘(`completedAt`이 KST 오늘) 완료 건이 있어도 같은 밥자리에 새 활성 SOS(`OPEN` · `ACCEPTED`)가 있으면 **새 활성 SOS 기준**(`OWNER_OPEN`/`OWNER_ACCEPTED` · `NEIGHBOR_OPEN`/`NEIGHBOR_MINE_ACCEPTED`/`NEIGHBOR_OTHER`)으로 돌려줘요(`⑳-2`와 동일).
 
-| 돌려주는 `view`                                  | 조건                                         |
-| ------------------------------------------------ | -------------------------------------------- |
-| `OWNER_HIDDEN`                                   | 보는 사람이 작성자 · 밥자리가 운영자 숨김    |
-| `OWNER_NO_SOS` / `OWNER_OPEN` / `OWNER_ACCEPTED` | 작성자 · 활성 SOS 없음 / `OPEN` / `ACCEPTED` |
-| `NEIGHBOR_OPEN`                                  | 이웃 · `OPEN`                                |
-| `NEIGHBOR_MINE_ACCEPTED`                         | 이웃 · 내가 수락한 `ACCEPTED`                |
-| `NEIGHBOR_MINE_COMPLETED`                        | 이웃 · **오늘(KST)** 내가 완료한 `COMPLETED` |
-| `NEIGHBOR_OTHER`                                 | 이웃 · 남이 수락 · 완료                      |
-| `NEIGHBOR_NO_SOS`                                | 이웃 · 활성 SOS 없음                         |
+| 돌려주는 `view`                                  | 조건                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------- |
+| `OWNER_HIDDEN`                                   | 보는 사람이 작성자 · 밥자리가 운영자 숨김                  |
+| `OWNER_NO_SOS` / `OWNER_OPEN` / `OWNER_ACCEPTED` | 작성자 · 활성 SOS 없음 / `OPEN` / `ACCEPTED`               |
+| `NEIGHBOR_OPEN`                                  | 이웃 · `OPEN`                                              |
+| `NEIGHBOR_MINE_ACCEPTED`                         | 이웃 · 내가 수락한 `ACCEPTED`                              |
+| `NEIGHBOR_MINE_COMPLETED`                        | 이웃 · **오늘(`completedAt` KST)** 내가 완료한 `COMPLETED` |
+| `NEIGHBOR_OTHER`                                 | 이웃 · 남이 수락 · **오늘(`completedAt` KST)** 완료        |
+| `NEIGHBOR_NO_SOS`                                | 이웃 · 활성 SOS 없음                                       |
 
 | 함께 돌려주는 값 | `sos: { id, status, targetDate, timeSlot } \| null` |
 | ---------------- | --------------------------------------------------- |
@@ -1036,7 +1039,7 @@ flowchart LR
 | ☐   | SOS: 밥자리당 활성 1개(DB), 날짜 오늘~다음 주 일요일, 지난 시간대 서버 거절, 3km 이웃 알림           |
 | ☐   | 동시 수락 `409` → `㉑`, 마감 · 만료 · 삭제 → `㉑-1`                                                  |
 | ☐   | 포기 `⑰-1`, 완료(모달 없음) + 급식 기록, 완료 취소 + 새 SOS 충돌 `⑳-2`                               |
-| ☐   | 모든 수락자 동작은 자정 전에만, API가 직접 검사                                                      |
+| ☐   | 모든 수락자 동작은 자정 전(완료는 대상일 당일)에만, API가 직접 검사                                  |
 | ☐   | 요청자 마감 `expectedStatus` 재확인                                                                  |
 | ☐   | 상세 접근: `canView` + 수락자 예외 + `㊱` / `㊱-1` / `㉟` / `SOS_EXPIRED → ⑥`                        |
 | ☐   | `getSpotSosView`가 9가지 `view`를 정확히 돌려줌                                                      |
@@ -1080,7 +1083,7 @@ flowchart LR
 | --- | -------------------------------------------------------- | ----- |
 | 1   | SOS 생성 알림 종류 `SOS_CREATED` 추가 (지금 12종에 없음) | §6.6  |
 | 2   | 대상일 전 수락 허용                                      | §6.8  |
-| 3   | **급식 완료는 대상일 당일에만**                          | §6.9  |
+| 3   | ✅ **급식 완료는 대상일 당일에만** (2026-12-17 확정)     | §6.9  |
 | 4   | 자정 오류 코드 `DATE_CHANGED` · 스낵바 문구              | §6.5  |
 | 5   | 메모 저장 버튼은 내용이 바뀌었을 때만                    | §6.4  |
 | 6   | 승급 A 성공 시 심사 중 신청 처리 · `A2` 표시             | §6.15 |

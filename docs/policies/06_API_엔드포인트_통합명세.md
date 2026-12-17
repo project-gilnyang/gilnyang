@@ -158,7 +158,7 @@ flowchart LR
 | 3   | POST   | `/feeding-sos/:sosId/close`           | M, A, G, S | 요청자 마감 (`expectedStatus` → `409`)                                                 |
 | 4   | POST   | `/feeding-sos/:sosId/accept`          | M, A, G, S | 수락 (원자 UPDATE, 남이 먼저면 `409` → `㉑`)                                           |
 | 5   | POST   | `/feeding-sos/:sosId/give-up`         | M, A, G, S | 포기 → `OPEN` (자정 전)                                                                |
-| 6   | POST   | `/feeding-sos/:sosId/complete`        | M, A, G, S | 완료 → 이웃 급식 기록 + C `changeFeedCount` (자정 전)                                  |
+| 6   | POST   | `/feeding-sos/:sosId/complete`        | M, A, G, S | 완료 → 이웃 급식 기록 + C `changeFeedCount` (대상일 당일)                              |
 | 7   | POST   | `/feeding-sos/:sosId/cancel-complete` | M, A, G, S | 완료 취소 (자정 전 · 새 SOS 있으면 `⑳-2`)                                              |
 | 8   | GET    | `/care-logs/calendar`                 | M, A, G, S | 달력 범위 + 주황 점 날짜                                                               |
 | 9   | GET    | `/care-logs?date=`                    | M, A, G, S | 그날 밥자리 · 급식 상태 · 메모 · `hasEverCreatedSpot`                                  |

@@ -55,3 +55,34 @@ export const status = style({
 export const customClass = style({
   boxShadow: `0 0 0 3px ${vars.color.stroke.focusRing}`,
 });
+
+export const modalInputLabel = style({
+  display: 'grid',
+  gap: vars.dimension.x2,
+  fontWeight: 700,
+});
+
+export const modalInput = style({
+  minHeight: vars.dimension.x12,
+  paddingInline: vars.dimension.x3,
+  border: `1px solid ${vars.color.stroke.neutralMuted}`,
+  borderRadius: vars.radius.r2,
+  background: vars.color.bg.layerDefault,
+  color: vars.color.fg.neutral,
+  font: 'inherit',
+});
+
+export const longContent = style({
+  display: 'grid',
+  gap: vars.dimension.x3,
+  color: vars.color.fg.neutralMuted,
+  lineHeight: '22px',
+});
+
+export const longParagraph = style({ margin: 0 });
+
+export const modalNote = style({
+  margin: 0,
+  color: vars.color.fg.neutralMuted,
+  fontSize: 13,
+});
