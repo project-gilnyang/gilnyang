@@ -6,7 +6,6 @@
 // 📚 근거 — 00 §6.1~6.2, 03 §6.4(canView) · §6.10(changeFeedCount) · §10 담당 간 계약
 //
 // 이름이 SpotCoreService인 이유: 정책 00·03의 함수 표가 두 함수를 SpotCoreService로 적었어요.
-// (SpotService는 feeding-spots.service.ts. 두 파일의 머리말 주석에는 SpotService로 적혀 있어 정책과 다르니 확인이 필요해요.)
 import { Injectable } from '@nestjs/common';
 
 import type { RequestUser } from '../common/decorators/req-user.decorator.js';
