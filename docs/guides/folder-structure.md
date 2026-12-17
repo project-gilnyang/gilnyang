@@ -20,7 +20,7 @@ docs/        정책, ERD, 개발 가이드
 
 ## 앱 내부 구성
 
-- `apps/web/src/app`: Next.js App Router 진입점·레이아웃·경로. 하단 탭 화면(홈·안부·돌봄·MY)은 Route Group `(tabs)`에 두고, 나머지는 화면별 경로로 나눈다. URL은 페이지 단위이며 위저드 단계·바텀시트·모달·카드 오버레이는 별도 URL을 만들지 않는다. `/cats/[catId]` 외의 세부 URL은 2026-12-14 Figma 기준 제안이며 팀 확인 대상이다. 홈을 제외한 페이지 파일은 동작 구현이 아닌 스텁이다.
+- `apps/web/src/app`: Next.js App Router 진입점·레이아웃·경로. 하단 탭 화면(홈·안부·돌봄·MY)은 Route Group `(tabs)`에 두고, 나머지는 화면별 경로로 나눈다. URL은 페이지 단위이며 위저드 단계·바텀시트·모달·카드 오버레이는 별도 URL을 만들지 않는다. `/cats/[catId]` 외의 세부 URL은 2026-12-14 Figma 기준 제안이며 팀 확인 대상이다. 홈과 `ui-preview`를 제외한 페이지 파일은 동작 구현이 아닌 스텁이다.
 - `apps/admin/src/app`: Next.js App Router 진입점·레이아웃·경로. 사이드바가 있는 화면은 Route Group `(console)`에 두고 로그인은 밖에 둔다. 모달·빈 목록은 별도 URL을 만들지 않는다. 세부 URL은 2026-12-14 Figma 기준 제안이며 팀 확인 대상이다. 홈을 제외한 페이지 파일은 동작 구현이 아닌 스텁이다.
 - 프론트엔드 `src/features`: 화면 기능별 컴포넌트와 훅. `components`, `hooks`, `providers` 등은 앱 공통 UI 기반이며 도메인 소유권을 바꾸지 않는다.
 - `apps/server/src/<domain>`: 도메인 모듈. 필요에 따라 controller(HTTP), service(정책·유스케이스), repository(저장소 접근), DTO(요청 검증), module(의존성 연결), 테스트(`*.test.ts`)를 둔다.
