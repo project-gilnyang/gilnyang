@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.repository.ts
-// 🔨 상태: SOS 마감 함수 2개·reopenByAcceptor 구현, API용 함수는 미구현.
+// 🔨 상태: SOS 마감 함수 2개·reopenByAcceptor·밥자리 화면용 읽기 3개 구현, API용 함수는 미구현.
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.module.ts, feeding-sos.scheduler.ts, feeding-sos.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -26,8 +26,9 @@
 
 import { Injectable } from '@nestjs/common';
 import type { SosCloseReason } from './feeding-sos.types.js';
-import type { PostgresTransactionContext } from '@prisma/orm-postgres/runtime';
-import type { Contract } from '../prisma/contract.js';
+import type { Tx } from '../common/transaction/transaction.types.js';
+import { PrismaService } from '../database/prisma.service.js';
+import type { SosForView, SpotForSosView } from './spot-sos-view.js';
 
 /** 마감된 SOS 한 건에서 알림에 필요한 칸 */
 export interface ClosedSos {
@@ -41,10 +42,10 @@ export interface ReopenedSos {
   requesterId: number;
 }
 
-// TODO(A 공통 Tx 확정 후): 공통 Tx import로 바꾸기
-type Tx = PostgresTransactionContext<Contract>;
 @Injectable()
 export class FeedingSosRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
   /** 그 밥자리의 활성 SOS를 CLOSED로 바꾸고, 바뀐 행을 돌려줘요. */
   async closeActiveBySpot(tx: Tx, spotId: number, reason: SosCloseReason): Promise<ClosedSos[]> {
     return tx.orm.public.FeedingSos.where({ spotId })
@@ -73,5 +74,29 @@ export class FeedingSosRepository {
     })
       .select('id', 'requesterId')
       .updateAll({ status: 'OPEN', acceptedByUserId: null, acceptedAt: null });
+  }
+
+  /** 밥자리 화면 판단용: 작성자·숨김 여부를 읽어요. 없으면 null. */
+  async findSpotForSosView(spotId: number): Promise<SpotForSosView | null> {
+    return this.prisma.db.orm.public.FeedingSpot.where({ id: spotId })
+      .select('authorId', 'isHiddenByAdmin')
+      .first();
+  }
+
+  /** 그 밥자리의 활성 SOS(OPEN·ACCEPTED)를 읽어요. 밥자리당 최대 1개예요. */
+  async findActiveSosBySpot(spotId: number): Promise<SosForView | null> {
+    return this.prisma.db.orm.public.FeedingSos.where({ spotId })
+      .where((s) => s.status.in(['OPEN', 'ACCEPTED']))
+      .select('id', 'status', 'targetDate', 'timeSlot', 'acceptedByUserId')
+      .first();
+  }
+
+  /** 그 밥자리에서 [start, end) 사이에 완료된 SOS를 읽어요. */
+  async findCompletedSosBySpot(spotId: number, start: Date, end: Date): Promise<SosForView[]> {
+    return this.prisma.db.orm.public.FeedingSos.where({ spotId, status: 'COMPLETED' })
+      .where((s) => s.completedAt.gte(start))
+      .where((s) => s.completedAt.lt(end))
+      .select('id', 'status', 'targetDate', 'timeSlot', 'acceptedByUserId')
+      .all();
   }
 }
