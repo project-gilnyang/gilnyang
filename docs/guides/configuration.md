@@ -62,7 +62,17 @@ A 담당 사용자 요청이다. Prisma 8 런타임은 `PrismaClient`·`$connect
 - **`Tx` 타입:** `common/transaction/transaction.types.ts`가 `db.transaction` 콜백이 받는 `tx`의 타입을 `Tx`로 내보낸다. 다른 담당은 `tx`를 받는 함수 매개변수에 `import type { Tx }`로 쓴다. D 스텁(`care-logs`·`feeding-sos`·`guardian`)의 임시 `type Tx = unknown;`은 각 담당이 교체한다. 정책 01의 `afterCommit` 코드는 개념 예시이고 `common/transaction/after-commit.ts`는 아직 스텁이다.
 - **로컬 접속:** `.env.development`의 `DATABASE_URL`에 비밀번호와 터널의 로컬 포트를 넣는다(실습용처럼 비밀번호 없는 주소를 넣으면 `client password must be a string` 오류가 난다). 로컬 터널 주소는 `localhost`라서 `sslmode=no-verify`를 쓴다.
 - **검증:** typecheck·ESLint·Prettier 통과, `pnpm build` 후 `dist/prisma/contract.json` 포함 확인, 빌드 결과(`node dist/main.js`)를 SSM 터널로 실행해 `DB 연결 성공`, SIGTERM 수신 시 `DB 연결 종료` 로그와 종료 코드 0을 확인했다.
-- **미검증·후속:** `/health`의 DB 확인(`SELECT 1`)은 배포 헬스 체크에 영향을 주므로 제한 시간과 실패 시 동작을 팀과 정한 뒤 별도 PR로 한다. `db.transaction` 실제 실행, `afterCommit` 구현, 시드(`scripts/seed.ts`)는 하지 않았다. `Ctrl+C`(SIGINT) 종료 코드는 터미널에서 130으로 보였고 `kill -TERM` 방식으로는 0이었다(운영은 SIGTERM).
+- **미검증·후속:** `/health`의 DB 확인(`SELECT 1`)은 배포 헬스 체크에 영향을 주므로 제한 시간과 실패 시 동작을 팀과 정한 뒤 별도 PR로 한다. `db.transaction` 실제 실행과 `afterCommit` 구현은 하지 않았다(시드는 아래 "시드" 항목). `Ctrl+C`(SIGINT) 종료 코드는 터미널에서 130으로 보였고 `kill -TERM` 방식으로는 0이었다(운영은 SIGTERM).
+
+### 시드 (2026-12-17)
+
+A 담당 사용자 요청·승인이다. 정책 01 "개발용 로그인 우회 · 시드"의 시드 부분이며 `login-as` 우회는 토큰·쿠키 작업 뒤에 한다.
+
+- **파일·실행:** `apps/server/scripts/seed.ts`, `pnpm seed`(= `node --env-file=.env.development scripts/seed.ts`, Node의 TypeScript 직접 실행). `apps/server`에서 SSM 터널을 연 상태로 실행한다.
+- **넣는 데이터:** 집사(`테스트집사`)·수호집사(`테스트수호`, `promotionType=EVIDENCE`, `promotedAt`)·정지 사용자(`테스트정지`, `suspendedAt`)와 추가 사용자 집사2·집사3·수호집사2(두 명 이상이 필요한 SOS·초대 코드·알림·동네 범위 시험용, 2026-12-17 사용자 결정으로 6명), 운영자 1명. 새 사용자는 목록 맨 아래에 추가하며 이미 만든 사용자는 건너뛰므로 기존 id는 바뀌지 않는다. 사용자는 `provider='dev'`, `socialId='seed-butler'` 등으로 구분해 실제 카카오·네이버 계정과 겹치지 않고, 시드 사용자만 골라 지울 수 있다(사용자 결정 A안). id는 지정하지 않고 집사를 먼저 넣어 빈 테이블이면 1이 된다(가드 틀 `DEV_USER.id`와 맞추기 위함). 수호집사의 동네는 C 함수 이후로 미뤘다.
+- **운영자 계정:** 이메일·비밀번호는 로컬 `.env.development`의 `SEED_ADMIN_EMAIL`·`SEED_ADMIN_PASSWORD`로만 받는다. 서버는 읽지 않으므로 SSM에 등록하지 않고 커밋하지 않는다. DB에는 `bcrypt`(비용 12) 해시만 저장한다. 검증 규칙은 중프(bias-photo) `auth.dto.js`를 참고했다: 이메일 형식·소문자 변환·120자 이하(`admins.email` 길이), 비밀번호 8~12자·영문+숫자. 정책 01 §7.1에는 비밀번호 규칙이 없고, 이 규칙을 A1 로그인 DTO(`class-validator`)에 그대로 쓸지는 정해지지 않았다.
+- **안전장치:** `NODE_ENV=development`가 아니면 실행하지 않는다. 이미 있으면 건너뛰고(운영자 비밀번호도 바꾸지 않음) 삭제·초기화는 하지 않는다. 한 트랜잭션이라 실패하면 전체를 되돌린다. 비밀번호·해시·접속 정보는 출력하지 않는다.
+- **검증:** typecheck·lint·Prettier 통과, 환경변수 오류·운영 차단 경로를 DB 접속 없이 확인했다. 공용 개발 DB에 실행해 사용자 6명(처음 3명은 같은 `created_at`으로 한 트랜잭션)과 운영자 1명이 들어갔고, 재실행 시 모두 건너뛰는 것과 DBeaver의 데이터를 확인했다(`db.transaction` 실제 동작 포함). 공용 DB라서 팀에 알린 뒤 실행한다.
 
 ## 명령 및 Turborepo
 
