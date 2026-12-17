@@ -21,11 +21,8 @@
 // `GuardianApplicationService.approve` / `reject(tx, id, adminId)` | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`) | **함수 안**: 신청자 `PROMOTION_RESULT` | E `A2`
 
 import { Injectable } from '@nestjs/common';
-import type { PostgresTransactionContext } from '@prisma/orm-postgres/runtime';
-import type { Contract } from '../prisma/contract.js';
+import type { Tx } from '../common/transaction/transaction.types.js';
 
-// TODO(A 공통 Tx 확정 후): 공통 Tx import로 바꾸기
-type Tx = PostgresTransactionContext<Contract>;
 @Injectable()
 export class CareLogsRepository {
   async deleteLogBySpotAndDate(tx: Tx, spotId: number, date: string): Promise<number> {

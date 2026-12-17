@@ -20,14 +20,9 @@
 // `CareLogService.removeTodayBySpot(tx, spotId)` | 그 밥자리 오늘 급식 기록 · 메모 삭제, `{ removedLog }` 반환 | 없음 | C 밥자리 삭제 · 탈퇴 처리
 // `GuardianApplicationService.approve` / `reject(tx, id, adminId)` | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`) | **함수 안**: 신청자 `PROMOTION_RESULT` | E `A2`
 import { Injectable } from '@nestjs/common';
-import type { Contract } from '../prisma/contract.js';
 import { CareLogsRepository } from './care-logs.repository.js';
 import { todayKst } from '@gilnyang/shared';
-import type { PostgresTransactionContext } from '@prisma/orm-postgres/runtime';
-
-// 임시 트랜잭션 타입: Prisma 8의 트랜잭션 타입을 그대로 써요.
-// TODO(A 공통 Tx 확정 후): 공통 Tx import로 바꾸기
-type Tx = PostgresTransactionContext<Contract>;
+import type { Tx } from '../common/transaction/transaction.types.js';
 
 /** removeTodayBySpot의 결과. C가 누적 급식 수를 줄일지(-1) 판단할 때 써요(정책 04 §9.1). */
 export interface RemoveTodayResult {
