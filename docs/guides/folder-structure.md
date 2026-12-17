@@ -20,9 +20,9 @@ docs/        정책, ERD, 개발 가이드
 
 ## 앱 내부 구성
 
-- `apps/web/src/app`: Next.js App Router 진입점·레이아웃·경로. 하단 탭 화면(홈·안부·돌봄·MY)은 Route Group `(tabs)`에 두고, 나머지는 화면별 경로로 나눈다. URL은 페이지 단위이며 위저드 단계·바텀시트·모달·카드 오버레이는 별도 URL을 만들지 않는다. `/cats/[catId]` 외의 세부 URL은 2026-12-14 Figma 기준 제안이며 팀 확인 대상이다. 홈을 제외한 페이지 파일은 동작 구현이 아닌 스텁이다.
+- `apps/web/src/app`: Next.js App Router 진입점·레이아웃·경로. 하단 탭 화면(홈·안부·돌봄·MY)은 Route Group `(tabs)`에 두고, 나머지는 화면별 경로로 나눈다. URL은 페이지 단위이며 위저드 단계·바텀시트·모달·카드 오버레이는 별도 URL을 만들지 않는다. `/cats/[catId]` 외의 세부 URL은 2026-12-14 Figma 기준 제안이며 팀 확인 대상이다. 홈과 `ui-preview`를 제외한 페이지 파일은 동작 구현이 아닌 스텁이다.
 - `apps/admin/src/app`: Next.js App Router 진입점·레이아웃·경로. 사이드바가 있는 화면은 Route Group `(console)`에 두고 로그인은 밖에 둔다. 모달·빈 목록은 별도 URL을 만들지 않는다. 세부 URL은 2026-12-14 Figma 기준 제안이며 팀 확인 대상이다. 홈을 제외한 페이지 파일은 동작 구현이 아닌 스텁이다.
-- 프론트엔드 `src/features`: 화면 기능별 컴포넌트와 훅. `components`, `hooks`, `providers` 등은 앱 공통 UI 기반이며 도메인 소유권을 바꾸지 않는다.
+- 프론트엔드 `src/features`: 화면 기능별 컴포넌트와 훅. `features/*`는 다른 `features/*`를 직접 import하지 않으며, 여러 담당이 함께 쓰는 웹 공용 컴포넌트(예: `PhotoUploader`)는 `src/components/`에 둔다. `components`, `hooks`, `providers` 등은 앱 공통 UI 기반이며 도메인 소유권을 바꾸지 않는다.
 - `apps/server/src/<domain>`: 도메인 모듈. 필요에 따라 controller(HTTP), service(정책·유스케이스), repository(저장소 접근), DTO(요청 검증), module(의존성 연결), 테스트(`*.test.ts`)를 둔다.
 - `apps/server/src/common`: 담당 A가 소유하는 공통 가드·오류·예외·인터셉터 등. 다른 담당은 공통 기능을 중복 구현하지 않고 계약을 호출한다. `guards/`는 틀만 있고(개발·테스트에서만 임시 사용자로 통과) 진짜 인증은 미구현이며, 요청 사용자는 `decorators/req-user.decorator.ts`의 `@ReqUser()`로 꺼낸다.
 - `apps/server/src/config` · `database` · `health`: 서버 환경변수 검증(`env.validation.ts`), Prisma 연결 모듈(`PrismaService`·`@Global()` `PrismaModule`), `/health` 체크를 둔다. 트랜잭션 콜백의 `tx` 타입 `Tx`는 `common/transaction/transaction.types.ts`에 있다. OpenAPI 명세 생성 스크립트는 `apps/server/scripts/generate-openapi.ts`에 있다.
@@ -50,7 +50,8 @@ docs/        정책, ERD, 개발 가이드
 
 - 앱은 실제 사용하는 공용 패키지만 `workspace:*`로 선언하고, 패키지 이름은 `@gilnyang/web`, `@gilnyang/admin`, `@gilnyang/server`, `@gilnyang/ui`, `@gilnyang/theme`, `@gilnyang/api`, `@gilnyang/shared` 기준이다. 2026-12-15 현재 web·admin은 shared·theme·ui·api 4개를, server는 shared만 연결했다. 패키지별 제공 방식(shared만 `dist` 빌드)은 [통합 설정 가이드](configuration.md)의 "공용 패키지 구성"을 따른다.
 - 프론트엔드는 공용 UI·theme 및 API 클라이언트를 소비할 수 있다. 서버는 API 계약과 필요한 shared 코드를 소비할 수 있다. `ui`와 `theme`의 소유자는 E이며, 도메인 기능 소유권은 각 정책 담당자에게 남는다.
-- 공용 패키지는 앱을 의존하지 않는다. `ui`와 `theme` 사이의 실제 import 방향은 구현 시 확인하며 순환 참조를 만들지 않는다.
+- 공용 패키지는 앱을 의존하지 않는다. `packages/` 간 의존 방향은 `ui` → `theme`만 허용하며(추후 `cat-card` · `map` 추가 시 → `ui` · `theme`만 허용) 순환 참조를 만들지 않는다. 세부 방향은 정책 00 §6.5를 따른다.
+- 향후 어드민(`admin`)과 함께 재사용하는 공용 패키지 분리 대상으로 `packages/cat-card`(B 소유, 어드민 `A6`)와 `packages/map`(C 소유, 어드민 `A6-3`)를 둔다(정책 00 §6.5 · X6, 2026-12-17 확정).
 - TypeScript `paths` 별칭은 각 앱 내부 경로에만 사용한다. 다른 Workspace는 패키지 이름과 exports로 접근한다.
 - API 계약은 `docs/policies/06_API_엔드포인트_통합명세.md`가 기준이다. 생성 클라이언트는 Orval 절차에 따르며 생성물을 직접 편집하지 않는다.
 
