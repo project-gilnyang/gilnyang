@@ -33,6 +33,7 @@ import { HealthModule } from './health/health.module.js';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { envSchema } from './config/env.validation.js';
+import { PrismaModule } from './database/prisma.module.js';
 
 /**
  * 사용자 앱 API 모듈 (`gilnyang.com/api/v1/*`, 06 §2).
@@ -71,14 +72,13 @@ const ADMIN_API_MODULES: Type[] = [
 @Module({
   imports: [
     // ── 앱 전체 공통 모듈 (주소 없음)
-    // TODO(A): PrismaModule — DB 연결. database/prisma.module.ts 구현 후 추가해요.
-    //          연결 끊기는 onApplicationShutdown 훅에 넣어요 (common/lifecycle/graceful-shutdown.ts 참고).
     // TODO(A): ThrottlerModule — 요청 제한 (`@nestjs/throttler` 설치됨, 01 §7)
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env.development', //환경변수 파일의 경로 입력
       validationSchema: envSchema, //환경변수 검사 규칙
     }),
+    PrismaModule,
 
     // Cron ①~④ 실행 준비 (00 §7). 각 담당자는 @Cron을 쓰는 서비스만 만들면 돼요.
     // 모든 @Cron에 timeZone: 'Asia/Seoul'을 넣어요. server 컨테이너는 1개로 유지해요 (08 §7, 중복 실행 방지).

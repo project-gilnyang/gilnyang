@@ -7,4 +7,13 @@
 //    관련 정책 절: Prisma 스키마 병합 (✅ 2026.12.04)
 //
 // 00 §5~7, 06 §1 기준. 미구현 상태에서 요청 허용하지 말 것.
-export {};
+
+import { Global, Module } from '@nestjs/common';
+import { PrismaService } from './prisma.service.js';
+
+@Global()
+@Module({
+  providers: [PrismaService],
+  exports: [PrismaService],
+})
+export class PrismaModule {}
