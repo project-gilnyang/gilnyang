@@ -71,7 +71,28 @@ export class CatAnalysesScheduler {
   @Cron('0 * * * *', { timeZone: SERVICE_TIME_ZONE })
   async cleanupExpiredAnalyses(): Promise<void> {
     try {
-      const expired = await this.repository.findExpiredUnused(new Date());
+      const candidates = await this.repository.findExpiredUnused(new Date());
+      if (candidates.length === 0) {
+        return;
+      }
+
+      // 이중 확인 (02 §10): cats가 쓰고 있는 이미지가 하나라도 있는 작업은 파일 · 행 모두 남겨요.
+      const imageUrls = candidates.flatMap((record) =>
+        [record.cutoutImageUrl, record.artBgUrl, record.bodyBgUrl].filter(
+          (url): url is string => url !== null,
+        ),
+      );
+      const referenced = await this.repository.findReferencedImageUrls(imageUrls);
+      const expired = candidates.filter(
+        (record) =>
+          ![record.cutoutImageUrl, record.artBgUrl, record.bodyBgUrl].some(
+            (url) => url !== null && referenced.has(url),
+          ),
+      );
+      const skippedCount = candidates.length - expired.length;
+      if (skippedCount > 0) {
+        this.logger.warn(`Cron ④ skipped ${skippedCount} records whose images are used by cats`);
+      }
       if (expired.length === 0) {
         return;
       }

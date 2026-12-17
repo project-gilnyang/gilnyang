@@ -13,6 +13,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { ERROR_CODE } from '@gilnyang/shared';
+
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { CARED_SORT, type CaredSort } from './dto/get-cats-cared.dto.js';
@@ -97,15 +99,11 @@ export class CatsRepository {
 
     await tx.orm.public.CatCare.where({ userId }).deleteAndCount();
 
-    const uniqueCatIds = [...new Set(cares.map((care) => care.catId))];
-    for (const catId of uniqueCatIds) {
-      const cat = await tx.orm.public.Cat.where({ id: catId }).first();
-      if (cat && cat.careCount > 0) {
-        await tx.orm.public.Cat.where({ id: catId }).update({
-          careCount: Math.max(0, cat.careCount - 1),
-        });
-      }
-    }
+    // 한 사람은 카드마다 1번만 챙길 수 있어서(UNIQUE) 카드마다 -1. 읽고 쓰지 않고 한 번의 UPDATE로 줄여요.
+    const catIds = [...new Set(cares.map((care) => care.catId))];
+    await tx.orm.public.Cat.where((c) => c.id.in(catIds)).updateAndCount((c, { fns }) => ({
+      careCount: fns.raw`GREATEST(${c.careCount} - 1, 0)`.returns('pg/int4@1'),
+    }));
   }
 
   async createCatFromAnalysis(params: {
@@ -137,7 +135,10 @@ export class CatsRepository {
         throw new BadRequestException('아직 완료되지 않은 분석 작업이에요.');
       }
       if (analysis.expiresAt.getTime() <= now.getTime()) {
-        throw new BadRequestException('만료된 분석 작업이에요. 다시 분석해 주세요.');
+        throw new BadRequestException({
+          code: ERROR_CODE.ANALYSIS_EXPIRED,
+          message: '만료된 분석 작업이에요. 다시 분석해 주세요.',
+        });
       }
 
       const consumedCount = await tx.orm.public.CatAnalysis.where({
@@ -149,18 +150,24 @@ export class CatsRepository {
         .updateAndCount({ usedAt: now });
 
       if (consumedCount === 0) {
-        throw new ConflictException('이미 도감에 등록된 분석 작업이에요.');
+        throw new ConflictException({
+          code: ERROR_CODE.ANALYSIS_ALREADY_USED,
+          message: '이미 도감에 등록된 분석 작업이에요.',
+        });
       }
 
-      const author = await tx.orm.public.User.where({ id: params.userId }).first();
-      if (!author) {
+      // 도감 번호 발급 (02 §5.6): 한 문장으로 +1 하고 이전 값을 받아 동시 등록에도 번호가 겹치지 않게 해요.
+      // TODO(A): UserService.nextCatalogNo(tx, userId)가 구현되면 아래 UPDATE를 그 함수 호출로 바꿔요.
+      //          users는 A의 테이블이라(00 §6.1) 그때까지만 B가 임시로 직접 UPDATE해요.
+      const [issued] = await tx.orm.public.User.where({ id: params.userId })
+        .select('nextCatalogNo')
+        .updateAll((u, { fns }) => ({
+          nextCatalogNo: fns.raw`${u.nextCatalogNo} + 1`.returns('pg/int4@1'),
+        }));
+      if (!issued) {
         throw new NotFoundException('사용자 정보를 찾을 수 없어요.');
       }
-
-      const catalogNo = author.nextCatalogNo;
-      await tx.orm.public.User.where({ id: params.userId }).update({
-        nextCatalogNo: catalogNo + 1,
-      });
+      const catalogNo = issued.nextCatalogNo - 1;
 
       const existingSameHash = await tx.orm.public.Cat.where({
         imageHash: analysis.imageHash,
@@ -291,7 +298,8 @@ export class CatsRepository {
   async addCare(userId: number, catId: number): Promise<{ careCount: number; isCared: boolean }> {
     return this.prisma.db.transaction(async (tx) => {
       const cat = await tx.orm.public.Cat.where({ id: catId }).first();
-      if (!cat || cat.deletedAt !== null || cat.isHiddenByAdmin) {
+      // 운영자 숨김 카드는 남에게 없는 카드와 같지만, 작성자 본인은 볼 수 있어 챙길 수도 있어요 (02 §5.7 · §6.12).
+      if (!cat || cat.deletedAt !== null || (cat.isHiddenByAdmin && cat.authorId !== userId)) {
         throw new NotFoundException('고양이 카드를 찾을 수 없어요.');
       }
 
@@ -300,16 +308,24 @@ export class CatsRepository {
         throw new NotFoundException('고양이 카드를 찾을 수 없어요.');
       }
 
-      const existing = await tx.orm.public.CatCare.where({ userId, catId }).first();
-      if (existing) {
+      // 같은 사람이 동시에 두 번 눌러도 UNIQUE 오류가 나지 않게 이미 있으면 넣지 않아요(ON CONFLICT DO NOTHING).
+      // 이미 챙긴 카드면 성공으로 보고 지금 수를 돌려줘요 (02 §6.12).
+      const inserted = await tx.orm.public.CatCare.createAndCount([{ userId, catId }], {
+        onConflict: 'skip',
+        conflictOn: ['userId', 'catId'],
+      });
+      if (inserted === 0) {
         return { careCount: cat.careCount, isCared: true };
       }
 
-      await tx.orm.public.CatCare.create({ userId, catId });
-      const nextCareCount = cat.careCount + 1;
-      await tx.orm.public.Cat.where({ id: catId }).update({ careCount: nextCareCount });
+      // 여러 사람이 동시에 챙겨도 수가 빠지지 않게 읽고 쓰지 않고 한 번의 UPDATE로 +1 해요.
+      const [updated] = await tx.orm.public.Cat.where({ id: catId })
+        .select('careCount')
+        .updateAll((c, { fns }) => ({
+          careCount: fns.raw`${c.careCount} + 1`.returns('pg/int4@1'),
+        }));
 
-      return { careCount: nextCareCount, isCared: true };
+      return { careCount: updated?.careCount ?? cat.careCount + 1, isCared: true };
     });
   }
 
@@ -328,10 +344,14 @@ export class CatsRepository {
         return { careCount: cat.careCount, isCared: false };
       }
 
-      const nextCareCount = Math.max(0, cat.careCount - 1);
-      await tx.orm.public.Cat.where({ id: catId }).update({ careCount: nextCareCount });
+      // 동시에 해제돼도 수가 어긋나지 않게 한 번의 UPDATE로 -1 해요(0 아래로 내려가지 않음).
+      const [updated] = await tx.orm.public.Cat.where({ id: catId })
+        .select('careCount')
+        .updateAll((c, { fns }) => ({
+          careCount: fns.raw`GREATEST(${c.careCount} - 1, 0)`.returns('pg/int4@1'),
+        }));
 
-      return { careCount: nextCareCount, isCared: false };
+      return { careCount: updated?.careCount ?? Math.max(0, cat.careCount - 1), isCared: false };
     });
   }
 }
