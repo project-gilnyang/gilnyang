@@ -22,6 +22,7 @@
 // `SosService.getSpotSosView(viewer, spotId)` | 밥자리 화면용 SOS 정보 `view` (읽기 전용) | 없음 | C 밥자리 상세
 // `CareLogService.removeTodayBySpot(tx, spotId)` | 그 밥자리 오늘 급식 기록 · 메모 삭제, `{ removedLog }` 반환 | 없음 | C 밥자리 삭제 · 탈퇴 처리
 // `GuardianApplicationService.approve` / `reject(tx, id, adminId)` | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`) | **함수 안**: 신청자 `PROMOTION_RESULT` | E `A2`
+// `GuardianApplicationService.removeAllByUser(tx, userId)` | 탈퇴자의 승급 B 신청 · 증빙 사진 · 희망 동네 삭제, 사진 파일은 커밋 후 S3 삭제 | 없음 | A 탈퇴
 
 import { Injectable, NotFoundException } from '@nestjs/common';
 
@@ -77,7 +78,7 @@ export class SosService {
       this.feedingSosRepository.findCompletedSosBySpot(spotId, start, end),
     ]);
 
-    // C가 밥자리 존재를 먼저 확인하고 부르므로, 없으면 잘못된 호출이에요 (사용자 결정 2026-12-17: 404).
+    // C가 밥자리 존재를 먼저 확인하고 부르므로, 없으면 잘못된 호출이에요 (결정 2026-12-17: 404).
     if (spot === null) {
       // TODO(A 오류 필터 확정 후): 오류 code 붙이기
       throw new NotFoundException();

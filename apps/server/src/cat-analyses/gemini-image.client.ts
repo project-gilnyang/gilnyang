@@ -3,7 +3,7 @@
 // 📍 이 파일: apps/server/src/cat-analyses/gemini-image.client.ts
 // 🔨 상태: 스파이크(lib/background.mjs, 03-background.mjs) 기반 구현 완료 (WebP 출력).
 // 🔗 협력 및 연결 — cat-analyses.service.ts, gemini-vision.client.ts.
-// 📚 근거 — 02 §6.4, 사용자 결정(화면 노출 이미지 WebP 통일).
+// 📚 근거 — 02 §6.4, 결정(화면 노출 이미지 WebP 통일).
 // ══════════════════════════════════════════════════════════════
 
 import { GoogleGenAI } from '@google/genai';
