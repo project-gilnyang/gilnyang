@@ -7,7 +7,7 @@
 //    관련 정책 절: 6.12 동네 검색 `NeighborhoodSearch` (1~3주차에 먼저 — D가 기다림)
 //
 // 동네 1~2곳, 변경 14일 제한, 중심 반경 3km; PostGIS 사용.
-// GET /api/v1/neighborhoods/search | 가드 M, A | 행정동 검색 (위저드 · 마이 공용)
+// GET /api/v1/neighborhoods/search | 가드 M, A, S | 행정동 검색 (위저드 · 마이 공용)
 // GET /api/v1/me/neighborhoods | 가드 M, A, G, S | 활동 동네
 // POST /api/v1/me/neighborhoods | 가드 M, A, G, S | 동네 2 추가 (+14일)
 // PATCH /api/v1/me/neighborhoods/:slot | 가드 M, A, G, S | 동네 바꾸기 (14일 안이면 `400`)

@@ -6,7 +6,7 @@
 // 📚 근거 — 00 공통, 02 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
 // Bria 배경 제거 결정 반영. 1시간 유효; Cron ④ 매시간 미사용 이미지 먼저 삭제 후 DB 삭제.
-// POST /api/v1/cat-analyses | 가드 M, A, S | 도감 사진 1장 + 해시 + 현장인증 + 촬영 월(선택, 1~12) → AI 분석 시작 (1시간 유효)
+// POST /api/v1/cat-analyses | 가드 M, A, S | 도감 사진 1장 + 해시 + 현장인증 + 촬영 월(선택, 1~12) → AI 분석 시작 (1시간 유효, 파일 필드 `file`, 20MB 초과 `413`)
 // GET /api/v1/cat-analyses/:analysisId | 가드 M, A | 진행 상태 · 결과 (폴링)
 // POST /api/v1/cat-analyses/:analysisId/cancel | 가드 M, A | `취소하고 돌아가기`
 // 서버 상태 TanStack Query; Zustand 화면 상태만, persist 금지. 자동 생성 API 직접 수정 금지.

@@ -3,7 +3,7 @@
 // 📍 이 파일: apps/server/src/uploads/uploads.service.ts
 // 🔨 상태: 구현 완료 — 단위 테스트(sharp WebP·EXIF 제거·모킹 S3) 검증 완료.
 // 🔗 협력 및 연결 — uploads.controller.ts, s3-storage.service.ts, @gilnyang/shared.
-// 📚 근거 — 00 §5.5, 02 §6.1, 06 §2.1, 사용자 결정(공용 업로드 WebP 통일).
+// 📚 근거 — 00 §5.5, 02 §6.1, 06 §2.1, 결정(공용 업로드 WebP 통일).
 // ══════════════════════════════════════════════════════════════
 
 import { randomUUID } from 'node:crypto';
