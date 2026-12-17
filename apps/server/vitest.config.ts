@@ -14,15 +14,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
-    exclude: [
-      'node_modules/**',
-      'dist/**',
-      // B의 테스트 3개는 Vitest가 아니라 Node 내장 node:test로 작성돼 있어요.
-      // Vitest로 읽으면 "테스트가 없다"는 실패가 나서 일단 제외해요.
-      // TODO(B): 팀 테스트 도구(Vitest, 정책 07)로 옮기면 해당 줄을 지워요.
-      'src/uploads/uploads.service.test.ts',
-      'src/cat-analyses/ai-pipeline.adapters.test.ts',
-      'src/cat-analyses/cutout-normalizer.service.test.ts',
-    ],
+    exclude: ['node_modules/**', 'dist/**'],
   },
 });

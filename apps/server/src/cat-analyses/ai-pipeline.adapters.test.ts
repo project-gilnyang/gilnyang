@@ -1,13 +1,11 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: B — AI 파이프라인 어댑터 단위 테스트
 // 📍 이 파일: apps/server/src/cat-analyses/ai-pipeline.adapters.test.ts
-// 🔨 상태: node:test 기반 단위 테스트 (모색·계절·판정·이음선·본문배경·Bria 폴링).
+// 🔨 상태: Vitest 기반 단위 테스트 (모색·계절·판정·이음선·본문배경·Bria 폴링).
 // ══════════════════════════════════════════════════════════════
 
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
-
 import sharp from 'sharp';
+import { describe, expect, it } from 'vitest';
 
 import { BriaBackgroundClient } from './bria-background.client.js';
 import { COAT_CODES, resolveCoatAttribute, resolveSeason } from './cat-metadata.constants.js';
@@ -20,32 +18,29 @@ import {
 
 describe('cat-metadata.constants', () => {
   it('모색 13종이 모두 유효한 속성으로 매핑된다', () => {
-    assert.equal(COAT_CODES.length, 13);
-    assert.equal(resolveCoatAttribute('CHEESE'), 'SUN');
-    assert.equal(resolveCoatAttribute('MACKEREL'), 'FOREST');
-    assert.equal(resolveCoatAttribute('COW'), 'WATER');
-    assert.equal(resolveCoatAttribute('TUXEDO'), 'MOON');
-    assert.equal(resolveCoatAttribute('UNKNOWN'), null);
+    expect(COAT_CODES).toHaveLength(13);
+    expect(resolveCoatAttribute('CHEESE')).toBe('SUN');
+    expect(resolveCoatAttribute('MACKEREL')).toBe('FOREST');
+    expect(resolveCoatAttribute('COW')).toBe('WATER');
+    expect(resolveCoatAttribute('TUXEDO')).toBe('MOON');
+    expect(resolveCoatAttribute('UNKNOWN')).toBeNull();
   });
 
   it('계절을 AI → 촬영 월 → 등록 월(KST) 순서로 결정한다', () => {
-    assert.equal(
+    expect(
       resolveSeason({ aiSeason: 'AUTUMN', takenMonth: 4, registeredAt: new Date('2026-01-01') }),
-      'AUTUMN',
-    );
-    assert.equal(
+    ).toBe('AUTUMN');
+    expect(
       resolveSeason({ aiSeason: 'UNKNOWN', takenMonth: 4, registeredAt: new Date('2026-01-01') }),
-      'SPRING',
-    );
+    ).toBe('SPRING');
     // 2026-02-28T16:00:00Z = 2026-03-01T01:00:00+09:00 (KST 3월 → SPRING)
-    assert.equal(
+    expect(
       resolveSeason({
         aiSeason: 'UNKNOWN',
         takenMonth: null,
         registeredAt: new Date('2026-02-28T16:00:00Z'),
       }),
-      'SPRING',
-    );
+    ).toBe('SPRING');
   });
 });
 
@@ -67,16 +62,16 @@ describe('GeminiVisionClient 판정 규칙', () => {
   };
 
   it('고양이 1마리 · 선명 · 사람 미노출일 때만 통과한다', () => {
-    assert.equal(decideVisionPass(baseRaw), true);
-    assert.equal(rejectReasonOf(baseRaw), 'NONE');
+    expect(decideVisionPass(baseRaw)).toBe(true);
+    expect(rejectReasonOf(baseRaw)).toBe('NONE');
 
     const withPerson = { ...baseRaw, person_visible: true };
-    assert.equal(decideVisionPass(withPerson), false);
-    assert.equal(rejectReasonOf(withPerson), 'PERSON_VISIBLE');
+    expect(decideVisionPass(withPerson)).toBe(false);
+    expect(rejectReasonOf(withPerson)).toBe('PERSON_VISIBLE');
 
     const multiCat = { ...baseRaw, cat_count: 2, is_clear: false, clarity_issue: 'MULTIPLE' };
-    assert.equal(decideVisionPass(multiCat), false);
-    assert.equal(rejectReasonOf(multiCat), 'MULTIPLE');
+    expect(decideVisionPass(multiCat)).toBe(false);
+    expect(rejectReasonOf(multiCat)).toBe('MULTIPLE');
   });
 });
 
@@ -99,8 +94,8 @@ describe('GeminiImageClient 후처리 & 이음선 검사', () => {
       .toBuffer();
 
     const check = await detectFrameArtifact(splitImg);
-    assert.equal(check.flagged, true);
-    assert.ok(check.seamRatio >= 4.0);
+    expect(check.flagged).toBe(true);
+    expect(check.seamRatio).toBeGreaterThanOrEqual(4.0);
   });
 
   it('원본 배경에서 680x964 본문 배경(WebP)을 파생한다', async () => {
@@ -113,9 +108,9 @@ describe('GeminiImageClient 후처리 & 이음선 검사', () => {
     const bodyWebp = await deriveBodyBackgroundWebp(art);
     const meta = await sharp(bodyWebp).metadata();
 
-    assert.equal(meta.format, 'webp');
-    assert.equal(meta.width, 680);
-    assert.equal(meta.height, 964);
+    expect(meta.format).toBe('webp');
+    expect(meta.width).toBe(680);
+    expect(meta.height).toBe(964);
   });
 });
 
@@ -162,8 +157,8 @@ describe('BriaBackgroundClient', () => {
     try {
       const client = new BriaBackgroundClient();
       const out = await client.removeBackground(Buffer.from('jpg-bytes'));
-      assert.equal(out.toString(), 'fake-png-bytes');
-      assert.equal(pollCount, 2);
+      expect(out.toString()).toBe('fake-png-bytes');
+      expect(pollCount).toBe(2);
     } finally {
       globalThis.fetch = prevFetch;
       if (prevToken === undefined) {

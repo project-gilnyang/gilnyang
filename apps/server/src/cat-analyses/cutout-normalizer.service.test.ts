@@ -1,13 +1,11 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: B — CutoutNormalizer 단위 테스트
 // 📍 이 파일: apps/server/src/cat-analyses/cutout-normalizer.service.test.ts
-// 🔨 상태: node:test 기반 단위 테스트 (조각 제거 · 크롭 · 흰 테두리 · 1026px · NO_SUBJECT).
+// 🔨 상태: Vitest 기반 단위 테스트 (조각 제거 · 크롭 · 흰 테두리 · 1026px · NO_SUBJECT).
 // ══════════════════════════════════════════════════════════════
 
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
-
 import sharp from 'sharp';
+import { describe, expect, it } from 'vitest';
 
 import { CutoutNormalizer, NoSubjectError } from './cutout-normalizer.service.js';
 
@@ -47,25 +45,25 @@ describe('CutoutNormalizer', () => {
     const outputWebp = await normalizer.normalizeCutout(inputPng);
     const meta = await sharp(outputWebp).metadata();
 
-    assert.equal(meta.format, 'webp');
-    assert.equal(meta.hasAlpha, true);
+    expect(meta.format).toBe('webp');
+    expect(meta.hasAlpha).toBe(true);
     // 100x100 + 양쪽 2px 흰 테두리 = 104x104 (작은 조각이 남아있었다면 ~280px 이상이었을 것)
-    assert.equal(meta.width, 104);
-    assert.equal(meta.height, 104);
+    expect(meta.width).toBe(104);
+    expect(meta.height).toBe(104);
 
     // 테두리 영역(x=0, y=52)은 흰색 불투명, 코너(x=0, y=0)는 투명인지 확인
     const { data: outRaw } = await sharp(outputWebp).ensureAlpha().raw().toBuffer({
       resolveWithObject: true,
     });
     const borderPixel = (52 * 104 + 0) * 4;
-    assert.equal(outRaw[borderPixel], 255);
-    assert.equal(outRaw[borderPixel + 1], 255);
-    assert.equal(outRaw[borderPixel + 2], 255);
-    assert.equal(outRaw[borderPixel + 3], 255);
+    expect(outRaw[borderPixel]).toBe(255);
+    expect(outRaw[borderPixel + 1]).toBe(255);
+    expect(outRaw[borderPixel + 2]).toBe(255);
+    expect(outRaw[borderPixel + 3]).toBe(255);
 
     const cornerPixel = 0;
     // 코너(0,0)는 테두리 중심에서 거리 √8 ≈ 2.83px로 둥근 안티앨리어싱 영역(불투명 255 아님)
-    assert.ok((outRaw[cornerPixel + 3] ?? 255) < 64);
+    expect(outRaw[cornerPixel + 3] ?? 255).toBeLessThan(64);
   });
 
   it('원본이 매우 클 때 테두리를 포함한 긴 변이 1026px 이하가 되도록 축소한다', async () => {
@@ -91,9 +89,9 @@ describe('CutoutNormalizer', () => {
     const outputWebp = await normalizer.normalizeCutout(inputPng);
     const meta = await sharp(outputWebp).metadata();
 
-    assert.equal(meta.format, 'webp');
-    assert.ok((meta.width ?? 0) <= 1026);
-    assert.ok((meta.height ?? 0) <= 1026);
+    expect(meta.format).toBe('webp');
+    expect(meta.width ?? 0).toBeLessThanOrEqual(1026);
+    expect(meta.height ?? 0).toBeLessThanOrEqual(1026);
   });
 
   it('완전히 투명한 이미지면 NO_SUBJECT 오류를 던진다', async () => {
@@ -109,6 +107,6 @@ describe('CutoutNormalizer', () => {
       .png()
       .toBuffer();
 
-    await assert.rejects(() => normalizer.normalizeCutout(emptyPng), NoSubjectError);
+    await expect(normalizer.normalizeCutout(emptyPng)).rejects.toThrow(NoSubjectError);
   });
 });
