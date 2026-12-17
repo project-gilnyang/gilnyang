@@ -24,8 +24,8 @@ docs/        정책, ERD, 개발 가이드
 - `apps/admin/src/app`: Next.js App Router 진입점·레이아웃·경로. 사이드바가 있는 화면은 Route Group `(console)`에 두고 로그인은 밖에 둔다. 모달·빈 목록은 별도 URL을 만들지 않는다. 세부 URL은 2026-12-14 Figma 기준 제안이며 팀 확인 대상이다. 홈을 제외한 페이지 파일은 동작 구현이 아닌 스텁이다.
 - 프론트엔드 `src/features`: 화면 기능별 컴포넌트와 훅. `components`, `hooks`, `providers` 등은 앱 공통 UI 기반이며 도메인 소유권을 바꾸지 않는다.
 - `apps/server/src/<domain>`: 도메인 모듈. 필요에 따라 controller(HTTP), service(정책·유스케이스), repository(저장소 접근), DTO(요청 검증), module(의존성 연결), 테스트(`*.test.ts`)를 둔다.
-- `apps/server/src/common`: 담당 A가 소유하는 공통 가드·오류·예외·인터셉터 등. 다른 담당은 공통 기능을 중복 구현하지 않고 계약을 호출한다.
-- `apps/server/src/config` · `database` · `health`: 서버 환경변수 검증(`env.validation.ts`), Prisma 연결 모듈, `/health` 체크를 둔다. OpenAPI 명세 생성 스크립트는 `apps/server/scripts/generate-openapi.ts`에 있다.
+- `apps/server/src/common`: 담당 A가 소유하는 공통 가드·오류·예외·인터셉터 등. 다른 담당은 공통 기능을 중복 구현하지 않고 계약을 호출한다. `guards/`는 틀만 있고(개발·테스트에서만 임시 사용자로 통과) 진짜 인증은 미구현이며, 요청 사용자는 `decorators/req-user.decorator.ts`의 `@ReqUser()`로 꺼낸다.
+- `apps/server/src/config` · `database` · `health`: 서버 환경변수 검증(`env.validation.ts`), Prisma 연결 모듈(`PrismaService`·`@Global()` `PrismaModule`), `/health` 체크를 둔다. 트랜잭션 콜백의 `tx` 타입 `Tx`는 `common/transaction/transaction.types.ts`에 있다. OpenAPI 명세 생성 스크립트는 `apps/server/scripts/generate-openapi.ts`에 있다.
 - `apps/server/src/prisma`: Prisma 8 데이터 계약. `contract.prisma`(원본, 정책의 단일 `schema.prisma` 역할)와 `prisma contract emit` 생성물 `contract.json`·`contract.d.ts`(직접 수정 금지)를 둔다.
 - `apps/server/migrations`: Prisma 8 마이그레이션(`migrations/app/`에 생성). `apps/server/prisma.config.ts`가 위 경로를 설정한다. 시드는 `apps/server/scripts/seed.ts`다.
 - 2026-12-11 Prisma 8 채택(사용자 결정) 및 2026-12-15 정책 반영에 따라 정책 00·01·07·08의 `schema.prisma` 표기도 `apps/server/src/prisma/contract.prisma` 기준으로 개정 완료되었다.
