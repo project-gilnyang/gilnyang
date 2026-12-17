@@ -1,0 +1,67 @@
+'use client';
+
+// 👤 담당: C — 지도 공통 컴포넌트 (정책 03 §6.1)
+// 📍 이 파일: packages/ui/src/components/KakaoMap/MapGate.tsx
+//
+// 내부용: 카카오 키 확인 → 스크립트 로딩 → 로딩·오류 화면. KakaoMap(과 이후 StaticMap)이 같이 쓴다.
+// 밖으로 내보내지 않는다(index.ts에 없음).
+//
+// ⚠️ 클러스터 모듈 금지 (정책 03 §6.1, 07 §3.7: 핀 묶기 없음)
+//    - MarkerClusterer를 import하지 않는다.
+//    - useKakaoLoader의 libraries 옵션을 넘기지 않는다. 특히 'clusterer'를 넣지 않는다.
+//    - 장소 검색·주소 변환은 서버가 하므로 'services'도 필요 없다.
+import type { ReactNode } from 'react';
+import { useKakaoLoader } from 'react-kakao-maps-sdk';
+
+import * as styles from './MapGate.css';
+
+// 💡 "process.env.NEXT_PUBLIC_…" 모양 그대로 써야 Next가 빌드 때 값을 넣어 준다(변수에 담아 꺼내면 안 됨).
+const APP_KEY = process.env.NEXT_PUBLIC_KAKAO_MAP_KEY;
+
+// 팀 확인 필요: 정책에 문구가 없어 임시로 정했다. 바뀌면 여기 한 곳만 고친다.
+const ERROR_MESSAGE = '지도를 불러오지 못했어요';
+
+function MapError({ className }: { className?: string }) {
+  return (
+    <div className={[styles.box, className].filter(Boolean).join(' ')} role="alert">
+      {ERROR_MESSAGE}
+    </div>
+  );
+}
+
+// 키가 있을 때만 그려지는 안쪽 컴포넌트. 훅은 조건 없이 불러야 해서 따로 뺐다.
+function Loader({
+  appkey,
+  className,
+  children,
+}: {
+  appkey: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [loading, error] = useKakaoLoader({ appkey }); // libraries 없음 (클러스터 금지)
+
+  if (error) return <MapError className={className} />;
+  if (loading) {
+    return <div className={[styles.box, className].filter(Boolean).join(' ')} aria-busy="true" />;
+  }
+  return <>{children}</>;
+}
+
+export function MapGate({ className, children }: { className?: string; children: ReactNode }) {
+  if (!APP_KEY) {
+    // 키가 없어도 서버 렌더링·빌드는 깨지지 않게 throw하지 않고, 개발 중에만 원인을 알려 준다.
+    if (process.env.NODE_ENV === 'development') {
+      console.error(
+        '[KakaoMap] NEXT_PUBLIC_KAKAO_MAP_KEY가 없어요. apps/web·admin의 .env.local을 확인해 주세요.',
+      );
+    }
+    return <MapError className={className} />;
+  }
+
+  return (
+    <Loader appkey={APP_KEY} className={className}>
+      {children}
+    </Loader>
+  );
+}
