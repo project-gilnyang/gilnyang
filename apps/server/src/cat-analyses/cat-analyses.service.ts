@@ -204,6 +204,7 @@ export class CatAnalysesService implements OnModuleDestroy {
       artBgUrl: record.artBgUrl,
       bodyBgUrl: record.bodyBgUrl,
       suggested,
+      expiresAt: record.expiresAt.toISOString(),
     };
   }
 

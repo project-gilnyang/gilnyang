@@ -216,6 +216,7 @@ describe('CatAnalysesService', () => {
     const result = await service.getAnalysis(42, analysisId);
     expect(result.status).toBe(ANALYSIS_STATUS.SUCCEEDED);
     expect(result.stage).toBeNull();
+    expect(Number.isNaN(Date.parse(result.expiresAt))).toBe(false);
     expect(result.cutoutImageUrl).toBe(`https://img.gilnyang.com/cutout/${analysisId}.webp`);
     expect(result.artBgUrl).toBe(`https://img.gilnyang.com/bg/${analysisId}-art.webp`);
     expect(result.bodyBgUrl).toBe(`https://img.gilnyang.com/bg/${analysisId}-body.webp`);
