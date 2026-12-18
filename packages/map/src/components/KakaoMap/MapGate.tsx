@@ -8,8 +8,9 @@
 //
 // ⚠️ 클러스터 모듈 금지 (정책 03 §6.1, 07 §3.7: 핀 묶기 없음)
 //    - MarkerClusterer를 import하지 않는다.
-//    - useKakaoLoader의 libraries 옵션을 넘기지 않는다. 특히 'clusterer'를 넣지 않는다.
-//    - 장소 검색·주소 변환은 서버가 하므로 'services'도 필요 없다.
+//    - useKakaoLoader의 libraries에 'clusterer'를 넣지 않는다.
+//    - 'services'만 허용한다. LocationPicker가 좌표 → 구+동 변환(Geocoder.coord2Address)에 쓴다.
+//      (장소 검색은 여전히 서버가 한다: NeighborhoodSearch는 services를 쓰지 않는다.)
 import type { ReactNode } from 'react';
 import { useKakaoLoader } from 'react-kakao-maps-sdk';
 
@@ -17,6 +18,9 @@ import * as styles from './MapGate.css';
 
 // 💡 "process.env.NEXT_PUBLIC_…" 모양 그대로 써야 Next가 빌드 때 값을 넣어 준다(변수에 담아 꺼내면 안 됨).
 const APP_KEY = process.env.NEXT_PUBLIC_KAKAO_MAP_KEY;
+
+// 💡 렌더링마다 새 배열을 넘기면 스크립트를 다시 불러올 수 있어 모듈 상수로 둔다. 'clusterer' 금지.
+const LIBRARIES: ['services'] = ['services'];
 
 // 팀 확인 필요: 정책에 문구가 없어 임시로 정했다. 바뀌면 여기 한 곳만 고친다.
 const ERROR_MESSAGE = '지도를 불러오지 못했어요';
@@ -39,7 +43,7 @@ function Loader({
   className?: string;
   children: ReactNode;
 }) {
-  const [loading, error] = useKakaoLoader({ appkey }); // libraries 없음 (클러스터 금지)
+  const [loading, error] = useKakaoLoader({ appkey, libraries: LIBRARIES });
 
   if (error) return <MapError className={className} />;
   if (loading) {

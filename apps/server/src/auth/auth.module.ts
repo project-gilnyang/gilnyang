@@ -23,11 +23,12 @@
 import { Module } from '@nestjs/common';
 import { TokenService } from './token.service.js';
 import { JwtModule } from '@nestjs/jwt';
+import { CookieService } from './cookie.service.js';
 
 @Module({
   imports: [JwtModule.register({})],
   controllers: [],
-  providers: [TokenService],
-  exports: [TokenService],
+  providers: [TokenService, CookieService],
+  exports: [TokenService, CookieService],
 })
 export class AuthModule {}

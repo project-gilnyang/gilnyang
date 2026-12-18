@@ -542,6 +542,9 @@ importers:
       '@gilnyang/theme':
         specifier: workspace:*
         version: link:../theme
+      '@gilnyang/ui':
+        specifier: workspace:*
+        version: link:../ui
       '@vanilla-extract/css':
         specifier: 1.21.3
         version: 1.21.3
