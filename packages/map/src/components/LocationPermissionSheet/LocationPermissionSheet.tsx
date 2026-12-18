@@ -27,7 +27,7 @@ export function LocationPermissionSheet({ open, onClose }: LocationPermissionShe
     <BottomSheet
       open={open}
       onOpenChange={onClose}
-      title="위치 권한이 꺼져있어요"
+      title="위치 권한이 꺼져 있어요"
       description="브라우저 설정에서 이 사이트의 위치를 허용하면 내 주변 냥이를 바로 볼 수 있어요."
       footer={
         <Button fullWidth onClick={onClose}>
