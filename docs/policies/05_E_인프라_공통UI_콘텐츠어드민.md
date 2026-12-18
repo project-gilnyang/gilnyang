@@ -254,6 +254,7 @@ flowchart LR
     SV["apps/server"] --> SH
     SV -- "Swagger" --> API
     UI --> TH
+    UI --> SH
     WEB -.-> MAP["packages/map"]
     WEB -.-> CC["packages/cat-card"]
     ADM -.-> MAP
