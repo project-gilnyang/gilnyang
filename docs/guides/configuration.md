@@ -87,6 +87,25 @@ A 담당 사용자 요청이며 토큰·쿠키 작업의 1~2단계다(정책 01 
 - **토큰 필드 이름(사용자 결정, 정책 미개정):** 정책 01 §6.3은 id를 `sub`로 적었지만 사용자 토큰은 `userId`, 어드민 토큰은 `adminId`로 쓴다. 검증 결과를 그대로 `userId`로 읽어 이름을 바꿔 옮기지 않기 위해서다. 토큰에는 id(와 `iat`·`exp`, refresh는 `fia`)만 넣고 role·status는 넣지 않는다(가드가 매 요청 DB에서 읽음).
 - **검증:** typecheck·lint·Prettier, Vitest `env.validation.test.ts` 10개(기본값 적용, 문자열 숫자 덮어쓰기, 잘못된 값 거절, `'false'` 처리, 키 짧음·누락, 키 3쌍 중복 거절, 오류에 키 값 미노출)와 `token.service.test.ts` 12개(종류별 발급·검증, 다른 키·다른 알고리즘·변조·잘못된 형식 거절, 만료 경계 ±30초, refresh 90일 상한·`fia` 유지)를 확인했다. `AuthModule` 등록 후 서버 시작(DB는 꺼 둠)에서 DI 오류가 없음을 사용자가 확인했다. `main` 병합 시 SSM 키가 없을 때의 배포 동작은 확인하지 않았다.
 
+### 전역 검증 파이프 (2026-12-18)
+
+A 담당 사용자 요청이다(정책 06 §1.3·§1.4, 00 §5.4). 요청 DTO의 `class-validator` 데코레이터를 서버 전체에서 실제로 실행한다.
+
+- **구성:** Nest 기본 `ValidationPipe`를 `createValidationPipe()`(`apps/server/src/common/pipes/validation.pipe.ts`)로 만들어 `main.ts`에서 `app.useGlobalPipes(...)`로 등록했다. 테스트가 같은 옵션을 쓰도록 함수로 감쌌다.
+- **옵션:** `whitelist: true`(DTO에 없는 필드 삭제), `forbidNonWhitelisted: true`(DTO에 없는 필드가 오면 400), `transform: true`(요청 값을 DTO 클래스 인스턴스로 변환).
+- **주의(다른 담당):** `whitelist` 때문에 **검증 데코레이터가 하나도 없는 요청 DTO 필드는 삭제**된다. 요청 DTO는 필드마다 데코레이터를 붙인다. 응답 DTO는 검사하지 않는다. 글자 수는 `MaxLength` 대신 `@GraphemeLength`(아래)를 쓴다.
+- **범위 밖:** 검증 실패 응답은 Nest 기본 모양(`message` 배열)이다. 정책 06 §1.3의 `{ code, message }` 통일은 공통 오류 필터 작업에서 한다.
+- **검증:** typecheck·lint·Prettier, Vitest `validation.pipe.test.ts` 6개(정상 통과·DTO 인스턴스 변환, 선택 필드, 타입 오류·필수 누락·없는 필드 거절, 오류에 필드 이름 포함)를 확인했다. 현재 요청 DTO(B 담당) 중 데코레이터 없는 필드는 없음을 코드 분석으로 확인했다(없던 72개는 모두 응답 DTO). 서버 시작은 사용자가 확인한다.
+
+### 글자 수 검사 `@GraphemeLength` (2026-12-18)
+
+A 담당 사용자 요청이다(정책 00 §5.4, 01, 07). 이모지 1개를 1자로 세는 요청 DTO용 데코레이터다.
+
+- **구성:** `apps/server/src/common/decorators/grapheme-length.decorator.ts`의 `GraphemeLength(min, max, validationOptions?)`가 `class-validator`의 `registerDecorator`로 등록되고, 글자 수는 `@gilnyang/shared`의 `countGraphemes`로 센다. 프론트와 같은 계산이라 결과가 같다.
+- **사용:** DTO 필드 위에 `@GraphemeLength(TEXT_LENGTH.catName.min, TEXT_LENGTH.catName.max)`처럼 붙인다. 범위는 `@gilnyang/shared`의 `TEXT_LENGTH`를 쓴다. `MaxLength`·`MinLength`는 이모지를 2자 이상으로 세므로 쓰지 않는다.
+- **동작:** 문자열이 아니면 거절하고, 최소 0이면 빈 문자열은 통과한다. 값이 없을 수 있는 필드는 `@IsOptional()`과 함께 쓴다. 기본 메시지는 `N~M자로 입력해 주세요`이고 `validationOptions`의 `message`로 덮어쓸 수 있다. 앞뒤 공백은 자르지 않는다(호출하는 쪽 책임). Swagger의 `minLength`·`maxLength`는 DTO 작성자가 `@ApiProperty`로 따로 적는다.
+- **검증:** typecheck·lint·Prettier, Vitest `grapheme-length.decorator.test.ts` 10개(범위 경계, 이모지·가족 이모지·국기 1자, 문자열 아닌 값 거절, `@IsOptional`, 기본·사용자 지정 메시지)를 확인했다. 서버 전체 테스트도 통과했다. B 담당 `cats` DTO의 `MaxLength`·`MinLength`는 이 데코레이터로 교체한다.
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
