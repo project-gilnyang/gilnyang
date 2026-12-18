@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — CareLogService 단위 테스트
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.test.ts
-// 🔨 상태: removeTodayBySpot (2026-12-17, 정책 04 §9.1) · saveMemo (2026-12-18, PUT care-memo) · createLog · deleteLog · getDayLogs · getCalendar (2026-12-18, POST · DELETE care-log · GET ?date · GET calendar) 단위 테스트.
+// 🔨 상태: 단위 테스트 — removeTodayBySpot(2026-12-17) · API 5개(2026-12-18), 함수마다 KST 자정 경계 포함.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요.
@@ -478,6 +478,16 @@ describe('CareLogService.deleteLog (DELETE /feeding-spots/:spotId/care-log)', ()
     );
     expect((error as BadRequestException).getResponse()).toEqual({ code: 'DATE_CHANGED' });
     expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('23:58에 연 화면에서 00:01에 해제하면 DATE_CHANGED이고 어제 기록을 지우지 않는다', async () => {
+    freezeNow('2026-12-18T15:01:00Z'); // KST 2026-12-19 00:01
+    const { service, transaction, spotCore } = setup();
+
+    const error = await catchError(service.deleteLog(USER_ID, SPOT_ID, { targetDate: TODAY }));
+    expect((error as BadRequestException).getResponse()).toEqual({ code: 'DATE_CHANGED' });
+    expect(transaction).not.toHaveBeenCalled();
+    expect(spotCore.changeFeedCount).not.toHaveBeenCalled();
   });
 });
 
