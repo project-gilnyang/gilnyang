@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — CareLogService 단위 테스트
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.test.ts
-// 🔨 상태: removeTodayBySpot (2026-12-17, 정책 04 §9.1) · saveMemo (2026-12-18, PUT care-memo) 단위 테스트.
+// 🔨 상태: removeTodayBySpot (2026-12-17, 정책 04 §9.1) · saveMemo (2026-12-18, PUT care-memo) · createLog (2026-12-18, POST care-log) 단위 테스트.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요.
@@ -12,6 +12,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PrismaService } from '../database/prisma.service.js';
+import type { SpotCoreService } from '../feeding-spots/spot-core.service.js';
 import type { CareLogsRepository } from './care-logs.repository.js';
 import { CareLogService } from './care-logs.service.js';
 
@@ -27,7 +28,15 @@ function setup({
   logCount = 0,
   memoCount = 0,
   spotFound = true,
-}: { logCount?: number; memoCount?: number; spotFound?: boolean } = {}) {
+  createdCount = 1,
+  existingLog = { fedByType: 'OWNER', fedAt: new Date('2026-12-18T09:40:00Z') },
+}: {
+  logCount?: number;
+  memoCount?: number;
+  spotFound?: boolean;
+  createdCount?: number;
+  existingLog?: { fedByType: 'OWNER' | 'SOS_NEIGHBOR'; fedAt: Date } | null;
+} = {}) {
   const repository = {
     deleteLogBySpotAndDate: vi.fn().mockResolvedValue(logCount),
     deleteMemoBySpotAndDate: vi.fn().mockResolvedValue(memoCount),
@@ -37,7 +46,11 @@ function setup({
       (_tx: Tx, _spotId: number, _authorId: number, _date: string, content: string) =>
         Promise.resolve({ content }),
     ),
+    createLogIfAbsent: vi.fn().mockResolvedValue(createdCount),
+    findLogBySpotAndDate: vi.fn().mockResolvedValue(existingLog),
   };
+  // C의 누적 급식 수 함수(가짜): 불렸는지 · 몇으로 불렸는지만 봐요.
+  const spotCore = { changeFeedCount: vi.fn().mockResolvedValue(undefined) };
   // 가짜 트랜잭션: 콜백에 tx를 넣어 실행하고, 콜백 결과(또는 오류)를 그대로 돌려줘요.
   const transaction = vi.fn((fn: (t: Tx) => Promise<unknown>) => fn(tx));
   const prisma = { db: { transaction } };
@@ -45,8 +58,9 @@ function setup({
   const service = new CareLogService(
     repository as unknown as CareLogsRepository,
     prisma as unknown as PrismaService,
+    spotCore as unknown as SpotCoreService,
   );
-  return { service, repository, transaction };
+  return { service, repository, transaction, spotCore };
 }
 
 /** 던진 오류의 응답 본문({ code } 등)을 꺼내요. */
@@ -260,5 +274,93 @@ describe('CareLogService.saveMemo (PUT /feeding-spots/:spotId/care-memo)', () =>
     await expect(
       service.saveMemo(USER_ID, SPOT_ID, { targetDate: TODAY, content: '메모' }),
     ).rejects.toThrow('DB 오류');
+  });
+});
+
+describe('CareLogService.createLog (POST /feeding-spots/:spotId/care-log)', () => {
+  beforeEach(() => {
+    freezeNow('2026-12-18T03:00:00Z'); // KST 2026-12-18 12:00 (낮)
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const TODAY = '2026-12-18';
+
+  it('새로 기록하면 누적 급식 수 +1, 기록을 KST(+09:00)로 돌려준다', async () => {
+    const { service, repository, spotCore } = setup({
+      createdCount: 1,
+      existingLog: { fedByType: 'OWNER', fedAt: new Date('2026-12-18T09:40:00Z') },
+    });
+
+    await expect(service.createLog(USER_ID, SPOT_ID, { targetDate: TODAY })).resolves.toEqual({
+      careLog: { type: 'OWNER', fedAt: '2026-12-18T18:40:00+09:00' },
+    });
+    // 트랜잭션의 tx로, 급식한 사람 = 로그인한 작성자, 날짜 = 오늘(KST)
+    expect(repository.findMySpot).toHaveBeenCalledWith(tx, USER_ID, SPOT_ID);
+    expect(repository.createLogIfAbsent).toHaveBeenCalledWith(tx, SPOT_ID, USER_ID, TODAY);
+    expect(spotCore.changeFeedCount).toHaveBeenCalledTimes(1);
+    expect(spotCore.changeFeedCount).toHaveBeenCalledWith(tx, SPOT_ID, 1);
+  });
+
+  it('이미 내 기록이 있으면(연타) 누적 수를 올리지 않고 지금 기록을 돌려준다', async () => {
+    const { service, spotCore } = setup({
+      createdCount: 0,
+      existingLog: { fedByType: 'OWNER', fedAt: new Date('2026-12-18T01:00:00Z') },
+    });
+
+    await expect(service.createLog(USER_ID, SPOT_ID, { targetDate: TODAY })).resolves.toEqual({
+      careLog: { type: 'OWNER', fedAt: '2026-12-18T10:00:00+09:00' },
+    });
+    expect(spotCore.changeFeedCount).not.toHaveBeenCalled();
+  });
+
+  it('이웃(SOS) 기록이 이미 있으면 그대로 두고 수를 올리지 않는다', async () => {
+    const { service, spotCore } = setup({
+      createdCount: 0,
+      existingLog: { fedByType: 'SOS_NEIGHBOR', fedAt: new Date('2026-12-18T00:30:00Z') },
+    });
+
+    await expect(service.createLog(USER_ID, SPOT_ID, { targetDate: TODAY })).resolves.toEqual({
+      careLog: { type: 'SOS_NEIGHBOR', fedAt: '2026-12-18T09:30:00+09:00' },
+    });
+    expect(spotCore.changeFeedCount).not.toHaveBeenCalled();
+  });
+
+  it('내 밥자리가 아니면 404이고 기록 · 누적 수를 건드리지 않는다', async () => {
+    const { service, repository, spotCore } = setup({ spotFound: false });
+
+    const error = await catchError(service.createLog(USER_ID, SPOT_ID, { targetDate: TODAY }));
+    expect(error).toBeInstanceOf(NotFoundException);
+    expect(repository.createLogIfAbsent).not.toHaveBeenCalled();
+    expect(spotCore.changeFeedCount).not.toHaveBeenCalled();
+  });
+
+  it('targetDate가 오늘이 아니면 400 DATE_CHANGED이고 트랜잭션을 시작하지 않는다', async () => {
+    const { service, transaction } = setup();
+
+    const error = await catchError(
+      service.createLog(USER_ID, SPOT_ID, { targetDate: '2026-12-17' }),
+    );
+    expect((error as BadRequestException).getResponse()).toEqual({ code: 'DATE_CHANGED' });
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('23:58에 연 화면에서 00:01에 기록하면 DATE_CHANGED (정책 04 꼭 해 볼 테스트)', async () => {
+    freezeNow('2026-12-18T15:01:00Z'); // KST 2026-12-19 00:01
+    const { service } = setup();
+
+    const error = await catchError(service.createLog(USER_ID, SPOT_ID, { targetDate: TODAY }));
+    expect((error as BadRequestException).getResponse()).toEqual({ code: 'DATE_CHANGED' });
+  });
+
+  it('누적 수 변경이 실패하면 오류를 그대로 던져 기록도 함께 취소되게 한다', async () => {
+    const { service, spotCore } = setup({ createdCount: 1 });
+    spotCore.changeFeedCount.mockRejectedValue(new Error('DB 오류'));
+
+    await expect(service.createLog(USER_ID, SPOT_ID, { targetDate: TODAY })).rejects.toThrow(
+      'DB 오류',
+    );
   });
 });

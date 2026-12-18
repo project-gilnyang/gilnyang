@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — HTTP 진입점
 // 📍 이 파일: apps/server/src/care-logs/care-logs.controller.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: PUT care-memo · POST care-log 구현(2026-12-18). DELETE care-log, GET calendar · ?date는 미구현.
 // 🔗 협력 및 연결 — care-logs.module.ts, care-logs.repository.ts, care-logs.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -21,8 +21,8 @@
 // `GuardianApplicationService.approve` / `reject(tx, id, adminId)` | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`) | **함수 안**: 신청자 `PROMOTION_RESULT` | E `A2`
 // `GuardianApplicationService.removeAllByUser(tx, userId)` | 탈퇴자의 승급 B 신청 · 증빙 사진 · 희망 동네 삭제, 사진 파일은 커밋 후 S3 삭제 | 없음 | A 탈퇴
 
-import { Body, Controller, Param, ParseIntPipe, Put, UseGuards } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Param, ParseIntPipe, Post, Put, UseGuards } from '@nestjs/common';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { MaintenanceGuard } from '../common/guards/maintenance.guard.js';
 import { AuthGuard } from '../common/guards/auth.guard.js';
 import { SuspendedUserGuard } from '../common/guards/suspended-user.guard.js';
@@ -33,6 +33,10 @@ import {
   PutFeedingSpotsSpotIdCareMemoDto,
   PutFeedingSpotsSpotIdCareMemoResponseDto,
 } from './dto/put-feeding-spots-spotid-care-memo.dto.js';
+import {
+  CareLogResponseDto,
+  PostFeedingSpotsSpotIdCareLogDto,
+} from './dto/post-feeding-spots-spotid-care-log.dto.js';
 
 @ApiTags('CareLogs')
 @Controller() // 주소가 /care-logs와 /feeding-spots/... 두 갈래라서 비워 두고 메서드마다 끝까지 써요(06 97행)
@@ -49,5 +53,17 @@ export class CareLogsController {
     @Body() dto: PutFeedingSpotsSpotIdCareMemoDto,
   ): Promise<PutFeedingSpotsSpotIdCareMemoResponseDto> {
     return this.careLogService.saveMemo(user.id, spotId, dto);
+  }
+
+  @Post('feeding-spots/:spotId/care-log')
+  @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
+  @ApiOperation({ summary: '오늘 급식 기록 (이미 있으면 그 기록을 그대로 돌려줌)' })
+  @ApiCreatedResponse({ type: CareLogResponseDto }) // POST는 Nest 기본 상태 코드가 201이에요
+  async createLog(
+    @ReqUser() user: RequestUser,
+    @Param('spotId', ParseIntPipe) spotId: number,
+    @Body() dto: PostFeedingSpotsSpotIdCareLogDto,
+  ): Promise<CareLogResponseDto> {
+    return this.careLogService.createLog(user.id, spotId, dto);
   }
 }

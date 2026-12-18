@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — NestJS DI 연결
 // 📍 이 파일: apps/server/src/care-logs/care-logs.module.ts
-// 🔨 상태: 공유 함수 스텁 연결(CareLogService export) — controller · repository는 미연결.
+// 🔨 상태: controller · service · repository 연결, CareLogService export(2026-12-18). app.module USER_API_MODULES에 등록됨.
 // 🔗 협력 및 연결 — care-logs.controller.ts, care-logs.repository.ts, care-logs.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -25,9 +25,10 @@ import { Module } from '@nestjs/common';
 import { CareLogService } from './care-logs.service.js';
 import { CareLogsRepository } from './care-logs.repository.js';
 import { CareLogsController } from './care-logs.controller.js';
+import { SpotCoreModule } from '../feeding-spots/spot-core.module.js';
 
 @Module({
-  imports: [],
+  imports: [SpotCoreModule],
   controllers: [CareLogsController],
   providers: [CareLogService, CareLogsRepository],
   exports: [CareLogService],

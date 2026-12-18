@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/care-logs/care-logs.repository.ts
-// 🔨 상태: removeTodayBySpot용 삭제 함수 2개 구현, API용 함수는 미구현.
+// 🔨 상태: removeTodayBySpot용 삭제 2개 · PUT care-memo용(findMySpot · upsertMemo) 구현(2026-12-18), POST care-log용(createLogIfAbsent · findLogBySpotAndDate) 구현(2026-12-18). GET · DELETE용은 미구현.
 // 🔗 협력 및 연결 — care-logs.controller.ts, care-logs.module.ts, care-logs.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -52,5 +52,23 @@ export class CareLogsRepository {
       update: { content },
       conflictOn: { spotId, memoDate: date },
     });
+  }
+
+  async createLogIfAbsent(tx: Tx, spotId: number, userId: number, date: string): Promise<number> {
+    // 이미 그날 기록이 있으면(OWNER든 SOS_NEIGHBOR든) 건너뛰어요. 1 = 새로 생김, 0 = 이미 있었음.
+    return tx.orm.public.CareLog.createAndCount(
+      [{ spotId, careDate: date, fedByType: 'OWNER', fedByUserId: userId }],
+      { onConflict: 'skip', conflictOn: ['spotId', 'careDate'] },
+    );
+  }
+
+  async findLogBySpotAndDate(
+    tx: Tx,
+    spotId: number,
+    date: string,
+  ): Promise<{ fedByType: 'OWNER' | 'SOS_NEIGHBOR'; fedAt: Date } | null> {
+    return tx.orm.public.CareLog.where({ spotId, careDate: date })
+      .select('fedByType', 'fedAt')
+      .first();
   }
 }
