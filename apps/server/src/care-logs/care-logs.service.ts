@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.ts
-// 🔨 상태: removeTodayBySpot 구현(2026-12-17), API 함수는 미구현.
+// 🔨 상태: 구현 — removeTodayBySpot(C 계약, 2026-12-17) · API 5개(2026-12-18). 순서는 C 계약 → 정책 04 §8.2 → 내부 함수.
 // 🔗 협력 및 연결 — care-logs.controller.ts, care-logs.module.ts, care-logs.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -20,32 +20,257 @@
 // `CareLogService.removeTodayBySpot(tx, spotId)` | 그 밥자리 오늘 급식 기록 · 메모 삭제, `{ removedLog }` 반환 | 없음 | C 밥자리 삭제 · 탈퇴 처리
 // `GuardianApplicationService.approve` / `reject(tx, id, adminId)` | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`) | **함수 안**: 신청자 `PROMOTION_RESULT` | E `A2`
 // `GuardianApplicationService.removeAllByUser(tx, userId)` | 탈퇴자의 승급 B 신청 · 증빙 사진 · 희망 동네 삭제, 사진 파일은 커밋 후 S3 삭제 | 없음 | A 탈퇴
-import { Injectable } from '@nestjs/common';
-import { CareLogsRepository } from './care-logs.repository.js';
-import { todayKst } from '@gilnyang/shared';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { ERROR_CODE, nowKst, toKst, todayKst } from '@gilnyang/shared';
 import type { Tx } from '../common/transaction/transaction.types.js';
+import { PrismaService } from '../database/prisma.service.js';
+import { SpotCoreService } from '../feeding-spots/spot-core.service.js';
+import { CareLogsRepository } from './care-logs.repository.js';
+import { GetCareLogsCalendarResponseDto } from './dto/get-care-logs-calendar.dto.js';
+import { GetCareLogsQueryDto, GetCareLogsResponseDto } from './dto/get-care-logs-date.dto.js';
+import {
+  CareLogResponseDto,
+  PostFeedingSpotsSpotIdCareLogDto,
+} from './dto/post-feeding-spots-spotid-care-log.dto.js';
+import { DeleteFeedingSpotsSpotIdCareLogQueryDto } from './dto/delete-feeding-spots-spotid-care-log.dto.js';
+import {
+  PutFeedingSpotsSpotIdCareMemoDto,
+  PutFeedingSpotsSpotIdCareMemoResponseDto,
+} from './dto/put-feeding-spots-spotid-care-memo.dto.js';
 
-/** removeTodayBySpot의 결과. C가 누적 급식 수를 줄일지(-1) 판단할 때 써요(정책 04 §9.1). */
+/** removeTodayBySpot의 결과. C가 누적 급식 수를 줄일지(-1) 판단할 때 써요. */
 export interface RemoveTodayResult {
   /** 오늘 급식 기록(care_logs)이 실제로 지워졌으면 true */
   removedLog: boolean;
 }
 
-// @Injectable(): NestJS가 이 클래스를 하나만 만들어 두고, 필요한 곳(생성자)에 넣어 줘요.
 // 클래스 이름은 정책 문서의 이름(CareLogService)을 그대로 써요. 파일 이름과 달라도 괜찮아요.
 @Injectable()
 export class CareLogService {
-  constructor(private readonly careLogsRepository: CareLogsRepository) {}
+  constructor(
+    private readonly careLogsRepository: CareLogsRepository,
+    private readonly prismaService: PrismaService,
+    private readonly spotCoreService: SpotCoreService,
+  ) {}
 
   /**
-   * 밥자리의 오늘(KST) 급식 기록과 돌봄 메모를 지워요. (정책 04 §9.1)
-   * 부르는 곳: C 밥자리 삭제 · softDeleteAllByAuthor (같은 트랜잭션 안에서)
-   * 급식 기록을 지웠으면 removedLog: true → C가 누적 급식 수를 -1 해요.
+   * 밥자리의 오늘(KST) 급식 기록 · 메모를 지워요. (정책 04 §9.1, C 계약)
+   * - C 밥자리 삭제 · softDeleteAllByAuthor가 같은 트랜잭션 안에서 불러요.
+   * - 기록을 지웠으면 removedLog: true → C가 누적 급식 수를 -1 해요.
    */
   async removeTodayBySpot(tx: Tx, spotId: number): Promise<RemoveTodayResult> {
     const today = todayKst();
     const deletedLogCount = await this.careLogsRepository.deleteLogBySpotAndDate(tx, spotId, today);
     await this.careLogsRepository.deleteMemoBySpotAndDate(tx, spotId, today);
     return { removedLog: deletedLogCount > 0 };
+  }
+
+  /**
+   * 돌봄 달력의 이동 범위와 주황 점 날짜. (정책 04 §6.1, GET /care-logs/calendar)
+   * - 시작: 첫 밥자리(삭제 포함) 생성 주의 월요일, 만든 적이 없으면 이번 주 월요일
+   * - 끝: 이번 주 월요일 + 13일(다음 주 일요일)
+   * - fedDates: 범위 안에서 내 밥자리(삭제 포함)에 기록이 있는 날, 중복 없이 날짜순
+   * - "지금"은 nowKst()로 구해요. 'YYYY-MM-DD' 문자열을 toKst에 넣으면 서버 시간대에 따라 하루가 밀릴 수 있어요.
+   */
+  async getCalendar(userId: number): Promise<GetCareLogsCalendarResponseDto> {
+    return this.prismaService.db.transaction(async (tx: Tx) => {
+      const spots = await this.careLogsRepository.findAllMySpots(tx, userId);
+      const firstSpot = spots[0];
+      const baseDate = firstSpot ? firstSpot.createdAt : nowKst();
+      const start = toKst(baseDate).startOf('isoWeek').format('YYYY-MM-DD');
+      const end = nowKst().startOf('isoWeek').add(13, 'day').format('YYYY-MM-DD');
+
+      if (spots.length === 0) {
+        return { range: { start, end }, fedDates: [] };
+      }
+
+      const rows = await this.careLogsRepository.findLogDatesBySpotsBetween(
+        tx,
+        spots.map((s) => s.id),
+        start,
+        end,
+      );
+      const fedDates = [...new Set(rows.map((r) => r.careDate))].sort();
+      return { range: { start, end }, fedDates };
+    });
+  }
+
+  /**
+   * 그날(KST) 내 밥자리 목록 · 급식 상태 · 메모. (정책 04 §6.2 · §8.4, GET /care-logs?date=)
+   * - 과거 · 미래 날짜도 볼 수 있어서 DATE_CHANGED 검사는 없어요.
+   * - 그날 존재했던 밥자리만: 생성일(KST) <= date 이고 (삭제 안 됨 또는 삭제일(KST) > date)
+   * - hasEverCreatedSpot: 삭제 포함 한 번이라도 만들었나 (false면 ㊶, true인데 0개면 ㊳-1)
+   * - 순서는 생성 순. 운영자 숨김 밥자리도 작성자에게는 보여요.
+   */
+  async getDayLogs(userId: number, dto: GetCareLogsQueryDto): Promise<GetCareLogsResponseDto> {
+    const date = dto.date;
+
+    return this.prismaService.db.transaction(async (tx: Tx) => {
+      const spots = await this.careLogsRepository.findAllMySpots(tx, userId);
+      const hasEverCreatedSpot = spots.length > 0;
+
+      const daySpots = spots.filter((spot) => {
+        const created = toKst(spot.createdAt).format('YYYY-MM-DD');
+        // toKst(null)은 'Invalid Date'가 되니까 null인지 먼저 확인해요.
+        const deleted = spot.deletedAt === null ? null : toKst(spot.deletedAt).format('YYYY-MM-DD');
+        // 'YYYY-MM-DD' 문자열은 그대로 비교해도 날짜 순서와 같아요.
+        return created <= date && (deleted === null || deleted > date);
+      });
+
+      // 빈 목록으로 .in([])을 부르지 않게 바로 끝내요.
+      if (daySpots.length === 0) {
+        return { date, hasEverCreatedSpot, spots: [] };
+      }
+
+      const spotIds = daySpots.map((spot) => spot.id);
+      const logs = await this.careLogsRepository.findLogsBySpotsAndDate(tx, spotIds, date);
+      const memos = await this.careLogsRepository.findMemosBySpotsAndDate(tx, spotIds, date);
+
+      // spotId → 그날 기록 / 메모 (하루 · 밥자리당 1개)
+      const logBySpot = new Map(logs.map((log) => [log.spotId, log]));
+      const memoBySpot = new Map(memos.map((memo) => [memo.spotId, memo]));
+
+      return {
+        date,
+        hasEverCreatedSpot,
+        spots: daySpots.map((spot) => {
+          const log = logBySpot.get(spot.id);
+          const memo = memoBySpot.get(spot.id);
+          return {
+            spotId: spot.id,
+            alias: spot.alias,
+            isDeleted: spot.deletedAt !== null,
+            careLog: log ? { type: log.fedByType, fedAt: toKst(log.fedAt).format() } : null,
+            memo: memo ? { content: memo.content } : null,
+          };
+        }),
+      };
+    });
+  }
+
+  /**
+   * 오늘(KST) 급식 기록. (정책 04 §6.3 · §6.5, POST /feeding-spots/:spotId/care-log)
+   * - targetDate ≠ 오늘이면 400 DATE_CHANGED, 내 밥자리가 아니거나 삭제됐으면 404
+   * - 하루 1개: 이미 있으면(연타 · 이웃 기록) 만들지 않고 지금 기록을 돌려줘요.
+   * - 새로 생겼을 때만 C의 누적 급식 수 +1 (같은 트랜잭션)
+   * - 행 잠금 없음: ON CONFLICT DO NOTHING이라 동시 요청이어도 +1은 한 번뿐이에요.
+   */
+  async createLog(
+    userId: number,
+    spotId: number,
+    dto: PostFeedingSpotsSpotIdCareLogDto,
+  ): Promise<CareLogResponseDto> {
+    const today = todayKst();
+    if (dto.targetDate !== today) {
+      throw new BadRequestException({ code: ERROR_CODE.DATE_CHANGED });
+    }
+    return this.prismaService.db.transaction(async (tx: Tx) => {
+      if ((await this.careLogsRepository.findMySpot(tx, userId, spotId)) === null) {
+        throw new NotFoundException();
+      }
+      const created = await this.careLogsRepository.createLogIfAbsent(tx, spotId, userId, today);
+      if (created === 1) {
+        await this.spotCoreService.changeFeedCount(tx, spotId, 1);
+      }
+      return this.readCareLog(tx, spotId, today);
+    });
+  }
+
+  /**
+   * 오늘(KST) 급식 기록 해제. (정책 04 §6.3 · §6.5, DELETE /feeding-spots/:spotId/care-log)
+   * - targetDate ≠ 오늘이면 400 DATE_CHANGED, 내 밥자리가 아니면 404
+   * - 기록이 없으면 { careLog: null } (연타 · 재시도에 안전)
+   * - SOS_NEIGHBOR 기록은 지울 수 없어요 → 409 STATE_CHANGED
+   * - 같은 날 COMPLETED SOS가 있으면 지우지 않고 가장 먼저 완료한 수락자의 SOS_NEIGHBOR 기록으로 바꿔요(누적 수 그대로).
+   * - 그 밖에는 OWNER 기록을 지우고, 실제로 지웠을 때만 누적 급식 수 -1
+   * - 행 잠금 없음: 지운 · 바꾼 행 수(0/1)로 판단해서 동시 요청이어도 -1은 한 번뿐이에요.
+   */
+  async deleteLog(
+    userId: number,
+    spotId: number,
+    dto: DeleteFeedingSpotsSpotIdCareLogQueryDto,
+  ): Promise<CareLogResponseDto> {
+    const today = todayKst();
+    if (dto.targetDate !== today) {
+      throw new BadRequestException({ code: ERROR_CODE.DATE_CHANGED });
+    }
+    return this.prismaService.db.transaction(async (tx: Tx) => {
+      if ((await this.careLogsRepository.findMySpot(tx, userId, spotId)) === null) {
+        throw new NotFoundException();
+      }
+      const log = await this.careLogsRepository.findLogBySpotAndDate(tx, spotId, today);
+      if (log === null) {
+        return { careLog: null };
+      }
+      if (log.fedByType === 'SOS_NEIGHBOR') {
+        throw new ConflictException({ code: ERROR_CODE.STATE_CHANGED });
+      }
+
+      const sos = await this.careLogsRepository.findFirstCompletedSos(tx, spotId, today);
+      if (sos?.acceptedByUserId != null && sos.completedAt != null) {
+        await this.careLogsRepository.convertOwnerLogToNeighbor(
+          tx,
+          spotId,
+          today,
+          sos.acceptedByUserId,
+          sos.completedAt,
+        );
+      } else {
+        const deleted = await this.careLogsRepository.deleteOwnerLog(tx, spotId, today);
+        if (deleted === 1) {
+          await this.spotCoreService.changeFeedCount(tx, spotId, -1);
+        }
+      }
+      return this.readCareLog(tx, spotId, today);
+    });
+  }
+
+  /**
+   * 오늘(KST) 돌봄 메모 저장 · 수정 · 삭제. (정책 04 §6.4 · §6.5, PUT /feeding-spots/:spotId/care-memo)
+   * - targetDate ≠ 오늘이면 400 DATE_CHANGED, 내 밥자리가 아니면 404
+   * - 0자면 오늘 메모 삭제 → { memo: null }. 공백만 있는 내용은 그대로 저장해요.
+   * - 글자 수(0~200, 이모지 1자)는 DTO의 @GraphemeLength가 확인해요.
+   * - 행 잠금 없음: 메모는 누적 급식 수와 관계없어요.
+   */
+  async saveMemo(
+    userId: number,
+    spotId: number,
+    dto: PutFeedingSpotsSpotIdCareMemoDto,
+  ): Promise<PutFeedingSpotsSpotIdCareMemoResponseDto> {
+    const today = todayKst();
+    if (dto.targetDate !== today) {
+      throw new BadRequestException({ code: ERROR_CODE.DATE_CHANGED });
+    }
+    return this.prismaService.db.transaction(async (tx: Tx) => {
+      if ((await this.careLogsRepository.findMySpot(tx, userId, spotId)) === null) {
+        throw new NotFoundException();
+      }
+      if (dto.content.length === 0) {
+        await this.careLogsRepository.deleteMemoBySpotAndDate(tx, spotId, today);
+        return { memo: null };
+      }
+      const saved = await this.careLogsRepository.upsertMemo(
+        tx,
+        spotId,
+        userId,
+        today,
+        dto.content,
+      );
+      return { memo: { content: saved.content } };
+    });
+  }
+
+  /** 그날 기록을 지금 DB 상태 그대로 응답 모양({ careLog })으로 읽어요. fedAt은 KST(+09:00). */
+  private async readCareLog(tx: Tx, spotId: number, date: string): Promise<CareLogResponseDto> {
+    const log = await this.careLogsRepository.findLogBySpotAndDate(tx, spotId, date);
+    if (log === null) {
+      return { careLog: null };
+    }
+    return { careLog: { type: log.fedByType, fedAt: toKst(log.fedAt).format() } };
   }
 }
