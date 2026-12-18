@@ -1,7 +1,7 @@
 'use client';
 
 // 👤 담당: C — 지도 공통 컴포넌트 (정책 03 §6.1)
-// 📍 이 파일: packages/ui/src/components/StaticMap/StaticMap.tsx
+// 📍 이 파일: packages/map/src/components/StaticMap/StaticMap.tsx
 //
 // 움직이지 않는 지도 미리보기(이미지 지도). 쓰는 곳: B 고양이 상세 ⑤, 밥자리 상세.
 // 키 확인·스크립트 로딩·오류 화면은 KakaoMap과 같은 MapGate를 쓴다.

@@ -1,7 +1,7 @@
-// 👤 담당: C — packages/ui 안에서 쓰는 환경변수 타입
-// 📍 이 파일: packages/ui/src/env.d.ts
+// 👤 담당: C — packages/map 안에서 쓰는 환경변수 타입
+// 📍 이 파일: packages/map/src/env.d.ts
 //
-// packages/ui는 tsconfig의 `types: []`라서 Node 타입이 없다. 그래서 `process.env`가 타입 오류가 난다.
+// packages/map은 tsconfig의 `types: []`라서 Node 타입이 없다. 그래서 `process.env`가 타입 오류가 난다.
 // @types/node를 새로 설치하는 대신, 이 패키지에서 읽는 값만 좁게 선언한다.
 // 값은 각 앱(web·admin)을 빌드할 때 Next가 코드에 넣어 준다.
 declare const process: {
