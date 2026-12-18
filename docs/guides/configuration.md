@@ -128,6 +128,27 @@ A 담당 사용자 요청이다(정책 00 §5.4, 01, 07). 이모지 1개를 1자
 - **동작:** 문자열이 아니면 거절하고, 최소 0이면 빈 문자열은 통과한다. 값이 없을 수 있는 필드는 `@IsOptional()`과 함께 쓴다. 기본 메시지는 `N~M자로 입력해 주세요`이고 `validationOptions`의 `message`로 덮어쓸 수 있다. 앞뒤 공백은 자르지 않는다(호출하는 쪽 책임). Swagger의 `minLength`·`maxLength`는 DTO 작성자가 `@ApiProperty`로 따로 적는다.
 - **검증:** typecheck·lint·Prettier, Vitest `grapheme-length.decorator.test.ts` 10개(범위 경계, 이모지·가족 이모지·국기 1자, 문자열 아닌 값 거절, `@IsOptional`, 기본·사용자 지정 메시지)를 확인했다. 서버 전체 테스트도 통과했다. B 담당 `cats` DTO의 `MaxLength`·`MinLength`는 이 데코레이터로 교체한다.
 
+### 커밋 후 실행 `afterCommit` (2026-12-18)
+
+A 담당(제이) 사용자 요청이다(정책 01 §3.8·§6.1, 00 §6.5). 알림처럼 "저장이 확정된 뒤에만" 해야 하는 일을 등록하는 도우미다. 정책 01의 코드 예시는 `prisma.$transaction`이지만 Prisma 8에는 없어 `db.transaction`으로 쓴다(정책 미개정, 사용자 결정).
+
+- **왜 감싸나:** Prisma 8의 `db.transaction(fn)`에는 커밋 뒤 훅이 없다. 그래서 `PrismaService` 생성자가 `enableAfterCommit(this.db)`로 `db.transaction`을 같은 이름·같은 시그니처로 감싼다(사용자 결정: 팀원이 쓰는 호출 방식 유지). `db` 객체는 그대로이고 `transaction` 값만 바뀌어 `db.orm`·`db.close` 등은 영향이 없다. Prisma 런타임이 `await transaction.commit()` 뒤에 결과를 돌려주므로(`runAndSettleTransaction`) `transaction()`이 resolve된 직후가 곧 커밋 직후다.
+- **사용:**
+  ```ts
+  await this.prisma.db.transaction(async (tx) => {
+    await this.repository.close(tx, sosId);
+    afterCommit(tx, () => this.notificationService.notify({/* ... */})); // 커밋 뒤에만 실행
+  });
+  ```
+  남이 넘겨준 `tx`(예: D의 `closeActiveBySpot(tx, ...)`)에도 등록할 수 있고, 실행은 트랜잭션을 연 쪽이 커밋할 때 한다.
+- **규칙:** 등록 순서대로 하나씩 `await` 실행한다. 롤백(콜백이나 커밋이 오류)이면 등록한 함수를 모두 버리고 오류는 그대로 던진다. 등록한 함수가 실패하면 `Logger.error`만 남기고 던지지 않으며 다음 함수는 계속 실행한다(이미 커밋된 데이터는 되돌리지 않음).
+- **제약:** 바깥(맨 처음) 트랜잭션의 `tx`에만 등록한다. `tx.transaction(...)`으로 연 안쪽(savepoint) `tx`, 이미 끝난 트랜잭션의 `tx`, `PrismaService`를 거치지 않은 `tx`에 등록하면 오류를 던진다(알림이 조용히 사라지지 않게 하려는 것이다).
+- **구현 선택:** 정책은 AsyncLocalStorage 래퍼를 예로 들고 세부는 A가 정한다고 했다. 남이 넘겨준 `tx`에도 등록해야 하고 `tx` 객체가 트랜잭션마다 하나라서 `tx`를 키로 한 `WeakMap`이 더 단순해 이 방식을 택했다(정책 미개정).
+- **테스트 예시(D 등 서비스 테스트용):** 가짜 db를 만들어 `enableAfterCommit(db)`를 적용하고, 서비스에 그 db를 가진 `PrismaService` 대역을 넣는다. 가짜 `transaction`이 "콜백이 끝나면 커밋"을 흉내 내면 된다. 구체 코드는 `after-commit.test.ts`의 `createFakeDb`를 참고한다. 가짜 `tx`를 `enableAfterCommit` 없이 `afterCommit`에 넘기면 위 제약 때문에 오류가 나므로, 서비스 테스트에서 알림 호출 자체를 확인하려면 `afterCommit` 모듈을 `vi.mock`해도 된다.
+- **검증:** Vitest `after-commit.test.ts` 11개(커밋 후·등록 순서, 반환값, 롤백 시 미실행, 커밋 실패 시 미실행, 함수 실패 시 로그만·다음 함수 계속, 남이 넘겨준 `tx`, 트랜잭션별 목록 분리, 래퍼 밖·중첩·커밋 뒤 재등록 오류, `orm`·`close` 유지·옵션 전달)와 typecheck·lint·Prettier, 서버 전체 테스트를 확인했다. Vitest는 DB를 가짜로 대체했다.
+- **실제 DB 검증(2026-12-18, 사용자 실행·확인):** 임시 스크립트(커밋하지 않고 삭제)를 공용 개발 DB(SSM 터널)에서 실행해 `db.orm` 조회, 커밋 시 다른 연결에서 행이 보이는 시점(=커밋 이후)에 실행, 롤백 시 미실행·오류 전달·행 없음, 사용자 콜백의 `tx`로 등록 성공(동일성), 중첩 `tx` 거절, 함수 실패 시 오류 미전파·커밋된 행 유지, `db.close()` 정상을 모두 확인했다. 확인용 알림 행 2개는 스크립트가 삭제했다.
+- **후속:** `NotificationService.notify`와 웹 푸시는 이 작업에 포함하지 않았다.
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
