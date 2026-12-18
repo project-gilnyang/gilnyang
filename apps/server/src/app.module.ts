@@ -39,6 +39,7 @@ import { PrismaModule } from './database/prisma.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DevModule } from './login-as/login-as.module.js';
+import { AdminDevModule } from './admin/login-as/login-as.module.js';
 
 /**
  * 사용자 앱 API 모듈 (`gilnyang.com/api/v1/*`, 06 §2).
@@ -81,6 +82,7 @@ const ADMIN_API_MODULES: Type[] = [
 // 운영의 NODE_ENV는 Dockerfile·compose가 프로세스 환경변수로 넣으므로 이 시점에 읽을 수 있음.
 // 개발의 NODE_ENV는 .env.development에 있어 ConfigModule이 나중에 읽으므로, 값이 없으면 개발로 취급.
 const DEV_USER_MODULES: Type[] = process.env.NODE_ENV === 'production' ? [] : [DevModule];
+const DEV_ADMIN_MODULES: Type[] = process.env.NODE_ENV === 'production' ? [] : [AdminDevModule];
 
 @Module({
   imports: [
@@ -104,9 +106,10 @@ const DEV_USER_MODULES: Type[] = process.env.NODE_ENV === 'production' ? [] : [D
     ...USER_API_MODULES,
     ...DEV_USER_MODULES, // 개발용: 운영에서는 빈 배열
     ...ADMIN_API_MODULES,
+    ...DEV_ADMIN_MODULES, // 개발용: 운영에서는 빈 배열
     RouterModule.register([
       { path: 'api/v1', children: [...USER_API_MODULES, ...DEV_USER_MODULES] },
-      { path: 'api/admin/v1', children: ADMIN_API_MODULES },
+      { path: 'api/admin/v1', children: [...ADMIN_API_MODULES, ...DEV_ADMIN_MODULES] },
     ]),
   ],
 })
