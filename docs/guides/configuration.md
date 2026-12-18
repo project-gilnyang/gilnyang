@@ -160,6 +160,18 @@ A 담당(제이) 사용자 요청이다(정책 01 §3.8·§6.1, 00 §6.5). 알�
 - **실제 DB 검증(2026-12-18, 사용자 실행·확인):** 임시 스크립트(커밋하지 않고 삭제)를 공용 개발 DB(SSM 터널)에서 실행해 `db.orm` 조회, 커밋 시 다른 연결에서 행이 보이는 시점(=커밋 이후)에 실행, 롤백 시 미실행·오류 전달·행 없음, 사용자 콜백의 `tx`로 등록 성공(동일성), 중첩 `tx` 거절, 함수 실패 시 오류 미전파·커밋된 행 유지, `db.close()` 정상을 모두 확인했다. 확인용 알림 행 2개는 스크립트가 삭제했다.
 - **후속:** `NotificationService.notify`와 웹 푸시는 이 작업에 포함하지 않았다.
 
+### 알림 저장 `NotificationService.notify` (2026-12-18)
+
+A 담당(제이) 사용자 요청이다(정책 01 §3.8·§6.5, 00 §6.5). 알림함(`notifications` 테이블)에 한 건 **저장만** 한다. 웹 푸시는 정책대로 폴리싱 단계에 연결하며(서비스에 TODO), `sendNoticePush`·알림함 API(GET·PATCH)·푸시 구독 API도 이 작업에 포함하지 않았다.
+
+- **호출 방법(알림을 보내는 쪽):** 내 모듈에 `imports: [NotificationsModule]`을 넣고(`@Global` 아님, `PrismaService`만 전역) `NotificationService`를 주입받아, **반드시 `afterCommit(tx, () => this.notificationService.notify({...}))` 안에서** 부른다. `notify`는 `afterCommit`을 직접 부르지 않는다(정책 §6.5).
+- **입력:** 정책 표의 여섯 키를 모두 필수로 받는다 — `userId`, `type`(12종), `title`, `targetName`, `targetType`, `targetId`. 이동 대상에 id가 없으면(`MY_HOME`·`INVITE_CODES` 등) `targetType`·`targetId`를 `null`로 넘긴다(ERD NULL 허용). 타입·이동 대상 상수는 `notifications/notification.types.ts`의 `NOTIFICATION_TYPE`·`NOTIFICATION_TARGET_TYPE`.
+- **12종 기준:** `SOS_CREATED`(13번째)는 정책에 "팀 확인 필요"로만 있어 넣지 않았다. 확정되면 타입 파일 한 줄 추가와 ERD `type` 설명 갱신이 함께 필요하다.
+- **저장 실패:** `title`(100자)·`targetName`(60자)은 자르지 않는다. 초과·없는 `userId` 등으로 저장이 실패하면 오류를 그대로 던지고, `afterCommit`이 로그만 남기며 이미 커밋된 데이터는 그대로다.
+- **구조:** `NotificationService`(정책·호출부 TODO와 같은 단수) → `NotificationsRepository.create`(`prisma.db.orm.public.Notification.create`). 커밋 뒤에 불리므로 `tx`를 받지 않는다. `isRead`·`createdAt`은 DB 기본값에 맡긴다. `app.module.ts`의 `USER_API_MODULES`에 `NotificationsModule`을 추가했다(컨트롤러는 아직 없음).
+- **검증:** Vitest 10개(서비스: 입력 전달·`null` 전달·오류 전파·타입 12종·이동 대상 5종, 리포지토리: 가짜 Prisma로 여섯 컬럼·`null`·`isRead`/`createdAt` 미전달·오류 전파)와 typecheck·lint·Prettier, 서버 전체 테스트를 확인했다. **실제 DB INSERT와 `afterCommit` + `notify` 조합(커밋 뒤에만 저장, 롤백 시 저장 안 됨)은 확인하지 않았다(미검증).**
+- **후속:** 호출하는 쪽(D·B 등)의 TODO를 실제 `afterCommit`+`notify`로 바꾸는 일은 각 담당이 한다. D 스텁의 임시 `type Tx = unknown` 교체도 각 담당 몫이다.
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.

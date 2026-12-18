@@ -1,22 +1,46 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 비즈니스 정책
 // 📍 이 파일: apps/server/src/notifications/notifications.service.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — notifications.controller.ts, notifications.module.ts, notifications.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//    관련 정책 절: 6.5 알림 — `NotificationService` · 알림함 (`MY9`, `MY9-2`, `MY10`) / `NotificationService` (A가 만들어 모두가 호출)
+// 🔨 상태: notify 구현(2026-12-18) — 알림함 저장만. 웹 푸시는 폴리싱 단계에 연결(미구현).
+//          sendNoticePush · 알림함 조회/읽음 처리는 미구현이에요.
+//          실제 DB INSERT는 아직 확인하지 않았어요(미검증).
+// 🔗 협력 및 연결 — notification.types.ts, notifications.repository.ts, common/transaction/after-commit.ts.
+// 📚 근거 — 01 §3.8, §6.5(NotificationService), 00 §6.5.
+// ══════════════════════════════════════════════════════════════
 //
-// 권한·상태·트랜잭션 처리. 남의 테이블 쓰기는 주인 함수에 tx 전달. 알림 afterCommit.
-// 알림 저장 및 웹 푸시; 커밋 후 한 번만; 공지는 푸시만 별도 함수.
-// GET /api/v1/notifications | 가드 M, A, S | 활동 알림 (커서 무한 스크롤)
-// PATCH /api/v1/notifications/:id/read | 가드 M, A, S | 한 건 읽음
-// GET /api/v1/notifications/unread-count | 가드 M, A, S | 빨간 점 (활동 + 공지)
-// 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
-// `afterCommit(tx, fn)` | 커밋 후 실행 등록 | — | 전원
-// `NotificationService.notify(...)` | 알림함 저장 (+ 웹 푸시) | — | 전원
-// `NotificationService.sendNoticePush(...)` | 공지 웹 푸시만 | — | E `A4`
-// `UserService.promote(tx, userId, type)` | 수호집사로 · `promoted_at` · `promotion_type` | 없음 | D 승급 A · D `approve`
-// `UserService.nextCatalogNo(tx, userId)` | 도감 번호 원자 +1 | 없음 | B
-// `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
-// `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
-export {};
+// 🧭 쓰는 법 (알림을 보내는 쪽 — D·B·C·E)
+//    1) 내 모듈에 imports: [NotificationsModule]을 넣어요(전역 모듈이 아니에요).
+//    2) NotificationService를 생성자로 주입받아요.
+//    3) 트랜잭션 안에서 바로 부르지 말고, 반드시 afterCommit 안에서 불러요.
+//
+//       await this.prisma.db.transaction(async (tx) => {
+//         await this.repository.close(tx, sosId);
+//         afterCommit(tx, () =>
+//           this.notificationService.notify({
+//             userId, type: 'SOS_CLOSED', title: '🍚 급식 SOS가 마감됐어요',
+//             targetName: spotName, targetType: 'SOS', targetId: sosId,
+//           }),
+//         );
+//       });
+//
+// 🧭 규칙
+//    - notify는 afterCommit을 직접 부르지 않아요. 부르는 쪽이 afterCommit 안에서 불러요(01 §6.5).
+//    - 알림 종류마다 보내는 곳은 한 곳이에요(01 §6.5 표). 같은 알림을 또 보내면 중복이에요.
+//    - 저장에 실패하면(없는 userId·글자 수 초과 등) 오류를 그대로 던져요. afterCommit이 로그만 남기고
+//      이미 커밋된 데이터는 건드리지 않아요. title(100자)·targetName(60자)은 자르지 않아요.
+
+import { Injectable } from '@nestjs/common';
+
+import type { NotifyInput } from './notification.types.js';
+import { NotificationsRepository } from './notifications.repository.js';
+
+@Injectable()
+export class NotificationService {
+  constructor(private readonly notificationsRepository: NotificationsRepository) {}
+
+  /** 알림함(notifications)에 저장해요. 웹 푸시는 보내지 않아요. */
+  async notify(input: NotifyInput): Promise<void> {
+    await this.notificationsRepository.create(input);
+    // TODO(A 폴리싱 단계): 여기서 웹 푸시를 이어서 보냄(01 §6.5) 푸시 실패가 저장을 막지 않게 해요.
+  }
+}
