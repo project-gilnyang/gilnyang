@@ -86,3 +86,81 @@ export const modalNote = style({
   color: vars.color.fg.neutralMuted,
   fontSize: 13,
 });
+
+export const sheetActionList = style({
+  display: 'grid',
+  width: '100%',
+});
+
+export const sheetAction = style({
+  display: 'flex',
+  alignItems: 'center',
+  width: '100%',
+  minHeight: '56px',
+  paddingInline: vars.dimension.x2,
+  border: 0,
+  background: 'transparent',
+  color: vars.color.fg.neutral,
+  fontFamily: vars.typography.fontFamily,
+  fontSize: 17,
+  fontWeight: 500,
+  textAlign: 'left',
+  cursor: 'pointer',
+});
+
+export const sheetActionDanger = style({
+  color: vars.color.fg.critical,
+});
+
+export const sheetBodyText = style({
+  display: 'grid',
+  gap: vars.dimension.x3,
+  color: vars.color.fg.neutralMuted,
+  fontSize: 15,
+  lineHeight: '22px',
+});
+
+export const sheetForm = style({
+  display: 'grid',
+  gap: vars.dimension.x2,
+  color: vars.color.fg.neutral,
+  fontWeight: 500,
+});
+
+export const sheetTextarea = style({
+  width: '100%',
+  minHeight: '120px',
+  padding: vars.dimension.x3,
+  border: `1px solid ${vars.color.stroke.neutralMuted}`,
+  borderRadius: vars.radius.r2,
+  background: vars.color.bg.layerDefault,
+  color: vars.color.fg.neutral,
+  font: 'inherit',
+  lineHeight: '22px',
+  resize: 'vertical',
+});
+
+export const sheetCharacterCount = style({
+  justifySelf: 'end',
+  color: vars.color.fg.neutralMuted,
+  fontSize: 13,
+  fontWeight: 400,
+});
+
+export const sheetLongContent = style({
+  display: 'grid',
+  gap: vars.dimension.x3,
+  color: vars.color.fg.neutralMuted,
+  lineHeight: '22px',
+});
+
+export const sheetInput = style({
+  width: '100%',
+  minHeight: vars.dimension.x12,
+  paddingInline: vars.dimension.x3,
+  border: `1px solid ${vars.color.stroke.neutralMuted}`,
+  borderRadius: vars.radius.r2,
+  background: vars.color.bg.layerDefault,
+  color: vars.color.fg.neutral,
+  font: 'inherit',
+});
