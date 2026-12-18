@@ -9,8 +9,16 @@
 
 import type { ReactNode } from 'react';
 
+import { SnackbarHost } from '@gilnyang/ui';
+
 import { QueryProvider } from './QueryProvider';
+import * as styles from './SnackbarHost.css';
 
 export function AppProviders({ children }: { children: ReactNode }) {
-  return <QueryProvider>{children}</QueryProvider>;
+  return (
+    <QueryProvider>
+      {children}
+      <SnackbarHost className={styles.dock} />
+    </QueryProvider>
+  );
 }

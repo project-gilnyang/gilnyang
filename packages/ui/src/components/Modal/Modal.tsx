@@ -8,9 +8,11 @@
 
 import * as Dialog from '@radix-ui/react-dialog';
 import clsx from 'clsx';
-import { useRef, useState, type ReactNode } from 'react';
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
 
+import { useSnackbarStore } from '../../stores/snackbar.store';
 import { Button } from '../Button';
+import { SnackbarAnnouncementRegion } from '../Snackbar/SnackbarAnnouncementRegion';
 import {
   actions,
   body,
@@ -96,6 +98,15 @@ export function Modal({
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const overlayId = useId();
+  const overlayContentRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      const state = useSnackbarStore.getState();
+      if (element) state.registerOverlay(overlayId);
+      else state.unregisterOverlay(overlayId);
+    },
+    [overlayId],
+  );
   const isBusy = loading || submitting;
 
   const requestOpenChange = (nextOpen: boolean) => {
@@ -143,6 +154,7 @@ export function Modal({
       <Dialog.Portal>
         <Dialog.Overlay className={overlay} />
         <Dialog.Content
+          ref={overlayContentRef}
           className={clsx(content, className)}
           onEscapeKeyDown={(event) => {
             if (isBusy || submittingRef.current) event.preventDefault();
@@ -202,6 +214,7 @@ export function Modal({
               {confirmText}
             </Button>
           </div>
+          <SnackbarAnnouncementRegion overlayId={overlayId} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

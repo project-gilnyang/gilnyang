@@ -97,7 +97,7 @@ A 담당 사용자 요청이며 토큰·쿠키 작업의 3단계다(정책 01 §
 - **로컬 개발:** `AUTH_COOKIE_PREFIX_ENABLED=false`이면 이름이 `gn_at`·`gn_rt`·`gn_admin_at`이 되고 `Secure`가 꺼진다. 운영은 기본값(켬). 로컬 HTTP에서 쿠키가 저장되지 않으면 `.env.development`에 `AUTH_COOKIE_PREFIX_ENABLED=false`를 넣었는지 확인한다(`.env.development`는 커밋하지 않음).
 - **90일 상한:** refresh 쿠키 `Max-Age`는 14일로 고정이고, 처음 로그인부터 90일은 refresh 처리(6단계)에서 토큰의 `fia`로 검사한다.
 - **범위 밖:** 소셜 로그인 임시 쿠키(nonce·verifier)는 정책 쿠키 3종에 없어 7단계에서 정한다.
-- **검증:** typecheck·lint·Prettier와 임시 Vitest(접두사 켬·끔의 이름·경로·`Secure`·`Max-Age`, 삭제 옵션, 읽기 `null`)를 확인했다. 테스트 파일은 사용자 결정으로 남기지 않았다. 이 서비스를 호출하는 코드가 아직 없어 실제 브라우저 저장은 `login-as`(4단계) 이후 확인한다(미검증).
+- **검증:** typecheck·lint·Prettier와 임시 Vitest(접두사 켬·끔의 이름·경로·`Secure`·`Max-Age`, 삭제 옵션, 읽기 `null`)를 확인했다. 테스트 파일은 사용자 결정으로 남기지 않았다. 이 서비스를 호출하는 `login-as`(4단계)로 curl에서 `Set-Cookie`가 내려오는 것까지 확인했고, 실제 브라우저 저장은 확인하지 않았다(미검증).
 
 ### 전역 검증 파이프 (2026-12-18)
 
@@ -127,6 +127,17 @@ A 담당 사용자 요청이다(정책 00 §5.4, 01, 07). 이모지 1개를 1자
 - **사용:** DTO 필드 위에 `@GraphemeLength(TEXT_LENGTH.catName.min, TEXT_LENGTH.catName.max)`처럼 붙인다. 범위는 `@gilnyang/shared`의 `TEXT_LENGTH`를 쓴다. `MaxLength`·`MinLength`는 이모지를 2자 이상으로 세므로 쓰지 않는다.
 - **동작:** 문자열이 아니면 거절하고, 최소 0이면 빈 문자열은 통과한다. 값이 없을 수 있는 필드는 `@IsOptional()`과 함께 쓴다. 기본 메시지는 `N~M자로 입력해 주세요`이고 `validationOptions`의 `message`로 덮어쓸 수 있다. 앞뒤 공백은 자르지 않는다(호출하는 쪽 책임). Swagger의 `minLength`·`maxLength`는 DTO 작성자가 `@ApiProperty`로 따로 적는다.
 - **검증:** typecheck·lint·Prettier, Vitest `grapheme-length.decorator.test.ts` 10개(범위 경계, 이모지·가족 이모지·국기 1자, 문자열 아닌 값 거절, `@IsOptional`, 기본·사용자 지정 메시지)를 확인했다. 서버 전체 테스트도 통과했다. B 담당 `cats` DTO의 `MaxLength`·`MinLength`는 이 데코레이터로 교체한다.
+
+### 개발용 로그인 우회 `login-as` (2026-12-18)
+
+A 담당 사용자 요청이며 토큰·쿠키 작업의 4단계다(정책 01 "개발용 로그인 우회 · 시드"). 소셜 로그인 없이 시드 계정으로 로그인해 가드·화면을 시험하는 개발용이다.
+
+- **구성:** 사용자 `apps/server/src/login-as/`(`DevController`·`DevService`·`DevModule`, DTO `PostDevLoginAsDto`), 어드민 `apps/server/src/admin/login-as/`(`AdminDevController`·`AdminDevService`·`AdminDevModule`). 둘 다 `AuthModule`을 import해 `TokenService`·`CookieService`를 쓴다.
+- **주소·응답:** 사용자 `POST /api/v1/dev/login-as`, body 선택값 `role`(`BUTLER`·`GUARDIAN_BUTLER`)·`status`(`ACTIVE`·`SUSPENDED`)·`userId`(1 이상 정수), 응답 `{ id, nickname, role, status }`. 어드민 `POST /api/admin/v1/dev/login-as`, body 없음, 응답 `{ id }`(이메일 미포함). 둘 다 200이고 쿠키로 토큰을 내린다(응답 body에 토큰 없음).
+- **대상 제한:** 사용자는 `provider='dev'`인 시드 사용자만(`userId` 없으면 `role` 기본 `BUTLER`·`status` 기본 `ACTIVE` 중 id가 가장 작은 1명), 어드민은 `Admin` 중 id가 가장 작은 1명이다. 없으면 404(`pnpm seed` 안내 문구).
+- **운영 차단:** `app.module.ts`의 `DEV_USER_MODULES`·`DEV_ADMIN_MODULES`가 `NODE_ENV=production`이면 빈 배열이라 라우트가 없고, 서비스도 `isStubAllowed()`(개발·테스트만 허용)로 404를 낸다. 진짜 로그인이 생기면 이 모듈과 `x-dev-user-id` 헤더·`DEV_USER` 우회를 함께 제거한다.
+- **로컬 쿠키:** `.env.development`에 `AUTH_COOKIE_PREFIX_ENABLED=false`가 없으면 `Secure` 쿠키라 Safari는 `localhost`에서 저장하지 않는다(Chrome은 저장).
+- **검증:** typecheck·lint·Prettier와 공용 개발 DB(SSM 터널)에서 서버를 켜고 curl로 확인했다. 사용자: 기본(id 1)·`GUARDIAN_BUTLER`(id 2)·`SUSPENDED`(id 3)는 200, `userId` 999는 404, `role: ADMIN`은 400, 쿠키 `__Host-gn_at`(`Max-Age=1800`)·`__Secure-gn_rt`(`Path=/api/v1/auth/refresh`, `Max-Age=1209600`). 어드민: 200 `{"id":1}`, `__Host-gn_admin_at`(`Path=/`, `Max-Age=28800`). 쿠키 값은 출력하지 않았다. **Vitest는 사용자 결정으로 만들지 않았다.** 운영(`NODE_ENV=production`)에서 404인지와 브라우저 저장은 확인하지 않았다(미검증).
 
 ### 커밋 후 실행 `afterCommit` (2026-12-18)
 

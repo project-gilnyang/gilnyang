@@ -9,7 +9,10 @@
 import * as Drawer from 'vaul';
 import * as Dialog from '@radix-ui/react-dialog';
 import clsx from 'clsx';
-import { useRef, type ReactNode } from 'react';
+import { useCallback, useId, useRef, type ReactNode } from 'react';
+
+import { useSnackbarStore } from '../../stores/snackbar.store';
+import { SnackbarAnnouncementRegion } from '../Snackbar/SnackbarAnnouncementRegion';
 
 import {
   body,
@@ -89,6 +92,15 @@ export function BottomSheet({
   className,
 }: BottomSheetProps) {
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const overlayId = useId();
+  const overlayContentRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      const state = useSnackbarStore.getState();
+      if (element) state.registerOverlay(overlayId);
+      else state.unregisterOverlay(overlayId);
+    },
+    [overlayId],
+  );
   const canDismiss = dismissible && !loading;
 
   return (
@@ -105,6 +117,7 @@ export function BottomSheet({
       <Drawer.Portal>
         <Drawer.Overlay className={overlay} />
         <Drawer.Content
+          ref={overlayContentRef}
           className={clsx(content, className)}
           onOpenAutoFocus={() => {
             const activeElement = document.activeElement;
@@ -149,6 +162,7 @@ export function BottomSheet({
           )}
           <div className={body}>{children}</div>
           {footer != null && <div className={footerStyle}>{footer}</div>}
+          <SnackbarAnnouncementRegion overlayId={overlayId} />
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.Root>

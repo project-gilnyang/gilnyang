@@ -12,10 +12,13 @@ import {
   BottomSheet,
   Button,
   Modal,
+  Snackbar,
+  SnackbarHost,
   TabBar,
   type ButtonVariant,
   type ModalConfirmVariant,
   type TabBarItemId,
+  enqueueSnackbar,
 } from '@gilnyang/ui';
 import { HomeIcon, SparklesIcon, UserIcon } from '@heroicons/react/24/solid';
 import { countGraphemes } from '@gilnyang/shared';
@@ -89,6 +92,10 @@ const tabBarPaths: Record<TabBarItemId, string> = {
   my: '/me',
 };
 
+const longSnackbarMessage =
+  '요청을 처리하는 동안 연결이 잠시 불안정했어요. 입력한 내용은 그대로 보관했으니 네트워크를 확인한 뒤 다시 시도해 주세요. 문제가 계속되면 잠시 후 다시 이용해 주세요.';
+const longUnbrokenSnackbarMessage = '길냥공통Snackbar긴연속문자열가로넘침방지테스트'.repeat(5);
+
 export function UiPreviewClient() {
   const [clickCount, setClickCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -108,6 +115,21 @@ export function UiPreviewClient() {
   const [tabBarWidth, setTabBarWidth] = useState<(typeof appLayoutWidths)[number]>(430);
   const [activeTabItem, setActiveTabItem] = useState<TabBarItemId>('home');
   const [hasUnreadTabNotification, setHasUnreadTabNotification] = useState(true);
+  const [snackbarWidth, setSnackbarWidth] = useState<(typeof appLayoutWidths)[number]>(430);
+  const [snackbarHasTabBar, setSnackbarHasTabBar] = useState(true);
+  const [snackbarPlacement, setSnackbarPlacement] = useState<'sample' | 'viewport'>('sample');
+  const [showStaticSnackbar, setShowStaticSnackbar] = useState(false);
+  const [snackbarEnqueueCount, setSnackbarEnqueueCount] = useState(0);
+  const [snackbarStatus, setSnackbarStatus] = useState(
+    '아직 enqueueSnackbar을 호출하지 않았습니다.',
+  );
+
+  const enqueuePreviewSnackbar = (message: string) => {
+    setShowStaticSnackbar(false);
+    enqueueSnackbar(message);
+    setSnackbarEnqueueCount((count) => count + 1);
+    setSnackbarStatus(`마지막 호출 문구: ${message || '(빈 문자열)'}`);
+  };
 
   const handleModalConfirm = async () => {
     setConfirmCount((count) => count + 1);
@@ -359,6 +381,224 @@ export function UiPreviewClient() {
           >
             MY 미확인 알림 {hasUnreadTabNotification ? '끄기' : '켜기'}
           </Button>
+        </div>
+      </section>
+
+      <section
+        className={`${styles.section} ${styles.snackbarSection}`}
+        aria-labelledby="snackbar-title"
+      >
+        <h2 id="snackbar-title">공통 Snackbar 미리보기</h2>
+        <p>
+          실제 <code>Snackbar</code>, <code>SnackbarHost</code>, <code>enqueueSnackbar</code>를
+          사용합니다. Host는 이 섹션에 하나만 마운트하며 대기열이나 타이머를 별도로 만들지 않습니다.
+        </p>
+        <p className={styles.modalNote}>
+          표본 배치는 선택한 AppLayout 폭 안에서 확인합니다. 브라우저 viewport 배치는 화면 전체를
+          기준으로 고정됩니다. 768px 선택 시 AppLayout은 430px로 제한됩니다.
+        </p>
+
+        <div className={styles.controls} role="group" aria-label="Snackbar 부모 화면 너비 선택">
+          {appLayoutWidths.map((width) => (
+            <Button
+              key={width}
+              size="md"
+              variant={snackbarWidth === width ? 'primary' : 'secondary'}
+              aria-pressed={snackbarWidth === width}
+              onClick={() => setSnackbarWidth(width)}
+            >
+              {width}px
+            </Button>
+          ))}
+        </div>
+
+        <div className={styles.controls} role="group" aria-label="Snackbar 배치 방식 선택">
+          <Button
+            size="md"
+            variant={snackbarPlacement === 'sample' ? 'primary' : 'secondary'}
+            aria-pressed={snackbarPlacement === 'sample'}
+            onClick={() => setSnackbarPlacement('sample')}
+          >
+            표본 내부 배치
+          </Button>
+          <Button
+            size="md"
+            variant={snackbarPlacement === 'viewport' ? 'primary' : 'secondary'}
+            aria-pressed={snackbarPlacement === 'viewport'}
+            onClick={() => setSnackbarPlacement('viewport')}
+          >
+            실제 viewport 배치
+          </Button>
+          <Button
+            size="md"
+            variant={snackbarHasTabBar ? 'primary' : 'secondary'}
+            aria-pressed={snackbarHasTabBar}
+            onClick={() => setSnackbarHasTabBar((value) => !value)}
+          >
+            TabBar {snackbarHasTabBar ? '있음' : '없음'}
+          </Button>
+        </div>
+
+        <output className={styles.status} aria-live="polite">
+          선택 너비 {snackbarWidth}px · AppLayout 최대 430px · 배치{' '}
+          {snackbarPlacement === 'sample' ? '표본 내부' : '브라우저 viewport'} · TabBar{' '}
+          {snackbarHasTabBar ? '있음: 하단 92px + safe area' : '없음: 하단 16px + safe area'}
+        </output>
+
+        <div className={styles.controls}>
+          <Button
+            variant="secondary"
+            aria-pressed={showStaticSnackbar}
+            onClick={() => setShowStaticSnackbar((value) => !value)}
+          >
+            정적 Snackbar {showStaticSnackbar ? '숨기기' : '스타일 보기'}
+          </Button>
+        </div>
+        {showStaticSnackbar && (
+          <div className={styles.snackbarStaticSample}>
+            <p>정적 시각 표본 · 대기열에는 추가되지 않습니다.</p>
+            <Snackbar message="클립보드에 복사했어요." />
+          </div>
+        )}
+
+        <div className={styles.controls} role="group" aria-label="Snackbar 메시지 시나리오">
+          <Button onClick={() => enqueuePreviewSnackbar('클립보드에 복사했어요.')}>
+            일반 안내
+          </Button>
+          <Button onClick={() => enqueuePreviewSnackbar('저장했어요.')}>성공</Button>
+          <Button onClick={() => enqueuePreviewSnackbar('다시 시도해 주세요.')}>실패</Button>
+          <Button onClick={() => enqueuePreviewSnackbar('밥자리를 삭제했어요.')}>삭제 완료</Button>
+          <Button onClick={() => enqueuePreviewSnackbar(longSnackbarMessage)}>긴 메시지</Button>
+          <Button onClick={() => enqueuePreviewSnackbar(longUnbrokenSnackbarMessage)}>
+            긴 연속 문자열
+          </Button>
+          <Button
+            onClick={() => {
+              ['첫 번째 메시지입니다.', '두 번째 메시지입니다.', '세 번째 메시지입니다.'].forEach(
+                enqueuePreviewSnackbar,
+              );
+            }}
+          >
+            서로 다른 메시지 3개 연속 호출
+          </Button>
+          <Button
+            onClick={() => {
+              ['같은 메시지입니다.', '같은 메시지입니다.', '같은 메시지입니다.'].forEach(
+                enqueuePreviewSnackbar,
+              );
+            }}
+          >
+            같은 메시지 3회 호출
+          </Button>
+          <Button variant="secondary" onClick={() => enqueuePreviewSnackbar('   ')}>
+            공백 메시지 무시 확인
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => enqueuePreviewSnackbar('타이머 시작 후 다음 메시지를 추가해 보세요.')}
+          >
+            타이머 유지 확인 시작
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => enqueuePreviewSnackbar('기존 메시지 표시 중 추가된 대기 메시지입니다.')}
+          >
+            표시 중 다음 메시지 추가
+          </Button>
+        </div>
+
+        <output className={`${styles.status} ${styles.snackbarStatus}`} aria-live="polite">
+          enqueueSnackbar 호출: {snackbarEnqueueCount}회 · {snackbarStatus}
+        </output>
+        <p className={styles.modalNote}>
+          검증 기준: 한 번에 하나씩 FIFO 표시 · 기본 3초 후 퇴장 모션 160ms · 표시 중 추가 호출은
+          현재 타이머를 유지 · 공백만 있는 문구는 무시 · pointer-events 없음.
+        </p>
+
+        <div className={styles.controls} role="group" aria-label="Snackbar 오버레이 레이어 확인">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              enqueuePreviewSnackbar('Modal 위 Snackbar 레이어를 확인합니다.');
+              setSubmitStatus('Snackbar Host z-index 1100과 Modal 1000/1001을 비교합니다.');
+              setActiveModal('info');
+            }}
+          >
+            Snackbar + Modal 레이어
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              enqueuePreviewSnackbar('BottomSheet 위 Snackbar 레이어를 확인합니다.');
+              setSheetStatus('Snackbar Host z-index 1100과 BottomSheet 1000/1001을 비교합니다.');
+              setActiveBottomSheet('actions');
+            }}
+          >
+            Snackbar + BottomSheet 레이어
+          </Button>
+        </div>
+
+        <div
+          className={styles.snackbarPreviewViewport}
+          style={{ width: `${snackbarWidth}px` }}
+          role="group"
+          aria-label={`${snackbarWidth}px Snackbar 표본 컨테이너`}
+        >
+          <AppLayout className={styles.snackbarPreviewAppLayout}>
+            <div className={styles.snackbarCanvas}>
+              <div className={styles.snackbarCanvasContent}>
+                <h3>배치 및 반응형 표본</h3>
+                <p>
+                  Snackbar와 선택적 TabBar가 이 표본 안에 배치됩니다. 좁은 화면에서 좌우 넘침이
+                  없는지 확인하세요.
+                </p>
+              </div>
+
+              {snackbarHasTabBar && (
+                <div
+                  className={
+                    snackbarPlacement === 'sample'
+                      ? styles.snackbarTabBarSampleDock
+                      : styles.snackbarTabBarViewportDock
+                  }
+                >
+                  <TabBar
+                    activeItem={activeTabItem}
+                    items={{
+                      home: { href: tabBarPaths.home, icon: <HomeIcon /> },
+                      care: { href: tabBarPaths.care, icon: <SparklesIcon /> },
+                      my: { href: tabBarPaths.my, icon: <UserIcon /> },
+                    }}
+                    hasUnreadNotification={hasUnreadTabNotification}
+                    renderLink={(props) => (
+                      <a
+                        {...props}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          const nextItem = (Object.keys(tabBarPaths) as TabBarItemId[]).find(
+                            (id) => tabBarPaths[id] === props.href,
+                          );
+                          if (nextItem) setActiveTabItem(nextItem);
+                        }}
+                      />
+                    )}
+                  />
+                </div>
+              )}
+
+              <SnackbarHost
+                className={
+                  snackbarPlacement === 'sample'
+                    ? snackbarHasTabBar
+                      ? styles.snackbarHostSampleWithTabBar
+                      : styles.snackbarHostSample
+                    : snackbarHasTabBar
+                      ? styles.snackbarHostViewportWithTabBar
+                      : styles.snackbarHostViewport
+                }
+              />
+            </div>
+          </AppLayout>
         </div>
       </section>
 
