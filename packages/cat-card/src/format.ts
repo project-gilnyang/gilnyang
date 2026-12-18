@@ -2,7 +2,7 @@
 // 👤 담당: B — CatCard 표시 문구 만들기
 // 📍 이 파일: packages/cat-card/src/format.ts
 // 🔨 상태: `cat-card`는 `shared`를 import할 수 없어(00 §6.5) 날짜는 dayjs 대신 `Intl`로 KST를 맞춘다.
-// 📚 근거 — 02 §6.10(NO. 3자리 · 귀컷 리본 표기), 00(시간대 KST).
+// 📚 근거 — 02 §6.10(NO. 3자리 · 귀컷 리본 표기 · 날짜 `YY.MM.DD` · 저작권 연도), 00(시간대 KST).
 // ══════════════════════════════════════════════════════════════
 import type { EarCutStatus } from './types';
 
