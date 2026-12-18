@@ -1,15 +1,17 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — CareLogService 단위 테스트
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.test.ts
-// 🔨 상태: removeTodayBySpot 단위 테스트 (2026-12-17) — 정책 04 §9.1 기준.
+// 🔨 상태: removeTodayBySpot (2026-12-17, 정책 04 §9.1) · saveMemo (2026-12-18, PUT care-memo) 단위 테스트.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요.
 // 리포지토리는 가짜(vi.fn)로 바꿔 끼우고, "지운 개수"를 원하는 값으로 정해 둬요.
 // 그러면 서비스가 ① 어떤 날짜·밥자리로 지우라고 했는지 ② 결과를 어떻게 해석했는지만 보면 돼요.
 
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { PrismaService } from '../database/prisma.service.js';
 import type { CareLogsRepository } from './care-logs.repository.js';
 import { CareLogService } from './care-logs.service.js';
 
@@ -18,15 +20,43 @@ type Tx = Parameters<CareLogService['removeTodayBySpot']>[0];
 const tx = {} as Tx;
 const SPOT_ID = 12;
 
-/** 지운 개수를 정해 둔 가짜 리포지토리와, 그걸 넣은 서비스를 만들어요. */
-function setup({ logCount, memoCount }: { logCount: number; memoCount: number }) {
+const USER_ID = 2;
+
+/** 지운 개수 등을 정해 둔 가짜 리포지토리 · 가짜 Prisma와, 그걸 넣은 서비스를 만들어요. */
+function setup({
+  logCount = 0,
+  memoCount = 0,
+  spotFound = true,
+}: { logCount?: number; memoCount?: number; spotFound?: boolean } = {}) {
   const repository = {
     deleteLogBySpotAndDate: vi.fn().mockResolvedValue(logCount),
     deleteMemoBySpotAndDate: vi.fn().mockResolvedValue(memoCount),
+    findMySpot: vi.fn().mockResolvedValue(spotFound ? { id: SPOT_ID } : null),
+    // 받은 content를 그대로 저장한 것처럼 돌려줘요.
+    upsertMemo: vi.fn(
+      (_tx: Tx, _spotId: number, _authorId: number, _date: string, content: string) =>
+        Promise.resolve({ content }),
+    ),
   };
-  // NestJS 주입 대신 생성자에 직접 넣어요. 필요한 함수 2개만 있는 가짜라 타입을 맞춰 줘요.
-  const service = new CareLogService(repository as unknown as CareLogsRepository);
-  return { service, repository };
+  // 가짜 트랜잭션: 콜백에 tx를 넣어 실행하고, 콜백 결과(또는 오류)를 그대로 돌려줘요.
+  const transaction = vi.fn((fn: (t: Tx) => Promise<unknown>) => fn(tx));
+  const prisma = { db: { transaction } };
+  // NestJS 주입 대신 생성자에 직접 넣어요. 필요한 함수만 있는 가짜라 타입을 맞춰 줘요.
+  const service = new CareLogService(
+    repository as unknown as CareLogsRepository,
+    prisma as unknown as PrismaService,
+  );
+  return { service, repository, transaction };
+}
+
+/** 던진 오류의 응답 본문({ code } 등)을 꺼내요. */
+async function catchError(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (error) {
+    return error;
+  }
+  throw new Error('오류가 나야 하는데 나지 않았어요');
 }
 
 /** "지금"을 정해진 UTC 시각으로 고정해요. KST = UTC + 9시간. */
@@ -100,5 +130,154 @@ describe('CareLogService.removeTodayBySpot', () => {
     await expect(service.removeTodayBySpot(tx, SPOT_ID)).rejects.toThrow('DB 오류');
     // 앞에서 실패했으니 메모 삭제까지 가지 않아요.
     expect(repository.deleteMemoBySpotAndDate).not.toHaveBeenCalled();
+  });
+});
+
+describe('CareLogService.saveMemo (PUT /feeding-spots/:spotId/care-memo)', () => {
+  beforeEach(() => {
+    freezeNow('2026-12-18T03:00:00Z'); // KST 2026-12-18 12:00 (낮)
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const TODAY = '2026-12-18';
+
+  // ── 정상 저장 ──
+  it('내용이 있으면 오늘 날짜로 upsert하고 { memo: { content } }를 돌려준다', async () => {
+    const { service, repository } = setup();
+
+    await expect(
+      service.saveMemo(USER_ID, SPOT_ID, { targetDate: TODAY, content: '두 마리 왔어요' }),
+    ).resolves.toEqual({ memo: { content: '두 마리 왔어요' } });
+
+    // 트랜잭션이 넘겨준 tx로, 작성자는 로그인한 사람으로 저장해요.
+    expect(repository.findMySpot).toHaveBeenCalledWith(tx, USER_ID, SPOT_ID);
+    expect(repository.upsertMemo).toHaveBeenCalledWith(
+      tx,
+      SPOT_ID,
+      USER_ID,
+      TODAY,
+      '두 마리 왔어요',
+    );
+    expect(repository.deleteMemoBySpotAndDate).not.toHaveBeenCalled();
+  });
+
+  it('공백만 있는 내용도 그대로 저장한다 (0자가 아님)', async () => {
+    const { service, repository } = setup();
+
+    await expect(
+      service.saveMemo(USER_ID, SPOT_ID, { targetDate: TODAY, content: '   ' }),
+    ).resolves.toEqual({ memo: { content: '   ' } });
+    expect(repository.upsertMemo).toHaveBeenCalledWith(tx, SPOT_ID, USER_ID, TODAY, '   ');
+  });
+
+  // ── 0자 = 삭제 ──
+  it('0자면 오늘 메모를 지우고 { memo: null }을 돌려준다', async () => {
+    const { service, repository } = setup({ memoCount: 1 });
+
+    await expect(
+      service.saveMemo(USER_ID, SPOT_ID, { targetDate: TODAY, content: '' }),
+    ).resolves.toEqual({ memo: null });
+    expect(repository.deleteMemoBySpotAndDate).toHaveBeenCalledWith(tx, SPOT_ID, TODAY);
+    expect(repository.upsertMemo).not.toHaveBeenCalled();
+  });
+
+  it('지울 메모가 없어도 0자면 { memo: null } (오류 아님)', async () => {
+    const { service } = setup({ memoCount: 0 });
+
+    await expect(
+      service.saveMemo(USER_ID, SPOT_ID, { targetDate: TODAY, content: '' }),
+    ).resolves.toEqual({ memo: null });
+  });
+
+  // ── 200자 (이모지 1개 = 1자) ──
+  it('이모지 포함 정확히 200자는 저장된다', async () => {
+    const { service, repository } = setup();
+    const content = '🐈‍⬛'.repeat(200); // JS length로는 800이지만 글자 수는 200
+
+    await service.saveMemo(USER_ID, SPOT_ID, { targetDate: TODAY, content });
+    expect(repository.upsertMemo).toHaveBeenCalled();
+  });
+
+  it('201자면 400이고 트랜잭션을 시작하지 않는다', async () => {
+    const { service, transaction } = setup();
+
+    const error = await catchError(
+      service.saveMemo(USER_ID, SPOT_ID, { targetDate: TODAY, content: '가'.repeat(201) }),
+    );
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  // ── 404: 없음 · 남의 것 · 삭제됨 (있는지 숨김, 정책 06 §1.3) ──
+  it('내 밥자리를 찾지 못하면 404이고 저장 · 삭제하지 않는다', async () => {
+    const { service, repository } = setup({ spotFound: false });
+
+    const error = await catchError(
+      service.saveMemo(USER_ID, SPOT_ID, { targetDate: TODAY, content: '메모' }),
+    );
+    expect(error).toBeInstanceOf(NotFoundException);
+    expect(repository.upsertMemo).not.toHaveBeenCalled();
+    expect(repository.deleteMemoBySpotAndDate).not.toHaveBeenCalled();
+  });
+
+  it('0자 요청이어도 내 밥자리가 아니면 404 (남의 메모를 지우지 않음)', async () => {
+    const { service, repository } = setup({ spotFound: false });
+
+    const error = await catchError(
+      service.saveMemo(USER_ID, SPOT_ID, { targetDate: TODAY, content: '' }),
+    );
+    expect(error).toBeInstanceOf(NotFoundException);
+    expect(repository.deleteMemoBySpotAndDate).not.toHaveBeenCalled();
+  });
+
+  // ── 날짜: targetDate ≠ 오늘(KST)이면 400 DATE_CHANGED ──
+  it('targetDate가 어제면 400 DATE_CHANGED이고 트랜잭션을 시작하지 않는다', async () => {
+    const { service, transaction } = setup();
+
+    const error = await catchError(
+      service.saveMemo(USER_ID, SPOT_ID, { targetDate: '2026-12-17', content: '메모' }),
+    );
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toEqual({ code: 'DATE_CHANGED' });
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('KST 자정을 넘긴 뒤 어제 화면에서 보낸 요청은 DATE_CHANGED (UTC로는 아직 같은 날)', async () => {
+    freezeNow('2026-12-18T15:00:00Z'); // KST 2026-12-19 00:00:00, UTC로는 12-18
+    const { service } = setup();
+
+    const error = await catchError(
+      service.saveMemo(USER_ID, SPOT_ID, { targetDate: '2026-12-18', content: '메모' }),
+    );
+    expect((error as BadRequestException).getResponse()).toEqual({ code: 'DATE_CHANGED' });
+  });
+
+  it('KST 자정 직후에는 KST 새 날짜로 저장된다', async () => {
+    freezeNow('2026-12-18T15:00:00Z'); // KST 2026-12-19 00:00:00
+    const { service, repository } = setup();
+
+    await service.saveMemo(USER_ID, SPOT_ID, { targetDate: '2026-12-19', content: '메모' });
+    expect(repository.upsertMemo).toHaveBeenCalledWith(tx, SPOT_ID, USER_ID, '2026-12-19', '메모');
+  });
+
+  it('KST 자정 직전에는 아직 그날 날짜로 저장된다', async () => {
+    freezeNow('2026-12-18T14:59:59Z'); // KST 2026-12-18 23:59:59
+    const { service, repository } = setup();
+
+    await service.saveMemo(USER_ID, SPOT_ID, { targetDate: TODAY, content: '메모' });
+    expect(repository.upsertMemo).toHaveBeenCalledWith(tx, SPOT_ID, USER_ID, TODAY, '메모');
+  });
+
+  // ── 오류 전달 ──
+  it('저장 중 DB 오류는 그대로 던져 트랜잭션이 취소되게 한다', async () => {
+    const { service, repository } = setup();
+    repository.upsertMemo.mockRejectedValue(new Error('DB 오류'));
+
+    await expect(
+      service.saveMemo(USER_ID, SPOT_ID, { targetDate: TODAY, content: '메모' }),
+    ).rejects.toThrow('DB 오류');
   });
 });

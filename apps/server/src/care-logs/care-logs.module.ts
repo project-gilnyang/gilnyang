@@ -24,10 +24,11 @@ import { Module } from '@nestjs/common';
 
 import { CareLogService } from './care-logs.service.js';
 import { CareLogsRepository } from './care-logs.repository.js';
+import { CareLogsController } from './care-logs.controller.js';
 
 @Module({
   imports: [],
-  controllers: [],
+  controllers: [CareLogsController],
   providers: [CareLogService, CareLogsRepository],
   exports: [CareLogService],
 })

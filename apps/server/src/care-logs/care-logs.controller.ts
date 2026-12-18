@@ -20,4 +20,34 @@
 // `CareLogService.removeTodayBySpot(tx, spotId)` | 그 밥자리 오늘 급식 기록 · 메모 삭제, `{ removedLog }` 반환 | 없음 | C 밥자리 삭제 · 탈퇴 처리
 // `GuardianApplicationService.approve` / `reject(tx, id, adminId)` | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`) | **함수 안**: 신청자 `PROMOTION_RESULT` | E `A2`
 // `GuardianApplicationService.removeAllByUser(tx, userId)` | 탈퇴자의 승급 B 신청 · 증빙 사진 · 희망 동네 삭제, 사진 파일은 커밋 후 S3 삭제 | 없음 | A 탈퇴
-export {};
+
+import { Body, Controller, Param, ParseIntPipe, Put, UseGuards } from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { MaintenanceGuard } from '../common/guards/maintenance.guard.js';
+import { AuthGuard } from '../common/guards/auth.guard.js';
+import { SuspendedUserGuard } from '../common/guards/suspended-user.guard.js';
+import { GuardianGuard } from '../common/guards/guardian.guard.js';
+import { CareLogService } from './care-logs.service.js';
+import { ReqUser, type RequestUser } from '../common/decorators/req-user.decorator.js';
+import {
+  PutFeedingSpotsSpotIdCareMemoDto,
+  PutFeedingSpotsSpotIdCareMemoResponseDto,
+} from './dto/put-feeding-spots-spotid-care-memo.dto.js';
+
+@ApiTags('CareLogs')
+@Controller() // 주소가 /care-logs와 /feeding-spots/... 두 갈래라서 비워 두고 메서드마다 끝까지 써요(06 97행)
+export class CareLogsController {
+  constructor(private readonly careLogService: CareLogService) {}
+
+  @Put('feeding-spots/:spotId/care-memo')
+  @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
+  @ApiOperation({ summary: '오늘 돌봄 메모 저장 · 수정 (0자면 삭제)' })
+  @ApiOkResponse({ type: PutFeedingSpotsSpotIdCareMemoResponseDto })
+  async saveMemo(
+    @ReqUser() user: RequestUser,
+    @Param('spotId', ParseIntPipe) spotId: number,
+    @Body() dto: PutFeedingSpotsSpotIdCareMemoDto,
+  ): Promise<PutFeedingSpotsSpotIdCareMemoResponseDto> {
+    return this.careLogService.saveMemo(user.id, spotId, dto);
+  }
+}

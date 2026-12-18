@@ -20,10 +20,15 @@
 // `CareLogService.removeTodayBySpot(tx, spotId)` | 그 밥자리 오늘 급식 기록 · 메모 삭제, `{ removedLog }` 반환 | 없음 | C 밥자리 삭제 · 탈퇴 처리
 // `GuardianApplicationService.approve` / `reject(tx, id, adminId)` | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`) | **함수 안**: 신청자 `PROMOTION_RESULT` | E `A2`
 // `GuardianApplicationService.removeAllByUser(tx, userId)` | 탈퇴자의 승급 B 신청 · 증빙 사진 · 희망 동네 삭제, 사진 파일은 커밋 후 S3 삭제 | 없음 | A 탈퇴
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CareLogsRepository } from './care-logs.repository.js';
-import { todayKst } from '@gilnyang/shared';
+import { countGraphemes, ERROR_CODE, TEXT_LENGTH, todayKst } from '@gilnyang/shared';
 import type { Tx } from '../common/transaction/transaction.types.js';
+import { PrismaService } from '../database/prisma.service.js';
+import {
+  PutFeedingSpotsSpotIdCareMemoDto,
+  PutFeedingSpotsSpotIdCareMemoResponseDto,
+} from './dto/put-feeding-spots-spotid-care-memo.dto.js';
 
 /** removeTodayBySpot의 결과. C가 누적 급식 수를 줄일지(-1) 판단할 때 써요(정책 04 §9.1). */
 export interface RemoveTodayResult {
@@ -35,7 +40,10 @@ export interface RemoveTodayResult {
 // 클래스 이름은 정책 문서의 이름(CareLogService)을 그대로 써요. 파일 이름과 달라도 괜찮아요.
 @Injectable()
 export class CareLogService {
-  constructor(private readonly careLogsRepository: CareLogsRepository) {}
+  constructor(
+    private readonly careLogsRepository: CareLogsRepository,
+    private readonly prismaService: PrismaService,
+  ) {}
 
   /**
    * 밥자리의 오늘(KST) 급식 기록과 돌봄 메모를 지워요. (정책 04 §9.1)
@@ -47,5 +55,36 @@ export class CareLogService {
     const deletedLogCount = await this.careLogsRepository.deleteLogBySpotAndDate(tx, spotId, today);
     await this.careLogsRepository.deleteMemoBySpotAndDate(tx, spotId, today);
     return { removedLog: deletedLogCount > 0 };
+  }
+
+  async saveMemo(
+    userId: number,
+    spotId: number,
+    dto: PutFeedingSpotsSpotIdCareMemoDto,
+  ): Promise<PutFeedingSpotsSpotIdCareMemoResponseDto> {
+    const today = todayKst();
+    if (dto.targetDate !== today) {
+      throw new BadRequestException({ code: ERROR_CODE.DATE_CHANGED });
+    }
+    if (countGraphemes(dto.content) > TEXT_LENGTH.careMemo.max) {
+      throw new BadRequestException();
+    }
+    return this.prismaService.db.transaction(async (tx: Tx) => {
+      if ((await this.careLogsRepository.findMySpot(tx, userId, spotId)) === null) {
+        throw new NotFoundException();
+      }
+      if (dto.content.length === 0) {
+        await this.careLogsRepository.deleteMemoBySpotAndDate(tx, spotId, today);
+        return { memo: null };
+      }
+      const saved = await this.careLogsRepository.upsertMemo(
+        tx,
+        spotId,
+        userId,
+        today,
+        dto.content,
+      );
+      return { memo: { content: saved.content } };
+    });
   }
 }

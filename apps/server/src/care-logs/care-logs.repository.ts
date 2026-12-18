@@ -33,4 +33,24 @@ export class CareLogsRepository {
   async deleteMemoBySpotAndDate(tx: Tx, spotId: number, date: string): Promise<number> {
     return tx.orm.public.CareMemo.where({ spotId, memoDate: date }).deleteAndCount();
   }
+
+  async findMySpot(tx: Tx, userId: number, spotId: number): Promise<{ id: number } | null> {
+    return tx.orm.public.FeedingSpot.where({ id: spotId, authorId: userId, deletedAt: null })
+      .select('id')
+      .first();
+  }
+
+  async upsertMemo(
+    tx: Tx,
+    spotId: number,
+    authorId: number,
+    date: string,
+    content: string,
+  ): Promise<{ content: string }> {
+    return tx.orm.public.CareMemo.upsert({
+      create: { spotId, authorId, memoDate: date, content },
+      update: { content },
+      conflictOn: { spotId, memoDate: date },
+    });
+  }
 }
