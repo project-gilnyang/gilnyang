@@ -2,7 +2,7 @@
 // 👤 담당: C — 비즈니스 정책 (다른 담당이 부르는 공유 함수)
 // 📍 이 파일: apps/server/src/feeding-spots/spot-core.service.ts
 // 🔨 상태: 공유 함수 스텁(canView · changeFeedCount) — 실제 구현은 정책 일정을 따라요.
-// 🔗 협력 및 연결 — feeding-spots.module.ts(export), feeding-spots.types.ts
+// 🔗 협력 및 연결 — spot-core.module.ts(export), feeding-spots.types.ts
 // 📚 근거 — 00 §6.1~6.2, 03 §6.4(canView) · §6.10(changeFeedCount) · §10 담당 간 계약
 //
 // 이름이 SpotCoreService인 이유: 정책 00·03의 함수 표가 두 함수를 SpotCoreService로 적었어요.

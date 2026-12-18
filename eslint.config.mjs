@@ -13,11 +13,13 @@ const reactSourceFiles = [
   'apps/web/src/**/*.{js,jsx,ts,tsx}',
   'apps/admin/src/**/*.{js,jsx,ts,tsx}',
   'packages/ui/src/**/*.{js,jsx,ts,tsx}',
+  'packages/map/src/**/*.{js,jsx,ts,tsx}',
 ];
 const reactComponentFiles = [
   'apps/web/src/**/*.{jsx,tsx}',
   'apps/admin/src/**/*.{jsx,tsx}',
   'packages/ui/src/**/*.{jsx,tsx}',
+  'packages/map/src/**/*.{jsx,tsx}',
 ];
 const nextFiles = ['apps/web/src/**/*.{js,jsx,ts,tsx}', 'apps/admin/src/**/*.{js,jsx,ts,tsx}'];
 const nodeFiles = [
