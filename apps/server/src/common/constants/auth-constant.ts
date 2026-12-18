@@ -9,3 +9,13 @@ export const ADMIN_ACCESS_TOKEN_TTL_SECONDS = 8 * HOUR_IN_SECONDS; // 어드민�
 // 쿠키 만료는 토큰 만료와 같아요. 서버와 브라우저의 시계가 달라도 되도록 30초 여유를 둬요.
 // 환경변수로 받지 않는 고정값이에요.
 export const TOKEN_CLOCK_TOLERANCE_SECONDS = 30;
+
+// 쿠키 이름의 기본 부분이에요. 접두사(__Host-·__Secure-)는 CookieService가 붙여요(정책 01 §6.3).
+export const COOKIE_BASE_NAMES = {
+  userAccess: 'gn_at',
+  userRefresh: 'gn_rt',
+  adminAccess: 'gn_admin_at',
+} as const;
+
+// refresh 쿠키는 이 경로로 가는 요청에만 실려요.
+export const USER_REFRESH_COOKIE_PATH = '/api/v1/auth/refresh';

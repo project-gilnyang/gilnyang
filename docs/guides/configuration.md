@@ -76,7 +76,7 @@ A 담당 사용자 요청·승인이다. 정책 01 "개발용 로그인 우회 �
 
 ### 토큰·쿠키 환경변수 (2026-12-17)
 
-A 담당 사용자 요청이며 토큰·쿠키 작업의 1~2단계다(정책 01 §6.3). 1단계는 환경변수·상수, 2단계는 `TokenService`다. 쿠키 발급·삭제(`CookieService`)는 아직 없고 다음 PR에서 한다.
+A 담당 사용자 요청이며 토큰·쿠키 작업의 1~2단계다(정책 01 §6.3). 1단계는 환경변수·상수, 2단계는 `TokenService`다. 쿠키 서비스(`CookieService`, 3단계)는 아래 절을 따른다.
 
 - **서명 키 3개(필수):** `JWT_USER_ACCESS_SECRET_KEY`·`JWT_USER_REFRESH_SECRET_KEY`·`JWT_ADMIN_ACCESS_SECRET_KEY`는 32자 이상이고 **셋 다 서로 달라야** 한다(어긋나면 서버가 시작하지 않고 오류에는 변수 이름만 나온다). 팀이 공유한 개발용 값을 각자 `.env.development`에 넣는다. **운영용 키는 개발용과 다른 값**으로 `main` 병합 전에 SSM `/gilnyang/prod/server/`에 등록해야 하며, 없으면 배포된 서버가 시작하지 않는다.
 - **유효 기간(선택, 초):** `JWT_USER_ACCESS_TTL_SECONDS`·`JWT_USER_REFRESH_TTL_SECONDS`·`JWT_USER_REFRESH_MAX_LIFETIME_SECONDS`·`JWT_ADMIN_ACCESS_TTL_SECONDS`. 정하지 않으면 `apps/server/src/common/constants/auth-constant.ts`의 정책 값(30분·14일·90일·8시간)을 쓴다. 정책 01 §6.3이 "유효 기간 숫자는 모두 환경 변수"로 정해서 상수를 환경변수 기본값으로 연결했다. 시계 차이 30초 여유(`TOKEN_CLOCK_TOLERANCE_SECONDS`)는 환경변수가 아닌 고정 상수다.
@@ -86,6 +86,18 @@ A 담당 사용자 요청이며 토큰·쿠키 작업의 1~2단계다(정책 01 
 - **`TokenService`(`apps/server/src/auth/token.service.ts`):** `@nestjs/jwt`의 `JwtService`로 사용자 access·refresh, 어드민 access 토큰을 발급·검증한다. 서명 키·유효 기간은 `ConfigService`로 읽고, 발급은 id만 받으며, 검증 실패(위조·만료·형식 오류)는 예외 대신 `null`이다. 알고리즘은 `HS256`으로 고정하고 시계 차이 30초를 허용한다. refresh는 `fia` 기준 90일 상한을 넘으면 거절하고, 갱신 시 `fia`를 그대로 넘긴다. `AuthModule`에 `JwtModule.register({})`(키는 호출마다 넘김)와 `TokenService`를 등록·export하고 `app.module.ts`의 사용자 API 모듈에 `AuthModule`을 넣었다(컨트롤러가 없어 라우트는 없음).
 - **토큰 필드 이름(사용자 결정, 정책 미개정):** 정책 01 §6.3은 id를 `sub`로 적었지만 사용자 토큰은 `userId`, 어드민 토큰은 `adminId`로 쓴다. 검증 결과를 그대로 `userId`로 읽어 이름을 바꿔 옮기지 않기 위해서다. 토큰에는 id(와 `iat`·`exp`, refresh는 `fia`)만 넣고 role·status는 넣지 않는다(가드가 매 요청 DB에서 읽음).
 - **검증:** typecheck·lint·Prettier, Vitest `env.validation.test.ts` 10개(기본값 적용, 문자열 숫자 덮어쓰기, 잘못된 값 거절, `'false'` 처리, 키 짧음·누락, 키 3쌍 중복 거절, 오류에 키 값 미노출)와 `token.service.test.ts` 12개(종류별 발급·검증, 다른 키·다른 알고리즘·변조·잘못된 형식 거절, 만료 경계 ±30초, refresh 90일 상한·`fia` 유지)를 확인했다. `AuthModule` 등록 후 서버 시작(DB는 꺼 둠)에서 DI 오류가 없음을 사용자가 확인했다. `main` 병합 시 SSM 키가 없을 때의 배포 동작은 확인하지 않았다.
+
+### 쿠키 서비스 `CookieService` (2026-12-18)
+
+A 담당 사용자 요청이며 토큰·쿠키 작업의 3단계다(정책 01 §6.3). 토큰을 만드는 것은 `TokenService`이고, 이 서비스는 토큰을 쿠키로 담고 지우고 읽기만 한다.
+
+- **구성:** `apps/server/src/auth/cookie.service.ts`를 `AuthModule`에 등록·export했다. 쿠키 이름의 기본 부분과 refresh 경로는 `common/constants/auth-constant.ts`의 `COOKIE_BASE_NAMES`·`USER_REFRESH_COOKIE_PATH`에 둔다.
+- **쿠키 3종:** 사용자 access `__Host-gn_at`(경로 `/`, 기본 30분), 사용자 refresh `__Secure-gn_rt`(경로 `/api/v1/auth/refresh`, 기본 14일), 어드민 access `__Host-gn_admin_at`(경로 `/`, 기본 8시간). 모두 `HttpOnly`·`SameSite=Lax`, `Domain` 없음. refresh는 경로가 `/`가 아니라 `__Host-`를 쓸 수 없어 `__Secure-`다. 유효 기간은 `JWT_*_TTL_SECONDS`(환경변수)를 따른다.
+- **메서드:** `setUserCookies(res, { accessToken, refreshToken })`·`setAdminCookies(res, { accessToken })`, `clearUserCookies(res)`·`clearAdminCookies(res)`(발급 때와 같은 이름·경로·옵션으로 지움), `getUserAccessToken`·`getUserRefreshToken`·`getAdminAccessToken(req)`(없으면 `null`, `cookie-parser`가 읽은 `req.cookies` 사용, 5단계 가드가 사용).
+- **로컬 개발:** `AUTH_COOKIE_PREFIX_ENABLED=false`이면 이름이 `gn_at`·`gn_rt`·`gn_admin_at`이 되고 `Secure`가 꺼진다. 운영은 기본값(켬). 로컬 HTTP에서 쿠키가 저장되지 않으면 `.env.development`에 `AUTH_COOKIE_PREFIX_ENABLED=false`를 넣었는지 확인한다(`.env.development`는 커밋하지 않음).
+- **90일 상한:** refresh 쿠키 `Max-Age`는 14일로 고정이고, 처음 로그인부터 90일은 refresh 처리(6단계)에서 토큰의 `fia`로 검사한다.
+- **범위 밖:** 소셜 로그인 임시 쿠키(nonce·verifier)는 정책 쿠키 3종에 없어 7단계에서 정한다.
+- **검증:** typecheck·lint·Prettier와 임시 Vitest(접두사 켬·끔의 이름·경로·`Secure`·`Max-Age`, 삭제 옵션, 읽기 `null`)를 확인했다. 테스트 파일은 사용자 결정으로 남기지 않았다. 이 서비스를 호출하는 코드가 아직 없어 실제 브라우저 저장은 `login-as`(4단계) 이후 확인한다(미검증).
 
 ### 전역 검증 파이프 (2026-12-18)
 
