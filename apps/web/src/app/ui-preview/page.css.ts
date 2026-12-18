@@ -117,6 +117,52 @@ export const appLayoutFullWidth = style({
   textAlign: 'center',
 });
 
+export const tabBarPreviewViewport = style({
+  maxWidth: '100%',
+  marginInline: 'auto',
+  outline: `1px dashed ${vars.color.stroke.neutralMuted}`,
+});
+
+export const tabBarAppFrame = style({
+  display: 'flex',
+  flexDirection: 'column',
+  boxSizing: 'border-box',
+});
+
+export const tabBarContent = style({
+  display: 'flex',
+  flex: '1 0 auto',
+  flexDirection: 'column',
+  gap: vars.dimension.x3,
+  padding: vars.dimension.x4,
+  // 아래 92px은 콘텐츠 간격 16px + TabBar 64px + dock 하단 여백 12px이다.
+  paddingBottom: '92px',
+  background: vars.color.bg.neutralWeak,
+});
+
+export const tabBarBackgroundCard = style({
+  display: 'grid',
+  flex: '1 0 auto',
+  alignContent: 'start',
+  gap: vars.dimension.x2,
+  minHeight: '240px',
+  padding: vars.dimension.x4,
+  border: `1px solid ${vars.color.stroke.neutralMuted}`,
+  borderRadius: vars.radius.r3,
+  background: vars.color.bg.layerFloating,
+  color: vars.color.fg.neutralMuted,
+});
+
+export const tabBarDock = style({
+  zIndex: 1,
+  display: 'flex',
+  justifyContent: 'center',
+  // TabBar 64px + 아래 여백 12px만 본문 예약 영역 위에 겹친다.
+  marginTop: '-76px',
+  paddingInline: vars.dimension.x4,
+  paddingBottom: vars.dimension.x3,
+});
+
 export const sheetActionList = style({
   display: 'grid',
   width: '100%',

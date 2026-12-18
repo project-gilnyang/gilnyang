@@ -12,9 +12,12 @@ import {
   BottomSheet,
   Button,
   Modal,
+  TabBar,
   type ButtonVariant,
   type ModalConfirmVariant,
+  type TabBarItemId,
 } from '@gilnyang/ui';
+import { HomeIcon, SparklesIcon, UserIcon } from '@heroicons/react/24/solid';
 import { countGraphemes } from '@gilnyang/shared';
 import '@gilnyang/theme';
 
@@ -80,6 +83,12 @@ const bottomSheetScenarios: { id: BottomSheetScenario; label: string }[] = [
 const appLayoutWidths = [320, 375, 390, 430, 768] as const;
 type AppLayoutContent = 'short' | 'long' | 'full-width';
 
+const tabBarPaths: Record<TabBarItemId, string> = {
+  home: '/',
+  care: '/cats',
+  my: '/me',
+};
+
 export function UiPreviewClient() {
   const [clickCount, setClickCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -96,6 +105,9 @@ export function UiPreviewClient() {
   const [sheetStatus, setSheetStatus] = useState('아직 시트 동작이 실행되지 않았습니다.');
   const [appLayoutWidth, setAppLayoutWidth] = useState<(typeof appLayoutWidths)[number]>(375);
   const [appLayoutContent, setAppLayoutContent] = useState<AppLayoutContent>('short');
+  const [tabBarWidth, setTabBarWidth] = useState<(typeof appLayoutWidths)[number]>(430);
+  const [activeTabItem, setActiveTabItem] = useState<TabBarItemId>('home');
+  const [hasUnreadTabNotification, setHasUnreadTabNotification] = useState(true);
 
   const handleModalConfirm = async () => {
     setConfirmCount((count) => count + 1);
@@ -240,6 +252,113 @@ export function UiPreviewClient() {
               </div>
             </div>
           </AppLayout>
+        </div>
+      </section>
+
+      <section className={styles.section} aria-labelledby="tab-bar-title">
+        <h2 id="tab-bar-title">공통 TabBar 미리보기</h2>
+        <p>
+          선택한 너비의 AppLayout 안에서 로컬 이동 상태만 바꿉니다. 가상 경로는 홈 /, 안부·돌봄
+          /cats, MY /me이며 실제 페이지 이동이나 라우팅 변경은 없습니다.
+        </p>
+        <p className={styles.modalNote}>
+          430px 프레임에서 좌우 16px · TabBar 최대 너비 398px · 높이 64px · 하단 12px입니다.
+          아이콘은 Heroicons 24/solid의 HomeIcon, SparklesIcon, UserIcon을 사용합니다. Figma 원본은
+          비활성 상태도 채워진 실루엣이며, 아이콘 선·면 형상은 원본 벡터와 완전히 같지는 않을 수
+          있습니다.
+        </p>
+        <p className={styles.modalNote}>
+          TabBar 뒤의 카드로 반투명 효과를 확인할 수 있습니다. Modal과 BottomSheet는 Portal로
+          브라우저 viewport 기준 표시되므로 이 가상 부모 너비와 구분해 확인하세요.
+        </p>
+        <div className={styles.controls} role="group" aria-label="TabBar 부모 화면 너비 선택">
+          {appLayoutWidths.map((width) => (
+            <Button
+              key={width}
+              size="md"
+              variant={tabBarWidth === width ? 'primary' : 'secondary'}
+              aria-pressed={tabBarWidth === width}
+              onClick={() => setTabBarWidth(width)}
+            >
+              {width}px
+            </Button>
+          ))}
+        </div>
+        <output className={styles.status} aria-live="polite">
+          부모 너비 {tabBarWidth}px · AppLayout 실제 너비 최대 430px · 활성 메뉴 {activeTabItem} ·
+          가상 경로 {tabBarPaths[activeTabItem]}
+        </output>
+        <div
+          className={styles.tabBarPreviewViewport}
+          style={{ width: `${tabBarWidth}px` }}
+          role="group"
+          aria-label={`${tabBarWidth}px 너비의 TabBar AppLayout 미리보기`}
+        >
+          <AppLayout className={styles.tabBarAppFrame}>
+            <div className={styles.tabBarContent}>
+              <h3>유리 배경 확인</h3>
+              <p>
+                아래 카드가 TabBar 뒤에 이어져 반투명 배경, 테두리와 그림자를 확인할 수 있습니다.
+              </p>
+              <div className={styles.tabBarBackgroundCard}>
+                <strong>카드 콘텐츠</strong>
+                <span>TabBar 뒤 배경 샘플</span>
+                <span>320px부터 768px 부모까지 반응형으로 확인합니다.</span>
+              </div>
+              <div className={styles.controls}>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSubmitStatus('TabBar가 포함된 AppLayout에서 연 Modal입니다.');
+                    setActiveModal('info');
+                  }}
+                >
+                  Modal 열기
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSheetStatus('TabBar가 포함된 AppLayout에서 연 BottomSheet입니다.');
+                    setActiveBottomSheet('actions');
+                  }}
+                >
+                  BottomSheet 열기
+                </Button>
+              </div>
+            </div>
+            <div className={styles.tabBarDock}>
+              <TabBar
+                activeItem={activeTabItem}
+                items={{
+                  home: { href: tabBarPaths.home, icon: <HomeIcon /> },
+                  care: { href: tabBarPaths.care, icon: <SparklesIcon /> },
+                  my: { href: tabBarPaths.my, icon: <UserIcon /> },
+                }}
+                hasUnreadNotification={hasUnreadTabNotification}
+                renderLink={(props) => (
+                  <a
+                    {...props}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      const nextItem = (Object.keys(tabBarPaths) as TabBarItemId[]).find(
+                        (id) => tabBarPaths[id] === props.href,
+                      );
+                      if (nextItem) setActiveTabItem(nextItem);
+                    }}
+                  />
+                )}
+              />
+            </div>
+          </AppLayout>
+        </div>
+        <div className={styles.controls}>
+          <Button
+            variant="secondary"
+            aria-pressed={hasUnreadTabNotification}
+            onClick={() => setHasUnreadTabNotification((value) => !value)}
+          >
+            MY 미확인 알림 {hasUnreadTabNotification ? '끄기' : '켜기'}
+          </Button>
         </div>
       </section>
 
