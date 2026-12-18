@@ -38,6 +38,8 @@ import { envSchema } from './config/env.validation.js';
 import { PrismaModule } from './database/prisma.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { DevModule } from './login-as/login-as.module.js';
+import { AdminDevModule } from './admin/login-as/login-as.module.js';
 import { CareLogsModule } from './care-logs/care-logs.module.js';
 
 /**
@@ -77,6 +79,12 @@ const ADMIN_API_MODULES: Type[] = [
   // AdminNoticesModule, AdminInviteCodesModule,
 ];
 
+// 개발용 로그인 모듈은 운영(NODE_ENV=production)이 아닐 때만 등록, 운영에서는 라우트 생성 X (01 §6.1).
+// 운영의 NODE_ENV는 Dockerfile·compose가 프로세스 환경변수로 넣으므로 이 시점에 읽을 수 있음.
+// 개발의 NODE_ENV는 .env.development에 있어 ConfigModule이 나중에 읽으므로, 값이 없으면 개발로 취급.
+const DEV_USER_MODULES: Type[] = process.env.NODE_ENV === 'production' ? [] : [DevModule];
+const DEV_ADMIN_MODULES: Type[] = process.env.NODE_ENV === 'production' ? [] : [AdminDevModule];
+
 @Module({
   imports: [
     // ── 앱 전체 공통 모듈 (주소 없음)
@@ -97,10 +105,12 @@ const ADMIN_API_MODULES: Type[] = [
 
     // ── API 모듈: imports에도 넣어야 앱에 포함되고, RouterModule이 주소 앞부분을 붙여요.
     ...USER_API_MODULES,
+    ...DEV_USER_MODULES, // 개발용: 운영에서는 빈 배열
     ...ADMIN_API_MODULES,
+    ...DEV_ADMIN_MODULES, // 개발용: 운영에서는 빈 배열
     RouterModule.register([
-      { path: 'api/v1', children: USER_API_MODULES },
-      { path: 'api/admin/v1', children: ADMIN_API_MODULES },
+      { path: 'api/v1', children: [...USER_API_MODULES, ...DEV_USER_MODULES] },
+      { path: 'api/admin/v1', children: [...ADMIN_API_MODULES, ...DEV_ADMIN_MODULES] },
     ]),
   ],
 })
