@@ -24,12 +24,14 @@
 import { Module } from '@nestjs/common';
 
 import { SpotService } from './feeding-spots.service.js';
-import { SpotCoreService } from './spot-core.service.js';
+import { SpotCoreModule } from './spot-core.module.js';
 
 // 컨트롤러·리포지토리는 아직 없다(API 구현 때 추가). app.module.ts 등록도 한다.
-// 다른 담당 모듈은 imports에 FeedingSpotsModule을 넣으면 SpotCoreService·SpotService를 주입받을 수 있다.
+// canView · changeFeedCount는 leaf인 SpotCoreModule로 분리했다(00 §6.5). D는 SpotCoreModule만 import한다.
+// 이 module은 SpotService(findVisibleNear · setHidden · softDeleteAllByAuthor)를 export한다.
 @Module({
-  providers: [SpotService, SpotCoreService],
-  exports: [SpotService, SpotCoreService],
+  imports: [SpotCoreModule],
+  providers: [SpotService],
+  exports: [SpotService],
 })
 export class FeedingSpotsModule {}

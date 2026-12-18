@@ -25,8 +25,10 @@ import { Injectable } from '@nestjs/common';
 
 import type { Tx } from '../common/transaction/transaction.types.js';
 
-/** setInitial이 저장할 동네 한 곳. user_neighborhoods의 region_code · region_name · lat · lng이다. */
+/** setInitial이 저장할 동네 한 곳. user_neighborhoods의 slot · region_code · region_name · lat · lng이다. */
 export interface InitialRegion {
+  /** 동네 칸 번호(1 또는 2). user_neighborhoods.slot */
+  slot: 1 | 2;
   regionCode: string;
   regionName: string;
   lat: number;
