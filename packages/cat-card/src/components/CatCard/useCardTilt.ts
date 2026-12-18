@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: B — 카드 기울이기 훅 (마우스 · 손가락을 따라 기울고 빛이 따라감)
 // 📍 이 파일: packages/cat-card/src/components/CatCard/useCardTilt.ts
-// 🔨 상태: 라이브러리 없이 pointer 이벤트 + requestAnimationFrame으로 직접 구현(2026-12-18 결정).
+// 🔨 상태: 라이브러리 없이 pointer 이벤트 + requestAnimationFrame으로 직접 구현(02 §6.10 동작 표).
 //   - 마우스: 카드 위에 올리면 기울고, 나가면 천천히 제자리로 돌아온다.
 //   - 손가락 · 펜: 누른 채 움직이는 동안 기울고, 떼면 돌아온다. 카드 위에서는 스크롤 · 지도 이동을 막는다(CSS `touch-action: none`).
 //   - 끌었다 뗀 경우는 탭이 아니므로 `wasDragged()`로 상세 이동(onPressCard)을 막는다.

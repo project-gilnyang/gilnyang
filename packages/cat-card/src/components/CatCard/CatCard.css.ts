@@ -3,8 +3,8 @@
 // 📍 이 파일: packages/cat-card/src/components/CatCard/CatCard.css.ts
 // 🔨 상태: Figma `191:325`(햇살) · `191:366`(풀숲) · `191:407`(물가) · `191:448`(달빛) · `191:489`(레어) 기준.
 //   카드는 358×500 고정이라 Figma 좌표를 그대로 쓴다.
-//   속성 그라데이션 · 금속 띠 · 홀로그램 색은 theme 토큰 `vars.color.card.*`(palette.ts에서 묶음).
-//   레어 바탕은 Figma의 배경 이미지 대신 홀로그램 그라데이션을 쓴다(2026-12-18 결정).
+//   속성 그라데이션 · 금속 띠 · 홀로그램 색은 theme 토큰 `vars.color.card.*`(palette.ts에서 묶음, 00 §4.1 카드 전용 색).
+//   레어 바탕은 Figma의 배경 이미지 대신 홀로그램 그라데이션을 쓴다(02 §6.10 동작 표).
 //   theme 토큰과 같은 색(글자 · 현장인증 칩 · 인기 배지)은 토큰을 쓴다.
 // 📚 근거 — 02 §4.2 · §6.10.
 // ══════════════════════════════════════════════════════════════
@@ -32,7 +32,7 @@ function mapAttrs<T>(fn: (attribute: CatAttribute) => T): Record<CatAttribute, T
 
 const LABEL_TEXT = '#2A3038';
 
-/** 레어 홀로그램이 천천히 흐르는 움직임 (CSS만, 02 §6.10). 움직임 줄이기 설정이면 멈춘다 */
+/** 레어 홀로그램이 흐르는 움직임 (3초 주기, 02 §6.10 동작 표). 움직임 줄이기 설정이면 멈춘다 */
 const holoShift = keyframes({
   '0%': { backgroundPosition: '0% 50%' },
   '100%': { backgroundPosition: '100% 50%' },
@@ -153,7 +153,7 @@ export const rareTextPanel = style([rarePanel, { top: 310, height: 168 }]);
 /**
  * 일반 카드에 AI 본문 배경(`bodyBgUrl`)이 깔릴 때 이름 줄 · 글 영역 뒤에 까는 반투명 흰 판.
  * AI 그림 위에서는 글자(특히 회색 Found by · 저작권)가 묻혀 읽기 어려워 레어 판과 같은 자리에 둔다.
- * 그림이 비쳐 보이도록 옅게 둔다. 본문이 속성 그라데이션일 때는 쓰지 않는다(Figma 시안 그대로).
+ * 그림이 비쳐 보이도록 옅게 둔다. 본문이 속성 그라데이션일 때는 쓰지 않는다(02 §6.10 표시 규칙).
  */
 const bodyPanel = style({
   position: 'absolute',
@@ -227,8 +227,8 @@ export const attributeBadge = recipe({
 });
 
 /**
- * 아트 창 테두리. Figma(19, 56, 320×226)에서 바꿈(2026-12-18 결정):
- * 이름 줄 판(14~344, 아래 끝 56)과 폭을 맞추고 6px 띄운다. 아래 번호 줄(286)과의 4px 간격은 그대로 둔다.
+ * 아트 창 테두리. 이름 줄 판(14~344, 아래 끝 56)과 폭(330)을 맞추고 6px 띄운다(02 §6.10 표시 규칙).
+ * Figma 시안(19, 56, 320×226)과는 다르다. 아래 번호 줄(286)과의 4px 간격은 그대로 둔다.
  */
 export const artBezel = style({
   position: 'absolute',
@@ -371,9 +371,8 @@ export const infoCellText = style({
   textOverflow: 'ellipsis',
 });
 /**
- * 리본 3칸: 동네 156 · 날짜 84 · 귀컷 84, 간격 3. 설명 판(14~344) 안에 들어가게 맞춤.
- * 02 §6.10(동네 144 · 날짜 100 · 귀컷 84)에서 바꿈: 날짜를 `YY.MM.DD`로 줄여 날짜 칸을 줄이고
- * 동네 칸을 늘렸다(2026-12-18 결정).
+ * 리본 3칸: 동네 156 · 날짜 84 · 귀컷 84, 간격 3. 설명 판(14~344) 안에 들어가게 맞춤(02 §6.10).
+ * Figma 시안(144 · 100 · 84)과는 다르다. 날짜는 `YY.MM.DD`.
  */
 export const infoCell = styleVariants({
   region: [infoCellBase, { left: 14, width: 156 }],
