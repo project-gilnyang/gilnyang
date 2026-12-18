@@ -108,6 +108,8 @@ flowchart LR
 
 > **구현 메모 (2026-12-15 반영, 결정):** 디자인 토큰은 `packages/theme`에 Figma 로컬 변수(Color 58 · Spacing 25 · Radius 11 · Typography 1) 기준의 vanilla-extract 전역 CSS 변수(`vars.*`)로 구현했어요. 위 표는 시안 접근성 점검(2026.11.30) 결과라 그대로 두고, Figma 변수와 값이 다른 4곳은 **팀 확인이 필요해요**: placeholder(위 표 `#868B94` / 변수 `fg/placeholder` `#B0B3BA`), 비활성 글자(`#B0B3BA` / `fg/disabled` `#D1D3D8`), 호박색 칩 글자 `#6F5210`과 선 `#DCDEE3`(변수에 없음).
 
+> **카드 전용 색 (2026-12-18 반영, 결정):** 공용 `CatCard`의 속성 그라데이션 · 금속 띠 · 홀로그램 색 39개를 `vars.color.card.*`로 추가했어요. Figma 변수에는 없는 색이고, "새 색 추가 금지"의 예외로 **카드(`packages/cat-card`)에서만** 써요. 다른 화면에서는 쓰지 않아요. 색 목록은 `packages/theme/src/tokens/colors.ts`의 `card`예요.
+
 ### 3.2 공통 UI 규칙 (✅ 확정) → `packages/ui`
 
 | 요소               | 규칙                                                                                                                                                                                                                          |
