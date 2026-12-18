@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/care-logs/care-logs.repository.ts
-// 🔨 상태: removeTodayBySpot용 삭제 2개 · PUT care-memo용(findMySpot · upsertMemo) 구현(2026-12-18), POST care-log용(createLogIfAbsent · findLogBySpotAndDate) · DELETE care-log용(findFirstCompletedSos · convertOwnerLogToNeighbor · deleteOwnerLog) · GET ?date용(findAllMySpots · findLogsBySpotsAndDate · findMemosBySpotsAndDate) 구현(2026-12-18). GET calendar용은 미구현.
+// 🔨 상태: removeTodayBySpot용 삭제 2개 · PUT care-memo용(findMySpot · upsertMemo) 구현(2026-12-18), POST care-log용(createLogIfAbsent · findLogBySpotAndDate) · DELETE care-log용(findFirstCompletedSos · convertOwnerLogToNeighbor · deleteOwnerLog) · GET ?date용(findAllMySpots · findLogsBySpotsAndDate · findMemosBySpotsAndDate) · GET calendar용(findLogDatesBySpotsBetween) 구현(2026-12-18).
 // 🔗 협력 및 연결 — care-logs.controller.ts, care-logs.module.ts, care-logs.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -144,6 +144,19 @@ export class CareLogsRepository {
     return tx.orm.public.CareMemo.where((c) => c.spotId.in(spotIds))
       .where({ memoDate: date })
       .select('spotId', 'content')
+      .all();
+  }
+
+  async findLogDatesBySpotsBetween(
+    tx: Tx,
+    spotIds: number[],
+    start: string,
+    end: string,
+  ): Promise<{ careDate: string }[]> {
+    return tx.orm.public.CareLog.where((c) => c.spotId.in(spotIds))
+      .where((c) => c.careDate.gte(start))
+      .where((c) => c.careDate.lte(end))
+      .select('careDate')
       .all();
   }
 }

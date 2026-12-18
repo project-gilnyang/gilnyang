@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.ts
-// 🔨 상태: removeTodayBySpot 구현(2026-12-17) · saveMemo(PUT care-memo) · createLog(POST care-log) · deleteLog(DELETE care-log) · getDayLogs(GET ?date) 구현(2026-12-18). GET calendar는 미구현.
+// 🔨 상태: removeTodayBySpot 구현(2026-12-17) · saveMemo(PUT care-memo) · createLog(POST care-log) · deleteLog(DELETE care-log) · getDayLogs(GET ?date) · getCalendar(GET calendar) 구현(2026-12-18).
 // 🔗 협력 및 연결 — care-logs.controller.ts, care-logs.module.ts, care-logs.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -27,7 +27,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { CareLogsRepository } from './care-logs.repository.js';
-import { ERROR_CODE, toKst, todayKst } from '@gilnyang/shared';
+import { ERROR_CODE, nowKst, toKst, todayKst } from '@gilnyang/shared';
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { SpotCoreService } from '../feeding-spots/spot-core.service.js';
@@ -41,6 +41,7 @@ import {
 } from './dto/post-feeding-spots-spotid-care-log.dto.js';
 import { DeleteFeedingSpotsSpotIdCareLogQueryDto } from './dto/delete-feeding-spots-spotid-care-log.dto.js';
 import { GetCareLogsQueryDto, GetCareLogsResponseDto } from './dto/get-care-logs-date.dto.js';
+import { GetCareLogsCalendarResponseDto } from './dto/get-care-logs-calendar.dto.js';
 
 /** removeTodayBySpot의 결과. C가 누적 급식 수를 줄일지(-1) 판단할 때 써요(정책 04 §9.1). */
 export interface RemoveTodayResult {
@@ -239,6 +240,29 @@ export class CareLogService {
           };
         }),
       };
+    });
+  }
+
+  async getCalendar(userId: number): Promise<GetCareLogsCalendarResponseDto> {
+    return this.prismaService.db.transaction(async (tx: Tx) => {
+      const spots = await this.careLogsRepository.findAllMySpots(tx, userId);
+      const firstSpot = spots[0];
+      const baseDate = firstSpot ? firstSpot.createdAt : nowKst();
+      const start = toKst(baseDate).startOf('isoWeek').format('YYYY-MM-DD');
+      const end = nowKst().startOf('isoWeek').add(13, 'day').format('YYYY-MM-DD');
+
+      if (spots.length === 0) {
+        return { range: { start, end }, fedDates: [] };
+      }
+
+      const rows = await this.careLogsRepository.findLogDatesBySpotsBetween(
+        tx,
+        spots.map((s) => s.id),
+        start,
+        end,
+      );
+      const fedDates = [...new Set(rows.map((r) => r.careDate))].sort();
+      return { range: { start, end }, fedDates };
     });
   }
 }

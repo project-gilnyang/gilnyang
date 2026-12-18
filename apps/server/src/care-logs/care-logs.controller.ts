@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — HTTP 진입점
 // 📍 이 파일: apps/server/src/care-logs/care-logs.controller.ts
-// 🔨 상태: PUT care-memo · POST · DELETE care-log · GET care-logs?date 구현(2026-12-18). GET calendar는 미구현.
+// 🔨 상태: PUT care-memo · POST · DELETE care-log · GET care-logs?date · GET care-logs/calendar 구현(2026-12-18).
 // 🔗 협력 및 연결 — care-logs.module.ts, care-logs.repository.ts, care-logs.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -50,6 +50,7 @@ import {
 } from './dto/post-feeding-spots-spotid-care-log.dto.js';
 import { DeleteFeedingSpotsSpotIdCareLogQueryDto } from './dto/delete-feeding-spots-spotid-care-log.dto.js';
 import { GetCareLogsQueryDto, GetCareLogsResponseDto } from './dto/get-care-logs-date.dto.js';
+import { GetCareLogsCalendarResponseDto } from './dto/get-care-logs-calendar.dto.js';
 
 @ApiTags('CareLogs')
 @Controller() // 주소가 /care-logs와 /feeding-spots/... 두 갈래라서 비워 두고 메서드마다 끝까지 써요(06 97행)
@@ -104,5 +105,13 @@ export class CareLogsController {
     @Query() query: DeleteFeedingSpotsSpotIdCareLogQueryDto,
   ): Promise<CareLogResponseDto> {
     return this.careLogService.deleteLog(user.id, spotId, query);
+  }
+
+  @Get('care-logs/calendar')
+  @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
+  @ApiOperation({ summary: '돌봄 달력의 이동 범위 · 주황 점(급식 기록 있는 날) 날짜' })
+  @ApiOkResponse({ type: GetCareLogsCalendarResponseDto })
+  async getCalendar(@ReqUser() user: RequestUser): Promise<GetCareLogsCalendarResponseDto> {
+    return this.careLogService.getCalendar(user.id);
   }
 }

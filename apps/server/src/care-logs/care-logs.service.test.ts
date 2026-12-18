@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — CareLogService 단위 테스트
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.test.ts
-// 🔨 상태: removeTodayBySpot (2026-12-17, 정책 04 §9.1) · saveMemo (2026-12-18, PUT care-memo) · createLog · deleteLog · getDayLogs (2026-12-18, POST · DELETE care-log · GET ?date) 단위 테스트.
+// 🔨 상태: removeTodayBySpot (2026-12-17, 정책 04 §9.1) · saveMemo (2026-12-18, PUT care-memo) · createLog · deleteLog · getDayLogs · getCalendar (2026-12-18, POST · DELETE care-log · GET ?date · GET calendar) 단위 테스트.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요.
@@ -60,6 +60,7 @@ function setup({
     findAllMySpots: vi.fn().mockResolvedValue([]),
     findLogsBySpotsAndDate: vi.fn().mockResolvedValue([]),
     findMemosBySpotsAndDate: vi.fn().mockResolvedValue([]),
+    findLogDatesBySpotsBetween: vi.fn().mockResolvedValue([]),
   };
   // C의 누적 급식 수 함수(가짜): 불렸는지 · 몇으로 불렸는지만 봐요.
   const spotCore = { changeFeedCount: vi.fn().mockResolvedValue(undefined) };
@@ -588,5 +589,106 @@ describe('CareLogService.getDayLogs (GET /care-logs?date=)', () => {
       hasEverCreatedSpot: true,
       spots: [{ spotId: 1, alias: '밥자리1', isDeleted: false, careLog: null, memo: null }],
     });
+  });
+});
+
+describe('CareLogService.getCalendar (GET /care-logs/calendar)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** 밥자리 한 개. 시각은 UTC로 적어요(KST = +9시간). */
+  function spotCreatedAt(id: number, createdAt: string, deletedAt: string | null = null) {
+    return {
+      id,
+      alias: `밥자리${id}`,
+      createdAt: new Date(createdAt),
+      deletedAt: deletedAt === null ? null : new Date(deletedAt),
+    };
+  }
+
+  it('범위: 첫 밥자리 생성 주의 월요일 ~ 이번 주 월요일 + 13일(다음 주 일요일)', async () => {
+    freezeNow('2026-12-18T03:00:00Z'); // KST 2026-12-18(금) 12:00
+    const { service, repository } = setup();
+    repository.findAllMySpots.mockResolvedValue([
+      spotCreatedAt(1, '2026-12-03T03:00:00Z'), // KST 12-03(목) → 그 주 월요일 11-30
+      spotCreatedAt(2, '2026-12-10T03:00:00Z'),
+    ]);
+
+    const result = await service.getCalendar(USER_ID);
+    expect(result.range).toEqual({ start: '2026-11-30', end: '2026-12-27' });
+    // 삭제 포함 내 밥자리 전부의 id로, 범위 안 기록 날짜를 찾아요.
+    expect(repository.findLogDatesBySpotsBetween).toHaveBeenCalledWith(
+      tx,
+      [1, 2],
+      '2026-11-30',
+      '2026-12-27',
+    );
+  });
+
+  it('fedDates: 같은 날 여러 밥자리 기록은 한 번만, 날짜순 정렬', async () => {
+    freezeNow('2026-12-18T03:00:00Z');
+    const { service, repository } = setup();
+    repository.findAllMySpots.mockResolvedValue([spotCreatedAt(1, '2026-12-03T03:00:00Z')]);
+    repository.findLogDatesBySpotsBetween.mockResolvedValue([
+      { careDate: '2026-12-10' },
+      { careDate: '2026-12-03' },
+      { careDate: '2026-12-10' }, // 같은 날 다른 밥자리
+      { careDate: '2026-12-05' },
+    ]);
+
+    const result = await service.getCalendar(USER_ID);
+    expect(result.fedDates).toEqual(['2026-12-03', '2026-12-05', '2026-12-10']);
+  });
+
+  it('밥자리를 한 번도 안 만들었으면 이번 주 월요일부터, fedDates: [] (기록 조회 안 함)', async () => {
+    freezeNow('2026-12-18T03:00:00Z');
+    const { service, repository } = setup();
+
+    await expect(service.getCalendar(USER_ID)).resolves.toEqual({
+      range: { start: '2026-12-14', end: '2026-12-27' },
+      fedDates: [],
+    });
+    expect(repository.findLogDatesBySpotsBetween).not.toHaveBeenCalled();
+  });
+
+  // ── KST 경계: 서버 시계(UTC)가 아니라 KST로 주를 계산해야 해요 ──
+  it('KST 월요일 00:30(UTC 일요일)에 만든 밥자리는 그 월요일부터 (전주 월요일 아님)', async () => {
+    freezeNow('2026-12-18T03:00:00Z');
+    const { service, repository } = setup();
+    repository.findAllMySpots.mockResolvedValue([
+      spotCreatedAt(1, '2026-12-13T15:30:00Z'), // KST 2026-12-14(월) 00:30, UTC로는 12-13(일)
+    ]);
+
+    const result = await service.getCalendar(USER_ID);
+    expect(result.range.start).toBe('2026-12-14');
+  });
+
+  it('KST 일요일 23:30(UTC 일요일 14:30)에 만든 밥자리는 그 주 월요일부터', async () => {
+    freezeNow('2026-12-18T03:00:00Z');
+    const { service, repository } = setup();
+    repository.findAllMySpots.mockResolvedValue([
+      spotCreatedAt(1, '2026-12-13T14:30:00Z'), // KST 2026-12-13(일) 23:30
+    ]);
+
+    const result = await service.getCalendar(USER_ID);
+    expect(result.range.start).toBe('2026-12-07');
+  });
+
+  it('지금이 KST 월요일 00:10(UTC 일요일)이면 끝은 이번 주(KST) 기준 다음 주 일요일', async () => {
+    freezeNow('2026-12-20T15:10:00Z'); // KST 2026-12-21(월) 00:10, UTC로는 12-20(일)
+    const { service } = setup();
+
+    const result = await service.getCalendar(USER_ID);
+    expect(result.range).toEqual({ start: '2026-12-21', end: '2027-01-03' });
+  });
+
+  it('달 · 해 넘김: 2026-12-31(목) 기준이면 끝은 2027-01-10', async () => {
+    freezeNow('2026-12-31T03:00:00Z'); // KST 2026-12-31(목)
+    const { service, repository } = setup();
+    repository.findAllMySpots.mockResolvedValue([spotCreatedAt(1, '2026-12-01T03:00:00Z')]);
+
+    const result = await service.getCalendar(USER_ID);
+    expect(result.range).toEqual({ start: '2026-11-30', end: '2027-01-10' });
   });
 });
