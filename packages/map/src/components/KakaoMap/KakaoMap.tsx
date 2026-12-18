@@ -1,7 +1,7 @@
 'use client';
 
 // 👤 담당: C — 지도 공통 컴포넌트 (정책 03 §6.1)
-// 📍 이 파일: packages/ui/src/components/KakaoMap/KakaoMap.tsx
+// 📍 이 파일: packages/map/src/components/KakaoMap/KakaoMap.tsx
 //
 // react-kakao-maps-sdk 초기화 · 키 로딩 · 공통 옵션을 맡는 지도 래퍼. 쓰는 곳: 홈 ①~③, LocationPicker, A6-3.
 //

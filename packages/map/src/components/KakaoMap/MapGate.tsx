@@ -1,7 +1,7 @@
 'use client';
 
 // 👤 담당: C — 지도 공통 컴포넌트 (정책 03 §6.1)
-// 📍 이 파일: packages/ui/src/components/KakaoMap/MapGate.tsx
+// 📍 이 파일: packages/map/src/components/KakaoMap/MapGate.tsx
 //
 // 내부용: 카카오 키 확인 → 스크립트 로딩 → 로딩·오류 화면. KakaoMap(과 이후 StaticMap)이 같이 쓴다.
 // 밖으로 내보내지 않는다(index.ts에 없음).

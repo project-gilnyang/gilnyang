@@ -18,9 +18,15 @@ const config: NextConfig = {
   output: 'standalone',
   // 모노레포 루트에서 파일을 추적해야 packages/* 코드가 standalone에 들어가요
   outputFileTracingRoot: path.join(import.meta.dirname, '../../'),
-  // 공용 패키지를 Next가 직접 변환해요. theme·ui·api는 TypeScript 소스(.ts·.tsx·.css.ts)를 그대로 내보내고,
+  // 공용 패키지를 Next가 직접 변환해요. theme·ui·api·map은 TypeScript 소스(.ts·.tsx·.css.ts)를 그대로 내보내고,
   // shared는 미리 빌드한 dist를 내보내지만 브라우저 대상에 맞게 한 번 더 변환해요.
-  transpilePackages: ['@gilnyang/shared', '@gilnyang/ui', '@gilnyang/theme', '@gilnyang/api'],
+  transpilePackages: [
+    '@gilnyang/shared',
+    '@gilnyang/ui',
+    '@gilnyang/theme',
+    '@gilnyang/api',
+    '@gilnyang/map',
+  ],
 
   async rewrites() {
     return [
