@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@gilnyang/theme": "workspace:*",
+    "@gilnyang/ui": "workspace:*",
     "@vanilla-extract/css": "1.21.3"
   },
   "peerDependencies": {
