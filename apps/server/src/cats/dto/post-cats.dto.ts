@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: B — 요청·응답 DTO (도감 카드 발급)
 // 📍 이 파일: apps/server/src/cats/dto/post-cats.dto.ts
-// 🔨 상태: Level 2 스텁 — A @GraphemeLength 데코레이터 구현 후 교체 필요.
+// 🔨 상태: 구현 완료(2026-12-18)
 // 🔗 협력 및 연결 — cats.controller.ts, cats.service.ts.
 // 📚 근거 — 00 §5.4, 02 §6.7·§8, 06 §2.1, @gilnyang/shared TEXT_LENGTH.
 // ══════════════════════════════════════════════════════════════
@@ -16,9 +16,8 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  MaxLength,
-  MinLength,
 } from 'class-validator';
+import { GraphemeLength } from '../../common/decorators/grapheme-length.decorator.js';
 
 export const EAR_CUT_STATUS = {
   YES: 'YES',
@@ -42,15 +41,13 @@ export class PostCatsDto {
   @IsUUID()
   analysisId: string;
 
-  // TODO(A): @GraphemeLength(TEXT_LENGTH.catName.min, TEXT_LENGTH.catName.max) 적용
+  @GraphemeLength(TEXT_LENGTH.catName.min, TEXT_LENGTH.catName.max)
   @ApiProperty({
     minLength: TEXT_LENGTH.catName.min,
     maxLength: TEXT_LENGTH.catName.max,
     example: '치즈',
   })
   @IsString()
-  @MinLength(TEXT_LENGTH.catName.min)
-  @MaxLength(TEXT_LENGTH.catName.max)
   name: string;
 
   @ApiProperty({ example: 'CHEESE' })
@@ -61,7 +58,7 @@ export class PostCatsDto {
   @IsEnum(EAR_CUT_STATUS)
   earCut: EarCutStatus;
 
-  // TODO(A): @GraphemeLength(TEXT_LENGTH.catGreeting.min, TEXT_LENGTH.catGreeting.max) 적용
+  @GraphemeLength(TEXT_LENGTH.catGreeting.min, TEXT_LENGTH.catGreeting.max)
   @ApiPropertyOptional({
     maxLength: TEXT_LENGTH.catGreeting.max,
     nullable: true,
@@ -69,7 +66,6 @@ export class PostCatsDto {
   })
   @IsOptional()
   @IsString()
-  @MaxLength(TEXT_LENGTH.catGreeting.max)
   note?: string | null;
 
   @ApiProperty({ example: 37.5635 })

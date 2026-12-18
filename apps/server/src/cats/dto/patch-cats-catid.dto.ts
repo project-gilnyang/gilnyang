@@ -8,24 +8,16 @@
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TEXT_LENGTH } from '@gilnyang/shared';
-import {
-  IsEnum,
-  IsLatitude,
-  IsLongitude,
-  IsOptional,
-  IsString,
-  MaxLength,
-  MinLength,
-} from 'class-validator';
+import { IsEnum, IsLatitude, IsLongitude, IsOptional, IsString } from 'class-validator';
 
 import { EAR_CUT_STATUS, type EarCutStatus } from './post-cats.dto.js';
+import { GraphemeLength } from '../../common/decorators/grapheme-length.decorator.js';
 
 export class PatchCatsCatIdDto {
+  @GraphemeLength(TEXT_LENGTH.catName.min, TEXT_LENGTH.catName.max)
   @ApiPropertyOptional({ minLength: TEXT_LENGTH.catName.min, maxLength: TEXT_LENGTH.catName.max })
   @IsOptional()
   @IsString()
-  @MinLength(TEXT_LENGTH.catName.min)
-  @MaxLength(TEXT_LENGTH.catName.max)
   name?: string;
 
   @ApiPropertyOptional({ example: 'CHEESE' })
@@ -38,10 +30,10 @@ export class PatchCatsCatIdDto {
   @IsEnum(EAR_CUT_STATUS)
   earCut?: EarCutStatus;
 
+  @GraphemeLength(TEXT_LENGTH.catGreeting.min, TEXT_LENGTH.catGreeting.max)
   @ApiPropertyOptional({ maxLength: TEXT_LENGTH.catGreeting.max, nullable: true })
   @IsOptional()
   @IsString()
-  @MaxLength(TEXT_LENGTH.catGreeting.max)
   note?: string | null;
 
   @ApiPropertyOptional({ example: 37.5635 })
