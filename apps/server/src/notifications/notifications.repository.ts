@@ -1,8 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — DB 접근
 // 📍 이 파일: apps/server/src/notifications/notifications.repository.ts
-// 🔨 상태: create 구현(2026-12-18) — 알림함 INSERT만. 조회·읽음 처리(알림함 API)는 미구현.
-//          실제 DB INSERT는 아직 확인하지 않았어요(미검증).
+// 🔨 상태: create 구현(2026-12-18), 조회·읽음·개수 구현(2026-12-19), 실제 DB 확인 전(미검증)
 // 🔗 협력 및 연결 — notifications.service.ts, database/prisma.service.ts.
 // 📚 근거 — 01 §6.5, ERD 15) notifications.
 // ══════════════════════════════════════════════════════════════
@@ -15,6 +14,17 @@ import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../database/prisma.service.js';
 import type { NotifyInput } from './notification.types.js';
+
+export interface NotificationRecord {
+  id: number;
+  type: string;
+  title: string;
+  targetName: string;
+  targetType: string | null;
+  targetId: number | null;
+  isRead: boolean;
+  createdAt: Date;
+}
 
 @Injectable()
 export class NotificationsRepository {
@@ -32,5 +42,48 @@ export class NotificationsRepository {
       targetType: input.targetType,
       targetId: input.targetId,
     });
+  }
+
+  //페이지네이션으로 데이터 불러오기, limit + 1 개를 돌려줌
+  async findByUser(
+    userId: number,
+    params: { cursor?: number; limit: number },
+  ): Promise<NotificationRecord[]> {
+    let query = this.prisma.db.orm.public.Notification.where({ userId });
+
+    if (params.cursor !== undefined) {
+      const cursor = params.cursor;
+      query = query.where((n) => n.id.lt(cursor));
+    }
+
+    return query
+      .orderBy((o) => o.id.desc())
+      .limit(params.limit + 1)
+      .all();
+  }
+
+  async markRead(userId: number, id: number): Promise<number> {
+    const updatedCount = await this.prisma.db.orm.public.Notification.where({
+      userId,
+      id,
+    }).updateAndCount({ isRead: true });
+    return updatedCount;
+  }
+
+  //조건에 맞는 데이터 행의 숫자를 카운트하는 메서드 aggregate((agg)=>())
+  async countUnread(userId: number): Promise<number> {
+    const result = await this.prisma.db.orm.public.Notification.where({
+      userId,
+      isRead: false,
+    }).aggregate((agg) => ({ count: agg.count() }));
+    return result.count;
+  }
+
+  async countUnreadNotices(userId: number): Promise<number> {
+    const result = await this.prisma.db.orm.public.Notice.where((n) => n.deletedAt.isNull())
+      .where((n) => n.reads.none((r) => r.userId.eq(userId)))
+      .aggregate((agg) => ({ count: agg.count() }));
+
+    return result.count;
   }
 }
