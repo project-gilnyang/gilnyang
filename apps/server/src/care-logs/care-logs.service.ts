@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.ts
-// 🔨 상태: removeTodayBySpot 구현(2026-12-17) · saveMemo(PUT care-memo) · createLog(POST care-log) · deleteLog(DELETE care-log) 구현(2026-12-18). GET calendar · ?date는 미구현.
+// 🔨 상태: removeTodayBySpot 구현(2026-12-17) · saveMemo(PUT care-memo) · createLog(POST care-log) · deleteLog(DELETE care-log) · getDayLogs(GET ?date) 구현(2026-12-18). GET calendar는 미구현.
 // 🔗 협력 및 연결 — care-logs.controller.ts, care-logs.module.ts, care-logs.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -40,6 +40,7 @@ import {
   PostFeedingSpotsSpotIdCareLogDto,
 } from './dto/post-feeding-spots-spotid-care-log.dto.js';
 import { DeleteFeedingSpotsSpotIdCareLogQueryDto } from './dto/delete-feeding-spots-spotid-care-log.dto.js';
+import { GetCareLogsQueryDto, GetCareLogsResponseDto } from './dto/get-care-logs-date.dto.js';
 
 /** removeTodayBySpot의 결과. C가 누적 급식 수를 줄일지(-1) 판단할 때 써요(정책 04 §9.1). */
 export interface RemoveTodayResult {
@@ -185,5 +186,59 @@ export class CareLogService {
       return { careLog: null };
     }
     return { careLog: { type: log.fedByType, fedAt: toKst(log.fedAt).format() } };
+  }
+
+  /**
+   * 그날(KST) 내 밥자리 목록 · 급식 상태 · 메모. (정책 04 §6.2 · §8.4, GET /care-logs?date=)
+   * - 과거 · 미래 날짜도 볼 수 있어서 DATE_CHANGED 검사는 없어요.
+   * - "그날 존재했던" 밥자리: 생성일(KST) <= date 이고 (삭제 안 됨 또는 삭제일(KST) > date)
+   *   → 정책 §6.2 SQL과 같은 조건을 서버에서 걸러요(한 사람의 밥자리 수는 적어요).
+   * - hasEverCreatedSpot: 삭제 포함 한 번이라도 만들었나 (false면 화면 ㊶, true인데 0개면 ㊳-1)
+   * - 순서는 생성 순(오래된 것 먼저). 운영자 숨김 밥자리도 작성자에게는 보여요.
+   */
+  async getDayLogs(userId: number, dto: GetCareLogsQueryDto): Promise<GetCareLogsResponseDto> {
+    const date = dto.date;
+
+    return this.prismaService.db.transaction(async (tx: Tx) => {
+      const spots = await this.careLogsRepository.findAllMySpots(tx, userId);
+      const hasEverCreatedSpot = spots.length > 0;
+
+      const daySpots = spots.filter((spot) => {
+        const created = toKst(spot.createdAt).format('YYYY-MM-DD');
+        // deletedAt이 null이면 toKst(null)이 'Invalid Date'가 되니까, null인지 먼저 확인해요.
+        const deleted = spot.deletedAt === null ? null : toKst(spot.deletedAt).format('YYYY-MM-DD');
+        // 'YYYY-MM-DD' 문자열은 그대로 비교해도 날짜 순서와 같아요.
+        return created <= date && (deleted === null || deleted > date);
+      });
+
+      // 0개면 더 조회할 게 없어요(빈 목록으로 .in([])을 부르지 않게).
+      if (daySpots.length === 0) {
+        return { date, hasEverCreatedSpot, spots: [] };
+      }
+
+      const spotIds = daySpots.map((spot) => spot.id);
+      const logs = await this.careLogsRepository.findLogsBySpotsAndDate(tx, spotIds, date);
+      const memos = await this.careLogsRepository.findMemosBySpotsAndDate(tx, spotIds, date);
+
+      // spotId → 그날 기록 / 메모 (하루 · 밥자리당 1개라 겹치지 않아요)
+      const logBySpot = new Map(logs.map((log) => [log.spotId, log]));
+      const memoBySpot = new Map(memos.map((memo) => [memo.spotId, memo]));
+
+      return {
+        date,
+        hasEverCreatedSpot,
+        spots: daySpots.map((spot) => {
+          const log = logBySpot.get(spot.id);
+          const memo = memoBySpot.get(spot.id);
+          return {
+            spotId: spot.id,
+            alias: spot.alias,
+            isDeleted: spot.deletedAt !== null,
+            careLog: log ? { type: log.fedByType, fedAt: toKst(log.fedAt).format() } : null,
+            memo: memo ? { content: memo.content } : null,
+          };
+        }),
+      };
+    });
   }
 }

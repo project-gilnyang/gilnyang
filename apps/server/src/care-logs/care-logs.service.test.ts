@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — CareLogService 단위 테스트
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.test.ts
-// 🔨 상태: removeTodayBySpot (2026-12-17, 정책 04 §9.1) · saveMemo (2026-12-18, PUT care-memo) · createLog · deleteLog (2026-12-18, POST · DELETE care-log) 단위 테스트.
+// 🔨 상태: removeTodayBySpot (2026-12-17, 정책 04 §9.1) · saveMemo (2026-12-18, PUT care-memo) · createLog · deleteLog · getDayLogs (2026-12-18, POST · DELETE care-log · GET ?date) 단위 테스트.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요.
@@ -57,6 +57,9 @@ function setup({
     findFirstCompletedSos: vi.fn().mockResolvedValue(completedSos),
     convertOwnerLogToNeighbor: vi.fn().mockResolvedValue(convertedCount),
     deleteOwnerLog: vi.fn().mockResolvedValue(ownerDeletedCount),
+    findAllMySpots: vi.fn().mockResolvedValue([]),
+    findLogsBySpotsAndDate: vi.fn().mockResolvedValue([]),
+    findMemosBySpotsAndDate: vi.fn().mockResolvedValue([]),
   };
   // C의 누적 급식 수 함수(가짜): 불렸는지 · 몇으로 불렸는지만 봐요.
   const spotCore = { changeFeedCount: vi.fn().mockResolvedValue(undefined) };
@@ -474,5 +477,116 @@ describe('CareLogService.deleteLog (DELETE /feeding-spots/:spotId/care-log)', ()
     );
     expect((error as BadRequestException).getResponse()).toEqual({ code: 'DATE_CHANGED' });
     expect(transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe('CareLogService.getDayLogs (GET /care-logs?date=)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** 밥자리 한 개. 시각은 UTC로 적어요(KST = +9시간). */
+  function spot(id: number, createdAt: string, deletedAt: string | null = null) {
+    return {
+      id,
+      alias: `밥자리${id}`,
+      createdAt: new Date(createdAt),
+      deletedAt: deletedAt === null ? null : new Date(deletedAt),
+    };
+  }
+
+  it('밥자리를 한 번도 안 만들었으면 hasEverCreatedSpot: false, spots: [] (㊶)', async () => {
+    const { service, repository } = setup();
+
+    await expect(service.getDayLogs(USER_ID, { date: '2026-12-03' })).resolves.toEqual({
+      date: '2026-12-03',
+      hasEverCreatedSpot: false,
+      spots: [],
+    });
+    expect(repository.findAllMySpots).toHaveBeenCalledWith(tx, USER_ID);
+    expect(repository.findLogsBySpotsAndDate).not.toHaveBeenCalled();
+  });
+
+  it('만든 적은 있지만 그날엔 없었으면 hasEverCreatedSpot: true, spots: [] (㊳-1)', async () => {
+    const { service, repository } = setup();
+    repository.findAllMySpots.mockResolvedValue([spot(1, '2026-12-10T03:00:00Z')]);
+
+    await expect(service.getDayLogs(USER_ID, { date: '2026-12-03' })).resolves.toEqual({
+      date: '2026-12-03',
+      hasEverCreatedSpot: true,
+      spots: [],
+    });
+    expect(repository.findLogsBySpotsAndDate).not.toHaveBeenCalled();
+  });
+
+  it('그날 존재했던 밥자리만 고르고 기록 · 메모를 짝지어 돌려준다 (정책 §8.4 모양)', async () => {
+    const { service, repository } = setup();
+    repository.findAllMySpots.mockResolvedValue([
+      spot(12, '2026-12-01T03:00:00Z'), // 그날 있음
+      spot(13, '2026-12-01T03:00:00Z', '2026-12-05T03:00:00Z'), // 그 뒤에 삭제 → 그날 있음, isDeleted
+      spot(14, '2026-12-01T03:00:00Z', '2026-12-03T03:00:00Z'), // 그날 삭제 → 그날 없음
+      spot(15, '2026-12-04T03:00:00Z'), // 그 뒤에 생성 → 그날 없음
+    ]);
+    repository.findLogsBySpotsAndDate.mockResolvedValue([
+      { spotId: 12, fedByType: 'SOS_NEIGHBOR', fedAt: new Date('2026-12-03T09:40:00Z') },
+    ]);
+    repository.findMemosBySpotsAndDate.mockResolvedValue([
+      { spotId: 12, content: '오늘은 두 마리만 왔어요' },
+    ]);
+
+    await expect(service.getDayLogs(USER_ID, { date: '2026-12-03' })).resolves.toEqual({
+      date: '2026-12-03',
+      hasEverCreatedSpot: true,
+      spots: [
+        {
+          spotId: 12,
+          alias: '밥자리12',
+          isDeleted: false,
+          careLog: { type: 'SOS_NEIGHBOR', fedAt: '2026-12-03T18:40:00+09:00' },
+          memo: { content: '오늘은 두 마리만 왔어요' },
+        },
+        { spotId: 13, alias: '밥자리13', isDeleted: true, careLog: null, memo: null },
+      ],
+    });
+    // 그날 있었던 밥자리 id로만 기록 · 메모를 찾아요.
+    expect(repository.findLogsBySpotsAndDate).toHaveBeenCalledWith(tx, [12, 13], '2026-12-03');
+    expect(repository.findMemosBySpotsAndDate).toHaveBeenCalledWith(tx, [12, 13], '2026-12-03');
+  });
+
+  // ── KST 경계: DB 시각은 UTC라서 KST 날짜로 바꿔 판단해야 해요 ──
+  it('KST 12-04 08:00(UTC 12-03 23:00)에 만든 밥자리는 12-03에 없다', async () => {
+    const { service, repository } = setup();
+    repository.findAllMySpots.mockResolvedValue([spot(1, '2026-12-03T23:00:00Z')]);
+
+    const result = await service.getDayLogs(USER_ID, { date: '2026-12-03' });
+    expect(result.spots).toEqual([]);
+
+    const next = await service.getDayLogs(USER_ID, { date: '2026-12-04' });
+    expect(next.spots.map((s) => s.spotId)).toEqual([1]);
+  });
+
+  it('KST 12-04 08:00(UTC 12-03 23:00)에 삭제한 밥자리는 12-03에는 있고 12-04에는 없다', async () => {
+    const { service, repository } = setup();
+    repository.findAllMySpots.mockResolvedValue([
+      spot(1, '2026-12-01T03:00:00Z', '2026-12-03T23:00:00Z'),
+    ]);
+
+    const before = await service.getDayLogs(USER_ID, { date: '2026-12-03' });
+    expect(before.spots.map((s) => s.spotId)).toEqual([1]);
+    expect(before.spots[0]?.isDeleted).toBe(true);
+
+    const after = await service.getDayLogs(USER_ID, { date: '2026-12-04' });
+    expect(after.spots).toEqual([]);
+  });
+
+  it('미래 날짜는 지금 있는 밥자리를 기록 · 메모 없이 보여준다 (㊵)', async () => {
+    const { service, repository } = setup();
+    repository.findAllMySpots.mockResolvedValue([spot(1, '2026-12-01T03:00:00Z')]);
+
+    await expect(service.getDayLogs(USER_ID, { date: '2026-12-25' })).resolves.toEqual({
+      date: '2026-12-25',
+      hasEverCreatedSpot: true,
+      spots: [{ spotId: 1, alias: '밥자리1', isDeleted: false, careLog: null, memo: null }],
+    });
   });
 });

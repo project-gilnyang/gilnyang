@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/care-logs/care-logs.repository.ts
-// 🔨 상태: removeTodayBySpot용 삭제 2개 · PUT care-memo용(findMySpot · upsertMemo) 구현(2026-12-18), POST care-log용(createLogIfAbsent · findLogBySpotAndDate) · DELETE care-log용(findFirstCompletedSos · convertOwnerLogToNeighbor · deleteOwnerLog) 구현(2026-12-18). GET용은 미구현.
+// 🔨 상태: removeTodayBySpot용 삭제 2개 · PUT care-memo용(findMySpot · upsertMemo) 구현(2026-12-18), POST care-log용(createLogIfAbsent · findLogBySpotAndDate) · DELETE care-log용(findFirstCompletedSos · convertOwnerLogToNeighbor · deleteOwnerLog) · GET ?date용(findAllMySpots · findLogsBySpotsAndDate · findMemosBySpotsAndDate) 구현(2026-12-18). GET calendar용은 미구현.
 // 🔗 협력 및 연결 — care-logs.controller.ts, care-logs.module.ts, care-logs.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -113,5 +113,37 @@ export class CareLogsRepository {
       careDate: date,
       fedByType: 'OWNER',
     }).deleteAndCount();
+  }
+
+  async findAllMySpots(
+    tx: Tx,
+    userId: number,
+  ): Promise<{ id: number; alias: string; createdAt: Date; deletedAt: Date | null }[]> {
+    return tx.orm.public.FeedingSpot.where({ authorId: userId }) // deletedAt 조건 없음! 삭제된 것도 필요해요
+      .orderBy((s) => s.createdAt.asc())
+      .select('id', 'alias', 'createdAt', 'deletedAt')
+      .all();
+  }
+
+  async findLogsBySpotsAndDate(
+    tx: Tx,
+    spotIds: number[],
+    date: string,
+  ): Promise<{ spotId: number; fedByType: 'OWNER' | 'SOS_NEIGHBOR'; fedAt: Date }[]> {
+    return tx.orm.public.CareLog.where((c) => c.spotId.in(spotIds))
+      .where({ careDate: date })
+      .select('spotId', 'fedByType', 'fedAt')
+      .all();
+  }
+
+  async findMemosBySpotsAndDate(
+    tx: Tx,
+    spotIds: number[],
+    date: string,
+  ): Promise<{ spotId: number; content: string }[]> {
+    return tx.orm.public.CareMemo.where((c) => c.spotId.in(spotIds))
+      .where({ memoDate: date })
+      .select('spotId', 'content')
+      .all();
   }
 }

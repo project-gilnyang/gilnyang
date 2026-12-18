@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — HTTP 진입점
 // 📍 이 파일: apps/server/src/care-logs/care-logs.controller.ts
-// 🔨 상태: PUT care-memo · POST · DELETE care-log 구현(2026-12-18). GET calendar · ?date는 미구현.
+// 🔨 상태: PUT care-memo · POST · DELETE care-log · GET care-logs?date 구현(2026-12-18). GET calendar는 미구현.
 // 🔗 협력 및 연결 — care-logs.module.ts, care-logs.repository.ts, care-logs.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -25,6 +25,7 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   Param,
   ParseIntPipe,
   Post,
@@ -48,11 +49,23 @@ import {
   PostFeedingSpotsSpotIdCareLogDto,
 } from './dto/post-feeding-spots-spotid-care-log.dto.js';
 import { DeleteFeedingSpotsSpotIdCareLogQueryDto } from './dto/delete-feeding-spots-spotid-care-log.dto.js';
+import { GetCareLogsQueryDto, GetCareLogsResponseDto } from './dto/get-care-logs-date.dto.js';
 
 @ApiTags('CareLogs')
 @Controller() // 주소가 /care-logs와 /feeding-spots/... 두 갈래라서 비워 두고 메서드마다 끝까지 써요(06 97행)
 export class CareLogsController {
   constructor(private readonly careLogService: CareLogService) {}
+
+  @Get('care-logs')
+  @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
+  @ApiOperation({ summary: '그날 내 밥자리 목록 · 급식 상태 · 메모 (과거 · 미래 날짜도 조회)' })
+  @ApiOkResponse({ type: GetCareLogsResponseDto })
+  async getDayLogs(
+    @ReqUser() user: RequestUser,
+    @Query() query: GetCareLogsQueryDto,
+  ): Promise<GetCareLogsResponseDto> {
+    return this.careLogService.getDayLogs(user.id, query);
+  }
 
   @Put('feeding-spots/:spotId/care-memo')
   @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
