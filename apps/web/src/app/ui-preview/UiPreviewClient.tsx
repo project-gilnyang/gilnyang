@@ -7,7 +7,14 @@
 // ══════════════════════════════════════════════════════════════
 import { useRef, useState } from 'react';
 
-import { Button, Modal, type ButtonVariant, type ModalConfirmVariant } from '@gilnyang/ui';
+import {
+  BottomSheet,
+  Button,
+  Modal,
+  type ButtonVariant,
+  type ModalConfirmVariant,
+} from '@gilnyang/ui';
+import { countGraphemes } from '@gilnyang/shared';
 import '@gilnyang/theme';
 
 import * as styles from './page.css';
@@ -56,6 +63,19 @@ const modalVariants: Record<ModalScenario, ModalConfirmVariant> = {
   long: 'neutral',
 };
 
+type BottomSheetScenario =
+  'actions' | 'profile' | 'location' | 'memo' | 'async' | 'locked' | 'long';
+
+const bottomSheetScenarios: { id: BottomSheetScenario; label: string }[] = [
+  { id: 'actions', label: '액션 선택형' },
+  { id: 'profile', label: '프로필 사진 선택형' },
+  { id: 'location', label: '위치 권한 안내형' },
+  { id: 'memo', label: '돌봄 메모 입력형' },
+  { id: 'async', label: '비동기 제출형' },
+  { id: 'locked', label: '닫기 제한형' },
+  { id: 'long', label: '긴 콘텐츠형' },
+];
+
 export function UiPreviewClient() {
   const [clickCount, setClickCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -64,6 +84,12 @@ export function UiPreviewClient() {
   const [submitStatus, setSubmitStatus] = useState('아직 확인 동작이 실행되지 않았습니다.');
   const [inputValue, setInputValue] = useState('');
   const focusRef = useRef<HTMLButtonElement>(null);
+  const [activeBottomSheet, setActiveBottomSheet] = useState<BottomSheetScenario | null>(null);
+  const [memo, setMemo] = useState('');
+  const [sheetLoading, setSheetLoading] = useState(false);
+  const sheetSubmittingRef = useRef(false);
+  const [sheetSubmitCount, setSheetSubmitCount] = useState(0);
+  const [sheetStatus, setSheetStatus] = useState('아직 시트 동작이 실행되지 않았습니다.');
 
   const handleModalConfirm = async () => {
     setConfirmCount((count) => count + 1);
@@ -83,6 +109,24 @@ export function UiPreviewClient() {
         : '확인 완료: 모달을 닫았습니다.',
     );
     setActiveModal(null);
+  };
+
+  const handleSheetSave = async () => {
+    if (sheetSubmittingRef.current) return;
+
+    sheetSubmittingRef.current = true;
+    setSheetLoading(true);
+    setSheetSubmitCount((count) => count + 1);
+    setSheetStatus('저장 요청 중…');
+
+    try {
+      await new Promise((resolve) => window.setTimeout(resolve, 2000));
+      setSheetStatus('저장 성공: 부모 상태를 변경해 시트를 닫았습니다.');
+      setActiveBottomSheet(null);
+    } finally {
+      sheetSubmittingRef.current = false;
+      setSheetLoading(false);
+    }
   };
 
   return (
@@ -272,6 +316,216 @@ export function UiPreviewClient() {
                 : ''}
             </p>
           </Modal>
+        )}
+      </section>
+
+      <section className={styles.section} aria-labelledby="bottom-sheet-title">
+        <h2 id="bottom-sheet-title">공통 BottomSheet 미리보기</h2>
+        <p>
+          각 시나리오는 독립적으로 열립니다. 로컬 상태만 사용하며 업로드, API, DB, 지도와 위치
+          권한은 연결하지 않습니다.
+        </p>
+        <p className={styles.modalNote}>
+          확인 기준: 최대 너비 430px · 상단 radius 24px · 좌우 여백 16px · handle 40×4px · 제목
+          18/25px · 본문 15/22px · 긴 본문 내부 스크롤 · footer 고정 영역.
+        </p>
+        <div className={styles.row}>
+          {bottomSheetScenarios.map(({ id, label }) => (
+            <Button
+              key={id}
+              variant="secondary"
+              onClick={() => {
+                setSheetStatus('아직 시트 동작이 실행되지 않았습니다.');
+                setActiveBottomSheet(id);
+              }}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        <output className={styles.status} aria-live="polite">
+          저장 제출: {sheetSubmitCount}회 · {sheetLoading ? '제출 중' : '대기'} · {sheetStatus}
+        </output>
+        <Button variant="secondary" onClick={() => setSheetSubmitCount(0)}>
+          제출 횟수 초기화
+        </Button>
+
+        {activeBottomSheet && (
+          <BottomSheet
+            open
+            onOpenChange={(open) => {
+              if (!open) setActiveBottomSheet(null);
+            }}
+            title={
+              activeBottomSheet === 'actions'
+                ? '고양이 더보기'
+                : activeBottomSheet === 'profile'
+                  ? '프로필 사진'
+                  : activeBottomSheet === 'location'
+                    ? '위치 권한을 허용해 주세요'
+                    : activeBottomSheet === 'memo'
+                      ? '오늘의 돌봄 메모'
+                      : activeBottomSheet === 'async'
+                        ? '저장 요청 테스트'
+                        : activeBottomSheet === 'locked'
+                          ? '닫기 제한 테스트'
+                          : '긴 콘텐츠와 포커스 테두리 확인'
+            }
+            description={
+              activeBottomSheet === 'location'
+                ? '현재 위치를 확인하려면 브라우저에서 위치 권한을 허용해 주세요.'
+                : activeBottomSheet === 'long'
+                  ? '본문만 스크롤되고 상단 핸들과 하단 버튼은 유지되는지, 입력 포커스 테두리가 잘리지 않는지 확인합니다.'
+                  : undefined
+            }
+            hideTitle={activeBottomSheet === 'actions'}
+            loading={activeBottomSheet === 'async' && sheetLoading}
+            dismissible={activeBottomSheet !== 'locked'}
+            footer={
+              activeBottomSheet === 'profile' ? (
+                <Button fullWidth variant="secondary" onClick={() => setActiveBottomSheet(null)}>
+                  취소
+                </Button>
+              ) : activeBottomSheet === 'location' ? (
+                <Button fullWidth onClick={() => setActiveBottomSheet(null)}>
+                  확인
+                </Button>
+              ) : activeBottomSheet === 'memo' ? (
+                <Button
+                  fullWidth
+                  disabled={countGraphemes(memo) === 0}
+                  onClick={() => {
+                    setSheetStatus('메모 저장 테스트 완료: 로컬 상태만 사용했습니다.');
+                    setActiveBottomSheet(null);
+                  }}
+                >
+                  저장
+                </Button>
+              ) : activeBottomSheet === 'async' ? (
+                <Button
+                  fullWidth
+                  loading={sheetLoading}
+                  loadingText="저장 중…"
+                  onClick={handleSheetSave}
+                >
+                  2초 저장 모의 실행
+                </Button>
+              ) : activeBottomSheet === 'locked' ? (
+                <Button fullWidth onClick={() => setActiveBottomSheet(null)}>
+                  테스트 종료: 부모 상태로 닫기
+                </Button>
+              ) : activeBottomSheet === 'long' ? (
+                <Button fullWidth onClick={() => setActiveBottomSheet(null)}>
+                  닫기
+                </Button>
+              ) : null
+            }
+          >
+            {activeBottomSheet === 'actions' && (
+              <div className={styles.sheetActionList}>
+                <button
+                  className={styles.sheetAction}
+                  onClick={() => {
+                    setSheetStatus('수정하기를 선택했습니다.');
+                    setActiveBottomSheet(null);
+                  }}
+                >
+                  수정하기
+                </button>
+                <button
+                  className={`${styles.sheetAction} ${styles.sheetActionDanger}`}
+                  onClick={() => {
+                    setSheetStatus('삭제하기를 선택했습니다. 실제 삭제는 수행하지 않았습니다.');
+                    setActiveBottomSheet(null);
+                  }}
+                >
+                  삭제하기
+                </button>
+              </div>
+            )}
+
+            {activeBottomSheet === 'profile' && (
+              <div className={styles.sheetActionList}>
+                <button
+                  className={styles.sheetAction}
+                  onClick={() => {
+                    setSheetStatus('사진 선택하기를 선택했습니다. 업로드는 하지 않았습니다.');
+                    setActiveBottomSheet(null);
+                  }}
+                >
+                  사진 선택하기
+                </button>
+                <button
+                  className={styles.sheetAction}
+                  onClick={() => {
+                    setSheetStatus(
+                      '기본 이미지로 바꾸기를 선택했습니다. 이미지는 변경하지 않았습니다.',
+                    );
+                    setActiveBottomSheet(null);
+                  }}
+                >
+                  기본 이미지로 바꾸기
+                </button>
+              </div>
+            )}
+
+            {activeBottomSheet === 'location' && (
+              <p className={styles.sheetBodyText}>
+                위치를 허용하지 않아도 지도를 움직여 직접 찾을 수 있어요. 이 미리보기는 브라우저
+                권한을 요청하지 않습니다.
+              </p>
+            )}
+
+            {activeBottomSheet === 'memo' && (
+              <label className={styles.sheetForm}>
+                돌봄 메모
+                <textarea
+                  className={styles.sheetTextarea}
+                  value={memo}
+                  onChange={(event) => {
+                    const nextValue = event.target.value;
+                    if (countGraphemes(nextValue) <= 200) setMemo(nextValue);
+                  }}
+                  placeholder="오늘의 돌봄 내용을 적어 주세요."
+                  rows={5}
+                />
+                <span className={styles.sheetCharacterCount}>{countGraphemes(memo)} / 200자</span>
+              </label>
+            )}
+
+            {activeBottomSheet === 'async' && (
+              <div className={styles.sheetBodyText}>
+                <p>제출 중에는 드래그, Escape, 딤 클릭 닫기가 막힙니다.</p>
+                <p>버튼 연속 클릭은 ref와 loading 상태로 한 번만 처리합니다.</p>
+                <p aria-live="polite">
+                  제출 횟수 {sheetSubmitCount}회 · {sheetLoading ? '2초 지연 중…' : sheetStatus}
+                </p>
+              </div>
+            )}
+
+            {activeBottomSheet === 'locked' && (
+              <p className={styles.sheetBodyText}>
+                dismissible=false 상태입니다. 딤 클릭, Escape, 아래 드래그로 닫히지 않아야 하며
+                footer의 테스트 종료 버튼은 부모 상태를 직접 변경합니다.
+              </p>
+            )}
+
+            {activeBottomSheet === 'long' && (
+              <div className={styles.sheetLongContent}>
+                {Array.from({ length: 12 }, (_, index) => (
+                  <p key={index}>
+                    긴 콘텐츠 {index + 1}: 본문 영역만 스크롤되는지 확인합니다. 핸들과 footer 버튼이
+                    화면에 유지되고, 아래 입력 요소를 키보드로 포커스했을 때 outline이 잘리지 않아야
+                    합니다.
+                  </p>
+                ))}
+                <label className={styles.sheetForm}>
+                  스크롤 영역 안 입력 포커스 확인
+                  <input className={styles.sheetInput} placeholder="Tab 키로 포커스하세요" />
+                </label>
+              </div>
+            )}
+          </BottomSheet>
         )}
       </section>
     </main>
