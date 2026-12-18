@@ -11,7 +11,7 @@ import clsx from 'clsx';
 import { useEffect, useState } from 'react';
 
 import { useSnackbarStore } from '../../stores/snackbar.store';
-import { host, message as messageStyle, messageExiting } from './Snackbar.css';
+import { announcementRegion, host, message as messageStyle, messageExiting } from './Snackbar.css';
 
 /** Snackbar에 표시할 메시지의 시각적 표현입니다. */
 export interface SnackbarProps {
@@ -30,8 +30,16 @@ function SnackbarSurface({
   message,
   className,
   exiting = false,
-}: SnackbarProps & { exiting?: boolean }) {
-  return <div className={clsx(messageStyle, exiting && messageExiting, className)}>{message}</div>;
+  ariaHidden = false,
+}: SnackbarProps & { exiting?: boolean; ariaHidden?: boolean }) {
+  return (
+    <div
+      className={clsx(messageStyle, exiting && messageExiting, className)}
+      aria-hidden={ariaHidden || undefined}
+    >
+      {message}
+    </div>
+  );
 }
 
 /**
@@ -51,8 +59,14 @@ const EXIT_DURATION_MS = 160;
 export function SnackbarHost({ className }: SnackbarHostProps) {
   const current = useSnackbarStore((state) => state.queue[0]);
   const removeCurrent = useSnackbarStore((state) => state.removeCurrent);
+  const announceCurrent = useSnackbarStore((state) => state.announceCurrent);
+  const globalAnnouncement = useSnackbarStore((state) => state.globalAnnouncement);
   const [exitingId, setExitingId] = useState<number | null>(null);
   const currentId = current?.id;
+
+  useEffect(() => {
+    if (current) announceCurrent(current);
+  }, [announceCurrent, current]);
 
   useEffect(() => {
     if (currentId === undefined) return;
@@ -73,12 +87,18 @@ export function SnackbarHost({ className }: SnackbarHostProps) {
   }, [currentId, exitingId, removeCurrent]);
 
   return (
-    <div className={clsx(host, className)} role="status" aria-live="polite" aria-atomic="true">
+    <div className={clsx(host, className)}>
+      <div className={announcementRegion} role="status" aria-live="polite" aria-atomic="true">
+        {globalAnnouncement && (
+          <span key={globalAnnouncement.id}>{globalAnnouncement.message}</span>
+        )}
+      </div>
       {current && (
         <SnackbarSurface
           key={current.id}
           message={current.message}
           exiting={exitingId === current.id}
+          ariaHidden
         />
       )}
     </div>
