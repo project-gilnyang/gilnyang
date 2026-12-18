@@ -12,6 +12,7 @@ import { Button } from '@gilnyang/ui';
 import '@gilnyang/theme';
 
 import * as styles from './page.css';
+import { RealCardSection } from './RealCardSection';
 
 const LABELS: Record<keyof typeof CAT_CARD_MOCKS, string> = {
   sun: '햇살 · 일반',
@@ -33,6 +34,8 @@ export function CatCardPreviewClient() {
         <h1>CatCard 미리보기</h1>
         <p>개발 환경 전용 페이지입니다. API 또는 DB를 호출하지 않습니다.</p>
       </header>
+
+      <RealCardSection />
 
       <section className={styles.section} aria-labelledby="cards-title">
         <h2 id="cards-title">카드 전체 (`㊺` · `④` · 어드민 A6)</h2>

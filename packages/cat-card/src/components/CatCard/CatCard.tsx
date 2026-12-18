@@ -15,7 +15,7 @@ import { ATTRIBUTE_DISPLAYS, findCoat } from '../../coats';
 import {
   EAR_CUT_LABELS,
   formatCatalogNo,
-  formatKstDate,
+  formatKstShortDate,
   formatKstYear,
   WITHDRAWN_NICKNAME,
 } from '../../format';
@@ -90,6 +90,13 @@ export function CatCard({ card, popularBadge = false, onPressCard, className }: 
             <div className={styles.rareTextPanel} />
           </>
         )}
+        {/* 일반 + AI 본문 배경: 이름 · 글이 그림에 묻히지 않게 반투명 판 */}
+        {!rare && card.bodyBgUrl && (
+          <>
+            <div className={styles.bodyHeaderPanel} />
+            <div className={styles.bodyTextPanel} />
+          </>
+        )}
 
         {/* 헤더 */}
         <span className={clsx(styles.gradePill, metal)}>{rare ? '💎 레어' : '일반'}</span>
@@ -138,7 +145,7 @@ export function CatCard({ card, popularBadge = false, onPressCard, className }: 
           <span className={styles.infoCellText}>📍 {card.regionName}</span>
         </span>
         <span className={clsx(styles.infoCell.date, metal)}>
-          <span className={styles.infoCellText}>📅 {formatKstDate(card.createdAt)}</span>
+          <span className={styles.infoCellText}>📅 {formatKstShortDate(card.createdAt)}</span>
         </span>
         <span className={clsx(styles.infoCell.earCut, metal)}>
           <span className={styles.infoCellText}>{EAR_CUT_LABELS[card.earCut]}</span>
