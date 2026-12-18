@@ -6,7 +6,7 @@
 // 🔨 상태: 렌더링 확인용. API·DB 연결 없음. 카카오 키(NEXT_PUBLIC_KAKAO_MAP_KEY)가 필요하다.
 // ══════════════════════════════════════════════════════════════
 import { useState } from 'react';
-import { LocationPicker, type LocationPickerResult } from '@gilnyang/map';
+import { LocationPermissionSheet, LocationPicker, type LocationPickerResult } from '@gilnyang/map';
 import { Button } from '@gilnyang/ui';
 import '@gilnyang/theme';
 
@@ -48,6 +48,7 @@ export function LocationPickerPreviewClient() {
   const [scenarioId, setScenarioId] = useState<ScenarioId>('spot');
   const [result, setResult] = useState<LocationPickerResult | null>(null);
   const [events, setEvents] = useState<string[]>([]);
+  const [permissionOpen, setPermissionOpen] = useState(false);
   const scenario = SCENARIOS[scenarioId];
 
   const log = (message: string) => setEvents((prev) => [message, ...prev].slice(0, 5));
@@ -95,8 +96,12 @@ export function LocationPickerPreviewClient() {
             initial={scenario.initial}
             onConfirm={setResult}
             onClose={() => log('✕ 닫기를 눌렀어요')}
-            onPermissionDenied={() => log('위치 권한이 거부됐어요 → ㊿ 시트가 열릴 자리')}
+            onPermissionDenied={() => {
+              log('위치 권한이 거부됐어요 → ㊿ 시트를 엽니다');
+              setPermissionOpen(true);
+            }}
           />
+          <LocationPermissionSheet open={permissionOpen} onClose={() => setPermissionOpen(false)} />
         </div>
       </section>
 
