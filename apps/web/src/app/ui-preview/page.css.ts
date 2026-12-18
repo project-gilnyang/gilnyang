@@ -240,3 +240,118 @@ export const sheetInput = style({
   color: vars.color.fg.neutral,
   font: 'inherit',
 });
+
+export const snackbarStaticSample = style({
+  display: 'grid',
+  gap: vars.dimension.x2,
+  width: '100%',
+  maxWidth: '398px',
+  marginInline: 'auto',
+  color: vars.color.fg.neutralMuted,
+  fontSize: 13,
+});
+
+export const snackbarPreviewViewport = style({
+  minWidth: 0,
+  width: '100%',
+  maxWidth: '100%',
+  marginInline: 'auto',
+  outline: `1px dashed ${vars.color.stroke.neutralMuted}`,
+});
+
+export const snackbarSection = style({
+  minWidth: 0,
+  maxWidth: '100%',
+});
+
+export const snackbarStatus = style({
+  minWidth: 0,
+  maxWidth: '100%',
+  overflowWrap: 'anywhere',
+});
+
+export const snackbarPreviewAppLayout = style({
+  display: 'flex',
+  flexDirection: 'column',
+  selectors: {
+    '&&': {
+      height: '380px',
+      minHeight: '380px',
+      maxHeight: '400px',
+    },
+  },
+});
+
+export const snackbarCanvas = style({
+  position: 'relative',
+  flex: '1 1 auto',
+  minWidth: 0,
+  minHeight: 0,
+  background: vars.color.bg.neutralWeak,
+});
+
+export const snackbarCanvasContent = style({
+  display: 'grid',
+  gap: vars.dimension.x3,
+  minWidth: 0,
+  padding: vars.dimension.x4,
+  paddingBottom: '112px',
+});
+
+export const snackbarTabBarSampleDock = style({
+  position: 'absolute',
+  zIndex: 10,
+  right: 0,
+  bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))',
+  left: 0,
+  display: 'flex',
+  justifyContent: 'center',
+  paddingInline: vars.spacingX.globalGutter,
+});
+
+export const snackbarTabBarViewportDock = style({
+  position: 'fixed',
+  zIndex: 10,
+  right: 0,
+  bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))',
+  left: 0,
+  display: 'flex',
+  justifyContent: 'center',
+  paddingInline: vars.spacingX.globalGutter,
+});
+
+export const snackbarHostSample = style({
+  position: 'absolute',
+  zIndex: 1100,
+  right: 0,
+  bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
+  left: 0,
+  paddingInline: vars.spacingX.globalGutter,
+});
+
+export const snackbarHostSampleWithTabBar = style({
+  position: 'absolute',
+  zIndex: 1100,
+  right: 0,
+  bottom: 'calc(92px + env(safe-area-inset-bottom, 0px))',
+  left: 0,
+  paddingInline: vars.spacingX.globalGutter,
+});
+
+export const snackbarHostViewport = style({
+  position: 'fixed',
+  zIndex: 1100,
+  right: 0,
+  bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
+  left: 0,
+  paddingInline: vars.spacingX.globalGutter,
+});
+
+export const snackbarHostViewportWithTabBar = style({
+  position: 'fixed',
+  zIndex: 1100,
+  right: 0,
+  bottom: 'calc(92px + env(safe-area-inset-bottom, 0px))',
+  left: 0,
+  paddingInline: vars.spacingX.globalGutter,
+});
