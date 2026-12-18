@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import { TokenService } from '../auth/token.service.js';
-import type { PostDevLoginAsDto } from './dto/post-login-dev.dto.js';
+import type { PostDevLoginAsDto } from './dto/post-login-as.dto.js';
+import { isStubAllowed } from '../common/guards/dev-user.js';
 
 // 시드 사용자의 provider 값이에요. 이 사용자만 로그인시켜요.
 const DEV_PROVIDER = 'dev';
@@ -15,6 +16,9 @@ export class DevService {
   ) {}
 
   async loginAs(dto: PostDevLoginAsDto) {
+    if (!isStubAllowed()) {
+      throw new NotFoundException();
+    }
     const users = this.prisma.db.orm.public.User;
 
     // TODO 2: 로그인시킬 시드 사용자를 찾아 변수 user에 담으세요.
