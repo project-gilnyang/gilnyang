@@ -128,6 +128,27 @@ A 담당 사용자 요청이다(정책 00 §5.4, 01, 07). 이모지 1개를 1자
 - **동작:** 문자열이 아니면 거절하고, 최소 0이면 빈 문자열은 통과한다. 값이 없을 수 있는 필드는 `@IsOptional()`과 함께 쓴다. 기본 메시지는 `N~M자로 입력해 주세요`이고 `validationOptions`의 `message`로 덮어쓸 수 있다. 앞뒤 공백은 자르지 않는다(호출하는 쪽 책임). Swagger의 `minLength`·`maxLength`는 DTO 작성자가 `@ApiProperty`로 따로 적는다.
 - **검증:** typecheck·lint·Prettier, Vitest `grapheme-length.decorator.test.ts` 10개(범위 경계, 이모지·가족 이모지·국기 1자, 문자열 아닌 값 거절, `@IsOptional`, 기본·사용자 지정 메시지)를 확인했다. 서버 전체 테스트도 통과했다. B 담당 `cats` DTO의 `MaxLength`·`MinLength`는 이 데코레이터로 교체한다.
 
+### 커밋 후 실행 `afterCommit` (2026-12-18)
+
+A 담당(제이) 사용자 요청이다(정책 01 §3.8·§6.1, 00 §6.5). 알림처럼 "저장이 확정된 뒤에만" 해야 하는 일을 등록하는 도우미다. 정책 01의 코드 예시는 `prisma.$transaction`이지만 Prisma 8에는 없어 `db.transaction`으로 쓴다(정책 미개정, 사용자 결정).
+
+- **왜 감싸나:** Prisma 8의 `db.transaction(fn)`에는 커밋 뒤 훅이 없다. 그래서 `PrismaService` 생성자가 `enableAfterCommit(this.db)`로 `db.transaction`을 같은 이름·같은 시그니처로 감싼다(사용자 결정: 팀원이 쓰는 호출 방식 유지). `db` 객체는 그대로이고 `transaction` 값만 바뀌어 `db.orm`·`db.close` 등은 영향이 없다. Prisma 런타임이 `await transaction.commit()` 뒤에 결과를 돌려주므로(`runAndSettleTransaction`) `transaction()`이 resolve된 직후가 곧 커밋 직후다.
+- **사용:**
+  ```ts
+  await this.prisma.db.transaction(async (tx) => {
+    await this.repository.close(tx, sosId);
+    afterCommit(tx, () => this.notificationService.notify({/* ... */})); // 커밋 뒤에만 실행
+  });
+  ```
+  남이 넘겨준 `tx`(예: D의 `closeActiveBySpot(tx, ...)`)에도 등록할 수 있고, 실행은 트랜잭션을 연 쪽이 커밋할 때 한다.
+- **규칙:** 등록 순서대로 하나씩 `await` 실행한다. 롤백(콜백이나 커밋이 오류)이면 등록한 함수를 모두 버리고 오류는 그대로 던진다. 등록한 함수가 실패하면 `Logger.error`만 남기고 던지지 않으며 다음 함수는 계속 실행한다(이미 커밋된 데이터는 되돌리지 않음).
+- **제약:** 바깥(맨 처음) 트랜잭션의 `tx`에만 등록한다. `tx.transaction(...)`으로 연 안쪽(savepoint) `tx`, 이미 끝난 트랜잭션의 `tx`, `PrismaService`를 거치지 않은 `tx`에 등록하면 오류를 던진다(알림이 조용히 사라지지 않게 하려는 것이다).
+- **구현 선택:** 정책은 AsyncLocalStorage 래퍼를 예로 들고 세부는 A가 정한다고 했다. 남이 넘겨준 `tx`에도 등록해야 하고 `tx` 객체가 트랜잭션마다 하나라서 `tx`를 키로 한 `WeakMap`이 더 단순해 이 방식을 택했다(정책 미개정).
+- **테스트 예시(D 등 서비스 테스트용):** 가짜 db를 만들어 `enableAfterCommit(db)`를 적용하고, 서비스에 그 db를 가진 `PrismaService` 대역을 넣는다. 가짜 `transaction`이 "콜백이 끝나면 커밋"을 흉내 내면 된다. 구체 코드는 `after-commit.test.ts`의 `createFakeDb`를 참고한다. 가짜 `tx`를 `enableAfterCommit` 없이 `afterCommit`에 넘기면 위 제약 때문에 오류가 나므로, 서비스 테스트에서 알림 호출 자체를 확인하려면 `afterCommit` 모듈을 `vi.mock`해도 된다.
+- **검증:** Vitest `after-commit.test.ts` 11개(커밋 후·등록 순서, 반환값, 롤백 시 미실행, 커밋 실패 시 미실행, 함수 실패 시 로그만·다음 함수 계속, 남이 넘겨준 `tx`, 트랜잭션별 목록 분리, 래퍼 밖·중첩·커밋 뒤 재등록 오류, `orm`·`close` 유지·옵션 전달)와 typecheck·lint·Prettier, 서버 전체 테스트를 확인했다. Vitest는 DB를 가짜로 대체했다.
+- **실제 DB 검증(2026-12-18, 사용자 실행·확인):** 임시 스크립트(커밋하지 않고 삭제)를 공용 개발 DB(SSM 터널)에서 실행해 `db.orm` 조회, 커밋 시 다른 연결에서 행이 보이는 시점(=커밋 이후)에 실행, 롤백 시 미실행·오류 전달·행 없음, 사용자 콜백의 `tx`로 등록 성공(동일성), 중첩 `tx` 거절, 함수 실패 시 오류 미전파·커밋된 행 유지, `db.close()` 정상을 모두 확인했다. 확인용 알림 행 2개는 스크립트가 삭제했다.
+- **후속:** `NotificationService.notify`와 웹 푸시는 이 작업에 포함하지 않았다.
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
@@ -151,15 +172,16 @@ web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`wri
 
 ### 공용 패키지 구성 (2026-12-15)
 
-| 패키지             | 내보내는 것                                           | 쓰는 앱              | tsconfig                                                                                |
-| ------------------ | ----------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------- |
-| `@gilnyang/shared` | `tsc`로 빌드한 `dist/index.js`·`dist/index.d.ts`      | web·admin·**server** | `nodenext`, `target ES2022`, `lib ES2023`, `types: []`(DOM·Node 전역 없음), `dist` 출력 |
-| `@gilnyang/theme`  | TypeScript 소스 `src/index.ts`                        | web·admin            | web과 같은 `bundler`·`noEmit`                                                           |
-| `@gilnyang/ui`     | TypeScript 소스 `src/index.ts`                        | web·admin            | 위와 같고 `jsx: react-jsx`                                                              |
-| `@gilnyang/api`    | TypeScript 소스 `src/index.ts`(틀만, orval 설정은 A)  | web·admin            | web과 같은 `bundler`·`noEmit`, `orval.config.ts` 포함                                   |
-| `@gilnyang/map`    | TypeScript 소스 `src/index.ts`(지도, 내용 C · 뼈대 E) | web·admin            | ui와 같음 (2026-12-18 추가, 정책 00 §6.5 · X6)                                          |
+| 패키지               | 내보내는 것                                                | 쓰는 앱              | tsconfig                                                                                |
+| -------------------- | ---------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------- |
+| `@gilnyang/shared`   | `tsc`로 빌드한 `dist/index.js`·`dist/index.d.ts`           | web·admin·**server** | `nodenext`, `target ES2022`, `lib ES2023`, `types: []`(DOM·Node 전역 없음), `dist` 출력 |
+| `@gilnyang/theme`    | TypeScript 소스 `src/index.ts`                             | web·admin            | web과 같은 `bundler`·`noEmit`                                                           |
+| `@gilnyang/ui`       | TypeScript 소스 `src/index.ts`                             | web·admin            | 위와 같고 `jsx: react-jsx`                                                              |
+| `@gilnyang/api`      | TypeScript 소스 `src/index.ts`(틀만, orval 설정은 A)       | web·admin            | web과 같은 `bundler`·`noEmit`, `orval.config.ts` 포함                                   |
+| `@gilnyang/map`      | TypeScript 소스 `src/index.ts`(지도, 내용 C · 뼈대 E)      | web·admin            | ui와 같음 (2026-12-18 추가, 정책 00 §6.5 · X6)                                          |
+| `@gilnyang/cat-card` | TypeScript 소스 `src/index.ts`(냥이 카드, 내용 B · 뼈대 E) | web·admin            | ui와 같음 (2026-12-18 추가, 정책 00 §6.5 · X6)                                          |
 
-- **shared만 빌드하는 이유:** server는 `tsc` 결과를 `node dist/main.js`로 실행하는데, Node는 `node_modules`(workspace 연결 포함) 안의 `.ts`를 실행하지 않는다. Next만 쓰는 theme·ui·api·map은 `transpilePackages`가 소스를 직접 변환하므로 빌드 단계를 두지 않는다. shared도 브라우저 대상 변환을 위해 `transpilePackages`에 둔다.
+- **shared만 빌드하는 이유:** server는 `tsc` 결과를 `node dist/main.js`로 실행하는데, Node는 `node_modules`(workspace 연결 포함) 안의 `.ts`를 실행하지 않는다. Next만 쓰는 theme·ui·api·map·cat-card는 `transpilePackages`가 소스를 직접 변환하므로 빌드 단계를 두지 않는다. shared도 브라우저 대상 변환을 위해 `transpilePackages`에 둔다.
 - **shared는 순수 함수·상수만**(정책 05 §3.4) 둔다. `lib`에 DOM이 없고 `types`가 비어 있어 브라우저·Node 전용 API를 쓰면 타입 검사에서 걸린다.
 - **의존성:** 지금 코드가 쓰는 것만 선언한다. theme·ui는 `@vanilla-extract/css 1.21.3`(앱과 같은 버전), ui는 `react`·`react-dom`을, map은 `react`·`react-kakao-maps-sdk 1.2.2`를 peerDependencies로 두고 타입 검사용으로 devDependencies에도 둔다(2026-12-18 지도 컴포넌트를 ui에서 map으로 옮기며 지도 SDK도 map으로 이동). map은 `@gilnyang/theme`·`@gilnyang/ui`·`@vanilla-extract/css`를 dependencies로 둔다(`LocationPicker`가 공용 `Button`을 씀). `dayjs`·Radix·vaul·orval 등은 구현 단계에서 추가한다.
 - **Turbo:** `dev`·`typecheck`·앱별 `build`(`@gilnyang/web#build`·`admin#build`)가 `^build`로 shared를 먼저 빌드한다. 패키지 이름이 붙은 task 설정은 공통 `build` 설정을 이어받지 않고 대체하므로 `dependsOn`을 따로 적어야 한다(처음 이를 빠뜨려 web·admin Docker 빌드가 shared를 찾지 못했다). `@gilnyang/shared#build`는 `dist/**`를 캐시한다. 개발 중 shared 변경을 반영하도록 shared에 `dev`(`tsc --watch`) script를 두었다. `pnpm dev`로 함께 뜨는지는 아직 확인하지 않았다.
@@ -167,6 +189,7 @@ web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`wri
 - **검증:** `pnpm install --frozen-lockfile`, `pnpm peers check`, 전체 typecheck(8개 작업), shared·server·web·admin build를 통과했다. 임시 export·import로 server 실행 출력, web·admin 렌더링 결과, 세 Docker 이미지 안의 import를 확인한 뒤 임시 코드를 되돌렸다. 패키지 내용(토큰·컴포넌트·`countGraphemes` 등)은 아직 스텁이다.
 - **vanilla-extract 플러그인(2026-12-15):** web·admin `next.config.ts`에 이미 설치된 `@vanilla-extract/next-plugin 2.5.2`를 `createVanillaExtractPlugin({ unstable_turbopack: { mode: 'on' } })`로 등록했다. 이 플러그인은 Turbopack 지원 기본값이 `'off'`(webpack만 설정)인데 Next 16은 기본으로 Turbopack을 쓰므로 Turbopack 처리를 켜야 한다. `'auto'`는 실행 폴더에서 Next 버전을 찾지 못하면 경고 없이 꺼져 스타일이 빠진 채 빌드가 성공할 수 있으므로, Next 16 고정을 전제로 항상 켜는 `'on'`을 쓴다(버전 확인 실패 시 경고만 출력). Next 15 이하로 내리면 이 값을 다시 검토한다. 옵션 이름에 `unstable_`가 붙어 있어 플러그인을 올릴 때 변경 여부를 확인한다. 임시 `.css.ts`로 ui 패키지와 web 앱 내부 스타일이 `next build`·`next dev`·web Docker 이미지에서 모두 실제 CSS로 만들어지고 클래스가 붙는 것을 확인했다(admin은 `next build`까지 확인). 임시 파일은 지웠다.
 - **색상 전역 변수(2026-12-15 사용자 요청):** Figma 로컬 변수 `Color` 컬렉션(모드 1개) 58개를 `packages/theme/src/tokens/colors.ts`에 옮기고, `theme.css.ts`에서 `createGlobalThemeContract`·`createGlobalTheme(':root', …)`로 이름이 고정된 CSS 변수 `--color-<Figma 이름>`(예: `fg/neutral-muted` → `--color-fg-neutral-muted`)을 만든다. 스타일에서는 `import { vars } from '@gilnyang/theme'` 후 `vars.color.fg.neutral`로 쓰고, 원본 값 `colors`는 CSS 변수를 못 쓰는 곳에만 쓴다. web·admin `layout.tsx`가 `@gilnyang/theme`를 import해 모든 페이지에 변수가 들어간다. web·admin `next build` 결과 CSS의 `:root`에 58개가 들어간 것을 확인했다(`next dev`·Docker 이미지는 미확인). 이어서 같은 방식으로 Spacing 25개(`dimension` 19·`spacingX` 2·`spacingY` 4, 별칭은 같은 px 값), Radius 11개, Typography 1개를 `tokens/spacing.ts`·`radius.ts`·`typography.ts`로 옮겼다. CSS 변수 이름은 Figma 이름을 따른다(예: `spacing-x/global-gutter` → `--spacing-x-global-gutter`, `radius/r0_5` → `--radius-r0_5`). Figma의 숫자 값은 px로 적었고, 글꼴은 Figma 값 `Noto Sans KR` 뒤에 `sans-serif`를 붙였다. 두 앱 `next build` 결과 CSS에 모두 들어간 것을 확인했다. Figma `Layout` 컬렉션(`viewport-width` 430, `global-gutter`)은 옮기지 않았다.
+- **카드 그림 색(2026-12-18, B):** 냥이 카드의 속성 그라데이션(4속성 × `from`·`to`·`bodyTop`·`bodyMid`·`bodyBottom`·`line`)과 금속 띠(`silver`·`gold` × `stop1`~`stop4`·`line`), 레어 홀로그램(`holo` `stop1`~`stop5`) 39개를 `colors.card`에 추가했다(`vars.color.card.*`, 예: `--color-card-sun-from`). 값은 Figma 카드 시안(`191:325`~`191:489`)에서 가져왔고 **Figma 로컬 변수에는 아직 없다.** 정책 00 §4.1의 "새 색 추가 금지"와 다르며 정책은 고치지 않았다(팀 확인 필요). web `next build` 결과 CSS에 39개가 들어간 것을 확인했다. 레어 판 · 빛줄기 · 리본 글자 등 나머지 카드 전용 색은 아직 `packages/cat-card` 스타일에 값으로 있다.
   - **글꼴 불러오기(2026-12-15 사용자 요청):** 정책 05·07대로 web·admin `src/styles/fonts.ts`에서 `next/font/google`의 `Noto_Sans_KR`(가변 글꼴, `subsets: ['latin']`, `display: 'swap'`, `variable: '--font-noto-sans-kr'`)을 불러오고, `layout.tsx`의 `html`에 변수 클래스, `body`에 글꼴 클래스를 붙인다. theme의 `--typography-font-family`는 `var(--font-noto-sans-kr, "Noto Sans KR"), sans-serif`다. next/font는 **빌드할 때** Google Fonts에서 파일을 받아 앱과 함께 내보내므로(사용자 브라우저는 Google에 요청하지 않음) 로컬·CI·Docker 빌드에 인터넷 연결이 필요하다. 두 앱 `next build`에서 글꼴 파일 생성, `--font-noto-sans-kr` 값, `html`·`body` 클래스를 확인했다(`next dev`·Docker 이미지·실제 브라우저 렌더링은 미확인).
   - **전역 기본 스타일(2026-12-15 사용자 요청):** `packages/theme/src/reset.css.ts`에 `globalStyle`로 web·admin 공통 기본값을 두고 `index.ts`가 import한다. 모든 요소 `box-sizing: border-box`·margin 0, `body`에 theme 글꼴·본문 색(`fg/neutral`)·배경(`bg/layer-default`)·`word-break: keep-all`(정책 07 전역 규칙)·`overflow-wrap: break-word`, 미디어 `display: block`·`max-width: 100%`, 입력 요소 글꼴 상속, 버튼 기본 모양 제거, placeholder 색(`fg/placeholder`), 제목 태그 크기·굵기 상속, 링크·목록 기본 모양 제거, 키보드 초점 테두리(`stroke/focus-ring`)를 정했다. 사용자 앱 430px 가운데 정렬은 web `AppLayout` 몫이라 넣지 않았다. 두 앱 `next build` CSS에 들어간 것을 확인했다(브라우저 화면은 미확인).
 - **정책 상수(2026-12-15 사용자 요청):** `packages/shared/src/constants/policy.constants.ts`에 프론트·서버가 같은 값을 알아야 하는 정책 확정 값을 두고 `index.ts`가 내보낸다. `TEXT_LENGTH`(00 §5.4 글자 수 12종), `DISTANCE`(3km·3000m), `PERIOD_DAYS`(동네 변경 14일·재가입 차단 14일), `SERVICE_TIME_ZONE`(`Asia/Seoul`), `SOS_TIME_SLOT_HOURS`(06~12·12~18·18~24), `COUNT_LIMIT`(동네 1~2·초대 코드 3·인기냥 5·핀 300), `PHOTO_COUNT`(프로필 0~1·도감 1·밥자리 1~3·승급 증빙 1~5), `IMAGE_UPLOAD`(형식 4종·원본 20MB·긴 변 2048px), `INVITE_CODE`(형식 정규식). 서버 전용 값(토큰 만료·Cron 일정·서명 URL 등), enum, 화면 수치, 정책 00 §9 확인 전 제안 값은 넣지 않았다. MIME 문자열과 20MB의 바이트 계산(1024×1024)은 정책에 없어 E가 정했다. lint·전체 typecheck·shared/web/admin/server build와 server에서의 import 값을 확인했다. 각 값의 주인(A~D) 확인이 필요하다.

@@ -8,6 +8,7 @@
 //
 // 🧭 사용법: 다른 서비스에서 PrismaService를 주입받아 this.prisma.db.orm.public.<모델>로 조회.
 //    트랜잭션은 this.prisma.db.transaction(async (tx) => ...). 연결은 첫 조회 때 이루어짐.
+//    db.transaction은 커밋 뒤에 afterCommit(tx, fn)을 실행하도록 감싸져 있어요(common/transaction/after-commit.ts).
 
 import postgres, { type PostgresClient } from '@prisma/orm-postgres/runtime';
 import postgis from '@prisma/orm-extension-postgis/runtime';
@@ -17,6 +18,7 @@ import { contractFromJson } from '@prisma/orm-postgres/static';
 import { ConfigService } from '@nestjs/config';
 import { Injectable, Logger, OnModuleInit, type OnApplicationShutdown } from '@nestjs/common';
 import type { Env } from '../config/env.validation.js';
+import { enableAfterCommit } from '../common/transaction/after-commit.js';
 
 const contract = contractFromJson<Contract>(contractJson);
 
@@ -31,6 +33,8 @@ export class PrismaService implements OnModuleInit, OnApplicationShutdown {
       url: config.get('DATABASE_URL', { infer: true }),
       extensions: [postgis],
     });
+    // db.transaction을 같은 모양으로 감싸서, 커밋 직후 afterCommit(tx, fn) 목록을 실행하게 해요(호출하는 쪽은 그대로).
+    enableAfterCommit(this.db);
   }
 
   onModuleInit() {
