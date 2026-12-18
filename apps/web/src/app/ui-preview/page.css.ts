@@ -25,6 +25,13 @@ export const section = style({
   background: vars.color.bg.layerDefault,
 });
 
+export const buttonGroup = style({
+  display: 'grid',
+  gap: vars.dimension.x3,
+  paddingBlock: vars.dimension.x4,
+  borderBottom: `1px solid ${vars.color.stroke.neutralMuted}`,
+});
+
 export const row = style({
   display: 'flex',
   flexWrap: 'wrap',
@@ -85,6 +92,29 @@ export const modalNote = style({
   margin: 0,
   color: vars.color.fg.neutralMuted,
   fontSize: 13,
+});
+
+export const appLayoutViewport = style({
+  maxWidth: '100%',
+  marginInline: 'auto',
+  outline: `1px dashed ${vars.color.stroke.neutralMuted}`,
+});
+
+export const appLayoutCustom = style({
+  outline: `1px solid ${vars.color.stroke.focusRing}`,
+});
+
+export const appLayoutContent = style({
+  display: 'grid',
+  gap: vars.dimension.x3,
+  padding: vars.dimension.x4,
+});
+
+export const appLayoutFullWidth = style({
+  width: '100%',
+  padding: vars.dimension.x4,
+  background: vars.color.bg.neutralWeak,
+  textAlign: 'center',
 });
 
 export const sheetActionList = style({
