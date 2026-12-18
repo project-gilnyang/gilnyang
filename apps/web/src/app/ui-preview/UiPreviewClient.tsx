@@ -1,13 +1,14 @@
 'use client';
 
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: E — 개발 전용 공통 Button 미리보기
+// 👤 담당: E — 개발 전용 공통 UI 미리보기
 // 📍 이 파일: apps/web/src/app/ui-preview/UiPreviewClient.tsx
 // 🔨 상태: 로컬 렌더링 및 인터랙션 확인용. API·DB 연결 없음.
 // ══════════════════════════════════════════════════════════════
 import { useRef, useState } from 'react';
 
 import {
+  AppLayout,
   BottomSheet,
   Button,
   Modal,
@@ -76,6 +77,9 @@ const bottomSheetScenarios: { id: BottomSheetScenario; label: string }[] = [
   { id: 'long', label: '긴 콘텐츠형' },
 ];
 
+const appLayoutWidths = [320, 375, 390, 430, 768] as const;
+type AppLayoutContent = 'short' | 'long' | 'full-width';
+
 export function UiPreviewClient() {
   const [clickCount, setClickCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -90,6 +94,8 @@ export function UiPreviewClient() {
   const sheetSubmittingRef = useRef(false);
   const [sheetSubmitCount, setSheetSubmitCount] = useState(0);
   const [sheetStatus, setSheetStatus] = useState('아직 시트 동작이 실행되지 않았습니다.');
+  const [appLayoutWidth, setAppLayoutWidth] = useState<(typeof appLayoutWidths)[number]>(375);
+  const [appLayoutContent, setAppLayoutContent] = useState<AppLayoutContent>('short');
 
   const handleModalConfirm = async () => {
     setConfirmCount((count) => count + 1);
@@ -132,101 +138,205 @@ export function UiPreviewClient() {
   return (
     <main className={styles.page}>
       <header>
-        <h1>공통 Button 미리보기</h1>
+        <h1>공통 UI 미리보기</h1>
         <p>개발 환경 전용 페이지입니다. API 또는 DB를 호출하지 않습니다.</p>
       </header>
 
-      <section className={styles.section} aria-labelledby="variants-title">
-        <h2 id="variants-title">Variant · web</h2>
-        <div className={styles.row}>
-          {variants.map((variant) => (
-            <Button key={variant} variant={variant}>
-              {variant}
+      <section className={styles.section} aria-labelledby="app-layout-title">
+        <h2 id="app-layout-title">공통 AppLayout 미리보기</h2>
+        <p>
+          한 번에 하나의 부모 너비와 콘텐츠만 렌더링합니다. 768px 부모에서도 AppLayout은 최대
+          430px로 가운데 배치됩니다. 프레임 자체의 최소 높이 100dvh를 그대로 확인합니다.
+        </p>
+        <div className={styles.controls} aria-label="부모 컨테이너 너비 선택">
+          {appLayoutWidths.map((width) => (
+            <Button
+              key={width}
+              size="md"
+              variant={appLayoutWidth === width ? 'primary' : 'secondary'}
+              aria-pressed={appLayoutWidth === width}
+              onClick={() => setAppLayoutWidth(width)}
+            >
+              {width}px
             </Button>
           ))}
         </div>
-      </section>
-
-      <section className={styles.section} aria-labelledby="sizes-title">
-        <h2 id="sizes-title">크기 및 appearance</h2>
-        <div className={styles.row}>
-          <Button size="md">web md · 44px</Button>
-          <Button size="lg">web lg · 52px</Button>
-          <Button appearance="admin" size="md">
-            admin md · 44px
-          </Button>
-          <Button appearance="admin" size="lg">
-            admin lg · 52px
-          </Button>
-          <Button fullWidth>fullWidth</Button>
+        <div className={styles.controls} aria-label="AppLayout 콘텐츠 선택">
+          {(
+            [
+              ['short', '짧은 콘텐츠'],
+              ['long', '긴 콘텐츠'],
+              ['full-width', '전체 너비 콘텐츠'],
+            ] as const
+          ).map(([content, label]) => (
+            <Button
+              key={content}
+              size="md"
+              variant={appLayoutContent === content ? 'primary' : 'secondary'}
+              aria-pressed={appLayoutContent === content}
+              onClick={() => setAppLayoutContent(content)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        <output className={styles.status} aria-live="polite">
+          부모 너비: {appLayoutWidth}px · 선택 콘텐츠: {appLayoutContent} · 실제 AppLayout 최대
+          너비: 430px
+        </output>
+        <div
+          className={styles.appLayoutViewport}
+          style={{ width: `${appLayoutWidth}px` }}
+          role="group"
+          aria-label={`${appLayoutWidth}px 부모 컨테이너`}
+        >
+          <AppLayout className={styles.appLayoutCustom}>
+            {appLayoutContent === 'short' && (
+              <div className={styles.appLayoutContent}>
+                <h3>짧은 콘텐츠</h3>
+                <p>AppLayout이 화면 높이보다 짧은 내용에서도 최소 100dvh를 유지합니다.</p>
+                <div className={styles.appLayoutFullWidth}>좌우 여백 없는 전체 너비 영역</div>
+              </div>
+            )}
+            {appLayoutContent === 'long' && (
+              <div className={styles.appLayoutContent}>
+                <h3>긴 콘텐츠</h3>
+                {Array.from({ length: 18 }, (_, index) => (
+                  <p key={index}>
+                    긴 본문 {index + 1}: 고정 높이나 overflow 제한 없이 문서 스크롤로 콘텐츠를
+                    확인합니다.
+                  </p>
+                ))}
+              </div>
+            )}
+            {appLayoutContent === 'full-width' && (
+              <div className={styles.appLayoutFullWidth}>
+                이미지·지도처럼 AppLayout의 좌우 padding 없이 부모 너비를 사용하는 영역입니다.
+              </div>
+            )}
+            <div className={styles.appLayoutContent}>
+              <h3>본문 흐름 버튼</h3>
+              <p>일반 하단 액션은 고정하지 않고 본문 콘텐츠 뒤에 배치합니다.</p>
+              <Button fullWidth>본문 끝의 일반 버튼</Button>
+              <div className={styles.controls}>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSubmitStatus('AppLayout 내부에서 연 안내형 Modal입니다.');
+                    setActiveModal('info');
+                  }}
+                >
+                  Modal 호환 확인
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSheetStatus('AppLayout 내부에서 연 액션형 BottomSheet입니다.');
+                    setActiveBottomSheet('actions');
+                  }}
+                >
+                  BottomSheet 호환 확인
+                </Button>
+              </div>
+            </div>
+          </AppLayout>
         </div>
       </section>
 
-      <section className={styles.section} aria-labelledby="states-title">
-        <h2 id="states-title">disabled · loading</h2>
-        <div className={styles.row}>
-          <Button disabled>disabled</Button>
-          <Button loading>children 유지</Button>
-          <Button loading loadingText="저장 중…">
-            저장하기
-          </Button>
-          <Button
-            loading={loading}
-            loadingText="처리 중…"
-            onClick={() => setClickCount((n) => n + 1)}
-          >
-            중복 클릭 방지 확인
-          </Button>
+      <section className={styles.section} aria-labelledby="button-preview-title">
+        <h2 id="button-preview-title">공통 Button 미리보기</h2>
+        <div className={styles.buttonGroup} role="group" aria-labelledby="variants-title">
+          <h3 id="variants-title">Variant · web</h3>
+          <div className={styles.row}>
+            {variants.map((variant) => (
+              <Button key={variant} variant={variant}>
+                {variant}
+              </Button>
+            ))}
+          </div>
         </div>
-        <div className={styles.controls}>
-          <Button variant="secondary" onClick={() => setLoading((value) => !value)}>
-            {loading ? 'Loading 끄기' : 'Loading 켜기'}
-          </Button>
-          <Button variant="secondary" onClick={() => setClickCount(0)}>
-            횟수 초기화
-          </Button>
-          <output className={styles.status} aria-live="polite">
-            클릭 횟수: {clickCount} · loading 버튼은 disabled 상태라 클릭되지 않아야 합니다.
-          </output>
-        </div>
-      </section>
 
-      <section className={styles.section} aria-labelledby="layout-title">
-        <h2 id="layout-title">부모 flex 배치 · className</h2>
-        <div className={styles.modalActions}>
-          <Button variant="secondary" fullWidth>
-            취소
-          </Button>
-          <Button fullWidth>진행하기</Button>
+        <div className={styles.buttonGroup} role="group" aria-labelledby="sizes-title">
+          <h3 id="sizes-title">크기 및 appearance</h3>
+          <div className={styles.row}>
+            <Button size="md">web md · 44px</Button>
+            <Button size="lg">web lg · 52px</Button>
+            <Button appearance="admin" size="md">
+              admin md · 44px
+            </Button>
+            <Button appearance="admin" size="lg">
+              admin lg · 52px
+            </Button>
+            <Button fullWidth>fullWidth</Button>
+          </div>
         </div>
-        <div className={styles.row}>
-          <Button className={styles.customClass}>외부 className</Button>
-        </div>
-      </section>
 
-      <section className={styles.section} aria-labelledby="keyboard-title">
-        <h2 id="keyboard-title">ref 및 키보드</h2>
-        <div className={styles.row}>
-          <Button ref={focusRef}>ref 대상 버튼</Button>
-          <Button variant="secondary" onClick={() => focusRef.current?.focus()}>
-            ref 버튼에 focus
+        <div className={styles.buttonGroup} role="group" aria-labelledby="states-title">
+          <h3 id="states-title">disabled · loading</h3>
+          <div className={styles.row}>
+            <Button disabled>disabled</Button>
+            <Button loading>children 유지</Button>
+            <Button loading loadingText="저장 중…">
+              저장하기
+            </Button>
+            <Button
+              loading={loading}
+              loadingText="처리 중…"
+              onClick={() => setClickCount((n) => n + 1)}
+            >
+              중복 클릭 방지 확인
+            </Button>
+          </div>
+          <div className={styles.controls}>
+            <Button variant="secondary" onClick={() => setLoading((value) => !value)}>
+              {loading ? 'Loading 끄기' : 'Loading 켜기'}
+            </Button>
+            <Button variant="secondary" onClick={() => setClickCount(0)}>
+              횟수 초기화
+            </Button>
+            <output className={styles.status} aria-live="polite">
+              클릭 횟수: {clickCount} · loading 버튼은 disabled 상태라 클릭되지 않아야 합니다.
+            </output>
+          </div>
+        </div>
+
+        <div className={styles.buttonGroup} role="group" aria-labelledby="layout-title">
+          <h3 id="layout-title">부모 flex 배치 · className</h3>
+          <div className={styles.modalActions}>
+            <Button variant="secondary" fullWidth>
+              취소
+            </Button>
+            <Button fullWidth>진행하기</Button>
+          </div>
+          <div className={styles.row}>
+            <Button className={styles.customClass}>외부 className</Button>
+          </div>
+        </div>
+
+        <div className={styles.buttonGroup} role="group" aria-labelledby="keyboard-title">
+          <h3 id="keyboard-title">ref 및 키보드</h3>
+          <div className={styles.row}>
+            <Button ref={focusRef}>ref 대상 버튼</Button>
+            <Button variant="secondary" onClick={() => focusRef.current?.focus()}>
+              ref 버튼에 focus
+            </Button>
+          </div>
+          <p>
+            Tab으로 버튼을 이동하고 Enter 또는 Space로 활성화하세요. 포커스 링은 Tab 이동 시
+            확인합니다.
+          </p>
+        </div>
+
+        <div className={styles.buttonGroup} role="group" aria-labelledby="motion-title">
+          <h3 id="motion-title">Hover · active · reduced motion</h3>
+          <p>
+            버튼 위에 포인터를 올리거나 누른 상태를 확인하세요. OS의 동작 줄이기 설정으로 스피너도
+            확인합니다.
+          </p>
+          <Button loading loadingText="동작 줄이기 설정 확인">
+            확인
           </Button>
         </div>
-        <p>
-          Tab으로 버튼을 이동하고 Enter 또는 Space로 활성화하세요. 포커스 링은 Tab 이동 시
-          확인합니다.
-        </p>
-      </section>
-
-      <section className={styles.section} aria-labelledby="motion-title">
-        <h2 id="motion-title">Hover · active · reduced motion</h2>
-        <p>
-          버튼 위에 포인터를 올리거나 누른 상태를 확인하세요. OS의 동작 줄이기 설정으로 스피너도
-          확인합니다.
-        </p>
-        <Button loading loadingText="동작 줄이기 설정 확인">
-          확인
-        </Button>
       </section>
 
       <section className={styles.section} aria-labelledby="modal-title">
