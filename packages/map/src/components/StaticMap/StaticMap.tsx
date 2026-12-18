@@ -5,6 +5,7 @@
 //
 // 움직이지 않는 지도 미리보기(이미지 지도). 쓰는 곳: B 고양이 상세 ⑤, 밥자리 상세.
 // 키 확인·스크립트 로딩·오류 화면은 KakaoMap과 같은 MapGate를 쓴다.
+// 클릭 시 카카오맵 이동 기능을 차단, 옵션을 주면 클릭 시 실행되는 기능을 추가할 수 있다.
 //
 // ⚠️ 클러스터 모듈 금지: MarkerClusterer를 import하지 않고 libraries 옵션을 넘기지 않는다. (정책 03 §6.1, 07 §3.7)
 //
@@ -26,6 +27,10 @@ export interface StaticMapProps {
   className?: string;
   /** 스크린리더용 설명. */
   ariaLabel?: string;
+  /** 지도 위 투명 버튼이 되어 누를 때 실행된다. 안 주면 클릭만 막는다. */
+  onClick?: () => void;
+  /** onClick과 함께 줄 때만 오른쪽 아래 칩과 버튼 설명으로 쓴다. */
+  actionLabel?: string;
 }
 
 export function StaticMap({
@@ -34,22 +39,34 @@ export function StaticMap({
   level = DEFAULT_LEVEL,
   className,
   ariaLabel = '지도 미리보기',
+  onClick,
+  actionLabel,
 }: StaticMapProps) {
   return (
     <MapGate className={className}>
-      <div
-        role="img"
-        aria-label={ariaLabel}
-        className={[styles.wrapper, className].filter(Boolean).join(' ')}
-      >
-        <SdkStaticMap
-          // 💡 좌표·확대 수준이 바뀌면 지도를 새로 만든다. (SDK가 props 변경에 반응하는지 확인 전이라 안전하게 key 사용)
-          key={`${lat},${lng},${level}`}
-          center={{ lat, lng }}
-          level={level}
-          marker // 중심에 SDK 기본 마커. 마커 모양은 팀 확인 필요.
-          className={styles.map}
-        />
+      <div className={[styles.wrapper, className].filter(Boolean).join(' ')}>
+        <div role="img" aria-label={ariaLabel} className={styles.map}>
+          <SdkStaticMap
+            // 💡 좌표·확대 수준이 바뀌면 지도를 새로 만든다. (SDK가 props 변경에 반응하는지 확인 전이라 안전하게 key 사용)
+            key={`${lat},${lng},${level}`}
+            center={{ lat, lng }}
+            level={level}
+            marker // 중심에 SDK 기본 마커. 마커 모양은 팀 확인 필요.
+            className={styles.map}
+          />
+        </div>
+        {onClick ? (
+          <button
+            type="button"
+            className={styles.overlayButton}
+            onClick={onClick}
+            aria-label={actionLabel ?? ariaLabel}
+          >
+            {actionLabel && <span className={styles.chip}>{actionLabel} ›</span>}
+          </button>
+        ) : (
+          <div className={styles.blocker} aria-hidden="true" />
+        )}
       </div>
     </MapGate>
   );

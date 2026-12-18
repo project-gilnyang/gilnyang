@@ -1,9 +1,17 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: E — vanilla-extract 스타일
+// 👤 담당: E — vanilla-extract 사용자 앱 프레임 스타일
 // 📍 이 파일: packages/ui/src/layouts/AppLayout/AppLayout.css.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — AppLayout.tsx, index.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// Figma 및 theme 토큰 사용. 새 색 추가 금지.
-export {};
+// 🔗 협력 및 연결 — AppLayout.tsx
+// 📚 근거 — 정책 05 §3.2, 정책 07 전역 레이아웃 규칙.
+// ══════════════════════════════════════════════════════════════
+import { style } from '@vanilla-extract/css';
+
+import { vars } from '@gilnyang/theme';
+
+export const root = style({
+  width: '100%',
+  maxWidth: '430px',
+  minHeight: '100dvh',
+  marginInline: 'auto',
+  background: vars.color.bg.layerDefault,
+});

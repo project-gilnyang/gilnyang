@@ -1,13 +1,21 @@
 'use client';
 
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: E — 개발 전용 공통 Button 미리보기
+// 👤 담당: E — 개발 전용 공통 UI 미리보기
 // 📍 이 파일: apps/web/src/app/ui-preview/UiPreviewClient.tsx
 // 🔨 상태: 로컬 렌더링 및 인터랙션 확인용. API·DB 연결 없음.
 // ══════════════════════════════════════════════════════════════
 import { useRef, useState } from 'react';
 
-import { Button, Modal, type ButtonVariant, type ModalConfirmVariant } from '@gilnyang/ui';
+import {
+  AppLayout,
+  BottomSheet,
+  Button,
+  Modal,
+  type ButtonVariant,
+  type ModalConfirmVariant,
+} from '@gilnyang/ui';
+import { countGraphemes } from '@gilnyang/shared';
 import '@gilnyang/theme';
 
 import * as styles from './page.css';
@@ -56,6 +64,22 @@ const modalVariants: Record<ModalScenario, ModalConfirmVariant> = {
   long: 'neutral',
 };
 
+type BottomSheetScenario =
+  'actions' | 'profile' | 'location' | 'memo' | 'async' | 'locked' | 'long';
+
+const bottomSheetScenarios: { id: BottomSheetScenario; label: string }[] = [
+  { id: 'actions', label: '액션 선택형' },
+  { id: 'profile', label: '프로필 사진 선택형' },
+  { id: 'location', label: '위치 권한 안내형' },
+  { id: 'memo', label: '돌봄 메모 입력형' },
+  { id: 'async', label: '비동기 제출형' },
+  { id: 'locked', label: '닫기 제한형' },
+  { id: 'long', label: '긴 콘텐츠형' },
+];
+
+const appLayoutWidths = [320, 375, 390, 430, 768] as const;
+type AppLayoutContent = 'short' | 'long' | 'full-width';
+
 export function UiPreviewClient() {
   const [clickCount, setClickCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -64,6 +88,14 @@ export function UiPreviewClient() {
   const [submitStatus, setSubmitStatus] = useState('아직 확인 동작이 실행되지 않았습니다.');
   const [inputValue, setInputValue] = useState('');
   const focusRef = useRef<HTMLButtonElement>(null);
+  const [activeBottomSheet, setActiveBottomSheet] = useState<BottomSheetScenario | null>(null);
+  const [memo, setMemo] = useState('');
+  const [sheetLoading, setSheetLoading] = useState(false);
+  const sheetSubmittingRef = useRef(false);
+  const [sheetSubmitCount, setSheetSubmitCount] = useState(0);
+  const [sheetStatus, setSheetStatus] = useState('아직 시트 동작이 실행되지 않았습니다.');
+  const [appLayoutWidth, setAppLayoutWidth] = useState<(typeof appLayoutWidths)[number]>(375);
+  const [appLayoutContent, setAppLayoutContent] = useState<AppLayoutContent>('short');
 
   const handleModalConfirm = async () => {
     setConfirmCount((count) => count + 1);
@@ -85,104 +117,226 @@ export function UiPreviewClient() {
     setActiveModal(null);
   };
 
+  const handleSheetSave = async () => {
+    if (sheetSubmittingRef.current) return;
+
+    sheetSubmittingRef.current = true;
+    setSheetLoading(true);
+    setSheetSubmitCount((count) => count + 1);
+    setSheetStatus('저장 요청 중…');
+
+    try {
+      await new Promise((resolve) => window.setTimeout(resolve, 2000));
+      setSheetStatus('저장 성공: 부모 상태를 변경해 시트를 닫았습니다.');
+      setActiveBottomSheet(null);
+    } finally {
+      sheetSubmittingRef.current = false;
+      setSheetLoading(false);
+    }
+  };
+
   return (
     <main className={styles.page}>
       <header>
-        <h1>공통 Button 미리보기</h1>
+        <h1>공통 UI 미리보기</h1>
         <p>개발 환경 전용 페이지입니다. API 또는 DB를 호출하지 않습니다.</p>
       </header>
 
-      <section className={styles.section} aria-labelledby="variants-title">
-        <h2 id="variants-title">Variant · web</h2>
-        <div className={styles.row}>
-          {variants.map((variant) => (
-            <Button key={variant} variant={variant}>
-              {variant}
+      <section className={styles.section} aria-labelledby="app-layout-title">
+        <h2 id="app-layout-title">공통 AppLayout 미리보기</h2>
+        <p>
+          한 번에 하나의 부모 너비와 콘텐츠만 렌더링합니다. 768px 부모에서도 AppLayout은 최대
+          430px로 가운데 배치됩니다. 프레임 자체의 최소 높이 100dvh를 그대로 확인합니다.
+        </p>
+        <div className={styles.controls} aria-label="부모 컨테이너 너비 선택">
+          {appLayoutWidths.map((width) => (
+            <Button
+              key={width}
+              size="md"
+              variant={appLayoutWidth === width ? 'primary' : 'secondary'}
+              aria-pressed={appLayoutWidth === width}
+              onClick={() => setAppLayoutWidth(width)}
+            >
+              {width}px
             </Button>
           ))}
         </div>
-      </section>
-
-      <section className={styles.section} aria-labelledby="sizes-title">
-        <h2 id="sizes-title">크기 및 appearance</h2>
-        <div className={styles.row}>
-          <Button size="md">web md · 44px</Button>
-          <Button size="lg">web lg · 52px</Button>
-          <Button appearance="admin" size="md">
-            admin md · 44px
-          </Button>
-          <Button appearance="admin" size="lg">
-            admin lg · 52px
-          </Button>
-          <Button fullWidth>fullWidth</Button>
+        <div className={styles.controls} aria-label="AppLayout 콘텐츠 선택">
+          {(
+            [
+              ['short', '짧은 콘텐츠'],
+              ['long', '긴 콘텐츠'],
+              ['full-width', '전체 너비 콘텐츠'],
+            ] as const
+          ).map(([content, label]) => (
+            <Button
+              key={content}
+              size="md"
+              variant={appLayoutContent === content ? 'primary' : 'secondary'}
+              aria-pressed={appLayoutContent === content}
+              onClick={() => setAppLayoutContent(content)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        <output className={styles.status} aria-live="polite">
+          부모 너비: {appLayoutWidth}px · 선택 콘텐츠: {appLayoutContent} · 실제 AppLayout 최대
+          너비: 430px
+        </output>
+        <div
+          className={styles.appLayoutViewport}
+          style={{ width: `${appLayoutWidth}px` }}
+          role="group"
+          aria-label={`${appLayoutWidth}px 부모 컨테이너`}
+        >
+          <AppLayout className={styles.appLayoutCustom}>
+            {appLayoutContent === 'short' && (
+              <div className={styles.appLayoutContent}>
+                <h3>짧은 콘텐츠</h3>
+                <p>AppLayout이 화면 높이보다 짧은 내용에서도 최소 100dvh를 유지합니다.</p>
+                <div className={styles.appLayoutFullWidth}>좌우 여백 없는 전체 너비 영역</div>
+              </div>
+            )}
+            {appLayoutContent === 'long' && (
+              <div className={styles.appLayoutContent}>
+                <h3>긴 콘텐츠</h3>
+                {Array.from({ length: 18 }, (_, index) => (
+                  <p key={index}>
+                    긴 본문 {index + 1}: 고정 높이나 overflow 제한 없이 문서 스크롤로 콘텐츠를
+                    확인합니다.
+                  </p>
+                ))}
+              </div>
+            )}
+            {appLayoutContent === 'full-width' && (
+              <div className={styles.appLayoutFullWidth}>
+                이미지·지도처럼 AppLayout의 좌우 padding 없이 부모 너비를 사용하는 영역입니다.
+              </div>
+            )}
+            <div className={styles.appLayoutContent}>
+              <h3>본문 흐름 버튼</h3>
+              <p>일반 하단 액션은 고정하지 않고 본문 콘텐츠 뒤에 배치합니다.</p>
+              <Button fullWidth>본문 끝의 일반 버튼</Button>
+              <div className={styles.controls}>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSubmitStatus('AppLayout 내부에서 연 안내형 Modal입니다.');
+                    setActiveModal('info');
+                  }}
+                >
+                  Modal 호환 확인
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSheetStatus('AppLayout 내부에서 연 액션형 BottomSheet입니다.');
+                    setActiveBottomSheet('actions');
+                  }}
+                >
+                  BottomSheet 호환 확인
+                </Button>
+              </div>
+            </div>
+          </AppLayout>
         </div>
       </section>
 
-      <section className={styles.section} aria-labelledby="states-title">
-        <h2 id="states-title">disabled · loading</h2>
-        <div className={styles.row}>
-          <Button disabled>disabled</Button>
-          <Button loading>children 유지</Button>
-          <Button loading loadingText="저장 중…">
-            저장하기
-          </Button>
-          <Button
-            loading={loading}
-            loadingText="처리 중…"
-            onClick={() => setClickCount((n) => n + 1)}
-          >
-            중복 클릭 방지 확인
-          </Button>
+      <section className={styles.section} aria-labelledby="button-preview-title">
+        <h2 id="button-preview-title">공통 Button 미리보기</h2>
+        <div className={styles.buttonGroup} role="group" aria-labelledby="variants-title">
+          <h3 id="variants-title">Variant · web</h3>
+          <div className={styles.row}>
+            {variants.map((variant) => (
+              <Button key={variant} variant={variant}>
+                {variant}
+              </Button>
+            ))}
+          </div>
         </div>
-        <div className={styles.controls}>
-          <Button variant="secondary" onClick={() => setLoading((value) => !value)}>
-            {loading ? 'Loading 끄기' : 'Loading 켜기'}
-          </Button>
-          <Button variant="secondary" onClick={() => setClickCount(0)}>
-            횟수 초기화
-          </Button>
-          <output className={styles.status} aria-live="polite">
-            클릭 횟수: {clickCount} · loading 버튼은 disabled 상태라 클릭되지 않아야 합니다.
-          </output>
-        </div>
-      </section>
 
-      <section className={styles.section} aria-labelledby="layout-title">
-        <h2 id="layout-title">부모 flex 배치 · className</h2>
-        <div className={styles.modalActions}>
-          <Button variant="secondary" fullWidth>
-            취소
-          </Button>
-          <Button fullWidth>진행하기</Button>
+        <div className={styles.buttonGroup} role="group" aria-labelledby="sizes-title">
+          <h3 id="sizes-title">크기 및 appearance</h3>
+          <div className={styles.row}>
+            <Button size="md">web md · 44px</Button>
+            <Button size="lg">web lg · 52px</Button>
+            <Button appearance="admin" size="md">
+              admin md · 44px
+            </Button>
+            <Button appearance="admin" size="lg">
+              admin lg · 52px
+            </Button>
+            <Button fullWidth>fullWidth</Button>
+          </div>
         </div>
-        <div className={styles.row}>
-          <Button className={styles.customClass}>외부 className</Button>
-        </div>
-      </section>
 
-      <section className={styles.section} aria-labelledby="keyboard-title">
-        <h2 id="keyboard-title">ref 및 키보드</h2>
-        <div className={styles.row}>
-          <Button ref={focusRef}>ref 대상 버튼</Button>
-          <Button variant="secondary" onClick={() => focusRef.current?.focus()}>
-            ref 버튼에 focus
+        <div className={styles.buttonGroup} role="group" aria-labelledby="states-title">
+          <h3 id="states-title">disabled · loading</h3>
+          <div className={styles.row}>
+            <Button disabled>disabled</Button>
+            <Button loading>children 유지</Button>
+            <Button loading loadingText="저장 중…">
+              저장하기
+            </Button>
+            <Button
+              loading={loading}
+              loadingText="처리 중…"
+              onClick={() => setClickCount((n) => n + 1)}
+            >
+              중복 클릭 방지 확인
+            </Button>
+          </div>
+          <div className={styles.controls}>
+            <Button variant="secondary" onClick={() => setLoading((value) => !value)}>
+              {loading ? 'Loading 끄기' : 'Loading 켜기'}
+            </Button>
+            <Button variant="secondary" onClick={() => setClickCount(0)}>
+              횟수 초기화
+            </Button>
+            <output className={styles.status} aria-live="polite">
+              클릭 횟수: {clickCount} · loading 버튼은 disabled 상태라 클릭되지 않아야 합니다.
+            </output>
+          </div>
+        </div>
+
+        <div className={styles.buttonGroup} role="group" aria-labelledby="layout-title">
+          <h3 id="layout-title">부모 flex 배치 · className</h3>
+          <div className={styles.modalActions}>
+            <Button variant="secondary" fullWidth>
+              취소
+            </Button>
+            <Button fullWidth>진행하기</Button>
+          </div>
+          <div className={styles.row}>
+            <Button className={styles.customClass}>외부 className</Button>
+          </div>
+        </div>
+
+        <div className={styles.buttonGroup} role="group" aria-labelledby="keyboard-title">
+          <h3 id="keyboard-title">ref 및 키보드</h3>
+          <div className={styles.row}>
+            <Button ref={focusRef}>ref 대상 버튼</Button>
+            <Button variant="secondary" onClick={() => focusRef.current?.focus()}>
+              ref 버튼에 focus
+            </Button>
+          </div>
+          <p>
+            Tab으로 버튼을 이동하고 Enter 또는 Space로 활성화하세요. 포커스 링은 Tab 이동 시
+            확인합니다.
+          </p>
+        </div>
+
+        <div className={styles.buttonGroup} role="group" aria-labelledby="motion-title">
+          <h3 id="motion-title">Hover · active · reduced motion</h3>
+          <p>
+            버튼 위에 포인터를 올리거나 누른 상태를 확인하세요. OS의 동작 줄이기 설정으로 스피너도
+            확인합니다.
+          </p>
+          <Button loading loadingText="동작 줄이기 설정 확인">
+            확인
           </Button>
         </div>
-        <p>
-          Tab으로 버튼을 이동하고 Enter 또는 Space로 활성화하세요. 포커스 링은 Tab 이동 시
-          확인합니다.
-        </p>
-      </section>
-
-      <section className={styles.section} aria-labelledby="motion-title">
-        <h2 id="motion-title">Hover · active · reduced motion</h2>
-        <p>
-          버튼 위에 포인터를 올리거나 누른 상태를 확인하세요. OS의 동작 줄이기 설정으로 스피너도
-          확인합니다.
-        </p>
-        <Button loading loadingText="동작 줄이기 설정 확인">
-          확인
-        </Button>
       </section>
 
       <section className={styles.section} aria-labelledby="modal-title">
@@ -272,6 +426,216 @@ export function UiPreviewClient() {
                 : ''}
             </p>
           </Modal>
+        )}
+      </section>
+
+      <section className={styles.section} aria-labelledby="bottom-sheet-title">
+        <h2 id="bottom-sheet-title">공통 BottomSheet 미리보기</h2>
+        <p>
+          각 시나리오는 독립적으로 열립니다. 로컬 상태만 사용하며 업로드, API, DB, 지도와 위치
+          권한은 연결하지 않습니다.
+        </p>
+        <p className={styles.modalNote}>
+          확인 기준: 최대 너비 430px · 상단 radius 24px · 좌우 여백 16px · handle 40×4px · 제목
+          18/25px · 본문 15/22px · 긴 본문 내부 스크롤 · footer 고정 영역.
+        </p>
+        <div className={styles.row}>
+          {bottomSheetScenarios.map(({ id, label }) => (
+            <Button
+              key={id}
+              variant="secondary"
+              onClick={() => {
+                setSheetStatus('아직 시트 동작이 실행되지 않았습니다.');
+                setActiveBottomSheet(id);
+              }}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        <output className={styles.status} aria-live="polite">
+          저장 제출: {sheetSubmitCount}회 · {sheetLoading ? '제출 중' : '대기'} · {sheetStatus}
+        </output>
+        <Button variant="secondary" onClick={() => setSheetSubmitCount(0)}>
+          제출 횟수 초기화
+        </Button>
+
+        {activeBottomSheet && (
+          <BottomSheet
+            open
+            onOpenChange={(open) => {
+              if (!open) setActiveBottomSheet(null);
+            }}
+            title={
+              activeBottomSheet === 'actions'
+                ? '고양이 더보기'
+                : activeBottomSheet === 'profile'
+                  ? '프로필 사진'
+                  : activeBottomSheet === 'location'
+                    ? '위치 권한을 허용해 주세요'
+                    : activeBottomSheet === 'memo'
+                      ? '오늘의 돌봄 메모'
+                      : activeBottomSheet === 'async'
+                        ? '저장 요청 테스트'
+                        : activeBottomSheet === 'locked'
+                          ? '닫기 제한 테스트'
+                          : '긴 콘텐츠와 포커스 테두리 확인'
+            }
+            description={
+              activeBottomSheet === 'location'
+                ? '현재 위치를 확인하려면 브라우저에서 위치 권한을 허용해 주세요.'
+                : activeBottomSheet === 'long'
+                  ? '본문만 스크롤되고 상단 핸들과 하단 버튼은 유지되는지, 입력 포커스 테두리가 잘리지 않는지 확인합니다.'
+                  : undefined
+            }
+            hideTitle={activeBottomSheet === 'actions'}
+            loading={activeBottomSheet === 'async' && sheetLoading}
+            dismissible={activeBottomSheet !== 'locked'}
+            footer={
+              activeBottomSheet === 'profile' ? (
+                <Button fullWidth variant="secondary" onClick={() => setActiveBottomSheet(null)}>
+                  취소
+                </Button>
+              ) : activeBottomSheet === 'location' ? (
+                <Button fullWidth onClick={() => setActiveBottomSheet(null)}>
+                  확인
+                </Button>
+              ) : activeBottomSheet === 'memo' ? (
+                <Button
+                  fullWidth
+                  disabled={countGraphemes(memo) === 0}
+                  onClick={() => {
+                    setSheetStatus('메모 저장 테스트 완료: 로컬 상태만 사용했습니다.');
+                    setActiveBottomSheet(null);
+                  }}
+                >
+                  저장
+                </Button>
+              ) : activeBottomSheet === 'async' ? (
+                <Button
+                  fullWidth
+                  loading={sheetLoading}
+                  loadingText="저장 중…"
+                  onClick={handleSheetSave}
+                >
+                  2초 저장 모의 실행
+                </Button>
+              ) : activeBottomSheet === 'locked' ? (
+                <Button fullWidth onClick={() => setActiveBottomSheet(null)}>
+                  테스트 종료: 부모 상태로 닫기
+                </Button>
+              ) : activeBottomSheet === 'long' ? (
+                <Button fullWidth onClick={() => setActiveBottomSheet(null)}>
+                  닫기
+                </Button>
+              ) : null
+            }
+          >
+            {activeBottomSheet === 'actions' && (
+              <div className={styles.sheetActionList}>
+                <button
+                  className={styles.sheetAction}
+                  onClick={() => {
+                    setSheetStatus('수정하기를 선택했습니다.');
+                    setActiveBottomSheet(null);
+                  }}
+                >
+                  수정하기
+                </button>
+                <button
+                  className={`${styles.sheetAction} ${styles.sheetActionDanger}`}
+                  onClick={() => {
+                    setSheetStatus('삭제하기를 선택했습니다. 실제 삭제는 수행하지 않았습니다.');
+                    setActiveBottomSheet(null);
+                  }}
+                >
+                  삭제하기
+                </button>
+              </div>
+            )}
+
+            {activeBottomSheet === 'profile' && (
+              <div className={styles.sheetActionList}>
+                <button
+                  className={styles.sheetAction}
+                  onClick={() => {
+                    setSheetStatus('사진 선택하기를 선택했습니다. 업로드는 하지 않았습니다.');
+                    setActiveBottomSheet(null);
+                  }}
+                >
+                  사진 선택하기
+                </button>
+                <button
+                  className={styles.sheetAction}
+                  onClick={() => {
+                    setSheetStatus(
+                      '기본 이미지로 바꾸기를 선택했습니다. 이미지는 변경하지 않았습니다.',
+                    );
+                    setActiveBottomSheet(null);
+                  }}
+                >
+                  기본 이미지로 바꾸기
+                </button>
+              </div>
+            )}
+
+            {activeBottomSheet === 'location' && (
+              <p className={styles.sheetBodyText}>
+                위치를 허용하지 않아도 지도를 움직여 직접 찾을 수 있어요. 이 미리보기는 브라우저
+                권한을 요청하지 않습니다.
+              </p>
+            )}
+
+            {activeBottomSheet === 'memo' && (
+              <label className={styles.sheetForm}>
+                돌봄 메모
+                <textarea
+                  className={styles.sheetTextarea}
+                  value={memo}
+                  onChange={(event) => {
+                    const nextValue = event.target.value;
+                    if (countGraphemes(nextValue) <= 200) setMemo(nextValue);
+                  }}
+                  placeholder="오늘의 돌봄 내용을 적어 주세요."
+                  rows={5}
+                />
+                <span className={styles.sheetCharacterCount}>{countGraphemes(memo)} / 200자</span>
+              </label>
+            )}
+
+            {activeBottomSheet === 'async' && (
+              <div className={styles.sheetBodyText}>
+                <p>제출 중에는 드래그, Escape, 딤 클릭 닫기가 막힙니다.</p>
+                <p>버튼 연속 클릭은 ref와 loading 상태로 한 번만 처리합니다.</p>
+                <p aria-live="polite">
+                  제출 횟수 {sheetSubmitCount}회 · {sheetLoading ? '2초 지연 중…' : sheetStatus}
+                </p>
+              </div>
+            )}
+
+            {activeBottomSheet === 'locked' && (
+              <p className={styles.sheetBodyText}>
+                dismissible=false 상태입니다. 딤 클릭, Escape, 아래 드래그로 닫히지 않아야 하며
+                footer의 테스트 종료 버튼은 부모 상태를 직접 변경합니다.
+              </p>
+            )}
+
+            {activeBottomSheet === 'long' && (
+              <div className={styles.sheetLongContent}>
+                {Array.from({ length: 12 }, (_, index) => (
+                  <p key={index}>
+                    긴 콘텐츠 {index + 1}: 본문 영역만 스크롤되는지 확인합니다. 핸들과 footer 버튼이
+                    화면에 유지되고, 아래 입력 요소를 키보드로 포커스했을 때 outline이 잘리지 않아야
+                    합니다.
+                  </p>
+                ))}
+                <label className={styles.sheetForm}>
+                  스크롤 영역 안 입력 포커스 확인
+                  <input className={styles.sheetInput} placeholder="Tab 키로 포커스하세요" />
+                </label>
+              </div>
+            )}
+          </BottomSheet>
         )}
       </section>
     </main>
