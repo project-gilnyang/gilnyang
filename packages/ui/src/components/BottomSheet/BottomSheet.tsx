@@ -135,14 +135,18 @@ export function BottomSheet({
               if (!canDismiss) event.preventDefault();
             }}
           />
-          <header className={header}>
-            <Dialog.Title className={clsx(titleStyle, hideTitle && visuallyHidden)}>
-              {title}
-            </Dialog.Title>
-            {description && (
-              <Dialog.Description className={descriptionStyle}>{description}</Dialog.Description>
-            )}
-          </header>
+          {hideTitle && !description ? (
+            <Dialog.Title className={visuallyHidden}>{title}</Dialog.Title>
+          ) : (
+            <header className={header}>
+              <Dialog.Title className={clsx(titleStyle, hideTitle && visuallyHidden)}>
+                {title}
+              </Dialog.Title>
+              {description && (
+                <Dialog.Description className={descriptionStyle}>{description}</Dialog.Description>
+              )}
+            </header>
+          )}
           <div className={body}>{children}</div>
           {footer != null && <div className={footerStyle}>{footer}</div>}
         </Drawer.Content>
