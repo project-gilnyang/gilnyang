@@ -1,8 +1,8 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — 공용 UI 패키지 진입점
 // 📍 이 파일: packages/ui/src/index.ts
-// 🔨 상태: AppLayout, Button, Modal, BottomSheet 공개 export. 지도(KakaoMap · StaticMap)는 @gilnyang/map으로 옮김.
-// 🔗 협력 및 연결 — layouts/AppLayout, components/Button, Modal, BottomSheet
+// 🔨 상태: AppLayout, Button, Modal, BottomSheet, TabBar 공개 export. 지도는 @gilnyang/map 소유.
+// 🔗 협력 및 연결 — layouts/AppLayout, components/Button, Modal, BottomSheet, navigation/TabBar
 // ══════════════════════════════════════════════════════════════
 export { AppLayout } from './layouts/AppLayout';
 export type { AppLayoutProps } from './layouts/AppLayout';
@@ -12,3 +12,5 @@ export { Modal } from './components/Modal';
 export type { ModalConfirmVariant, ModalProps } from './components/Modal';
 export { BottomSheet } from './components/BottomSheet';
 export type { BottomSheetProps } from './components/BottomSheet';
+export { TabBar } from './navigation/TabBar';
+export type { TabBarItem, TabBarItemId, TabBarLinkProps, TabBarProps } from './navigation/TabBar';

@@ -97,6 +97,16 @@ A 담당 사용자 요청이다(정책 06 §1.3·§1.4, 00 §5.4). 요청 DTO의
 - **범위 밖:** 검증 실패 응답은 Nest 기본 모양(`message` 배열)이다. 정책 06 §1.3의 `{ code, message }` 통일은 공통 오류 필터 작업에서 한다.
 - **검증:** typecheck·lint·Prettier, Vitest `validation.pipe.test.ts` 6개(정상 통과·DTO 인스턴스 변환, 선택 필드, 타입 오류·필수 누락·없는 필드 거절, 오류에 필드 이름 포함)를 확인했다. 현재 요청 DTO(B 담당) 중 데코레이터 없는 필드는 없음을 코드 분석으로 확인했다(없던 72개는 모두 응답 DTO). 서버 시작은 사용자가 확인한다.
 
+### 개발용 사용자 헤더 (2026-12-18)
+
+A 담당 사용자 요청이다(D 담당 요청, 정책 01 §6.1의 개발용 우회 전 임시 방편). 공용 개발 DB에는 집사·수호집사·정지 사용자가 있으므로, 요청마다 사용자를 바꿔 시험하게 한다.
+
+- **구성:** `apps/server/src/common/guards/dev-user.ts`의 `DEV_USER_HEADER`(`x-dev-user-id`)와 `resolveDevUser(prisma, header)`를 `AuthGuard`·`OptionalAuthGuard`가 호출한다. 두 가드는 `PrismaService`를 생성자로 주입받고 `canActivate`가 `async`다.
+- **동작:** `NODE_ENV`가 development·test가 아니면 헤더를 읽지 않는다(`AuthGuard`는 401, `OptionalAuthGuard`는 사용자 없이 통과). 헤더가 없거나 빈 값이면 DB 조회 없이 `DEV_USER`를 담아 터널 없이도 시험할 수 있다. 헤더가 있으면 `Number()`로 바꿔 정수가 아니면 401, `User.first({ id })`로 조회해 없으면 401, 있으면 DB의 `id`·`role`·`status`를 담는다. 정지 사용자도 담으며 403 `USER_SUSPENDED`는 `SuspendedUserGuard`가 낸다.
+- **시드 id(`pnpm seed` 입력 순서):** 1 집사, 2 수호집사, 3 정지, 4 집사2, 5 집사3, 6 수호집사2. 시험 예: `curl -H 'x-dev-user-id: 2' …`.
+- **범위 밖:** 어드민(`AdminAuthGuard`)에는 적용하지 않는다. 진짜 토큰 검사(`CookieService`·실제 가드)로 바꿀 때 이 헤더와 `DEV_USER` 우회를 함께 제거한다.
+- **검증:** typecheck·lint·Prettier, Vitest `auth.guard.test.ts` 16개(헤더 없음·빈 값, 정상 조회, 정지 사용자, 정수 아님 4종, 없는 id, 운영 환경에서 헤더 무시와 DB 미조회)를 확인했다. Vitest는 DB를 가짜로 대체했다. 실제 확인은 공용 개발 DB(SSM 터널)에서 서버를 켜고 `GET /api/v1/cats/cared`로 헤더 없음(통과)·`2`(통과)·`3`(403)·`999`(401)·`abc`(401)를 curl로 시험해 예상대로임을 확인했다(사용자 확인, 읽기만 수행).
+
 ### 글자 수 검사 `@GraphemeLength` (2026-12-18)
 
 A 담당 사용자 요청이다(정책 00 §5.4, 01, 07). 이모지 1개를 1자로 세는 요청 DTO용 데코레이터다.
@@ -139,7 +149,7 @@ web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`wri
 
 - **shared만 빌드하는 이유:** server는 `tsc` 결과를 `node dist/main.js`로 실행하는데, Node는 `node_modules`(workspace 연결 포함) 안의 `.ts`를 실행하지 않는다. Next만 쓰는 theme·ui·api·map은 `transpilePackages`가 소스를 직접 변환하므로 빌드 단계를 두지 않는다. shared도 브라우저 대상 변환을 위해 `transpilePackages`에 둔다.
 - **shared는 순수 함수·상수만**(정책 05 §3.4) 둔다. `lib`에 DOM이 없고 `types`가 비어 있어 브라우저·Node 전용 API를 쓰면 타입 검사에서 걸린다.
-- **의존성:** 지금 코드가 쓰는 것만 선언한다. theme·ui는 `@vanilla-extract/css 1.21.3`(앱과 같은 버전), ui는 `react`·`react-dom`을, map은 `react`·`react-kakao-maps-sdk 1.2.2`를 peerDependencies로 두고 타입 검사용으로 devDependencies에도 둔다(2026-12-18 지도 컴포넌트를 ui에서 map으로 옮기며 지도 SDK도 map으로 이동). map은 `@gilnyang/theme`·`@vanilla-extract/css`를 dependencies로 둔다. `dayjs`·Radix·vaul·orval 등은 구현 단계에서 추가한다.
+- **의존성:** 지금 코드가 쓰는 것만 선언한다. theme·ui는 `@vanilla-extract/css 1.21.3`(앱과 같은 버전), ui는 `react`·`react-dom`을, map은 `react`·`react-kakao-maps-sdk 1.2.2`를 peerDependencies로 두고 타입 검사용으로 devDependencies에도 둔다(2026-12-18 지도 컴포넌트를 ui에서 map으로 옮기며 지도 SDK도 map으로 이동). map은 `@gilnyang/theme`·`@gilnyang/ui`·`@vanilla-extract/css`를 dependencies로 둔다(`LocationPicker`가 공용 `Button`을 씀). `dayjs`·Radix·vaul·orval 등은 구현 단계에서 추가한다.
 - **Turbo:** `dev`·`typecheck`·앱별 `build`(`@gilnyang/web#build`·`admin#build`)가 `^build`로 shared를 먼저 빌드한다. 패키지 이름이 붙은 task 설정은 공통 `build` 설정을 이어받지 않고 대체하므로 `dependsOn`을 따로 적어야 한다(처음 이를 빠뜨려 web·admin Docker 빌드가 shared를 찾지 못했다). `@gilnyang/shared#build`는 `dist/**`를 캐시한다. 개발 중 shared 변경을 반영하도록 shared에 `dev`(`tsc --watch`) script를 두었다. `pnpm dev`로 함께 뜨는지는 아직 확인하지 않았다.
 - **Docker:** server 실행 이미지는 `packages/shared/dist`를 복사한다. web·admin은 Next standalone 결과물에 패키지 코드가 함께 들어간다. `dist`는 `.gitignore`·`.dockerignore`로 제외되고 이미지 안에서 빌드된다.
 - **검증:** `pnpm install --frozen-lockfile`, `pnpm peers check`, 전체 typecheck(8개 작업), shared·server·web·admin build를 통과했다. 임시 export·import로 server 실행 출력, web·admin 렌더링 결과, 세 Docker 이미지 안의 import를 확인한 뒤 임시 코드를 되돌렸다. 패키지 내용(토큰·컴포넌트·`countGraphemes` 등)은 아직 스텁이다.
