@@ -63,3 +63,13 @@ export const artSmall = style({
   borderRadius: vars.radius.r2,
   overflow: 'hidden',
 });
+
+export const input = style({
+  width: 120,
+  height: 40,
+  marginLeft: vars.dimension.x2,
+  padding: `0 ${vars.dimension.x3}`,
+  border: `1px solid ${vars.color.stroke.neutralWeak}`,
+  borderRadius: vars.radius.r2,
+  fontSize: 15,
+});

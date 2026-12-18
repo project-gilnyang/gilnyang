@@ -150,6 +150,22 @@ const rarePanel = style({
 export const rareHeaderPanel = style([rarePanel, { top: 14, height: 42 }]);
 export const rareTextPanel = style([rarePanel, { top: 310, height: 168 }]);
 
+/**
+ * 일반 카드에 AI 본문 배경(`bodyBgUrl`)이 깔릴 때 이름 줄 · 글 영역 뒤에 까는 반투명 흰 판.
+ * AI 그림 위에서는 글자(특히 회색 Found by · 저작권)가 묻혀 읽기 어려워 레어 판과 같은 자리에 둔다.
+ * 그림이 비쳐 보이도록 옅게 둔다. 본문이 속성 그라데이션일 때는 쓰지 않는다(Figma 시안 그대로).
+ */
+const bodyPanel = style({
+  position: 'absolute',
+  left: 14,
+  width: 330,
+  borderRadius: 14,
+  background: 'rgba(255, 255, 255, 0.57)',
+  border: '1px solid rgba(255, 255, 255, 0.63)',
+});
+export const bodyHeaderPanel = style([bodyPanel, { top: 14, height: 42 }]);
+export const bodyTextPanel = style([bodyPanel, { top: 310, height: 168 }]);
+
 /** 금속 띠 (등급 필 · 번호 줄 · 리본 3칸 · 아트 테두리) */
 export const metal = styleVariants({
   silver: { backgroundImage: METAL.silver.fill, border: `1px solid ${METAL.silver.line}` },
@@ -210,24 +226,32 @@ export const attributeBadge = recipe({
   },
 });
 
+/**
+ * 아트 창 테두리. Figma(19, 56, 320×226)에서 바꿈(2026-12-18 결정):
+ * 이름 줄 판(14~344, 아래 끝 56)과 폭을 맞추고 6px 띄운다. 아래 번호 줄(286)과의 4px 간격은 그대로 둔다.
+ */
 export const artBezel = style({
   position: 'absolute',
-  left: 19,
-  top: 56,
-  width: 320,
-  height: 226,
+  left: 14,
+  top: 62,
+  width: 330,
+  height: 220,
   borderRadius: 8,
 });
 
-export const artInRare = style({ inset: 2 });
-
-/** 아트 창 (CatCardArt가 채움) */
+/**
+ * 아트 창 (CatCardArt가 채움). 보이는 금속 테두리 두께 = 테두리 선 1px + 이 안쪽 여백.
+ * Figma(일반 3 · 레어 2)의 절반으로 줄임(2026-12-18 결정): 보이는 두께 일반 2px · 레어 1.5px.
+ */
 export const artWindow = style({
   position: 'absolute',
-  inset: 3,
+  inset: 1,
   overflow: 'hidden',
   borderRadius: 6,
 });
+
+/** 레어 금박 테두리는 더 얇다. artWindow보다 뒤에 둬야 inset이 덮어써진다 */
+export const artInRare = style({ inset: 0.5 });
 
 const sparkleBase = style({
   position: 'absolute',
@@ -346,11 +370,15 @@ export const infoCellText = style({
   whiteSpace: 'nowrap',
   textOverflow: 'ellipsis',
 });
-/** 리본 3칸: 동네 144 · 날짜 100 · 귀컷 84 */
+/**
+ * 리본 3칸: 동네 156 · 날짜 84 · 귀컷 84, 간격 3. 설명 판(14~344) 안에 들어가게 맞춤.
+ * 02 §6.10(동네 144 · 날짜 100 · 귀컷 84)에서 바꿈: 날짜를 `YY.MM.DD`로 줄여 날짜 칸을 줄이고
+ * 동네 칸을 늘렸다(2026-12-18 결정).
+ */
 export const infoCell = styleVariants({
-  region: [infoCellBase, { left: 12, width: 144 }],
-  date: [infoCellBase, { left: 159, width: 100 }],
-  earCut: [infoCellBase, { left: 262, width: 84 }],
+  region: [infoCellBase, { left: 14, width: 156 }],
+  date: [infoCellBase, { left: 173, width: 84 }],
+  earCut: [infoCellBase, { left: 260, width: 84 }],
 });
 
 export const footer = style({

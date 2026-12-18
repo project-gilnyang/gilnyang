@@ -24,10 +24,10 @@ function kstParts(iso: string): Record<string, string> | null {
   return Object.fromEntries(KST_DATE.formatToParts(date).map((p) => [p.type, p.value]));
 }
 
-/** ISO 8601 → KST `YYYY.MM.DD` (예: 2026-11-22T15:30:00Z → 2026.11.23) */
-export function formatKstDate(iso: string): string {
+/** ISO 8601 → KST `YY.MM.DD` (예: 2026-11-22T15:30:00Z → 26.11.23). 리본 날짜 칸(84px)에 맞춘 짧은 형식 */
+export function formatKstShortDate(iso: string): string {
   const parts = kstParts(iso);
-  return parts ? `${parts.year}.${parts.month}.${parts.day}` : '';
+  return parts ? `${parts.year.slice(-2)}.${parts.month}.${parts.day}` : '';
 }
 
 /** 카드 아래 저작권 표기의 연도: 카드를 발급한 해(KST). 예: 2026-12-31T15:00:00Z → 2027 */
