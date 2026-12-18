@@ -31,6 +31,7 @@ describe('CatAnalysesScheduler (Cron ④)', () => {
   it('does nothing when there are no expired unused records', async () => {
     const repository = {
       findExpiredUnused: vi.fn(async () => []),
+      findReferencedImageUrls: vi.fn(async () => new Set<string>()),
       deleteByIds: vi.fn(async () => undefined),
     } as unknown as CatAnalysesRepository;
 
@@ -60,6 +61,7 @@ describe('CatAnalysesScheduler (Cron ④)', () => {
 
     const repository = {
       findExpiredUnused: vi.fn(async () => records),
+      findReferencedImageUrls: vi.fn(async () => new Set<string>()),
       deleteByIds: vi.fn(async (ids: string[]) => {
         callOrder.push(`db:${ids.join(',')}`);
       }),
@@ -89,6 +91,7 @@ describe('CatAnalysesScheduler (Cron ④)', () => {
   it('keeps DB rows intact when S3 deletion fails so the next run can retry', async () => {
     const repository = {
       findExpiredUnused: vi.fn(async () => [createExpiredRecord()]),
+      findReferencedImageUrls: vi.fn(async () => new Set<string>()),
       deleteByIds: vi.fn(async () => undefined),
     } as unknown as CatAnalysesRepository;
 
@@ -102,5 +105,37 @@ describe('CatAnalysesScheduler (Cron ④)', () => {
     await scheduler.cleanupExpiredAnalyses();
 
     expect(repository.deleteByIds).not.toHaveBeenCalled();
+  });
+
+  it('skips records whose images are still used by cats (double check, 02 §10)', async () => {
+    const records = [
+      createExpiredRecord({ id: 'used-by-cat' }),
+      createExpiredRecord({
+        id: 'safe',
+        sourceImageUrl: 'private/cat-source/10/safe.webp',
+        cutoutImageUrl: null,
+        artBgUrl: null,
+        bodyBgUrl: null,
+      }),
+    ];
+    const repository = {
+      findExpiredUnused: vi.fn(async () => records),
+      findReferencedImageUrls: vi.fn(
+        async () => new Set(['https://img.gilnyang.com/cutout/analysis-1.webp']),
+      ),
+      deleteByIds: vi.fn(async () => undefined),
+    } as unknown as CatAnalysesRepository;
+    const s3Storage = {
+      deleteObjects: vi.fn(async () => undefined),
+    } as unknown as S3StorageService;
+
+    const scheduler = new CatAnalysesScheduler(repository, s3Storage);
+    await scheduler.cleanupExpiredAnalyses();
+
+    expect(s3Storage.deleteObjects).toHaveBeenCalledWith('private', [
+      'private/cat-source/10/safe.webp',
+    ]);
+    expect(s3Storage.deleteObjects).toHaveBeenCalledWith('public', []);
+    expect(repository.deleteByIds).toHaveBeenCalledWith(['safe']);
   });
 });

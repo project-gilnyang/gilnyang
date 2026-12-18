@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — 공용 UI 패키지 진입점
 // 📍 이 파일: packages/ui/src/index.ts
-// 🔨 상태: Button, Modal, BottomSheet 및 지도 컴포넌트 공개 export.
+// 🔨 상태: Button, Modal, BottomSheet 공개 export. 지도(KakaoMap · StaticMap)는 @gilnyang/map으로 옮김.
 // 🔗 협력 및 연결 — components/Button, Modal, BottomSheet, KakaoMap, StaticMap.
 // ══════════════════════════════════════════════════════════════
 export { Button } from './components/Button';

@@ -168,6 +168,31 @@ describe('CatsService', () => {
     expect(deleted).toEqual({ deleted: true });
   });
 
+  it('숨김 카드 · 정지 작성자 카드는 남이 수정 · 삭제하면 404 (존재를 숨김)', async () => {
+    for (const detail of [
+      {
+        cat: createSampleCat({ authorId: 7, isHiddenByAdmin: true }),
+        author: { id: 7, nickname: '집사', status: 'ACTIVE' },
+      },
+      {
+        cat: createSampleCat({ authorId: 7 }),
+        author: { id: 7, nickname: '집사', status: 'SUSPENDED' },
+      },
+    ]) {
+      const repository = {
+        findByIdWithAuthor: vi.fn().mockResolvedValue(detail),
+        updateCat: vi.fn(),
+        softDeleteCat: vi.fn(),
+      } as unknown as CatsRepository;
+      const service = new CatsService(repository);
+
+      await expect(service.updateCat(99, 101, { name: '해킹' })).rejects.toThrow(NotFoundException);
+      await expect(service.deleteCat(99, 101)).rejects.toThrow(NotFoundException);
+      expect(repository.updateCat).not.toHaveBeenCalled();
+      expect(repository.softDeleteCat).not.toHaveBeenCalled();
+    }
+  });
+
   it('getCaredCats는 정렬/커서 목록과 nextCursor를 반환한다', async () => {
     const repository = {
       findCaredCats: vi.fn().mockResolvedValue({

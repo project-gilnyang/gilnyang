@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 루트 모듈, ScheduleModule 등록
 // 📍 이 파일: apps/server/src/app.module.ts
-// 🔨 상태: 기본 뼈대 작성(2026-12-15, 사용자 요청) — 주소 앞부분 구조와 헬스 체크만 연결했어요.
+// 🔨 상태: 기본 뼈대 작성(2026-12-15) — 주소 앞부분 구조와 헬스 체크만 연결했어요.
 //          도메인 모듈은 각 담당자가 구현한 뒤 아래 목록에 추가해요.
 // 🔗 협력 및 연결 — main.ts, health/health.module.ts, 각 도메인 *.module.ts.
 // 📚 근거 — 00 §5~7, 06 §1.1·§1.6, 08 §7.
@@ -37,6 +37,7 @@ import { CatsModule } from './cats/cats.module.js';
 import { envSchema } from './config/env.validation.js';
 import { PrismaModule } from './database/prisma.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
+import { AuthModule } from './auth/auth.module.js';
 
 /**
  * 사용자 앱 API 모듈 (`gilnyang.com/api/v1/*`, 06 §2).
@@ -44,7 +45,8 @@ import { UploadsModule } from './uploads/uploads.module.js';
  */
 const USER_API_MODULES: Type[] = [
   // ── A: 인증 · 회원 · 알림 · 웹 푸시 · 점검
-  // AuthModule, UsersModule, NotificationsModule, WebPushModule, MaintenanceModule,
+  // UsersModule, NotificationsModule, WebPushModule, MaintenanceModule,
+  AuthModule,
   // ── B: 공용 업로드 · 도감 · AI · 고양이 상세 · 안부
   UploadsModule,
   CatAnalysesModule,

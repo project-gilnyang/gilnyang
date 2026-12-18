@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/guardian/guardian.repository.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: rejectPending·approve용 함수 3개 구현(2026-12-17). API용 함수는 미구현.
 // 🔗 협력 및 연결 — guardian.controller.ts, guardian.module.ts, guardian.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.17 승급 심사 처리 — `GuardianApplicationService.approve` · `reject` (✅ 2026.12.04)
@@ -18,4 +18,72 @@
 // `SosService.getSpotSosView(viewer, spotId)` | 밥자리 화면용 SOS 정보 `view` (읽기 전용) | 없음 | C 밥자리 상세
 // `CareLogService.removeTodayBySpot(tx, spotId)` | 그 밥자리 오늘 급식 기록 · 메모 삭제, `{ removedLog }` 반환 | 없음 | C 밥자리 삭제 · 탈퇴 처리
 // `GuardianApplicationService.approve` / `reject(tx, id, adminId)` | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`) | **함수 안**: 신청자 `PROMOTION_RESULT` | E `A2`
-export {};
+// `GuardianApplicationService.removeAllByUser(tx, userId)` | 탈퇴자의 승급 B 신청 · 증빙 사진 · 희망 동네 삭제, 사진 파일은 커밋 후 S3 삭제 | 없음 | A 탈퇴
+
+import { Injectable } from '@nestjs/common';
+import type { Tx } from '../common/transaction/transaction.types.js';
+
+/** 반려된 신청 한 건에서 알림에 필요한 칸 */
+export interface RejectedApplication {
+  id: number;
+  userId: number;
+}
+
+/** 승인된 신청 한 건에서 다음 처리(동네·승급·알림)에 필요한 칸 */
+export interface ApprovedApplication {
+  id: number;
+  userId: number;
+}
+
+/** 신청할 때 고른 동네 한 곳 (C setInitial에 넘길 값) */
+export interface ApplicationRegion {
+  slot: number;
+  regionCode: string;
+  regionName: string;
+  lat: number;
+  lng: number;
+}
+
+/** 승인 전에 확인할 신청자 상태 (A의 users, 읽기만) */
+export interface ApplicantForReview {
+  status: 'ACTIVE' | 'SUSPENDED' | 'WITHDRAWN';
+  role: 'BUTLER' | 'GUARDIAN_BUTLER';
+}
+
+@Injectable()
+export class GuardianRepository {
+  /** 심사 중(PENDING)인 신청만 REJECTED로 바꾸고, 바뀐 행을 돌려줘요. 0개면 이미 처리된 신청이에요. */
+  async rejectPending(
+    tx: Tx,
+    applicationId: number,
+    adminId: number,
+  ): Promise<RejectedApplication[]> {
+    return tx.orm.public.GuardianApplication.where({ id: applicationId, status: 'PENDING' })
+      .select('id', 'userId')
+      .updateAll({ status: 'REJECTED', reviewedByAdminId: adminId, reviewedAt: new Date() });
+  }
+
+  /** 심사 중(PENDING)인 신청만 APPROVED로 바꾸고, 바뀐 행을 돌려줘요. 0개면 이미 처리된 신청이에요. */
+  async approvePending(
+    tx: Tx,
+    applicationId: number,
+    adminId: number,
+  ): Promise<ApprovedApplication[]> {
+    return tx.orm.public.GuardianApplication.where({ id: applicationId, status: 'PENDING' })
+      .select('id', 'userId')
+      .updateAll({ status: 'APPROVED', reviewedByAdminId: adminId, reviewedAt: new Date() });
+  }
+
+  /** 신청자의 상태·역할을 같은 트랜잭션에서 읽어요. 없으면 null. */
+  async findApplicantForReview(tx: Tx, userId: number): Promise<ApplicantForReview | null> {
+    return tx.orm.public.User.where({ id: userId }).select('status', 'role').first();
+  }
+
+  /** 그 신청의 동네(1~2곳)를 slot 순서로 읽어요. */
+  async findApplicationRegions(tx: Tx, applicationId: number): Promise<ApplicationRegion[]> {
+    return tx.orm.public.GuardianApplicationNeighborhood.where({ applicationId })
+      .select('slot', 'regionCode', 'regionName', 'lat', 'lng')
+      .orderBy((n) => n.slot.asc())
+      .all();
+  }
+}

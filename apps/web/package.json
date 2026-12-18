@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@gilnyang/api": "workspace:*",
+    "@gilnyang/map": "workspace:*",
     "@gilnyang/shared": "workspace:*",
     "@gilnyang/theme": "workspace:*",
     "@gilnyang/ui": "workspace:*",

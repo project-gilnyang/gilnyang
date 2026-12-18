@@ -86,6 +86,32 @@ export class CatAnalysesRepository {
       .all();
   }
 
+  /**
+   * Cron ④ 이중 확인 (02 §10): 주어진 이미지 URL 중 cats가 쓰고 있는 것만 돌려줘요.
+   * used_at이 비어 있어도 카드가 같은 이미지를 쓰고 있으면 지우면 안 돼요.
+   */
+  async findReferencedImageUrls(urls: string[]): Promise<Set<string>> {
+    const referenced = new Set<string>();
+    if (urls.length === 0) {
+      return referenced;
+    }
+    const [byCutout, byArt, byBody] = await Promise.all([
+      this.prisma.db.orm.public.Cat.where((c) => c.cutoutImageUrl.in(urls))
+        .select('cutoutImageUrl')
+        .all(),
+      this.prisma.db.orm.public.Cat.where((c) => c.artBgUrl.in(urls))
+        .select('artBgUrl')
+        .all(),
+      this.prisma.db.orm.public.Cat.where((c) => c.bodyBgUrl.in(urls))
+        .select('bodyBgUrl')
+        .all(),
+    ]);
+    for (const row of byCutout) referenced.add(row.cutoutImageUrl);
+    for (const row of byArt) if (row.artBgUrl) referenced.add(row.artBgUrl);
+    for (const row of byBody) if (row.bodyBgUrl) referenced.add(row.bodyBgUrl);
+    return referenced;
+  }
+
   async deleteByIds(ids: string[]): Promise<void> {
     if (ids.length === 0) {
       return;

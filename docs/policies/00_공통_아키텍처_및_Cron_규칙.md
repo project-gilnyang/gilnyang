@@ -155,7 +155,7 @@ flowchart TB
 | 글꼴                          | Noto Sans KR                                     |
 | 새 색 추가                    | ❌ 금지 (위 토큰만)                              |
 
-> **구현 메모 (2026-12-15 반영, 사용자 결정):** 디자인 토큰은 `packages/theme`에 Figma 로컬 변수(Color 58 · Spacing 25 · Radius 11 · Typography 1) 기준의 vanilla-extract 전역 CSS 변수(`vars.*`)로 구현했어요. 위 표는 시안 접근성 점검(2026.11.30) 결과라 그대로 두고, Figma 변수와 값이 다른 4곳은 **팀 확인이 필요해요**: placeholder(위 표 `#868B94` / 변수 `fg/placeholder` `#B0B3BA`), 비활성 글자(`#B0B3BA` / `fg/disabled` `#D1D3D8`), 호박색 칩 글자 `#6F5210`과 선 `#DCDEE3`(변수에 없음).
+> **구현 메모 (2026-12-15 반영, 결정):** 디자인 토큰은 `packages/theme`에 Figma 로컬 변수(Color 58 · Spacing 25 · Radius 11 · Typography 1) 기준의 vanilla-extract 전역 CSS 변수(`vars.*`)로 구현했어요. 위 표는 시안 접근성 점검(2026.11.30) 결과라 그대로 두고, Figma 변수와 값이 다른 4곳은 **팀 확인이 필요해요**: placeholder(위 표 `#868B94` / 변수 `fg/placeholder` `#B0B3BA`), 비활성 글자(`#B0B3BA` / `fg/disabled` `#D1D3D8`), 호박색 칩 글자 `#6F5210`과 선 `#DCDEE3`(변수에 없음).
 
 ### 4.2 공통 UI 요소
 
@@ -204,14 +204,14 @@ flowchart TB
 
 ### 5.1 가드 (A가 모두 만듦)
 
-| 가드                 | 검사                             | 실패                                                   |
-| -------------------- | -------------------------------- | ------------------------------------------------------ |
-| `maintenanceGuard`   | 점검 중?                         | `503 { code: 'MAINTENANCE', startAt, endAt, message }` |
-| `authGuard`          | 로그인? **DB에서 사용자 조회**   | `401`                                                  |
-| `optionalAuth`       | 로그인했으면 식별, 아니어도 통과 | —                                                      |
-| `suspendedUserGuard` | 정지?                            | `403 { code: 'USER_SUSPENDED' }`                       |
-| `guardianGuard`      | 수호집사?                        | `403`                                                  |
-| `adminAuthGuard`     | 운영자 로그인?                   | `401`                                                  |
+| 가드                 | 검사                                                                          | 실패                                                   |
+| -------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `maintenanceGuard`   | 점검 중?                                                                      | `503 { code: 'MAINTENANCE', startAt, endAt, message }` |
+| `authGuard`          | 로그인? **DB에서 사용자 조회**                                                | `401`                                                  |
+| `optionalAuth`       | 로그인했으면 식별, 아니어도 통과. 식별한 사용자가 정지면 거절 (✅ 2026-12-17) | 정지일 때만 `403 USER_SUSPENDED`                       |
+| `suspendedUserGuard` | 정지?                                                                         | `403 { code: 'USER_SUSPENDED' }`                       |
+| `guardianGuard`      | 수호집사?                                                                     | `403`                                                  |
+| `adminAuthGuard`     | 운영자 로그인?                                                                | `401`                                                  |
 
 - ⚠️ **토큰에는 사용자 ID만.** `role` · `status`는 `authGuard`가 DB에서 읽은 값을 써요 → 승급 · 정지 · 해제가 **다음 요청부터 바로** 반영돼요.
 - 가드는 `UsersService` 같은 서비스를 주입하지 않고 **Prisma로 직접 조회**해요(주입하면 순환 참조, §6.5).
@@ -273,11 +273,11 @@ flowchart TB
 
 ### 5.6 삭제 방식
 
-| 방식                                   | 테이블                                                                                                                                              | 이유                                                                         |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| 소프트 삭제 (`deleted_at`)             | `cats`, `feeding_spots`, `feeding_spot_images`, `notices`                                                                                           | 도감 번호 재사용 금지, 지난 일지 보기, SOS가 밥자리를 가리킴, 공지 링크 `㉟` |
-| 익명화 (`WITHDRAWN` + 개인정보 `NULL`) | `users`                                                                                                                                             | 카드의 `탈퇴한 사용자` 표시 유지                                             |
-| 물리 삭제                              | `cat_cares`, `care_logs`, `care_memos`, `notifications`, `web_push_subscriptions`, `notice_reads`, `withdrawn_rejoin_blocks`, 만료된 `cat_analyses` | 반복 토글 · 개인 데이터 파기                                                 |
+| 방식                                   | 테이블                                                                                                                                                                                                                                                                             | 이유                                                                         |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| 소프트 삭제 (`deleted_at`)             | `cats`, `feeding_spots`, `feeding_spot_images`, `notices`                                                                                                                                                                                                                          | 도감 번호 재사용 금지, 지난 일지 보기, SOS가 밥자리를 가리킴, 공지 링크 `㉟` |
+| 익명화 (`WITHDRAWN` + 개인정보 `NULL`) | `users`                                                                                                                                                                                                                                                                            | 카드의 `탈퇴한 사용자` 표시 유지                                             |
+| 물리 삭제                              | `cat_cares`, `care_logs`, `care_memos`, `notifications`, `web_push_subscriptions`, `notice_reads`, `withdrawn_rejoin_blocks`, 만료된 `cat_analyses`, 탈퇴 시 `user_neighborhoods` · `guardian_applications` · `guardian_application_images` · `guardian_application_neighborhoods` | 반복 토글 · 개인 데이터 파기                                                 |
 
 ---
 
@@ -299,34 +299,36 @@ flowchart LR
 
 ### 6.2 담당 간 함수 표 (✅ 2026.12.04)
 
-| 주인 | 함수                                                                             | 하는 일                                                              | 알림 (어디서 보내나)                                | 부르는 곳                          |
-| ---- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------- |
-| A    | `afterCommit(tx, fn)`                                                            | 커밋 후 실행 등록                                                    | —                                                   | 전원                               |
-| A    | `NotificationService.notify(...)`                                                | 알림함 저장 (+ 웹 푸시)                                              | —                                                   | 전원                               |
-| A    | `NotificationService.sendNoticePush(...)`                                        | 공지 웹 푸시만                                                       | —                                                   | E `A4`                             |
-| A    | `UserService.promote(tx, userId, type)`                                          | 수호집사로 · `promoted_at` · `promotion_type`                        | 없음                                                | D 승급 A · D `approve`             |
-| A    | `UserService.nextCatalogNo(tx, userId)`                                          | 도감 번호 원자 +1                                                    | 없음                                                | B                                  |
-| A    | `UserService.incrementInviteIssued(tx, userId)`                                  | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`)                             | 없음                                                | E 초대 코드 발급                   |
-| A    | `UserService.suspend` / `unsuspend(tx, userId)`                                  | 정지 · 해제                                                          | 없음                                                | A `A3`                             |
-| B    | `CatService.publicFilter()`                                                      | 남에게 보여도 되는 카드 조건                                         | —                                                   | C 지도 핀                          |
-| B    | `CatService.setHidden(tx, catId, hidden, adminId)`                               | 냥이 카드 운영자 숨김                                                | 없음 (작성자 알림은 C `A6`)                         | C `A6`                             |
-| B    | `CareService.removeAllByUser(tx, userId)`                                        | 탈퇴자의 안부 챙기기 삭제 + 카드별 수 -1                             | 없음                                                | A 탈퇴                             |
-| B    | `ImageUrlService.sign(key)`                                                      | 비공개 이미지 5분 서명 URL                                           | —                                                   | A · C · D · E                      |
-| C    | `SpotCoreService.canView(user, spot)`                                            | 밥자리 열람 가능? (3km · 숨김 · 삭제 · 작성자 `ACTIVE`, 작성자 예외) | 없음                                                | D SOS                              |
-| C    | `SpotService.findVisibleNear(user, bounds)`                                      | 지도용 밥자리 목록                                                   | 없음                                                | `GET /feeding-spots/nearby`        |
-| C    | `SpotService.setHidden(tx, spotId, hidden, adminId)`                             | 밥자리 운영자 숨김                                                   | 없음                                                | C `A6`                             |
-| C    | `SpotService.softDeleteAllByAuthor(tx, userId)`                                  | 탈퇴자 밥자리 모두 삭제 (+ D 함수로 SOS 마감 · 오늘 기록 정리)       | 없음 (SOS 알림은 D 함수)                            | A 탈퇴                             |
-| C    | `SpotCoreService.changeFeedCount(tx, spotId, ±1)`                                | 누적 급식 수 (0 미만 방지)                                           | 없음                                                | D 급식 기록 · SOS 완료 · 완료 취소 |
-| C    | `NeighborhoodService.setInitial(tx, userId, regions)`                            | 동네 1~2곳 + 14일 제한                                               | 없음                                                | D 승급 A · D `approve`             |
-| C    | `NeighborhoodService.findGuardianIdsWithin(lat, lng, km = 3, { excludeUserId })` | 반경 안 `ACTIVE` 수호집사 ID (PostGIS)                               | 없음                                                | B 응급 제보, D SOS                 |
-| D    | `SosService.closeActiveBySpot(tx, spotId, reason)`                               | 그 밥자리 활성 SOS 마감                                              | **함수 안**: 수락자 `SOS_CLOSED`                    | C 삭제 · 탈퇴 처리, C `A6`         |
-| D    | `SosService.closeActiveByRequester(tx, userId, reason)`                          | 그 사람이 요청한 활성 SOS 모두 마감                                  | **함수 안**: 수락자 `SOS_CLOSED`                    | A `A3` 정지                        |
-| D    | `SosService.reopenByAcceptor(tx, userId)`                                        | 그 사람이 수락한 SOS를 `OPEN`으로                                    | **함수 안**: 요청자 `SOS_REOPENED`                  | A 탈퇴 · `A3` 정지                 |
-| D    | `SosService.getSpotSosView(viewer, spotId)`                                      | 밥자리 화면용 SOS 정보 `view` (읽기 전용)                            | 없음                                                | C 밥자리 상세                      |
-| D    | `CareLogService.removeTodayBySpot(tx, spotId)`                                   | 그 밥자리 오늘 급식 기록 · 메모 삭제, `{ removedLog }` 반환          | 없음                                                | C 밥자리 삭제 · 탈퇴 처리          |
-| D    | `GuardianApplicationService.approve` / `reject(tx, id, adminId)`                 | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`)              | **함수 안**: 신청자 `PROMOTION_RESULT`              | E `A2`                             |
-| E    | `InviteCodeService.consume(tx, code, userId)`                                    | 코드 원자 사용                                                       | **함수 안**: 발급자 `INVITE_USED` (수호집사 코드만) | D 승급 A                           |
-| E    | `NoticeService.removeReadsByUser(tx, userId)`                                    | 탈퇴자의 공지 읽음 기록 삭제                                         | 없음                                                | A 탈퇴                             |
+| 주인 | 함수                                                                             | 하는 일                                                                                        | 알림 (어디서 보내나)                                | 부르는 곳                          |
+| ---- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------- |
+| A    | `afterCommit(tx, fn)`                                                            | 커밋 후 실행 등록                                                                              | —                                                   | 전원                               |
+| A    | `NotificationService.notify(...)`                                                | 알림함 저장 (+ 웹 푸시)                                                                        | —                                                   | 전원                               |
+| A    | `NotificationService.sendNoticePush(...)`                                        | 공지 웹 푸시만                                                                                 | —                                                   | E `A4`                             |
+| A    | `UserService.promote(tx, userId, type)`                                          | 수호집사로 · `promoted_at` · `promotion_type`                                                  | 없음                                                | D 승급 A · D `approve`             |
+| A    | `UserService.nextCatalogNo(tx, userId)`                                          | 도감 번호 원자 +1                                                                              | 없음                                                | B                                  |
+| A    | `UserService.incrementInviteIssued(tx, userId)`                                  | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`)                                                       | 없음                                                | E 초대 코드 발급                   |
+| A    | `UserService.suspend` / `unsuspend(tx, userId)`                                  | 정지 · 해제                                                                                    | 없음                                                | A `A3`                             |
+| B    | `CatService.publicFilter()`                                                      | 남에게 보여도 되는 카드 조건                                                                   | —                                                   | C 지도 핀                          |
+| B    | `CatService.setHidden(tx, catId, hidden, adminId)`                               | 냥이 카드 운영자 숨김                                                                          | 없음 (작성자 알림은 C `A6`)                         | C `A6`                             |
+| B    | `CareService.removeAllByUser(tx, userId)`                                        | 탈퇴자의 안부 챙기기 삭제 + 카드별 수 -1                                                       | 없음                                                | A 탈퇴                             |
+| B    | `ImageUrlService.sign(key)`                                                      | 비공개 이미지 5분 서명 URL                                                                     | —                                                   | A · C · D · E                      |
+| C    | `SpotCoreService.canView(user, spot)`                                            | 밥자리 열람 가능? (3km · 숨김 · 삭제 · 작성자 `ACTIVE`, 작성자 예외)                           | 없음                                                | D SOS                              |
+| C    | `SpotService.findVisibleNear(user, bounds)`                                      | 지도용 밥자리 목록                                                                             | 없음                                                | `GET /feeding-spots/nearby`        |
+| C    | `SpotService.setHidden(tx, spotId, hidden, adminId)`                             | 밥자리 운영자 숨김                                                                             | 없음                                                | C `A6`                             |
+| C    | `SpotService.softDeleteAllByAuthor(tx, userId)`                                  | 탈퇴자 밥자리 모두 삭제 (+ D 함수로 SOS 마감 · 오늘 기록 정리)                                 | 없음 (SOS 알림은 D 함수)                            | A 탈퇴                             |
+| C    | `SpotCoreService.changeFeedCount(tx, spotId, ±1)`                                | 누적 급식 수 (0 미만 방지)                                                                     | 없음                                                | D 급식 기록 · SOS 완료 · 완료 취소 |
+| C    | `NeighborhoodService.setInitial(tx, userId, regions)`                            | 동네 1~2곳 + 14일 제한                                                                         | 없음                                                | D 승급 A · D `approve`             |
+| C    | `NeighborhoodService.findGuardianIdsWithin(lat, lng, km = 3, { excludeUserId })` | 반경 안 `ACTIVE` 수호집사 ID (PostGIS)                                                         | 없음                                                | B 응급 제보, D SOS                 |
+| C    | `NeighborhoodService.removeAllByUser(tx, userId)`                                | 탈퇴자의 활동 동네 삭제 (✅ 2026-12-17)                                                        | 없음                                                | A 탈퇴                             |
+| D    | `SosService.closeActiveBySpot(tx, spotId, reason)`                               | 그 밥자리 활성 SOS 마감                                                                        | **함수 안**: 수락자 `SOS_CLOSED`                    | C 삭제 · 탈퇴 처리, C `A6`         |
+| D    | `SosService.closeActiveByRequester(tx, userId, reason)`                          | 그 사람이 요청한 활성 SOS 모두 마감                                                            | **함수 안**: 수락자 `SOS_CLOSED`                    | A `A3` 정지                        |
+| D    | `SosService.reopenByAcceptor(tx, userId)`                                        | 그 사람이 수락한 SOS를 `OPEN`으로                                                              | **함수 안**: 요청자 `SOS_REOPENED`                  | A 탈퇴 · `A3` 정지                 |
+| D    | `SosService.getSpotSosView(viewer, spotId)`                                      | 밥자리 화면용 SOS 정보 `view` (읽기 전용)                                                      | 없음                                                | C 밥자리 상세                      |
+| D    | `CareLogService.removeTodayBySpot(tx, spotId)`                                   | 그 밥자리 오늘 급식 기록 · 메모 삭제, `{ removedLog }` 반환                                    | 없음                                                | C 밥자리 삭제 · 탈퇴 처리          |
+| D    | `GuardianApplicationService.approve` / `reject(tx, id, adminId)`                 | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`)                                        | **함수 안**: 신청자 `PROMOTION_RESULT`              | E `A2`                             |
+| D    | `GuardianApplicationService.removeAllByUser(tx, userId)`                         | 탈퇴자의 승급 B 신청 · 증빙 사진 · 희망 동네 삭제, 사진 파일은 커밋 후 S3 삭제 (✅ 2026-12-17) | 없음                                                | A 탈퇴                             |
+| E    | `InviteCodeService.consume(tx, code, userId)`                                    | 코드 원자 사용                                                                                 | **함수 안**: 발급자 `INVITE_USED` (수호집사 코드만) | D 승급 A                           |
+| E    | `NoticeService.removeReadsByUser(tx, userId)`                                    | 탈퇴자의 공지 읽음 기록 삭제                                                                   | 없음                                                | A 탈퇴                             |
 
 | 함수 밖에서 각 API가 직접 보내는 알림                                                                                                            | 보내는 담당 |
 | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
@@ -347,9 +349,9 @@ flowchart LR
 | 공통 UI (`Modal` · `Snackbar` · `EmptyState` · `ErrorState` · `NotFoundPage` · `SafeImage` · `TermsNotice` · `useCharLimit`) · `AppLayout` · `TabBar` | E     | 전원                                  | 1~2주차                                |
 | docker compose · PR CI · main 보호 · CODEOWNERS                                                                                                       | E     | 전원                                  | 1주차                                  |
 | AWS · 도메인 · Cloudflare · 스켈레톤 배포                                                                                                             | E     | 전원                                  | 2주차                                  |
-| `CatCard` + `CatCardData` (목업) — 💡 `packages/cat-card` (§6.5)                                                                                      | B     | B `㊺`, C `④` · 어드민 `A6`           | 1주차                                  |
+| `CatCard` + `CatCardData` (목업) — `packages/cat-card` (§6.5)                                                                                         | B     | B `㊺`, C `④` · 어드민 `A6`           | 1주차                                  |
 | 공용 업로드 API + `PhotoUploader` + `sign`                                                                                                            | B     | A · C · D                             | 2주차                                  |
-| `KakaoMap` · `StaticMap` · `LocationPicker` — 💡 `packages/map` (§6.5)                                                                                | C     | B · C · 어드민 `A6-3`                 | 1주차                                  |
+| `KakaoMap` · `StaticMap` · `LocationPicker` — `packages/map` (§6.5)                                                                                   | C     | B · C · 어드민 `A6-3`                 | 1주차                                  |
 | `NeighborhoodSearch` + 동네 검색 API                                                                                                                  | C     | C `MY16~22`, D 위저드 · 승급          | 3주차까지                              |
 | `MonthCalendar`                                                                                                                                       | D     | D (`㊴` · `⑫`)                        | 1주차                                  |
 | 어드민 공통 셸                                                                                                                                        | E     | A · C · E 어드민                      | 3주차                                  |
@@ -399,7 +401,7 @@ flowchart LR
 
 > 그 밖의 "읽어서 표시"(C 밥자리 수정 잠금 → `feeding_sos`, E `A2` → 신청 테이블, C `A6` → `cats`)는 서비스로 바꿔도 한 방향이라 괜찮아요.
 
-**프론트엔드 (`apps/web` `features/` 폴더끼리)** — 💡 제안 — 팀 확인 필요
+**프론트엔드 (`apps/web` `features/` 폴더끼리)** — ✅ 확정 (2026-12-17)
 
 | 규칙                                                                                                                                                                                                                                                                                                                                                                                   | 이유                                                                                                                                                           |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -407,8 +409,8 @@ flowchart LR
 | `features/<도메인>`은 다른 `features/*`를 import하지 않아요(공용 폴더 · `packages/*`만)                                                                                                                                                                                                                                                                                                | 같은 원칙(leaf ↔ 위층)을 프론트에도 적용                                                                                                                       |
 | 공용 폴더는 `features/*`를 import하지 않아요. 공용 컴포넌트에 필요한 훅은 `packages/api`(orval 생성물)나 공용 폴더 안에 둬요                                                                                                                                                                                                                                                           | 예: 공용 `CareToggle`이 `features/cats`의 훅을 import하면 `features/cats` → 공용 폴더 → `features/cats`                                                        |
 | 사용자 앱과 어드민이 **같이 쓰는** 컴포넌트는 `apps/web` 안이 아니라 `packages/`에 둬요: 지도(`KakaoMap` · `StaticMap` · `LocationPicker`, C — 어드민 `A6-3`) → `packages/map`, 냥이 카드(`CatCard` · `CatCardData`, B — 어드민 `A6`) → `packages/cat-card`. 사용자 앱에서만 쓰는 공용 컴포넌트(`CareToggle` · `PhotoUploader` · `NeighborhoodSearch` 등)는 `apps/web/src/components/` | `apps/admin`은 `apps/web`을 import할 수 없음                                                                                                                   |
-| `packages` 사이 import 방향: `ui` → `theme`만 / `map` · `cat-card` → `ui` · `theme`만 / `map`과 `cat-card`는 서로 import하지 않음 / `api` · `shared` · `theme`은 다른 패키지를 import하지 않음                                                                                                                                                                                         | `ui`가 `map`을 import하면 `ui` ↔ `map` 순환                                                                                                                    |
-| ESLint `import/no-cycle`로 검사해요                                                                                                                                                                                                                                                                                                                                                    | 묶어 내보내는 `index.ts` 순환은 불러오는 순서에 따라 값이 `undefined`가 되고 HMR이 깨짐                                                                        |
+| `packages` 사이 import 방향: `ui` → `theme` · `shared`만 / `map` · `cat-card` → `ui` · `theme`만 / `map`과 `cat-card`는 서로 import하지 않음 / `api` · `shared` · `theme`은 다른 패키지를 import하지 않음                                                                                                                                                                              | `ui`가 `map`을 import하면 `ui` ↔ `map` 순환                                                                                                                    |
+| ESLint `import/no-cycle`로 검사해요 (검사 도구는 아직 도입 전)                                                                                                                                                                                                                                                                                                                         | 묶어 내보내는 `index.ts` 순환은 불러오는 순서에 따라 값이 `undefined`가 되고 HMR이 깨짐                                                                        |
 
 > 한 방향이라 괜찮은 것: `NeighborhoodsModule`(B · D → C), `uploads`의 `ImageUrlService`(전원 → B, 위 3번 조건), 어드민 module들(`A2` · `A3` · `A6` → 각 서비스), `InviteCodesModule`(D → E), `map` → `cats` · `feeding-spots`. D나 E가 module을 하나로 합치면(예: `FeedingSos` + `Guardian`, `Notices` + `InviteCodes`) 탈퇴 · 승급 흐름에서 A와 새 고리가 생기니 합치지 않아요.
 
@@ -467,8 +469,8 @@ flowchart LR
 | 클라우드 · CDN | AWS + Cloudflare (✅)                                                                            |
 | 서버           | EC2 한 대 + docker compose (✅ 오픈 초기)                                                        |
 | 같은 출처      | 앱과 API를 Next.js `rewrites`로 같은 주소에 (✅) — CORS 없음, NestJS 외부 비공개                 |
-| DB             | RDS PostgreSQL 15+ (🟡 제안) + **PostGIS 확장** (✅ 2026.12.04, C의 3km 계산)                    |
-| 이미지         | S3 공개 / 비공개 분리 (🟡 제안, §5.5)                                                            |
+| DB             | RDS PostgreSQL 15+ (✅ 사용 중) + **PostGIS 확장** (✅ 2026.12.04, C의 3km 계산)                 |
+| 이미지         | S3 공개 / 비공개 분리 (✅, §5.5)                                                                 |
 | 어드민 보호    | Cloudflare Access                                                                                |
 | 배포 일정      | **2주차 스켈레톤 배포**(실제 도메인 · HTTPS · 쿠키 · 지도 키 · PostGIS 확인), 7주 뒤 리소스 정리 |
 
@@ -478,11 +480,11 @@ flowchart LR
 
 | 영역         | 사용                                                                                                                                                                                                                                   |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 저장소       | `pnpm` + `turborepo` 모노레포 — `apps/web` · `apps/admin` · `apps/server` · `packages/ui` · `theme` · `api` · `shared` (+ 💡 `map` · `cat-card`, §6.5). 세 앱 모두 ESM(`"type": "module"`, 2026-12-15 반영)                            |
+| 저장소       | `pnpm` + `turborepo` 모노레포 — `apps/web` · `apps/admin` · `apps/server` · `packages/ui` · `theme` · `api` · `shared` (+ `map` · `cat-card`, §6.5). 세 앱 모두 ESM(`"type": "module"`, 2026-12-15 반영)                               |
 | 프론트       | Next.js 16+ (App Router) · TypeScript · **vanilla-extract** · TanStack Query · zustand(화면 상태만, `persist` 금지) · react-hook-form + zod · axios(브라우저) · `fetch`(서버 SEO 페이지)                                               |
 | API 계약     | **REST** · NestJS `@nestjs/swagger` → `orval`로 타입 · 훅 · zod 자동 생성                                                                                                                                                              |
 | 백엔드       | NestJS · **Prisma 8**(RC 버전 고정, 2026-12-15 반영) · PostgreSQL 15+ (PostGIS) · `@nestjs/schedule` · `@nestjs/throttler` · `sharp` · AWS SDK(S3) · `@nestjs/jwt` · 요청 DTO는 `class-validator`, zod는 환경변수 · 외부 응답 검증에만 |
-| 테스트       | Vitest (현재 `packages/shared`만. 앱 테스트는 여유가 생기면 Vitest로 추가) — 2026-12-15 사용자 결정, 2026.12.03 Vitest → Jest 변경을 되돌림                                                                                            |
+| 테스트       | Vitest (현재 `packages/shared` · `apps/server`(2026-12-16). web · admin 테스트는 여유가 생기면 Vitest로 추가) — 2026-12-15 결정, 2026.12.03 Vitest → Jest 변경을 되돌림                                                                |
 | 인증         | httpOnly 쿠키, access 30분 + refresh 14일(최대 90일, DB 저장 없음), 어드민 8시간                                                                                                                                                       |
 | 넣지 않는 것 | GraphQL · MSW · Tailwind · NextAuth · UI 키트 · Redux · moment                                                                                                                                                                         |
 
@@ -542,11 +544,11 @@ flowchart LR
 | 항목                                                                                                                            | 정할 사람              | 상세                        |
 | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | --------------------------- |
 | ~~배경 제거 외부 업체 1곳~~ → ✅ Bria로 결정 (2026.12.08)                                                                       | B                      | 02 §6.4                     |
-| 실제 도메인 이름 · 소셜 redirect URI                                                                                            | E · A                  | 08 §11                      |
-| DB 위치(RDS vs EC2 컨테이너) · 서버 크기                                                                                        | 전원 · E · B           | 08 §11                      |
-| 프로필 사진 공개 여부 · 서명 URL 유효 시간                                                                                      | A · B · C              | 08 §11                      |
+| ~~실제 도메인 이름~~ → ✅ `gilnyang.com` (2026-12-14). 남은 일: 소셜 redirect URI 등록                                          | E · A                  | 08 §11                      |
+| ~~DB 위치~~ → ✅ RDS 사용 중 · 서버 크기(t3.small로 시작 후 실측)                                                               | 전원 · E · B           | 08 §11                      |
+| ~~프로필 사진 공개 여부~~ → ✅ 비공개(01 §3.6) · 서명 URL 유효 시간                                                             | A · B · C              | 08 §11                      |
 | Cloudflare 요금제 · 오류 추적 도구 · 스테이징                                                                                   | 전원 (구축 E)          | 08 §11                      |
-| orval 출력 세부 · `sprinkles` · `motion` · `playwright` · 버전 고정                                                             | 전원 (orval A)         | 07 §9                       |
+| orval 출력 세부 · `sprinkles` · `motion` · `playwright` (버전 고정은 ✅ 완료)                                                   | 전원 (orval A)         | 07 §9                       |
 | CI 검사 목록 · 통합 테스트 범위 · CODEOWNERS 경로                                                                               | 전원 (워크플로 작성 E) | 08 §8.2 (제안 정리됨)       |
 | Git 브랜치 · 커밋 메시지 규칙                                                                                                   | 전원                   | ✅ 2026-12-16 확정 (08 §11) |
 | **법률 검토**: 위치기반서비스 약관(`MY24`), 탈퇴 14일 식별값 보관 고지(`MY25`), 외부 AI 업체 사진 처리 위탁 고지, `@imgly` AGPL | 운영 (약관 화면 E)     | 02 §6.4 · 05 §6.6           |
@@ -561,37 +563,40 @@ flowchart LR
 
 ### 12.1 여러 담당에 걸친 것 (우선 확인)
 
-| #   | 제안                                                                                   | 관련 담당   | 왜 필요한가                                                       |
-| --- | -------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------- |
-| X1  | **SOS 생성 알림 종류 `SOS_CREATED` 추가** (알림 12종 → 13종)                           | A · D       | SOS를 만들면 3km 이웃에게 알림을 보내는데 그 `type`이 목록에 없음 |
-| X2  | ✅ (2026-12-15 확정) 오류 `code` 공통 목록 `packages/shared/src/errors/error-codes.ts` | 전원 (틀 E) | 프론트 문구 분기                                                  |
-| X3  | 소셜 로그인 GET 콜백 주소 추가 여부 (API 수 조정)                                      | A           | 카카오 · 네이버가 브라우저를 되돌려 보낼 주소                     |
-| X4  | 모색 13종 표를 `packages/shared` 상수로                                                | B · E       | 프론트 · 백엔드 · AI 프롬프트 공용                                |
-| X5  | CI 검사 목록 · CODEOWNERS 확정                                                         | 전원 (E)    | 08 §8.2                                                           |
+| #   | 제안                                                                                                                                                  | 관련 담당   | 왜 필요한가                                                       |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------- |
+| X1  | **SOS 생성 알림 종류 `SOS_CREATED` 추가** (알림 12종 → 13종)                                                                                          | A · D       | SOS를 만들면 3km 이웃에게 알림을 보내는데 그 `type`이 목록에 없음 |
+| X2  | ✅ (2026-12-15 확정) 오류 `code` 공통 목록 `packages/shared/src/errors/error-codes.ts`                                                                | 전원 (틀 E) | 프론트 문구 분기                                                  |
+| X3  | 소셜 로그인 GET 콜백 주소 추가 여부 (API 수 조정)                                                                                                     | A           | 카카오 · 네이버가 브라우저를 되돌려 보낼 주소                     |
+| X4  | 모색 13종 표를 `packages/shared` 상수로                                                                                                               | B · E       | 프론트 · 백엔드 · AI 프롬프트 공용                                |
+| X5  | CI 검사 목록 · CODEOWNERS 확정                                                                                                                        | 전원 (E)    | 08 §8.2                                                           |
+| X6  | ✅ (2026-12-17 확정) 프론트 `features/*`끼리 import 금지 · 공용 폴더 · `packages/map` · `packages/cat-card` 분리 · `packages` 사이 import 방향 (§6.5) | B · C · E   | 폴더 · 패키지 순환 방지, 어드민은 `apps/web`을 import할 수 없음   |
 
 ### 12.2 담당별
 
-| 담당 | #   | 제안                                                                                   |
-| ---- | --- | -------------------------------------------------------------------------------------- |
-| A    | 1   | 닉네임 금칙어 목록 작성                                                                |
-| A    | 2   | 공지 빨간 점은 가입 이후 공지만 셈                                                     |
-| A    | 3   | 탈퇴 시 심사 중 신청 · 사용 전 초대 코드 · 프로필 사진 파일 처리                       |
-| A    | 4   | 어드민 로그인 요청 제한 IP당 1분 5회                                                   |
-| B    | 1   | 폴링 1.5초 · `stage` 필드 · 전체 60초 상한 · 1인 1작업 · 취소 동작                     |
-| B    | 2   | 운영자 숨김 카드도 작성자 수정 허용                                                    |
-| B    | 3   | `motion` 도입 여부                                                                     |
-| B    | 4   | 이미 챙기는 고양이에 또 추가하면 성공 처리                                             |
-| B    | 5   | 내 고양이도 안부 챙기기 허용 (Figma `⑤-B` 근거)                                        |
-| B    | 6   | 안부 탭 20개씩 무한 스크롤                                                             |
-| C    | 1   | 핀 300개 넘을 때(`truncated`) 화면 안내 여부                                           |
-| C    | 2   | 이웃에게 지도 위치 표시 범위 (Figma `⑨`·`⑩` 확인)                                      |
-| C    | 3   | `address`를 서버가 카카오 좌표→주소로 채움                                             |
-| C    | 4   | 밥자리 수정 시 3km 기준 = 지금의 활동 동네                                             |
-| C    | 5   | 동네 검색어 최대 30자                                                                  |
-| D    | 1   | 대상일 전 SOS 수락 허용                                                                |
-| D    | 2   | ✅ **급식 완료는 대상일 당일에만** (2026-12-17 D 채택 확정 — 미래 날짜 급식 기록 방지) |
-| D    | 3   | 자정 오류 코드 `DATE_CHANGED` · 스낵바 문구                                            |
-| D    | 4   | 메모 저장 버튼은 내용이 바뀌었을 때만                                                  |
-| D    | 5   | 승급 A 성공 시 심사 중 신청 처리 · `A2` 표시                                           |
-| E    | 1   | 초대 코드 생성 시 헷갈리는 글자(0/O, 1/I/L) 제외                                       |
-| E    | 2   | `A2` 목록에 `탈퇴` · `이미 수호집사` 표시                                              |
+| 담당 | #   | 제안                                                                                                      |
+| ---- | --- | --------------------------------------------------------------------------------------------------------- |
+| A    | 1   | 닉네임 금칙어 목록 작성                                                                                   |
+| A    | 2   | 공지 빨간 점은 가입 이후 공지만 셈                                                                        |
+| A    | 3   | ✅ 탈퇴 시 심사 중 신청 · 사용 전 초대 코드 · 프로필 사진 파일 처리 (+ 활동 동네 삭제, 2026-12-17)        |
+| A    | 4   | 어드민 로그인 요청 제한 IP당 1분 5회                                                                      |
+| B    | 1   | 폴링 1.5초 (✅ 확정: `stage` 필드 · 전체 60초 상한 · 1인 1작업 · 취소 동작)                               |
+| B    | 2   | ✅ 운영자 숨김 카드도 작성자 수정 허용                                                                    |
+| B    | 3   | `motion` 도입 여부                                                                                        |
+| B    | 4   | ✅ 이미 챙기는 고양이에 또 추가하면 성공 처리 (해제도 같음)                                               |
+| B    | 5   | ✅ 내 고양이도 안부 챙기기 허용 (Figma `⑤-B` 근거)                                                        |
+| B    | 6   | ✅ 안부 탭 커서 방식 무한 스크롤 (기본 20 · 최대 50)                                                      |
+| B    | 7   | ✅ AI 배경 20초 초과 · 실패 시 `NULL` → 그라데이션. 미리 만든 배경 풀은 나중에 검토                       |
+| B    | 8   | AI 분석 사용자당 일일 상한 (미구현)                                                                       |
+| C    | 1   | 핀 300개 넘을 때(`truncated`) 화면 안내 여부                                                              |
+| C    | 2   | ✅ 이웃에게 정확한 좌표 제공, `address`만 숨김 (2026-12-17)                                               |
+| C    | 3   | `address`를 서버가 카카오 좌표→주소로 채움                                                                |
+| C    | 4   | 밥자리 수정 시 3km 기준 = 지금의 활동 동네                                                                |
+| C    | 5   | 동네 검색어 최대 30자                                                                                     |
+| D    | 1   | 대상일 전 SOS 수락 허용                                                                                   |
+| D    | 2   | ✅ **급식 완료는 대상일 당일에만** (2026-12-17 D 채택 확정 — 미래 날짜 급식 기록 방지)                    |
+| D    | 3   | 자정 오류 코드 `DATE_CHANGED` · 스낵바 문구                                                               |
+| D    | 4   | 메모 저장 버튼은 내용이 바뀌었을 때만                                                                     |
+| D    | 5   | 승급 A 성공 시 심사 중 신청 처리 · `A2` 표시                                                              |
+| E    | 1   | ✅ 초대 코드 생성 시 헷갈리는 글자(0/O, 1/I/L) 제외 · 입력 정리 · 정지 발급자 코드 사용 불가 (2026-12-17) |
+| E    | 2   | `A2` 목록에 `이미 수호집사` 표시 (탈퇴자 신청은 삭제됨)                                                   |
