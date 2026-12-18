@@ -30,6 +30,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { setupGracefulShutdown } from './common/lifecycle/graceful-shutdown.js';
 import cookieParser from 'cookie-parser';
+import { createValidationPipe } from './common/pipes/validation.pipe.js';
 /**
  * 서버 포트. docker-compose.yml의 헬스 체크(`http://127.0.0.1:4000/health`)와
  * web·admin의 rewrites 목적지(`http://server:4000`)가 이 값을 기준으로 해요.
@@ -54,8 +55,7 @@ async function bootstrap(): Promise<void> {
   setupGracefulShutdown(app);
 
   // ③ 전역 설정 자리 (A 담당자가 정책에 맞춰 추가해요)
-  // TODO(A): 전역 DTO 검증 — common/pipes/validation.pipe.ts (`class-validator` 설치 필요, 06 §1.4)
-  //          app.useGlobalPipes(...)
+  app.useGlobalPipes(createValidationPipe());
   // TODO(A): 공통 오류 응답 `{ code, message }` — common/filters/http-exception.filter.ts (06 §1.3)
   //          app.useGlobalFilters(...)
   // TODO(A): 프록시 신뢰 + 실제 사용자 IP는 `CF-Connecting-IP`로 읽기 (01 §7, `@nestjs/throttler`와 함께)
