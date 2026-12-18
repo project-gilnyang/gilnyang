@@ -1,9 +1,11 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — NotificationService 단위 테스트
 // 📍 이 파일: apps/server/src/notifications/notifications.service.test.ts
-// 🔨 상태: 단위 테스트(2026-12-18) — 리포지토리는 가짜(vi.fn). 실제 DB INSERT는 확인하지 않았어요.
+// 🔨 상태: 단위 테스트(2026-12-19) — notify · list · markRead · getUnreadCount. 리포지토리는 가짜(vi.fn).
+//          실제 DB 저장·조회는 확인하지 않았어요(미검증).
 // ══════════════════════════════════════════════════════════════
 
+import { NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -11,7 +13,7 @@ import {
   NOTIFICATION_TYPE,
   type NotifyInput,
 } from './notification.types.js';
-import type { NotificationsRepository } from './notifications.repository.js';
+import type { NotificationRecord, NotificationsRepository } from './notifications.repository.js';
 import { NotificationService } from './notifications.service.js';
 
 const INPUT: NotifyInput = {
@@ -23,9 +25,40 @@ const INPUT: NotifyInput = {
   targetId: 31,
 };
 
-function setup(create = vi.fn().mockResolvedValue(undefined)) {
-  const repository = { create } as unknown as NotificationsRepository;
-  return { service: new NotificationService(repository), create };
+/** 리포지토리 함수들을 가짜(vi.fn)로 바꿔 끼운 서비스를 만들어요. 필요한 함수만 값을 정해 주면 돼요. */
+function setup(
+  overrides: Partial<{
+    create: ReturnType<typeof vi.fn>;
+    findByUser: ReturnType<typeof vi.fn>;
+    markRead: ReturnType<typeof vi.fn>;
+    countUnread: ReturnType<typeof vi.fn>;
+    countUnreadNotices: ReturnType<typeof vi.fn>;
+  }> = {},
+) {
+  const repo = {
+    create: vi.fn().mockResolvedValue(undefined),
+    findByUser: vi.fn().mockResolvedValue([]),
+    markRead: vi.fn().mockResolvedValue(1),
+    countUnread: vi.fn().mockResolvedValue(0),
+    countUnreadNotices: vi.fn().mockResolvedValue(0),
+    ...overrides,
+  };
+  const service = new NotificationService(repo as unknown as NotificationsRepository);
+  return { service, ...repo };
+}
+
+/** id가 큰 쪽(최신)부터 count개의 알림 행을 만들어요. 예) makeRows(3, 40) → id 40, 39, 38 */
+function makeRows(count: number, firstId: number): NotificationRecord[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: firstId - i,
+    type: 'SOS_CLOSED',
+    title: '🍚 급식 SOS가 마감됐어요',
+    targetName: '골목 밥자리',
+    targetType: 'SOS',
+    targetId: 31,
+    isRead: false,
+    createdAt: new Date('2026-12-18T10:30:00Z'),
+  }));
 }
 
 describe('NotificationService.notify', () => {
@@ -54,9 +87,103 @@ describe('NotificationService.notify', () => {
 
   it('저장이 실패하면 오류를 그대로 던져요 (afterCommit이 로그만 남기도록)', async () => {
     const failure = new Error('FK 위반');
-    const { service } = setup(vi.fn().mockRejectedValue(failure));
+    const { service } = setup({ create: vi.fn().mockRejectedValue(failure) });
 
     await expect(service.notify(INPUT)).rejects.toBe(failure);
+  });
+});
+
+describe('NotificationService.list', () => {
+  it('limit보다 1개 더 오면 다음 페이지가 있는 것이라 limit개만 주고 nextCursor를 줘요', async () => {
+    // limit 20 → 리포지토리는 21개(id 41~21)를 줘요
+    const { service } = setup({ findByUser: vi.fn().mockResolvedValue(makeRows(21, 41)) });
+
+    const result = await service.list(7, { limit: 20 });
+
+    expect(result.items).toHaveLength(20);
+    expect(result.items[0]?.id).toBe(41);
+    expect(result.items[19]?.id).toBe(22);
+    expect(result.nextCursor).toBe(22); // 보여 준 마지막 알림 id (21번째 행이 아님)
+  });
+
+  it('정확히 limit개면 마지막 페이지라 nextCursor는 null이에요', async () => {
+    const { service } = setup({ findByUser: vi.fn().mockResolvedValue(makeRows(20, 40)) });
+
+    const result = await service.list(7, { limit: 20 });
+
+    expect(result.items).toHaveLength(20);
+    expect(result.nextCursor).toBeNull();
+  });
+
+  it('알림이 없으면 빈 목록과 null이에요', async () => {
+    const { service } = setup();
+
+    expect(await service.list(7, {})).toEqual({ items: [], nextCursor: null });
+  });
+
+  it('limit이 없으면 기본 20으로, cursor는 그대로 리포지토리에 넘겨요', async () => {
+    const { service, findByUser } = setup();
+
+    await service.list(7, { cursor: 22 });
+
+    expect(findByUser).toHaveBeenCalledWith(7, { cursor: 22, limit: 20 });
+  });
+
+  it('시각은 KST(+09:00) 문자열로, 나머지 필드는 그대로 줘요', async () => {
+    const { service } = setup({ findByUser: vi.fn().mockResolvedValue(makeRows(1, 5)) });
+
+    const result = await service.list(7, { limit: 20 });
+
+    expect(result.items[0]).toEqual({
+      id: 5,
+      type: 'SOS_CLOSED',
+      title: '🍚 급식 SOS가 마감됐어요',
+      targetName: '골목 밥자리',
+      targetType: 'SOS',
+      targetId: 31,
+      isRead: false,
+      createdAt: '2026-12-18T19:30:00+09:00',
+    });
+  });
+});
+
+describe('NotificationService.markRead', () => {
+  it('내 알림이면 { id, isRead: true }를 줘요', async () => {
+    const { service, markRead } = setup({ markRead: vi.fn().mockResolvedValue(1) });
+
+    await expect(service.markRead(7, 31)).resolves.toEqual({ id: 31, isRead: true });
+    expect(markRead).toHaveBeenCalledWith(7, 31);
+  });
+
+  it('바뀐 행이 없으면(없는 알림 · 남의 알림) 404예요', async () => {
+    const { service } = setup({ markRead: vi.fn().mockResolvedValue(0) });
+
+    await expect(service.markRead(7, 999)).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('NotificationService.getUnreadCount', () => {
+  it('안 읽은 활동 알림 수 + 안 읽은 공지 수를 합쳐서 줘요', async () => {
+    const { service } = setup({
+      countUnread: vi.fn().mockResolvedValue(3),
+      countUnreadNotices: vi.fn().mockResolvedValue(2),
+    });
+
+    await expect(service.getUnreadCount(7)).resolves.toEqual({
+      activityCount: 3,
+      noticeCount: 2,
+      totalCount: 5,
+    });
+  });
+
+  it('둘 다 0이면 모두 0이에요 (빨간 점 없음)', async () => {
+    const { service } = setup();
+
+    await expect(service.getUnreadCount(7)).resolves.toEqual({
+      activityCount: 0,
+      noticeCount: 0,
+      totalCount: 0,
+    });
   });
 });
 

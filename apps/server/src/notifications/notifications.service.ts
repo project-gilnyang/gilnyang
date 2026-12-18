@@ -2,8 +2,8 @@
 // 👤 담당: A — 비즈니스 정책
 // 📍 이 파일: apps/server/src/notifications/notifications.service.ts
 // 🔨 상태: notify 구현(2026-12-18) — 알림함 저장만. 웹 푸시는 폴리싱 단계에 연결(미구현).
-//          sendNoticePush · 알림함 조회/읽음 처리는 미구현이에요.
-//          실제 DB INSERT는 아직 확인하지 않았어요(미검증).
+//          알림함 API용 list · markRead · getUnreadCount 구현(2026-12-19).
+//          sendNoticePush는 미구현이에요. 실제 DB 조회·저장은 아직 확인하지 않았어요(미검증).
 // 🔗 협력 및 연결 — notification.types.ts, notifications.repository.ts, common/transaction/after-commit.ts.
 // 📚 근거 — 01 §3.8, §6.5(NotificationService), 00 §6.5.
 // ══════════════════════════════════════════════════════════════
@@ -29,10 +29,26 @@
 //    - 저장에 실패하면(없는 userId·글자 수 초과 등) 오류를 그대로 던져요. afterCommit이 로그만 남기고
 //      이미 커밋된 데이터는 건드리지 않아요. title(100자)·targetName(60자)은 자르지 않아요.
 
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 
-import type { NotifyInput } from './notification.types.js';
-import { NotificationsRepository } from './notifications.repository.js';
+import { toKst } from '@gilnyang/shared';
+
+import type { GetNotificationsUnreadCountResponseDto } from './dto/get-notifications-unread-count.dto.js';
+import type {
+  GetNotificationsQueryDto,
+  GetNotificationsResponseDto,
+  NotificationItemDto,
+} from './dto/get-notifications.dto.js';
+import type { PatchNotificationsIdReadResponseDto } from './dto/patch-notifications-id-read.dto.js';
+import type {
+  NotificationTargetType,
+  NotificationType,
+  NotifyInput,
+} from './notification.types.js';
+import { type NotificationRecord, NotificationsRepository } from './notifications.repository.js';
+
+/** 알림 목록 한 번에 주는 개수의 기본값 (안부 탭과 같은 20, 최대 50은 DTO가 검사해요) */
+const DEFAULT_LIMIT = 20;
 
 @Injectable()
 export class NotificationService {
@@ -42,5 +58,62 @@ export class NotificationService {
   async notify(input: NotifyInput): Promise<void> {
     await this.notificationsRepository.create(input);
     // TODO(A 폴리싱 단계): 여기서 웹 푸시를 이어서 보냄(01 §6.5) 푸시 실패가 저장을 막지 않게 해요.
+  }
+
+  /** 내 활동 알림 목록 (최신순, 커서). 리포지토리가 limit+1개를 주면 1개는 "다음 페이지가 있다"는 신호로만 써요. */
+  async list(
+    userId: number,
+    query: GetNotificationsQueryDto,
+  ): Promise<GetNotificationsResponseDto> {
+    const limit = query.limit ?? DEFAULT_LIMIT;
+    const rows = await this.notificationsRepository.findByUser(userId, {
+      cursor: query.cursor,
+      limit,
+    });
+
+    const hasMore = rows.length > limit;
+    const items = rows.slice(0, limit).map((row) => this.toItem(row));
+
+    return {
+      items,
+      nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null,
+    };
+  }
+
+  /**
+   * 알림 한 건을 읽음으로 바꿔요. 이미 읽은 알림도 성공이에요.
+   * 없는 알림과 남의 알림은 구분하지 않고 똑같이 404예요(남의 알림 존재 여부를 숨겨요).
+   */
+  async markRead(userId: number, id: number): Promise<PatchNotificationsIdReadResponseDto> {
+    const updatedCount = await this.notificationsRepository.markRead(userId, id);
+    if (updatedCount === 0) {
+      throw new NotFoundException('알림을 찾을 수 없어요.');
+    }
+    return { id, isRead: true };
+  }
+
+  /** 빨간 점용 개수: 안 읽은 활동 알림 + 안 읽은 공지 (01 §6.5). */
+  async getUnreadCount(userId: number): Promise<GetNotificationsUnreadCountResponseDto> {
+    const [activityCount, noticeCount] = await Promise.all([
+      this.notificationsRepository.countUnread(userId),
+      this.notificationsRepository.countUnreadNotices(userId),
+    ]);
+    return { activityCount, noticeCount, totalCount: activityCount + noticeCount };
+  }
+
+  /** DB 행을 응답 모양으로 바꿔요.
+   * type · targetType은 string이라 좁히고,
+   * 시각은 KST ISO(+09:00)로 줘요. */
+  private toItem(row: NotificationRecord): NotificationItemDto {
+    return {
+      id: row.id,
+      type: row.type as NotificationType,
+      title: row.title,
+      targetName: row.targetName,
+      targetType: row.targetType as NotificationTargetType | null,
+      targetId: row.targetId,
+      isRead: row.isRead,
+      createdAt: toKst(row.createdAt).format(),
+    };
   }
 }
