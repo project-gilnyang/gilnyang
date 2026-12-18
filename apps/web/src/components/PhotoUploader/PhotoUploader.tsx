@@ -14,7 +14,6 @@ import { CameraIcon, XMarkIcon } from '@heroicons/react/24/solid';
 
 import type { UploadPurpose } from '@/lib/upload-image';
 
-import spinnerSrc from './assets/spinner.svg';
 import * as s from './PhotoUploader.css';
 import { PHOTO_ACCEPT, usePhotoUpload, type ExistingPhoto } from './usePhotoUpload';
 
@@ -111,7 +110,7 @@ export function PhotoUploader({
         item.status === 'uploading' ? (
           <li key={item.id} className={s.thumb} aria-busy="true" aria-label="사진 올리는 중">
             <span className={s.spinner} aria-hidden="true">
-              <Image src={spinnerSrc} alt="" width={24} height={23.4192} unoptimized />
+              <Image src="/icons/spinner.svg" alt="" width={24} height={23.4192} unoptimized />
             </span>
           </li>
         ) : (

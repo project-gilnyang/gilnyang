@@ -17,7 +17,6 @@ import { CameraIcon } from '@heroicons/react/24/solid';
 
 import { BottomSheet, Button } from '@gilnyang/ui';
 
-import spinnerSrc from './assets/spinner.svg';
 import * as s from './ProfilePhotoUploader.css';
 import { PHOTO_ACCEPT, usePhotoUpload, type ExistingPhoto } from './usePhotoUpload';
 
@@ -123,7 +122,7 @@ export function ProfilePhotoUploader({
         {uploading && (
           <span className={s.uploadingOverlay} aria-hidden="true">
             <span className={s.spinner}>
-              <Image src={spinnerSrc} alt="" width={24} height={23.4192} unoptimized />
+              <Image src="/icons/spinner.svg" alt="" width={24} height={23.4192} unoptimized />
             </span>
           </span>
         )}
