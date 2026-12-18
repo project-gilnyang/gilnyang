@@ -1,9 +1,38 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: E — src/stores/snackbar.store.ts
+// 👤 담당: E — 공용 Snackbar Zustand 대기열
 // 📍 이 파일: packages/ui/src/stores/snackbar.store.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — 호출하는 모듈 및 담당 정책의 협업 계약 확인. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 글자수는 countGraphemes; Snackbar 아이콘 없이 문구만(높이 44 · #2A3038 단일 색).
-export {};
+// 🔗 협력 및 연결 — components/Snackbar/Snackbar.tsx.
+// 📚 근거 — 정책 07 §3.3·§4.2 (화면 상태, persist 금지).
+// ══════════════════════════════════════════════════════════════
+'use client';
+
+import { create } from 'zustand';
+
+interface SnackbarItem {
+  id: number;
+  message: string;
+}
+
+interface SnackbarState {
+  queue: SnackbarItem[];
+  enqueue: (message: string) => void;
+  removeCurrent: (id: number) => void;
+}
+
+let nextSnackbarId = 0;
+
+export const useSnackbarStore = create<SnackbarState>()((set) => ({
+  queue: [],
+  enqueue: (message) => {
+    const item: SnackbarItem = { id: ++nextSnackbarId, message };
+    set((state) => ({ queue: [...state.queue, item] }));
+  },
+  removeCurrent: (id) =>
+    set((state) => (state.queue[0]?.id === id ? { queue: state.queue.slice(1) } : state)),
+}));
+
+/** 공백뿐인 문구는 무시하고 나머지는 FIFO로 표시 대기열에 추가합니다. */
+export function enqueueSnackbar(message: string): void {
+  if (message.trim().length === 0) return;
+  useSnackbarStore.getState().enqueue(message);
+}
