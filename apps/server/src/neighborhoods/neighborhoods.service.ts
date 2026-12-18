@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — 비즈니스 정책
 // 📍 이 파일: apps/server/src/neighborhoods/neighborhoods.service.ts
-// 🔨 상태: 공유 함수 스텁(setInitial · findGuardianIdsWithin). API 함수는 미구현.
+// 🔨 상태: 공유 함수 스텁(setInitial · findGuardianIdsWithin · removeAllByUser). API 함수는 미구현.
 // 🔗 협력 및 연결 — neighborhoods.controller.ts, neighborhoods.module.ts, neighborhoods.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.12 동네 검색 `NeighborhoodSearch` (1~3주차에 먼저 — D가 기다림)
@@ -61,5 +61,15 @@ export class NeighborhoodService {
     _options: { excludeUserId?: number } = {},
   ): Promise<number[]> {
     return [];
+  }
+
+  /**
+   * 탈퇴자의 활동 동네(user_neighborhoods)를 모두 삭제한다. (정책 03 §5.2 · 01 탈퇴)
+   * 부르는 곳: A 탈퇴 — A가 넘긴 tx 안에서
+   *
+   * 🚧 스텁: 아직 아무것도 지우지 않는다. A가 탈퇴 흐름을 먼저 연결할 수 있게 하려는 거다.
+   */
+  async removeAllByUser(_tx: Tx, _userId: number): Promise<void> {
+    return;
   }
 }
