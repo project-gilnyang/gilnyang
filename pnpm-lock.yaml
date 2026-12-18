@@ -236,6 +236,9 @@ importers:
       '@gilnyang/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@gilnyang/cat-card':
+        specifier: workspace:*
+        version: link:../../packages/cat-card
       '@gilnyang/map':
         specifier: workspace:*
         version: link:../../packages/map
@@ -436,6 +439,9 @@ importers:
       '@gilnyang/api':
         specifier: workspace:*
         version: link:../../packages/api
+      '@gilnyang/cat-card':
+        specifier: workspace:*
+        version: link:../../packages/cat-card
       '@gilnyang/map':
         specifier: workspace:*
         version: link:../../packages/map
@@ -509,11 +515,36 @@ importers:
 
   packages/api: {}
 
+  packages/cat-card:
+    dependencies:
+      '@gilnyang/theme':
+        specifier: workspace:*
+        version: link:../theme
+      '@vanilla-extract/css':
+        specifier: 1.21.3
+        version: 1.21.3
+      '@vanilla-extract/recipes':
+        specifier: 0.5.7
+        version: 0.5.7(@vanilla-extract/css@1.21.3)
+      clsx:
+        specifier: 2.1.1
+        version: 2.1.1
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+
   packages/map:
     dependencies:
       '@gilnyang/theme':
         specifier: workspace:*
         version: link:../theme
+      '@gilnyang/ui':
+        specifier: workspace:*
+        version: link:../ui
       '@vanilla-extract/css':
         specifier: 1.21.3
         version: 1.21.3

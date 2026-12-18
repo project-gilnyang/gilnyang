@@ -16,9 +16,9 @@ describe('CutoutNormalizer', () => {
     const H = 400;
     const raw = Buffer.alloc(W * H * 4, 0);
 
-    // 1. 메인 고양이 덩어리 (100x100 주황색 사각형: x=200..299, y=200..299)
-    for (let y = 200; y < 300; y++) {
-      for (let x = 200; x < 300; x++) {
+    // 1. 메인 고양이 덩어리 (200x200 주황색 사각형: x=150..349, y=150..349 — 흰 테두리가 2px가 되는 크기)
+    for (let y = 150; y < 350; y++) {
+      for (let x = 150; x < 350; x++) {
         const idx = (y * W + x) * 4;
         raw[idx] = 255;
         raw[idx + 1] = 140;
@@ -27,7 +27,7 @@ describe('CutoutNormalizer', () => {
       }
     }
 
-    // 2. 떨어진 작은 노이즈 조각 (10x10 = 100px < 10000 * 5% = 500px, x=20..29, y=20..29)
+    // 2. 떨어진 작은 노이즈 조각 (10x10 = 100px < 40000 * 5% = 2000px, x=20..29, y=20..29)
     for (let y = 20; y < 30; y++) {
       for (let x = 20; x < 30; x++) {
         const idx = (y * W + x) * 4;
@@ -47,15 +47,15 @@ describe('CutoutNormalizer', () => {
 
     expect(meta.format).toBe('webp');
     expect(meta.hasAlpha).toBe(true);
-    // 100x100 + 양쪽 2px 흰 테두리 = 104x104 (작은 조각이 남아있었다면 ~280px 이상이었을 것)
-    expect(meta.width).toBe(104);
-    expect(meta.height).toBe(104);
+    // 200x200 + 양쪽 2px 흰 테두리(긴 변 1%) = 204x204 (작은 조각이 남아있었다면 ~330px 이상이었을 것)
+    expect(meta.width).toBe(204);
+    expect(meta.height).toBe(204);
 
-    // 테두리 영역(x=0, y=52)은 흰색 불투명, 코너(x=0, y=0)는 투명인지 확인
+    // 테두리 영역(x=0, y=102)은 흰색 불투명, 코너(x=0, y=0)는 투명인지 확인
     const { data: outRaw } = await sharp(outputWebp).ensureAlpha().raw().toBuffer({
       resolveWithObject: true,
     });
-    const borderPixel = (52 * 104 + 0) * 4;
+    const borderPixel = (102 * 204 + 0) * 4;
     expect(outRaw[borderPixel]).toBe(255);
     expect(outRaw[borderPixel + 1]).toBe(255);
     expect(outRaw[borderPixel + 2]).toBe(255);

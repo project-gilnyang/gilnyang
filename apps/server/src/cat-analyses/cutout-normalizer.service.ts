@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: B — 누끼 후처리 (`normalizeCutout`)
 // 📍 이 파일: apps/server/src/cat-analyses/cutout-normalizer.service.ts
-// 🔨 상태: 구현 완료 — 8방향 조각 제거 · 크롭 · 흰 스티커 테두리(2%) · 1026px WebP.
+// 🔨 상태: 구현 완료 — 8방향 조각 제거 · 크롭 · 흰 스티커 테두리(1%, 2026-12-18에 2%에서 줄임) · 1026px WebP.
 // 🔗 협력 및 연결 — cat-analyses.service.ts, cat-analysis-pipeline.adapters.ts.
 // 📚 근거 — 02 §6.5.
 // ══════════════════════════════════════════════════════════════
@@ -15,7 +15,7 @@ const STICKER_ALPHA_THRESHOLD = 128;
 const MIN_COMPONENT_RATIO = 0.05;
 const HALO_ERASE_RADIUS_PX = 3;
 const MAX_OUTPUT_LONG_EDGE_PX = 1026;
-const BORDER_RATIO = 0.02;
+const BORDER_RATIO = 0.01;
 const CUTOUT_WEBP_QUALITY = 90;
 
 const NEIGHBOR_DX = [-1, 0, 1, -1, 1, -1, 0, 1] as const;
@@ -33,7 +33,7 @@ export class CutoutNormalizer {
    * 배경 제거된 투명 PNG 버퍼를 정규화된 누끼 WebP로 변환한다 (02 §6.5).
    * 1) 떨어진 조각 지우기 (알파 64+ 8방향 연결 요소, 최대 덩어리의 5% 미만 제거 + 3px 잔상 제거)
    * 2) 알파 16+ 영역 크롭
-   * 3) 흰 테두리(긴 변 2%) 포함 긴 변 1026px 이하 축소
+   * 3) 흰 테두리(긴 변 1%) 포함 긴 변 1026px 이하 축소
    * 4) 거리 변환으로 흰 스티커 테두리 합성
    * 5) 투명 유지 WebP(quality 90) 저장
    */

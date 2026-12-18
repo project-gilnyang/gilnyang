@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — HTTP 진입점
 // 📍 이 파일: apps/server/src/care-logs/care-logs.controller.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: 구현(2026-12-18) — API 5개. 순서는 정책 04 §8.2(calendar → ?date → POST → DELETE → PUT).
 // 🔗 협력 및 연결 — care-logs.module.ts, care-logs.repository.ts, care-logs.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -20,4 +20,98 @@
 // `CareLogService.removeTodayBySpot(tx, spotId)` | 그 밥자리 오늘 급식 기록 · 메모 삭제, `{ removedLog }` 반환 | 없음 | C 밥자리 삭제 · 탈퇴 처리
 // `GuardianApplicationService.approve` / `reject(tx, id, adminId)` | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`) | **함수 안**: 신청자 `PROMOTION_RESULT` | E `A2`
 // `GuardianApplicationService.removeAllByUser(tx, userId)` | 탈퇴자의 승급 B 신청 · 증빙 사진 · 희망 동네 삭제, 사진 파일은 커밋 후 S3 삭제 | 없음 | A 탈퇴
-export {};
+
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseIntPipe,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ReqUser, type RequestUser } from '../common/decorators/req-user.decorator.js';
+import { AuthGuard } from '../common/guards/auth.guard.js';
+import { GuardianGuard } from '../common/guards/guardian.guard.js';
+import { MaintenanceGuard } from '../common/guards/maintenance.guard.js';
+import { SuspendedUserGuard } from '../common/guards/suspended-user.guard.js';
+import { CareLogService } from './care-logs.service.js';
+import { GetCareLogsCalendarResponseDto } from './dto/get-care-logs-calendar.dto.js';
+import { GetCareLogsQueryDto, GetCareLogsResponseDto } from './dto/get-care-logs-date.dto.js';
+import {
+  CareLogResponseDto,
+  PostFeedingSpotsSpotIdCareLogDto,
+} from './dto/post-feeding-spots-spotid-care-log.dto.js';
+import { DeleteFeedingSpotsSpotIdCareLogQueryDto } from './dto/delete-feeding-spots-spotid-care-log.dto.js';
+import {
+  PutFeedingSpotsSpotIdCareMemoDto,
+  PutFeedingSpotsSpotIdCareMemoResponseDto,
+} from './dto/put-feeding-spots-spotid-care-memo.dto.js';
+
+@ApiTags('CareLogs')
+@Controller() // 주소가 /care-logs와 /feeding-spots/... 두 갈래라 비워 두고 메서드마다 끝까지 써요(06 §2)
+export class CareLogsController {
+  constructor(private readonly careLogService: CareLogService) {}
+
+  @Get('care-logs/calendar')
+  @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
+  @ApiOperation({ summary: '돌봄 달력의 이동 범위 · 주황 점(급식 기록 있는 날) 날짜' })
+  @ApiOkResponse({ type: GetCareLogsCalendarResponseDto })
+  async getCalendar(@ReqUser() user: RequestUser): Promise<GetCareLogsCalendarResponseDto> {
+    return this.careLogService.getCalendar(user.id);
+  }
+
+  @Get('care-logs')
+  @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
+  @ApiOperation({ summary: '그날 내 밥자리 목록 · 급식 상태 · 메모 (과거 · 미래 날짜도 조회)' })
+  @ApiOkResponse({ type: GetCareLogsResponseDto })
+  async getDayLogs(
+    @ReqUser() user: RequestUser,
+    @Query() query: GetCareLogsQueryDto,
+  ): Promise<GetCareLogsResponseDto> {
+    return this.careLogService.getDayLogs(user.id, query);
+  }
+
+  @Post('feeding-spots/:spotId/care-log')
+  @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
+  @ApiOperation({ summary: '오늘 급식 기록 (이미 있으면 그 기록을 그대로 돌려줌)' })
+  @ApiCreatedResponse({ type: CareLogResponseDto }) // POST는 Nest 기본 상태 코드 201
+  async createLog(
+    @ReqUser() user: RequestUser,
+    @Param('spotId', ParseIntPipe) spotId: number,
+    @Body() dto: PostFeedingSpotsSpotIdCareLogDto,
+  ): Promise<CareLogResponseDto> {
+    return this.careLogService.createLog(user.id, spotId, dto);
+  }
+
+  @Delete('feeding-spots/:spotId/care-log')
+  @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
+  @ApiOperation({
+    summary:
+      '오늘 급식 기록 해제 (이웃 기록은 불가, 같은 날 완료된 SOS가 있으면 이웃 기록으로 바뀜)',
+  })
+  @ApiOkResponse({ type: CareLogResponseDto })
+  async deleteLog(
+    @ReqUser() user: RequestUser,
+    @Param('spotId', ParseIntPipe) spotId: number,
+    @Query() query: DeleteFeedingSpotsSpotIdCareLogQueryDto,
+  ): Promise<CareLogResponseDto> {
+    return this.careLogService.deleteLog(user.id, spotId, query);
+  }
+
+  @Put('feeding-spots/:spotId/care-memo')
+  @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
+  @ApiOperation({ summary: '오늘 돌봄 메모 저장 · 수정 (0자면 삭제)' })
+  @ApiOkResponse({ type: PutFeedingSpotsSpotIdCareMemoResponseDto })
+  async saveMemo(
+    @ReqUser() user: RequestUser,
+    @Param('spotId', ParseIntPipe) spotId: number,
+    @Body() dto: PutFeedingSpotsSpotIdCareMemoDto,
+  ): Promise<PutFeedingSpotsSpotIdCareMemoResponseDto> {
+    return this.careLogService.saveMemo(user.id, spotId, dto);
+  }
+}
