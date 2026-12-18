@@ -192,25 +192,6 @@ describe('CareLogService.saveMemo (PUT /feeding-spots/:spotId/care-memo)', () =>
     ).resolves.toEqual({ memo: null });
   });
 
-  // ── 200자 (이모지 1개 = 1자) ──
-  it('이모지 포함 정확히 200자는 저장된다', async () => {
-    const { service, repository } = setup();
-    const content = '🐈‍⬛'.repeat(200); // JS length로는 800이지만 글자 수는 200
-
-    await service.saveMemo(USER_ID, SPOT_ID, { targetDate: TODAY, content });
-    expect(repository.upsertMemo).toHaveBeenCalled();
-  });
-
-  it('201자면 400이고 트랜잭션을 시작하지 않는다', async () => {
-    const { service, transaction } = setup();
-
-    const error = await catchError(
-      service.saveMemo(USER_ID, SPOT_ID, { targetDate: TODAY, content: '가'.repeat(201) }),
-    );
-    expect(error).toBeInstanceOf(BadRequestException);
-    expect(transaction).not.toHaveBeenCalled();
-  });
-
   // ── 404: 없음 · 남의 것 · 삭제됨 (있는지 숨김, 정책 06 §1.3) ──
   it('내 밥자리를 찾지 못하면 404이고 저장 · 삭제하지 않는다', async () => {
     const { service, repository } = setup({ spotFound: false });

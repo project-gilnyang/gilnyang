@@ -9,18 +9,27 @@
 // 오늘 메모 저장 · 수정 · 0자 삭제
 // class-validator + Swagger @ApiProperty; 실제 필드/타입은 담당 정책 §8 확인. 이모지 길이는 GraphemeLength.
 
+import { TEXT_LENGTH } from '@gilnyang/shared';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, Matches } from 'class-validator';
 
-// ⚠️ 전역 검증 파이프(A TODO, main.ts)가 연결되기 전에는 아래 class-validator 표시가 실행되지 않아요.
-//    그래서 정책 핵심 규칙(오늘 날짜 · 200자)은 서비스에서 직접 확인해요.
+import { GraphemeLength } from '../../common/decorators/grapheme-length.decorator.js';
+
+// 형식(날짜 모양 · 글자 수)은 전역 검증 파이프가 이 DTO로 확인해요(맞지 않으면 400).
+// "targetDate가 오늘(KST)인지"는 요청 시각에 따라 달라서 서비스에서 확인해요(DATE_CHANGED).
 
 export class PutFeedingSpotsSpotIdCareMemoDto {
   @ApiProperty({ example: '2026-12-18' })
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   targetDate: string;
-  @ApiProperty({ example: '오늘은 두 마리만 왔어요' })
-  // TODO(A @GraphemeLength 구현 후): 200자 검사(이모지 1자)를 서비스의 countGraphemes에서 이 DTO로 옮기기
+
+  // 0자 = 오늘 메모 삭제. 이모지 1개는 1자로 세요(countGraphemes).
+  @GraphemeLength(TEXT_LENGTH.careMemo.min, TEXT_LENGTH.careMemo.max)
+  @ApiProperty({
+    example: '오늘은 두 마리만 왔어요',
+    minLength: TEXT_LENGTH.careMemo.min,
+    maxLength: TEXT_LENGTH.careMemo.max,
+  })
   @IsString()
   content: string;
 }

@@ -22,7 +22,7 @@
 // `GuardianApplicationService.removeAllByUser(tx, userId)` | 탈퇴자의 승급 B 신청 · 증빙 사진 · 희망 동네 삭제, 사진 파일은 커밋 후 S3 삭제 | 없음 | A 탈퇴
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { CareLogsRepository } from './care-logs.repository.js';
-import { countGraphemes, ERROR_CODE, TEXT_LENGTH, todayKst } from '@gilnyang/shared';
+import { ERROR_CODE, todayKst } from '@gilnyang/shared';
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { PrismaService } from '../database/prisma.service.js';
 import {
@@ -65,9 +65,6 @@ export class CareLogService {
     const today = todayKst();
     if (dto.targetDate !== today) {
       throw new BadRequestException({ code: ERROR_CODE.DATE_CHANGED });
-    }
-    if (countGraphemes(dto.content) > TEXT_LENGTH.careMemo.max) {
-      throw new BadRequestException();
     }
     return this.prismaService.db.transaction(async (tx: Tx) => {
       if ((await this.careLogsRepository.findMySpot(tx, userId, spotId)) === null) {
