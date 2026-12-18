@@ -412,8 +412,6 @@ flowchart LR
 | `packages` 사이 import 방향: `ui` → `theme` · `shared`만 / `map` · `cat-card` → `ui` · `theme`만 / `map`과 `cat-card`는 서로 import하지 않음 / `api` · `shared` · `theme`은 다른 패키지를 import하지 않음                                                                                                                                                                              | `ui`가 `map`을 import하면 `ui` ↔ `map` 순환                                                                                                                    |
 | ESLint `import/no-cycle`로 검사해요 (검사 도구는 아직 도입 전)                                                                                                                                                                                                                                                                                                                         | 묶어 내보내는 `index.ts` 순환은 불러오는 순서에 따라 값이 `undefined`가 되고 HMR이 깨짐                                                                        |
 
-> **구현 메모 (2026-12-18):** `KakaoMap` · `StaticMap`은 지금 `packages/ui`에 있어요(PR #39). E가 `packages/map` 뼈대를 만들면 C가 옮겨요. 옮기기 전에는 앱에서 `@gilnyang/ui`로 가져와요.
-
 > 한 방향이라 괜찮은 것: `NeighborhoodsModule`(B · D → C), `uploads`의 `ImageUrlService`(전원 → B, 위 3번 조건), 어드민 module들(`A2` · `A3` · `A6` → 각 서비스), `InviteCodesModule`(D → E), `map` → `cats` · `feeding-spots`. D나 E가 module을 하나로 합치면(예: `FeedingSos` + `Guardian`, `Notices` + `InviteCodes`) 탈퇴 · 승급 흐름에서 A와 새 고리가 생기니 합치지 않아요.
 
 ---
