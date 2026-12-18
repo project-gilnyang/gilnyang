@@ -14,20 +14,24 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { DEV_USER, isStubAllowed } from './dev-user.js';
+import { DEV_USER_HEADER, isStubAllowed, resolveDevUser } from './dev-user.js';
 import { AuthRequest } from '../decorators/req-user.decorator.js';
+import { PrismaService } from '../../database/prisma.service.js';
 
 //CanActivate: nest에서 정해둔 가드의 양식 (인터페이스), 반환값은 true false
 //UseGuards()가 붙어 있으면 nest가 canActivate를 호출해 true면 컨트롤러를 실행
 //AuthGuard: 로그인한 사용자인지 확인해 request.user에 담고, 아니면 401
+//요청 헤더에서 개발용 헤더를 읽고 거기서 반환하는 값을 request.user에 넣는다
 @Injectable()
 export class AuthGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     if (!isStubAllowed()) {
       throw new UnauthorizedException();
     }
     const request = context.switchToHttp().getRequest<AuthRequest>();
-    request.user = { ...DEV_USER };
+    request.user = await resolveDevUser(this.prisma, request.headers[DEV_USER_HEADER]);
     return true;
   }
 }
