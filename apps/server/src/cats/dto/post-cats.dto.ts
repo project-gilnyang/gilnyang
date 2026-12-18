@@ -19,6 +19,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { GraphemeLength } from '../../common/decorators/grapheme-length.decorator.js';
 
 export const EAR_CUT_STATUS = {
   YES: 'YES',
@@ -42,7 +43,7 @@ export class PostCatsDto {
   @IsUUID()
   analysisId: string;
 
-  // TODO(A): @GraphemeLength(TEXT_LENGTH.catName.min, TEXT_LENGTH.catName.max) 적용
+  @GraphemeLength(TEXT_LENGTH.catName.min, TEXT_LENGTH.catName.max)
   @ApiProperty({
     minLength: TEXT_LENGTH.catName.min,
     maxLength: TEXT_LENGTH.catName.max,
@@ -61,7 +62,7 @@ export class PostCatsDto {
   @IsEnum(EAR_CUT_STATUS)
   earCut: EarCutStatus;
 
-  // TODO(A): @GraphemeLength(TEXT_LENGTH.catGreeting.min, TEXT_LENGTH.catGreeting.max) 적용
+  @GraphemeLength(TEXT_LENGTH.catGreeting.min, TEXT_LENGTH.catGreeting.max)
   @ApiPropertyOptional({
     maxLength: TEXT_LENGTH.catGreeting.max,
     nullable: true,
