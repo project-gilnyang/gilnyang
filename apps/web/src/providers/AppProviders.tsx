@@ -9,8 +9,14 @@
 
 import type { ReactNode } from 'react';
 
+import { WebSnackbarHost } from './WebSnackbarHost';
 import { QueryProvider } from './QueryProvider';
 
 export function AppProviders({ children }: { children: ReactNode }) {
-  return <QueryProvider>{children}</QueryProvider>;
+  return (
+    <QueryProvider>
+      {children}
+      <WebSnackbarHost />
+    </QueryProvider>
+  );
 }
