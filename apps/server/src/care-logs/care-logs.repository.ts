@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/care-logs/care-logs.repository.ts
-// 🔨 상태: removeTodayBySpot용 삭제 2개 · PUT care-memo용(findMySpot · upsertMemo) 구현(2026-12-18), POST care-log용(createLogIfAbsent · findLogBySpotAndDate) 구현(2026-12-18). GET · DELETE용은 미구현.
+// 🔨 상태: removeTodayBySpot용 삭제 2개 · PUT care-memo용(findMySpot · upsertMemo) 구현(2026-12-18), POST care-log용(createLogIfAbsent · findLogBySpotAndDate) · DELETE care-log용(findFirstCompletedSos · convertOwnerLogToNeighbor · deleteOwnerLog) 구현(2026-12-18). GET용은 미구현.
 // 🔗 협력 및 연결 — care-logs.controller.ts, care-logs.module.ts, care-logs.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -70,5 +70,48 @@ export class CareLogsRepository {
     return tx.orm.public.CareLog.where({ spotId, careDate: date })
       .select('fedByType', 'fedAt')
       .first();
+  }
+
+  /**
+   * 그 밥자리 · 그날(target_date)에 완료된 SOS 중 가장 먼저 완료된 것. 없으면 null.
+   * feeding_sos도 D 테이블이라 여기서 읽어요(읽기만).
+   */
+  async findFirstCompletedSos(
+    tx: Tx,
+    spotId: number,
+    date: string,
+  ): Promise<{ acceptedByUserId: number | null; completedAt: Date | null } | null> {
+    return tx.orm.public.FeedingSos.where({ spotId, targetDate: date, status: 'COMPLETED' })
+      .orderBy((s) => s.completedAt.asc())
+      .select('acceptedByUserId', 'completedAt')
+      .first();
+  }
+
+  /** 그날 OWNER 기록을 SOS 수락자의 SOS_NEIGHBOR 기록으로 바꿔요. 바뀐 행 수(0 또는 1). */
+  async convertOwnerLogToNeighbor(
+    tx: Tx,
+    spotId: number,
+    date: string,
+    neighborUserId: number,
+    fedAt: Date,
+  ): Promise<number> {
+    return tx.orm.public.CareLog.where({
+      spotId,
+      careDate: date,
+      fedByType: 'OWNER',
+    }).updateAndCount({
+      fedByType: 'SOS_NEIGHBOR',
+      fedByUserId: neighborUserId,
+      fedAt,
+    });
+  }
+
+  /** 그날 OWNER 기록만 지워요(SOS_NEIGHBOR는 남겨요). 지운 행 수(0 또는 1). */
+  async deleteOwnerLog(tx: Tx, spotId: number, date: string): Promise<number> {
+    return tx.orm.public.CareLog.where({
+      spotId,
+      careDate: date,
+      fedByType: 'OWNER',
+    }).deleteAndCount();
   }
 }

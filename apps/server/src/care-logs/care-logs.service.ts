@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.ts
-// 🔨 상태: removeTodayBySpot 구현(2026-12-17) · saveMemo(PUT care-memo) · createLog(POST care-log) 구현(2026-12-18). DELETE care-log, GET calendar · ?date는 미구현.
+// 🔨 상태: removeTodayBySpot 구현(2026-12-17) · saveMemo(PUT care-memo) · createLog(POST care-log) · deleteLog(DELETE care-log) 구현(2026-12-18). GET calendar · ?date는 미구현.
 // 🔗 협력 및 연결 — care-logs.controller.ts, care-logs.module.ts, care-logs.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -20,7 +20,12 @@
 // `CareLogService.removeTodayBySpot(tx, spotId)` | 그 밥자리 오늘 급식 기록 · 메모 삭제, `{ removedLog }` 반환 | 없음 | C 밥자리 삭제 · 탈퇴 처리
 // `GuardianApplicationService.approve` / `reject(tx, id, adminId)` | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`) | **함수 안**: 신청자 `PROMOTION_RESULT` | E `A2`
 // `GuardianApplicationService.removeAllByUser(tx, userId)` | 탈퇴자의 승급 B 신청 · 증빙 사진 · 희망 동네 삭제, 사진 파일은 커밋 후 S3 삭제 | 없음 | A 탈퇴
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CareLogsRepository } from './care-logs.repository.js';
 import { ERROR_CODE, toKst, todayKst } from '@gilnyang/shared';
 import type { Tx } from '../common/transaction/transaction.types.js';
@@ -34,6 +39,7 @@ import {
   CareLogResponseDto,
   PostFeedingSpotsSpotIdCareLogDto,
 } from './dto/post-feeding-spots-spotid-care-log.dto.js';
+import { DeleteFeedingSpotsSpotIdCareLogQueryDto } from './dto/delete-feeding-spots-spotid-care-log.dto.js';
 
 /** removeTodayBySpot의 결과. C가 누적 급식 수를 줄일지(-1) 판단할 때 써요(정책 04 §9.1). */
 export interface RemoveTodayResult {
@@ -116,12 +122,68 @@ export class CareLogService {
       if (created === 1) {
         await this.spotCoreService.changeFeedCount(tx, spotId, 1);
       }
+      // 방금 만들었거나 이미 있었으니 보통 기록이 있어요. 응답은 "지금 DB 상태" 그대로예요.
+      return this.readCareLog(tx, spotId, today);
+    });
+  }
+
+  /**
+   * 오늘(KST) 내 급식 기록을 해제해요. (정책 04 §6.3 · §6.5, DELETE /feeding-spots/:spotId/care-log)
+   * - targetDate가 오늘이 아니면 400 DATE_CHANGED, 내 밥자리가 아니면 404 (createLog와 같아요)
+   * - 기록이 없으면 그대로 { careLog: null } (연타 · 재시도에 안전)
+   * - SOS_NEIGHBOR 기록은 작성자가 지울 수 없어요 → 409 STATE_CHANGED (화면에선 버튼이 비활성이라 오래된 화면에서만 생겨요)
+   * - OWNER 기록인데 같은 날 COMPLETED SOS가 있으면: 지우지 않고 가장 먼저 완료된 SOS 수락자의
+   *   SOS_NEIGHBOR 기록으로 바꿔요(fed_at = completed_at). 이웃이 실제로 급식했으니 누적 수는 그대로예요. (✅ 2026-12-17)
+   * - 그 밖에는 OWNER 기록을 지우고, 실제로 지워졌을 때만 C의 누적 급식 수 -1 (같은 트랜잭션).
+   * 행 잠금은 걸지 않아요: 지운 · 바꾼 행 수(0/1)로만 판단하니 동시 요청이어도 -1은 한 번뿐이에요.
+   */
+  async deleteLog(
+    userId: number,
+    spotId: number,
+    dto: DeleteFeedingSpotsSpotIdCareLogQueryDto,
+  ): Promise<CareLogResponseDto> {
+    const today = todayKst();
+    if (dto.targetDate !== today) {
+      throw new BadRequestException({ code: ERROR_CODE.DATE_CHANGED });
+    }
+    return this.prismaService.db.transaction(async (tx: Tx) => {
+      if ((await this.careLogsRepository.findMySpot(tx, userId, spotId)) === null) {
+        throw new NotFoundException();
+      }
       const log = await this.careLogsRepository.findLogBySpotAndDate(tx, spotId, today);
-      // 방금 만들었거나 이미 있었으니 null일 일은 없지만, 타입상 null도 응답 모양 그대로 돌려줘요.
       if (log === null) {
         return { careLog: null };
       }
-      return { careLog: { type: log.fedByType, fedAt: toKst(log.fedAt).format() } };
+      if (log.fedByType === 'SOS_NEIGHBOR') {
+        throw new ConflictException({ code: ERROR_CODE.STATE_CHANGED });
+      }
+
+      const sos = await this.careLogsRepository.findFirstCompletedSos(tx, spotId, today);
+      if (sos?.acceptedByUserId != null && sos.completedAt != null) {
+        await this.careLogsRepository.convertOwnerLogToNeighbor(
+          tx,
+          spotId,
+          today,
+          sos.acceptedByUserId,
+          sos.completedAt,
+        );
+      } else {
+        const deleted = await this.careLogsRepository.deleteOwnerLog(tx, spotId, today);
+        if (deleted === 1) {
+          await this.spotCoreService.changeFeedCount(tx, spotId, -1);
+        }
+      }
+      // 바꿨으면 이웃 기록, 지웠으면 null. 동시에 다른 요청이 먼저 처리했어도 "지금 DB 상태"를 돌려줘요.
+      return this.readCareLog(tx, spotId, today);
     });
+  }
+
+  /** 그날 기록을 읽어 응답 모양({ careLog })으로 바꿔요. fedAt은 KST(+09:00) 문자열. */
+  private async readCareLog(tx: Tx, spotId: number, date: string): Promise<CareLogResponseDto> {
+    const log = await this.careLogsRepository.findLogBySpotAndDate(tx, spotId, date);
+    if (log === null) {
+      return { careLog: null };
+    }
+    return { careLog: { type: log.fedByType, fedAt: toKst(log.fedAt).format() } };
   }
 }

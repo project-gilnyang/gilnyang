@@ -1,14 +1,14 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — CareLogService 단위 테스트
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.test.ts
-// 🔨 상태: removeTodayBySpot (2026-12-17, 정책 04 §9.1) · saveMemo (2026-12-18, PUT care-memo) · createLog (2026-12-18, POST care-log) 단위 테스트.
+// 🔨 상태: removeTodayBySpot (2026-12-17, 정책 04 §9.1) · saveMemo (2026-12-18, PUT care-memo) · createLog · deleteLog (2026-12-18, POST · DELETE care-log) 단위 테스트.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요.
 // 리포지토리는 가짜(vi.fn)로 바꿔 끼우고, "지운 개수"를 원하는 값으로 정해 둬요.
 // 그러면 서비스가 ① 어떤 날짜·밥자리로 지우라고 했는지 ② 결과를 어떻게 해석했는지만 보면 돼요.
 
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PrismaService } from '../database/prisma.service.js';
@@ -29,6 +29,9 @@ function setup({
   memoCount = 0,
   spotFound = true,
   createdCount = 1,
+  completedSos = null,
+  convertedCount = 1,
+  ownerDeletedCount = 1,
   existingLog = { fedByType: 'OWNER', fedAt: new Date('2026-12-18T09:40:00Z') },
 }: {
   logCount?: number;
@@ -36,6 +39,9 @@ function setup({
   spotFound?: boolean;
   createdCount?: number;
   existingLog?: { fedByType: 'OWNER' | 'SOS_NEIGHBOR'; fedAt: Date } | null;
+  completedSos?: { acceptedByUserId: number | null; completedAt: Date | null } | null;
+  convertedCount?: number;
+  ownerDeletedCount?: number;
 } = {}) {
   const repository = {
     deleteLogBySpotAndDate: vi.fn().mockResolvedValue(logCount),
@@ -48,6 +54,9 @@ function setup({
     ),
     createLogIfAbsent: vi.fn().mockResolvedValue(createdCount),
     findLogBySpotAndDate: vi.fn().mockResolvedValue(existingLog),
+    findFirstCompletedSos: vi.fn().mockResolvedValue(completedSos),
+    convertOwnerLogToNeighbor: vi.fn().mockResolvedValue(convertedCount),
+    deleteOwnerLog: vi.fn().mockResolvedValue(ownerDeletedCount),
   };
   // C의 누적 급식 수 함수(가짜): 불렸는지 · 몇으로 불렸는지만 봐요.
   const spotCore = { changeFeedCount: vi.fn().mockResolvedValue(undefined) };
@@ -362,5 +371,108 @@ describe('CareLogService.createLog (POST /feeding-spots/:spotId/care-log)', () =
     await expect(service.createLog(USER_ID, SPOT_ID, { targetDate: TODAY })).rejects.toThrow(
       'DB 오류',
     );
+  });
+});
+
+describe('CareLogService.deleteLog (DELETE /feeding-spots/:spotId/care-log)', () => {
+  beforeEach(() => {
+    freezeNow('2026-12-18T03:00:00Z'); // KST 2026-12-18 12:00 (낮)
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const TODAY = '2026-12-18';
+  const OWNER_LOG = { fedByType: 'OWNER' as const, fedAt: new Date('2026-12-18T01:00:00Z') };
+  const NEIGHBOR_ID = 5;
+
+  it('내 기록을 지우면 누적 수 -1, { careLog: null }', async () => {
+    const { service, repository, spotCore } = setup({ ownerDeletedCount: 1 });
+    // 처음 읽을 땐 OWNER 기록, 지운 뒤 다시 읽을 땐 없음
+    repository.findLogBySpotAndDate.mockResolvedValueOnce(OWNER_LOG).mockResolvedValueOnce(null);
+
+    await expect(service.deleteLog(USER_ID, SPOT_ID, { targetDate: TODAY })).resolves.toEqual({
+      careLog: null,
+    });
+    expect(repository.deleteOwnerLog).toHaveBeenCalledWith(tx, SPOT_ID, TODAY);
+    expect(spotCore.changeFeedCount).toHaveBeenCalledTimes(1);
+    expect(spotCore.changeFeedCount).toHaveBeenCalledWith(tx, SPOT_ID, -1);
+    expect(repository.convertOwnerLogToNeighbor).not.toHaveBeenCalled();
+  });
+
+  it('동시에 다른 요청이 먼저 지웠으면(지운 개수 0) 누적 수를 다시 내리지 않는다', async () => {
+    const { service, repository, spotCore } = setup({ ownerDeletedCount: 0 });
+    repository.findLogBySpotAndDate.mockResolvedValueOnce(OWNER_LOG).mockResolvedValueOnce(null);
+
+    await expect(service.deleteLog(USER_ID, SPOT_ID, { targetDate: TODAY })).resolves.toEqual({
+      careLog: null,
+    });
+    expect(spotCore.changeFeedCount).not.toHaveBeenCalled();
+  });
+
+  it('기록이 없으면 아무것도 하지 않고 { careLog: null } (연타 · 재시도)', async () => {
+    const { service, repository, spotCore } = setup({ existingLog: null });
+
+    await expect(service.deleteLog(USER_ID, SPOT_ID, { targetDate: TODAY })).resolves.toEqual({
+      careLog: null,
+    });
+    expect(repository.deleteOwnerLog).not.toHaveBeenCalled();
+    expect(spotCore.changeFeedCount).not.toHaveBeenCalled();
+  });
+
+  it('이웃(SOS) 기록은 지울 수 없다 → 409 STATE_CHANGED', async () => {
+    const { service, repository, spotCore } = setup({
+      existingLog: { fedByType: 'SOS_NEIGHBOR', fedAt: new Date('2026-12-18T00:30:00Z') },
+    });
+
+    const error = await catchError(service.deleteLog(USER_ID, SPOT_ID, { targetDate: TODAY }));
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toEqual({ code: 'STATE_CHANGED' });
+    expect(repository.deleteOwnerLog).not.toHaveBeenCalled();
+    expect(spotCore.changeFeedCount).not.toHaveBeenCalled();
+  });
+
+  it('같은 날 완료된 SOS가 있으면 지우지 않고 수락자의 이웃 기록으로 바꾼다 (누적 수 그대로)', async () => {
+    const completedAt = new Date('2026-12-18T00:40:00Z'); // KST 09:40
+    const { service, repository, spotCore } = setup({
+      completedSos: { acceptedByUserId: NEIGHBOR_ID, completedAt },
+    });
+    repository.findLogBySpotAndDate
+      .mockResolvedValueOnce(OWNER_LOG)
+      .mockResolvedValueOnce({ fedByType: 'SOS_NEIGHBOR', fedAt: completedAt });
+
+    await expect(service.deleteLog(USER_ID, SPOT_ID, { targetDate: TODAY })).resolves.toEqual({
+      careLog: { type: 'SOS_NEIGHBOR', fedAt: '2026-12-18T09:40:00+09:00' },
+    });
+    expect(repository.findFirstCompletedSos).toHaveBeenCalledWith(tx, SPOT_ID, TODAY);
+    expect(repository.convertOwnerLogToNeighbor).toHaveBeenCalledWith(
+      tx,
+      SPOT_ID,
+      TODAY,
+      NEIGHBOR_ID,
+      completedAt,
+    );
+    expect(repository.deleteOwnerLog).not.toHaveBeenCalled();
+    expect(spotCore.changeFeedCount).not.toHaveBeenCalled();
+  });
+
+  it('내 밥자리가 아니면 404이고 아무것도 바꾸지 않는다', async () => {
+    const { service, repository, spotCore } = setup({ spotFound: false });
+
+    const error = await catchError(service.deleteLog(USER_ID, SPOT_ID, { targetDate: TODAY }));
+    expect(error).toBeInstanceOf(NotFoundException);
+    expect(repository.findLogBySpotAndDate).not.toHaveBeenCalled();
+    expect(spotCore.changeFeedCount).not.toHaveBeenCalled();
+  });
+
+  it('targetDate가 오늘이 아니면 400 DATE_CHANGED이고 트랜잭션을 시작하지 않는다', async () => {
+    const { service, transaction } = setup();
+
+    const error = await catchError(
+      service.deleteLog(USER_ID, SPOT_ID, { targetDate: '2026-12-17' }),
+    );
+    expect((error as BadRequestException).getResponse()).toEqual({ code: 'DATE_CHANGED' });
+    expect(transaction).not.toHaveBeenCalled();
   });
 });
