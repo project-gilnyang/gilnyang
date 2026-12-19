@@ -19,4 +19,24 @@
 // `UserService.nextCatalogNo(tx, userId)` | 도감 번호 원자 +1 | 없음 | B
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
-export {};
+
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../database/prisma.service.js';
+
+@Injectable()
+export class UsersRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  // 사용자 1건. 없으면 null
+  async findById(userId: number) {
+    return this.prisma.db.orm.public.User.first({ id: userId });
+  }
+
+  // 가장 최근 승급 신청 1건. 없으면 null
+  // D의 서비스를 주입하지 않고 테이블을 직접 읽어요(정책 00 §6.5).
+  async findLatestApplication(userId: number) {
+    return this.prisma.db.orm.public.GuardianApplication.where({ userId })
+      .orderBy((a) => a.createdAt.desc())
+      .first();
+  }
+}

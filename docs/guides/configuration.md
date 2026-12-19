@@ -182,6 +182,17 @@ A 담당(제이) 사용자 요청이다(정책 01 §3.8·§6.5, 00 §6.5). 알�
 - **검증:** Vitest 26개(서비스: 다음 페이지 판단·`nextCursor`·기본 `limit`·KST 변환·404·합산, 리포지토리: 가짜 Prisma로 `userId` 조건·커서 조건·`limit + 1`·`id`+`userId` 갱신), typecheck·lint·Prettier, 서버 전체 테스트를 확인했다. 컴파일된 앱(`dist`)을 가짜 DB로 띄워 실제 HTTP 12건을 확인했다(성공 응답과 `nextCursor`, `limit`·`cursor` 잘못된 값·모르는 쿼리·`:id` 문자 400, 바뀐 행 0건 404, `NODE_ENV=production`에서 401). 주소 앞부분 `/api/v1`은 이 확인에서 `setGlobalPrefix`로 흉내 냈고 실제 `RouterModule` 경로는 확인하지 않았다.
 - **미검증:** 공용 개발 DB에서의 실제 조회·갱신·개수(특히 `reads.none` 쿼리가 SQL로 맞게 나가는지), `x-dev-user-id` 헤더를 쓴 curl, 실제 `RouterModule`을 거친 주소, `afterCommit`+`notify` 조합.
 
+### 내 정보 조회 `GET /me` (2026-12-19)
+
+A 담당 사용자 요청이다(정책 01 §6.4·§8.3). 프론트가 로그인 여부·역할·승급 심사 상태를 확인하는 유일한 API다(토큰을 풀어 역할을 판단하지 않는다).
+
+- **구성:** `apps/server/src/users/`의 `UsersController`(`@Controller('me')`, 가드 `MaintenanceGuard`·`AuthGuard`·`SuspendedUserGuard`)·`UsersService.getMe`·`UsersRepository`(`findById`·`findLatestApplication`)·`dto/get-me.dto.ts`·`UsersModule`(`UploadsModule` import, `UsersService` export). `app.module.ts`의 `USER_API_MODULES`에 등록했다. `DELETE /users/me`(탈퇴)는 정책 00 §6.5에 따라 `UsersModule`이 아닌 탈퇴 전용 모듈에 둔다.
+- **응답:** `{ id, nickname, profileImageUrl, provider, role, status, latestApplication }`. `profileImageUrl`은 DB의 비공개 S3 키를 `ImageUrlService.sign`으로 5분 서명 URL로 바꾼 값이며 키가 없으면 `null`(프론트가 기본 이미지)이다. 서명 URL은 저장하지 않는다. `latestApplication`은 최근 승급 신청의 `{ status, createdAt }`이고 없으면 `null`이다. `createdAt`은 `toKst(...).format()`으로 `+09:00` 형식이다.
+- **승급 신청 읽기:** 심사 상태는 D 테이블(`GuardianApplication`)을 repository에서 직접 `SELECT`한다. D 서비스는 주입하지 않는다(정책 00 §6.5).
+- **null 처리:** 사용자가 없으면 404, DB에서 `nickname`·`provider`가 `null`(탈퇴 계정 등)이면 응답은 빈 문자열이다. 정상 가입 사용자에게는 값이 있어 쓰이지 않는 방어 처리다.
+- **지금의 한계:** `AuthGuard`가 개발용 헤더(`x-dev-user-id`, 없으면 `DEV_USER`) 방식이라 `login-as`가 내려준 쿠키만으로는 `/me`가 사용자를 알아보지 못한다. 쿠키를 읽는 실제 가드가 들어오면 쿠키로 동작한다.
+- **검증:** typecheck·lint·Prettier와 Vitest `users.service.test.ts` 8개(없는 사용자 404, 사진 없음 `null`·있음 서명 URL, 신청 없음 `null`·있음 `status`와 `+09:00` `createdAt`, 사용자 칸 그대로, `nickname`·`provider` `null` 처리)를 서울·UTC·LA·오클랜드에서 확인했다. 테스트는 repository·`ImageUrlService`를 가짜로 바꾼 것이라 실제 쿼리는 확인되지 않는다. 서버를 켜 `/api/v1/me`가 등록되고(404 아님) 정수가 아닌 `x-dev-user-id`가 401임을 확인했다. **실제 DB(SSM 터널)에서 200 본문·정지 사용자 403·없는 id 401, 실제 S3 서명 URL은 확인하지 않았다(미검증).**
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
