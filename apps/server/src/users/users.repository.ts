@@ -22,6 +22,7 @@
 
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
+import { Tx } from '../common/transaction/transaction.types.js';
 
 @Injectable()
 export class UsersRepository {
@@ -38,5 +39,14 @@ export class UsersRepository {
     return this.prisma.db.orm.public.GuardianApplication.where({ userId })
       .orderBy((a) => a.createdAt.desc())
       .first();
+  }
+
+  //promote 함수 작성, 승급한 데이터 행의 개수를 반환
+  async promote(tx: Tx, userId: number, type: 'INVITE_CODE' | 'EVIDENCE') {
+    return tx.orm.public.User.where({ id: userId, role: 'BUTLER' }).updateAndCount({
+      role: 'GUARDIAN_BUTLER',
+      promotedAt: new Date(),
+      promotionType: type,
+    });
   }
 }

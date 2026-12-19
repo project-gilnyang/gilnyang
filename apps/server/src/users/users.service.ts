@@ -20,11 +20,12 @@
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
 
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { toKst } from '@gilnyang/shared';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ERROR_CODE, toKst } from '@gilnyang/shared';
 import { ImageUrlService } from '../uploads/image-url.service.js';
 import { UsersRepository } from './users.repository.js';
 import type { GetMeResponseDto } from './dto/get-me.dto.js';
+import { Tx } from '../common/transaction/transaction.types.js';
 
 @Injectable()
 export class UsersService {
@@ -63,5 +64,16 @@ export class UsersService {
         ? { status: application.status, createdAt: toKst(application.createdAt).format() }
         : null,
     };
+  }
+
+  async promote(tx: Tx, userId: number, type: 'INVITE_CODE' | 'EVIDENCE') {
+    const promotedCount = await this.userRepository.promote(tx, userId, type);
+
+    if (promotedCount === 0) {
+      throw new ConflictException({
+        code: ERROR_CODE.STATE_CHANGED,
+        message: '상태가 바뀌었어요. 다시 확인해 주세요.',
+      });
+    }
   }
 }
