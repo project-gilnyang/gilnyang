@@ -182,6 +182,24 @@ A 담당(제이) 사용자 요청이다(정책 01 §3.8·§6.5, 00 §6.5). 알�
 - **검증:** Vitest 26개(서비스: 다음 페이지 판단·`nextCursor`·기본 `limit`·KST 변환·404·합산, 리포지토리: 가짜 Prisma로 `userId` 조건·커서 조건·`limit + 1`·`id`+`userId` 갱신), typecheck·lint·Prettier, 서버 전체 테스트를 확인했다. 컴파일된 앱(`dist`)을 가짜 DB로 띄워 실제 HTTP 12건을 확인했다(성공 응답과 `nextCursor`, `limit`·`cursor` 잘못된 값·모르는 쿼리·`:id` 문자 400, 바뀐 행 0건 404, `NODE_ENV=production`에서 401). 주소 앞부분 `/api/v1`은 이 확인에서 `setGlobalPrefix`로 흉내 냈고 실제 `RouterModule` 경로는 확인하지 않았다.
 - **미검증:** 공용 개발 DB에서의 실제 조회·갱신·개수(특히 `reads.none` 쿼리가 SQL로 맞게 나가는지), `x-dev-user-id` 헤더를 쓴 curl, 실제 `RouterModule`을 거친 주소, `afterCommit`+`notify` 조합.
 
+### 전역 오류 필터 `AllExceptionsFilter` (2026-12-20)
+
+- **파일:** `common/filters/http-exception.filter.ts`(`toErrorResponse` 순수 함수 + `AllExceptionsFilter` 클래스), `main.ts`의 `app.useGlobalFilters(new AllExceptionsFilter())`. 목적은 정책 01 §8.1·06의 오류 응답 `{ code, message }`를 모든 경로에서 같은 모양으로 내보내는 것이다.
+- **변환 규칙:**
+
+| 들어온 오류                                                | 응답                                                                                                             |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 응답 객체에 `code`(문자열)가 있는 `HttpException`          | 상태 그대로, `code`·`message`·추가 필드 통과, `statusCode`·`error`만 제거                                        |
+| `message`가 배열(`ValidationPipe` 실패)                    | 400 `VALIDATION_FAILED`, `message: "입력값을 확인해 주세요."`, `errors: [원문 배열]`                             |
+| 문자열 `HttpException`·Nest 기본 영어 문구·`code` 없는 4xx | 상태별 한국어 기본 문구 + 기본 code                                                                              |
+| 5xx(`code` 없음) · `HttpException`이 아닌 오류             | 500 `INTERNAL_SERVER_ERROR`, "일시적인 오류가 발생했어요. 잠시 후 다시 시도해 주세요." (원인은 응답에 넣지 않음) |
+
+- **기본 code:** `BAD_REQUEST`·`UNAUTHORIZED`·`FORBIDDEN`·`NOT_FOUND`·`CONFLICT`·`TOO_MANY_REQUESTS`·`SERVICE_UNAVAILABLE`. 정책은 401·404를 code 없이 상태코드만 쓴다고 했지만 프론트가 본문을 같은 모양으로 읽도록 항상 code를 채웠다(**사용자 결정, 정책 미개정**).
+- **로그:** 5xx만 `Logger.error`로 `METHOD 경로 → 상태`와 스택을 남긴다. 경로의 쿼리스트링(OAuth `code` 등)은 로그에도 넣지 않는다. 4xx는 로그를 남기지 않는다. 응답이 이미 나간 경우(`headersSent`)는 다시 쓰지 않는다.
+- **다른 담당이 쓰는 법:** 오류를 던질 때 `new ConflictException({ code: ERROR_CODE.STATE_CHANGED, message: '…' })`처럼 `code`를 넣으면 그대로 나간다. `code`가 없으면 위 기본값이 채워지므로, 프론트가 구분해야 하는 오류만 `ERROR_CODE`를 지정한다.
+- **검증:** Vitest 21개(변환 규칙 전부, 필터 클래스의 응답·로그·`headersSent`), typecheck·lint·Prettier. 로컬 서버(DB 없음)에서 curl로 없는 경로 404, `login-as`의 잘못된 `role`·정의에 없는 필드 400 `VALIDATION_FAILED`, 잘못된 `x-dev-user-id` 401, DB 연결 실패 500(응답에 `ECONNREFUSED`·`prisma`·`postgres` 문구 없음, 서버 로그에만 기록)을 확인했다.
+- **미검증:** 503 `MAINTENANCE`의 추가 필드와 403 `USER_SUSPENDED`의 실제 응답(DB 필요), 429(`Throttler` 미설정), 실제 DB가 연결된 상태의 오류 응답.
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
