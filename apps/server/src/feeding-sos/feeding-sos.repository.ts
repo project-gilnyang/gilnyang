@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.repository.ts
-// 🔨 상태: SOS 마감 함수 2개·reopenByAcceptor·밥자리 화면용 읽기 3개 구현, API용 함수는 미구현.
+// 🔨 상태: SOS 마감 함수 2개·reopenByAcceptor·밥자리 화면용 읽기 3개·알림용 밥자리 별칭 읽기 구현(2026-12-20), API용 함수는 미구현.
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.module.ts, feeding-sos.scheduler.ts, feeding-sos.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -34,12 +34,14 @@ import type { SosForView, SpotForSosView } from './spot-sos-view.js';
 /** 마감된 SOS 한 건에서 알림에 필요한 칸 */
 export interface ClosedSos {
   id: number;
+  spotId: number;
   acceptedByUserId: number | null;
 }
 
 /** 다시 열린 SOS 한 건에서 알림에 필요한 칸 */
 export interface ReopenedSos {
   id: number;
+  spotId: number;
   requesterId: number;
 }
 
@@ -51,7 +53,7 @@ export class FeedingSosRepository {
   async closeActiveBySpot(tx: Tx, spotId: number, reason: SosCloseReason): Promise<ClosedSos[]> {
     return tx.orm.public.FeedingSos.where({ spotId })
       .where((s) => s.status.in(['OPEN', 'ACCEPTED']))
-      .select('id', 'acceptedByUserId')
+      .select('id', 'spotId', 'acceptedByUserId')
       .updateAll({ status: 'CLOSED', closeReason: reason, closedAt: new Date() });
   }
 
@@ -63,7 +65,7 @@ export class FeedingSosRepository {
   ): Promise<ClosedSos[]> {
     return tx.orm.public.FeedingSos.where({ requesterId })
       .where((s) => s.status.in(['OPEN', 'ACCEPTED']))
-      .select('id', 'acceptedByUserId')
+      .select('id', 'spotId', 'acceptedByUserId')
       .updateAll({ status: 'CLOSED', closeReason: reason, closedAt: new Date() });
   }
 
@@ -73,8 +75,15 @@ export class FeedingSosRepository {
       acceptedByUserId: userId,
       status: 'ACCEPTED',
     })
-      .select('id', 'requesterId')
+      .select('id', 'spotId', 'requesterId')
       .updateAll({ status: 'OPEN', acceptedByUserId: null, acceptedAt: null });
+  }
+
+  /** 알림 아래 줄(targetName)에 쓸 밥자리 별칭. 삭제된 밥자리도 읽어요(밥자리 삭제로 마감될 때). */
+  async findSpotAliases(tx: Tx, spotIds: number[]): Promise<{ id: number; alias: string }[]> {
+    return tx.orm.public.FeedingSpot.where((s) => s.id.in(spotIds))
+      .select('id', 'alias')
+      .all();
   }
 
   /** 밥자리 화면 판단용: 작성자·숨김 여부를 읽어요. 없으면 null. */
