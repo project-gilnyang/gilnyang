@@ -66,7 +66,7 @@ export class UsersService {
     };
   }
 
-  async promote(tx: Tx, userId: number, type: 'INVITE_CODE' | 'EVIDENCE') {
+  async promote(tx: Tx, userId: number, type: 'INVITE_CODE' | 'EVIDENCE'): Promise<void> {
     const promotedCount = await this.userRepository.promote(tx, userId, type);
 
     if (promotedCount === 0) {
@@ -75,5 +75,23 @@ export class UsersService {
         message: '상태가 바뀌었어요. 다시 확인해 주세요.',
       });
     }
+  }
+
+  async nextCatalogNo(tx: Tx, userId: number): Promise<number> {
+    const [issued] = await this.userRepository.increaseNextCatalogNo(tx, userId);
+    if (!issued) {
+      throw new NotFoundException('사용자 정보를 찾을 수 없어요.');
+    }
+
+    return issued.nextCatalogNo - 1;
+  }
+
+  async incrementInviteIssued(tx: Tx, userId: number): Promise<number> {
+    const [issued] = await this.userRepository.incrementInviteIssued(tx, userId);
+    if (!issued) {
+      throw new NotFoundException('사용자 정보를 찾을 수 없어요.');
+    }
+
+    return issued.inviteCodeIssuedCount;
   }
 }
