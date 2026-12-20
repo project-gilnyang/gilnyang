@@ -1,0 +1,78 @@
+{
+  "openapi": "3.0.0",
+  "paths": {},
+  "info": {
+    "title": "길냥 어드민 API",
+    "description": "어드민 앱(admin) API. 주소 앞부분은 `/api/admin/v1`이에요.",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "admin-cookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-gn_admin_at"
+      }
+    },
+    "schemas": {
+      "ErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "STATE_CHANGED",
+            "description": "오류 종류. 프론트는 문구 대신 이 값으로 분기해요."
+          },
+          "message": {
+            "type": "string",
+            "example": "상태가 바뀌었어요. 다시 확인해 주세요.",
+            "description": "사용자에게 보여 줄 문구"
+          },
+          "errors": {
+            "description": "입력값 검증 실패(400 `VALIDATION_FAILED`)일 때만 있어요. 어떤 값이 틀렸는지 적혀 있어요.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "MaintenanceErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "MAINTENANCE"
+          },
+          "message": {
+            "type": "string",
+            "example": "서비스 점검 중이에요."
+          },
+          "startAt": {
+            "type": "string",
+            "example": "2026-12-10T02:00:00+09:00",
+            "description": "점검 시작 시각"
+          },
+          "endAt": {
+            "type": "string",
+            "example": "2026-12-10T04:00:00+09:00",
+            "description": "점검 종료 시각"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "startAt",
+          "endAt"
+        ]
+      }
+    }
+  }
+}
