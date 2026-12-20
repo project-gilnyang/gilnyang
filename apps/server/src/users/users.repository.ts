@@ -76,4 +76,24 @@ export class UsersRepository {
         //또 DB에서 계산하는 방식이기 때문에 DB 제약만으로 가능하다
       }));
   }
+
+  //정지: 활성(ACTIVE) 사용자를 SUSPENDED로 바꾸기
+  async suspend(tx: Tx, userId: number) {
+    return tx.orm.public.User.where({ id: userId, status: 'ACTIVE' }).updateAndCount({
+      status: 'SUSPENDED',
+      suspendedAt: new Date(),
+    });
+  }
+
+  //정지 해제: SUSPENDED 사용자를 ACTIVE로 바꾸기
+  async unsuspend(tx: Tx, userId: number) {
+    return tx.orm.public.User.where({ id: userId, status: 'SUSPENDED' }).updateAndCount({
+      status: 'ACTIVE',
+      suspendedAt: null,
+    });
+  }
+
+  async findByIdInTx(tx: Tx, userId: number) {
+    return tx.orm.public.User.first({ id: userId });
+  }
 }

@@ -193,6 +193,25 @@ A 담당 사용자 요청이다(정책 01 §6.4·§8.3). 프론트가 로그인 
 - **지금의 한계:** `AuthGuard`가 개발용 헤더(`x-dev-user-id`, 없으면 `DEV_USER`) 방식이라 `login-as`가 내려준 쿠키만으로는 `/me`가 사용자를 알아보지 못한다. 쿠키를 읽는 실제 가드가 들어오면 쿠키로 동작한다.
 - **검증:** typecheck·lint·Prettier와 Vitest `users.service.test.ts` 8개(없는 사용자 404, 사진 없음 `null`·있음 서명 URL, 신청 없음 `null`·있음 `status`와 `+09:00` `createdAt`, 사용자 칸 그대로, `nickname`·`provider` `null` 처리)를 서울·UTC·LA·오클랜드에서 확인했다. 테스트는 repository·`ImageUrlService`를 가짜로 바꾼 것이라 실제 쿼리는 확인되지 않는다. 서버를 켜 `/api/v1/me`가 등록되고(404 아님) 정수가 아닌 `x-dev-user-id`가 401임을 확인했다. **실제 DB(SSM 터널)에서 200 본문·정지 사용자 403·없는 id 401, 실제 S3 서명 URL은 확인하지 않았다(미검증).**
 
+### 계약 함수 `UsersService` 5개 (2026-12-20)
+
+A 담당 사용자 요청이다(정책 01 §9.1, 02 §5.6, 05 §6.8). 다른 담당이 호출하는 users 테이블 쓰기 함수이며 컨트롤러·라우트는 없다. 정책 표의 `UserService`는 실제 클래스 `UsersService`(`apps/server/src/users/`)이고 `UsersModule`이 export한다(사용자 결정, 정책 미개정).
+
+| 함수                                | 호출   | 바꾸는 값                                                                         | 실패                                           |
+| ----------------------------------- | ------ | --------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `promote(tx, userId, type)`         | D      | `role='GUARDIAN_BUTLER'`, `promoted_at`, `promotion_type` (`WHERE role='BUTLER'`) | 0행이면 409 `STATE_CHANGED`                    |
+| `nextCatalogNo(tx, userId)`         | B      | `next_catalog_no + 1`, 발급 번호(바뀐 값 - 1) 반환                                | 사용자 없음 404                                |
+| `incrementInviteIssued(tx, userId)` | E      | `invite_code_issued_count + 1`, 올린 뒤 값 반환                                   | 사용자 없음 404, 4번째는 DB `CHECK(0..3)` 오류 |
+| `suspend(tx, userId)`               | A `A3` | `status='SUSPENDED'`, `suspended_at` (`WHERE status='ACTIVE'`)                    | 0행이면 아래                                   |
+| `unsuspend(tx, userId)`             | A `A3` | `status='ACTIVE'`, `suspended_at=NULL` (`WHERE status='SUSPENDED'`)               | 0행이면 아래                                   |
+
+- **구성:** repository는 `tx`를 받아 UPDATE를 보내고 바뀐 행 수나 바뀐 행을 돌려주며, service가 0행 판단과 오류를 맡는다. Prisma 8의 `updateAll` 결과는 전용 타입이라 repository 메서드에 `async`를 붙여 일반 `Promise`로 만든다(안 붙이면 TS2883).
+- **한 문장 UPDATE:** 읽고 서버에서 더하지 않고 `fns.raw`로 DB가 `+ 1`을 계산하게 해 동시 요청에도 번호·발급 수가 겹치지 않는다. 컬럼 타입이 `INTEGER`(`pg/int4@1`)·`SMALLINT`(`pg/int2@1`)라 `returns`에 맞춰 쓴다.
+- **발급 한도:** 평생 3개는 DB `CHECK(0..3)`(`contract.prisma`의 `@@check`)이 지킨다. 읽고 검사하면 동시 요청에 뚫리므로 service에서 검사하지 않고, 4번째의 DB 오류를 그대로 던져 E가 `INVITE_LIMIT_REACHED`(400)로 바꾼다.
+- **`suspend`·`unsuspend` 0행 처리:** UPDATE는 0행의 이유를 알려 주지 않으므로 `assertNotWithdrawn`이 같은 `tx`로 사용자를 다시 읽는다. 없으면 404, `WITHDRAWN`이면 409 `ALREADY_WITHDRAWN`(정책 01 §7.2), 이미 원하는 상태(정지를 또 정지, 해제를 또 해제)면 오류 없이 끝난다(정책에 명시가 없어 멱등으로 정했다). 정지 때 D의 SOS 마감·재오픈과 알림은 이 함수가 아니라 이후 `A3` API가 같은 트랜잭션에서 부른다.
+- **검증:** typecheck·lint·Prettier와 Vitest `users.service.test.ts` 27개(기존 `getMe` 8 + 계약 함수 19: `promote` 3, `nextCatalogNo` 3, `incrementInviteIssued` 3, `suspend`·`unsuspend` 각 5)를 서울·UTC·LA·오클랜드에서 확인했다. 서버 전체 테스트도 통과했다. 시험은 repository를 가짜로 바꾼 것이라 **실제 DB에서 `updateAndCount`·`updateAll` 실행, `CHECK` 위반 오류의 실제 모양, 호출하는 담당 코드와의 연결은 확인하지 않았다(미검증).**
+- **남은 연결:** B의 `cats.repository.ts`는 `TODO(A)` 주석의 임시 UPDATE를 `UsersService.nextCatalogNo` 호출로 바꿔야 한다(이번에 건드리지 않음). D·E도 이 함수를 호출하도록 연결한다.
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
