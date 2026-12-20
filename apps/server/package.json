@@ -7,6 +7,7 @@
     "dev": "nest start --watch",
     "build": "prisma contract emit && nest build",
     "start:prod": "node dist/main.js",
+    "openapi": "pnpm build && node dist/openapi/generate-openapi.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
