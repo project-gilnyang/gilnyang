@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { TokenService } from '../../auth/token.service.js';
-import { isStubAllowed } from '../../common/guards/dev-user.js';
+import { isDevLoginAllowed } from '../../common/guards/dev-only.js';
 import { PrismaService } from '../../database/prisma.service.js';
 
 // 개발용 어드민 로그인. 시드 운영자 중 id가 가장 작은 1명으로 로그인시켜요.
@@ -12,7 +12,7 @@ export class AdminDevService {
   ) {}
 
   async loginAs() {
-    if (!isStubAllowed()) {
+    if (!isDevLoginAllowed()) {
       throw new NotFoundException();
     }
 
