@@ -200,6 +200,25 @@ A 담당(제이) 사용자 요청이다(정책 01 §3.8·§6.5, 00 §6.5). 알�
 - **검증:** Vitest 21개(변환 규칙 전부, 필터 클래스의 응답·로그·`headersSent`), typecheck·lint·Prettier. 로컬 서버(DB 없음)에서 curl로 없는 경로 404, `login-as`의 잘못된 `role`·정의에 없는 필드 400 `VALIDATION_FAILED`, 잘못된 `x-dev-user-id` 401, DB 연결 실패 500(응답에 `ECONNREFUSED`·`prisma`·`postgres` 문구 없음, 서버 로그에만 기록)을 확인했다.
 - **미검증:** 503 `MAINTENANCE`의 추가 필드와 403 `USER_SUSPENDED`의 실제 응답(DB 필요), 429(`Throttler` 미설정), 실제 DB가 연결된 상태의 오류 응답.
 
+### Swagger 문서와 JSON 생성 (2026-12-20)
+
+- **목적:** 컨트롤러·DTO(`@ApiProperty`)에서 API 설명서(OpenAPI)를 만들고, 이를 JSON 파일로 저장해 orval(다음 작업)이 프론트용 타입·훅을 만들 원본으로 쓴다(정책 06 §0, 07 §5).
+- **파일:**
+
+| 파일                                   | 역할                                                                                                                                                                         |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `common/swagger/swagger.ts`            | 사용자·어드민 문서를 따로 만들고(`include`), 개발용 화면을 연결한다.                                                                                                         |
+| `common/swagger/error-response.dto.ts` | 공통 오류 `ErrorResponseDto`, 점검 503 `MaintenanceErrorResponseDto`(문서용 클래스, 필터 `ErrorBody`와 같은 모양).                                                           |
+| `openapi/generate-openapi.ts`          | 서버를 켜지 않고 JSON 두 개를 저장한다.                                                                                                                                      |
+| `app.module.ts`                        | `SWAGGER_MODULES`(사용자·어드민 모듈 목록)를 내보낸다. 모듈을 API 목록에 추가하면 문서에도 자동으로 들어간다.                                                                |
+| `main.ts`                              | `setupSwaggerUi(app, SWAGGER_MODULES)` 한 줄만 부른다(공용 파일이라 최소로 둠). `NODE_ENV`(ConfigService)가 production이 아니면 화면을 연다는 판단은 `swagger.ts` 안에 있다. |
+
+- **JSON 만들기:** `pnpm --filter @gilnyang/server openapi`(내부에서 `pnpm build` 후 `dist/openapi/generate-openapi.js`). 결과는 `packages/api/openapi/user.json`·`admin.json`이다. `NODE_ENV=production`과 가짜 환경변수를 쓰고 `init()`을 부르지 않아 DB 접속 없이, 같은 코드면 같은 파일이 나온다. 개발용 `login-as`는 들어가지 않는다. API를 바꾼 담당은 이 명령을 다시 실행해 JSON 변경을 PR에 포함한다. 생성 JSON은 `.prettierignore`에 넣어 포맷하지 않는다.
+- **문서 규칙:** 모든 엔드포인트에 `default` 응답으로 `ErrorResponseDto`를 붙인다(엔드포인트마다 400·401·403을 적지 않아도 됨). 로그인이 필요한 엔드포인트에는 `@ApiCookieAuth(USER_COOKIE_AUTH)` 또는 `@ApiCookieAuth(ADMIN_COOKIE_AUTH)`를 단다(문서에는 운영 쿠키 이름 `__Host-gn_at`·`__Host-gn_admin_at`을 적고, 로컬에서 접두사를 끄면 이름이 다르다).
+- **주의:** Swagger의 `include`에 빈 배열을 주면 필터가 없는 것으로 읽혀 모든 API가 들어간다. 그래서 목록이 비면 컨트롤러 없는 빈 모듈을 넘긴다(어드민 문서는 아직 경로 0개).
+- **검증:** Vitest 5개(문서 분리·빈 목록·`default` 오류 응답·오류 스키마·쿠키 인증 방식), typecheck·lint·Prettier·서버 전체 테스트(267 통과·6 건너뜀). JSON을 두 번 만들어 같은 결과임을 확인했고, 빌드한 서버를 개발 모드로 띄워 `/docs/user`·`/docs/admin`(HTML)·`/docs/*-json` 200, `NODE_ENV=production`에서는 `/docs/*`와 `login-as`가 404임을 curl로 확인했다(DB 없이).
+- **미구현·미검증:** orval 설치·`orval.config.ts`·생성물(다음 작업), CI의 API 계약 검사(08 §8.2 #7), `default` 응답을 orval이 오류 타입으로 어떻게 만드는지, 각 엔드포인트의 `@ApiOperation`·`@ApiCookieAuth` 보강, 어드민 API(모듈이 아직 없음). 정책 06 §1.3 오류 문서와 실제 필드 이름이 다르면 Swagger를 따른다.
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.

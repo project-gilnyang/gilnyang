@@ -23,6 +23,9 @@ packages/api/src/generated/**/*.tsx
 packages/api/src/generated/**/*.js
 packages/api/src/generated/**/*.jsx
 
+# Swagger JSON(서버가 `pnpm openapi`로 생성). 포맷하면 CI의 재생성 차이 검사가 어긋나요.
+packages/api/openapi/*.json
+
 # 설치로 생성되는 잠금 파일은 포맷 대상이 아님
 pnpm-lock.yaml
 
