@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — CareLogService 단위 테스트
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.test.ts
-// 🔨 상태: 단위 테스트 — removeTodayBySpot(2026-12-17) · API 5개(2026-12-18), 함수마다 KST 자정 경계 포함.
+// 🔨 상태: 단위 테스트 — removeTodayBySpot(2026-12-17) · API 5개(2026-12-18), 함수마다 KST 자정 경계 포함 · 오류 문구 확인(2026-12-20).
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요.
@@ -22,6 +22,16 @@ const tx = {} as Tx;
 const SPOT_ID = 12;
 
 const USER_ID = 2;
+
+// 오류 응답 본문: 화면에 그대로 보이는 문구라 글자까지 고정해요(정책 06 §1.3).
+const DATE_CHANGED_BODY = {
+  code: 'DATE_CHANGED',
+  message: '날짜가 바뀌었어요. 오늘 기록을 다시 확인해 주세요.',
+};
+const STATE_CHANGED_BODY = {
+  code: 'STATE_CHANGED',
+  message: '상태가 바뀌었어요. 다시 확인해 주세요.',
+};
 
 /** 지운 개수 등을 정해 둔 가짜 리포지토리 · 가짜 Prisma와, 그걸 넣은 서비스를 만들어요. */
 function setup({
@@ -249,7 +259,7 @@ describe('CareLogService.saveMemo (PUT /feeding-spots/:spotId/care-memo)', () =>
       service.saveMemo(USER_ID, SPOT_ID, { targetDate: '2026-12-17', content: '메모' }),
     );
     expect(error).toBeInstanceOf(BadRequestException);
-    expect((error as BadRequestException).getResponse()).toEqual({ code: 'DATE_CHANGED' });
+    expect((error as BadRequestException).getResponse()).toEqual(DATE_CHANGED_BODY);
     expect(transaction).not.toHaveBeenCalled();
   });
 
@@ -260,7 +270,7 @@ describe('CareLogService.saveMemo (PUT /feeding-spots/:spotId/care-memo)', () =>
     const error = await catchError(
       service.saveMemo(USER_ID, SPOT_ID, { targetDate: '2026-12-18', content: '메모' }),
     );
-    expect((error as BadRequestException).getResponse()).toEqual({ code: 'DATE_CHANGED' });
+    expect((error as BadRequestException).getResponse()).toEqual(DATE_CHANGED_BODY);
   });
 
   it('KST 자정 직후에는 KST 새 날짜로 저장된다', async () => {
@@ -356,7 +366,7 @@ describe('CareLogService.createLog (POST /feeding-spots/:spotId/care-log)', () =
     const error = await catchError(
       service.createLog(USER_ID, SPOT_ID, { targetDate: '2026-12-17' }),
     );
-    expect((error as BadRequestException).getResponse()).toEqual({ code: 'DATE_CHANGED' });
+    expect((error as BadRequestException).getResponse()).toEqual(DATE_CHANGED_BODY);
     expect(transaction).not.toHaveBeenCalled();
   });
 
@@ -365,7 +375,7 @@ describe('CareLogService.createLog (POST /feeding-spots/:spotId/care-log)', () =
     const { service } = setup();
 
     const error = await catchError(service.createLog(USER_ID, SPOT_ID, { targetDate: TODAY }));
-    expect((error as BadRequestException).getResponse()).toEqual({ code: 'DATE_CHANGED' });
+    expect((error as BadRequestException).getResponse()).toEqual(DATE_CHANGED_BODY);
   });
 
   it('누적 수 변경이 실패하면 오류를 그대로 던져 기록도 함께 취소되게 한다', async () => {
@@ -432,7 +442,7 @@ describe('CareLogService.deleteLog (DELETE /feeding-spots/:spotId/care-log)', ()
 
     const error = await catchError(service.deleteLog(USER_ID, SPOT_ID, { targetDate: TODAY }));
     expect(error).toBeInstanceOf(ConflictException);
-    expect((error as ConflictException).getResponse()).toEqual({ code: 'STATE_CHANGED' });
+    expect((error as ConflictException).getResponse()).toEqual(STATE_CHANGED_BODY);
     expect(repository.deleteOwnerLog).not.toHaveBeenCalled();
     expect(spotCore.changeFeedCount).not.toHaveBeenCalled();
   });
@@ -476,7 +486,7 @@ describe('CareLogService.deleteLog (DELETE /feeding-spots/:spotId/care-log)', ()
     const error = await catchError(
       service.deleteLog(USER_ID, SPOT_ID, { targetDate: '2026-12-17' }),
     );
-    expect((error as BadRequestException).getResponse()).toEqual({ code: 'DATE_CHANGED' });
+    expect((error as BadRequestException).getResponse()).toEqual(DATE_CHANGED_BODY);
     expect(transaction).not.toHaveBeenCalled();
   });
 
@@ -485,7 +495,7 @@ describe('CareLogService.deleteLog (DELETE /feeding-spots/:spotId/care-log)', ()
     const { service, transaction, spotCore } = setup();
 
     const error = await catchError(service.deleteLog(USER_ID, SPOT_ID, { targetDate: TODAY }));
-    expect((error as BadRequestException).getResponse()).toEqual({ code: 'DATE_CHANGED' });
+    expect((error as BadRequestException).getResponse()).toEqual(DATE_CHANGED_BODY);
     expect(transaction).not.toHaveBeenCalled();
     expect(spotCore.changeFeedCount).not.toHaveBeenCalled();
   });
