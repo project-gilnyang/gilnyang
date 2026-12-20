@@ -30,6 +30,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { setupGracefulShutdown } from './common/lifecycle/graceful-shutdown.js';
 import cookieParser from 'cookie-parser';
+import { AllExceptionsFilter } from './common/filters/http-exception.filter.js';
 import { createValidationPipe } from './common/pipes/validation.pipe.js';
 /**
  * 서버 포트. docker-compose.yml의 헬스 체크(`http://127.0.0.1:4000/health`)와
@@ -56,8 +57,8 @@ async function bootstrap(): Promise<void> {
 
   // ③ 전역 설정 자리 (A 담당자가 정책에 맞춰 추가해요)
   app.useGlobalPipes(createValidationPipe());
-  // TODO(A): 공통 오류 응답 `{ code, message }` — common/filters/http-exception.filter.ts (06 §1.3)
-  //          app.useGlobalFilters(...)
+  // 공통 오류 응답 `{ code, message, ... }` — common/filters/http-exception.filter.ts (06 §1.3)
+  app.useGlobalFilters(new AllExceptionsFilter());
   // TODO(A): 프록시 신뢰 + 실제 사용자 IP는 `CF-Connecting-IP`로 읽기 (01 §7, `@nestjs/throttler`와 함께)
   // TODO(A): Swagger 문서를 사용자(/api/v1)·어드민(/api/admin/v1)으로 나눠 생성 (07 §9 #4)
   //          ⚠️ 문서 주소가 web·admin rewrites를 통해 외부에 열리지 않게 정해요.
