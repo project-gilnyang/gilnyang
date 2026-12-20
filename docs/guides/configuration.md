@@ -219,6 +219,27 @@ A 담당(제이) 사용자 요청이다(정책 01 §3.8·§6.5, 00 §6.5). 알�
 - **검증:** Vitest 5개(문서 분리·빈 목록·`default` 오류 응답·오류 스키마·쿠키 인증 방식), typecheck·lint·Prettier·서버 전체 테스트(267 통과·6 건너뜀). JSON을 두 번 만들어 같은 결과임을 확인했고, 빌드한 서버를 개발 모드로 띄워 `/docs/user`·`/docs/admin`(HTML)·`/docs/*-json` 200, `NODE_ENV=production`에서는 `/docs/*`와 `login-as`가 404임을 curl로 확인했다(DB 없이).
 - **미구현·미검증:** orval 설치·`orval.config.ts`·생성물(다음 작업), CI의 API 계약 검사(08 §8.2 #7), `default` 응답을 orval이 오류 타입으로 어떻게 만드는지, 각 엔드포인트의 `@ApiOperation`·`@ApiCookieAuth` 보강, 어드민 API(모듈이 아직 없음). 정책 06 §1.3 오류 문서와 실제 필드 이름이 다르면 Swagger를 따른다.
 
+### orval 기본형 `packages/api` (2026-12-20)
+
+- **목적:** Swagger JSON(`packages/api/openapi/user.json`·`admin.json`)에서 web·admin이 쓸 타입·TanStack Query 훅·zod 스키마를 자동으로 만든다(정책 06 §0, 07 §3.3·§5).
+- **설치(정책에 orval 버전 언급 없음 → A가 선정):** `orval 8.54.0`. 근거: 확인 시점(2026-12-20) 최신 안정판이고 2026-12-17 배포라 pnpm 공급망 규칙(`minimumReleaseAge`)을 통과했으며, Node 요구 `>=22.19`를 Node 26이 만족한다. `axios 1.22.0`·`@tanstack/react-query 5.105.1`·`zod 4.6.7`은 web·admin과 같은 버전을 devDependencies에 정확히 고정하고 `react 19.3.1`도 개발·typecheck용으로 넣었다. 생성 코드가 이 라이브러리를 import하므로 `peerDependencies`(`^` 범위)로도 선언해 앱이 같은 복사본을 쓰게 한다. 설치 중 orval의 하위 의존성 29개가 "deprecated"로 표시됐고(`@yuku-codegen/*`) 개발용 도구 안이라 앱 번들에는 들어가지 않는다. `pnpm peers check`·`--frozen-lockfile`은 통과했다.
+- **파일:**
+
+| 파일                                                                     | 역할                                                                                                                               |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `orval.config.ts`                                                        | 사용자·어드민 각각 `hooks`(타입+훅)·`zod` 두 묶음, 총 4개 설정. `tags-split`(컨트롤러 `@ApiTags` 단위로 파일 분리), `clean: true`. |
+| `src/client/axios-instance.ts`                                           | 훅이 요청을 보내는 `customInstance`(`mutator`), `ErrorType`·`BodyType`. 인터셉터는 아직 없음.                                      |
+| `src/index.ts` · `user.ts` · `user-zod.ts` · `admin.ts` · `admin-zod.ts` | 진입점. 사용자·어드민·훅·zod의 이름이 겹쳐 주소(`@gilnyang/api/user`·`/user/zod`·`/admin`·`/admin/zod`)로 나눴다.                  |
+| `src/generated/{user,admin}/`                                            | orval 생성물(커밋, 직접 수정 금지, Prettier 제외).                                                                                 |
+
+- **만드는 법:** API를 바꾼 담당이 ① `pnpm --filter @gilnyang/server openapi` ② `pnpm --filter @gilnyang/api generate` 후 바뀐 JSON·`generated`를 함께 커밋한다(정책 07 §5 #5).
+- **이름 규칙:** 훅·함수 이름은 서버 메서드 이름이 아니라 "요청 방식+주소"다(`GET /cats/cared` → `getCatsCared`·`useGetCatsCared`). 서버 메서드 이름을 쓰면 `useCatsControllerGetCaredCats`처럼 길고 컨트롤러 이름이 바뀌면 프론트가 깨진다. 요청 방식+주소는 API마다 유일하다.
+- **baseURL(정책과 다름):** 정책 07 §4.1 표는 baseURL을 `/api/v1`로 적었지만 Swagger 경로가 이미 `/api/v1/cats`처럼 앞부분을 포함해 또 붙이면 중복되므로 비워 뒀다(**사용자 결정 전 제안, 정책 미개정**). web·admin은 같은 도메인 rewrites라 쿠키는 자동 전송된다.
+- **오류 타입:** Swagger의 `default` 오류 응답(`ErrorResponseDto`) 덕에 모든 훅의 기본 오류 타입이 `ErrorType<ErrorResponseDto>`가 된다(`error.response?.data.code`로 분기). 이는 Swagger 작업의 미검증 항목이던 "orval이 `default`를 어떻게 다루는지"의 확인 결과다.
+- **검증:** 같은 입력으로 두 번 생성해 결과가 같음, `pnpm typecheck`(10개)·`pnpm lint`·Prettier·`pnpm install --frozen-lockfile`·`pnpm peers check`. web·admin에 임시 페이지(`/orval-check`, 이후 삭제)로 `@gilnyang/api`·`/user`·`/user/zod`·`/admin`·`/admin/zod`를 import해 `next build`가 생성 코드를 번들하는 것을 확인했다.
+- **발견한 것(서버 쪽 후속):** `POST /cats`의 `note`(`string | null`)가 Swagger에서 `type: object`로 나가 생성 타입이 `{ [key: string]: unknown } | null`이 된다. 서버 DTO의 `@ApiPropertyOptional`에 `type: String`을 넣어야 한다(B 담당 `post-cats.dto.ts`, 같은 패턴의 다른 `string | null` 필드도 확인 필요).
+- **미구현·미검증:** 401 갱신 대기열·503 `MAINTENANCE`·403 `USER_SUSPENDED` 전역 처리(refresh 이후), 서버용 `fetch` 함수(07 §7.7), 생성 zod의 글자 수 `.max()`를 `countGraphemes`로 덮어쓰는 방법(07 §4.4, "orval 출력 세부"는 A가 전원과 공유할 미정 항목), CI의 API 계약 검사(08 §8.2 #7), 어드민 훅(어드민 API가 0개라 `generated/admin/endpoints`가 없고 `admin.ts`에 TODO), 실제 화면에서의 호출·`useInfiniteQuery` 등 사용 방식 확인, B가 직접 쓰고 있는 axios 호출 코드를 생성 훅으로 바꾸는 일(각 담당).
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
