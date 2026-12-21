@@ -331,8 +331,8 @@ A 담당 사용자가 코드를 작성하고 Claude가 TODO 뼈대·검토·Vite
 - **`fia`:** 새 refresh는 `generateUserRefreshToken(user.id, payload.fia)`로 처음 로그인 시각을 그대로 옮겨 적는다. 넘기지 않으면 갱신할 때마다 90일이 다시 시작되어 상한이 사라진다(Vitest가 이를 잡는다).
 - **정지 계정:** 서명이 맞은 토큰에서만 `users.status`를 확인하므로 위조 토큰으로 계정 상태를 알아낼 수 없다. 403 때 쿠키를 지우지 않아 정지가 풀리면 다시 로그인하지 않아도 돌아온다. `㊽-2`의 `로그아웃` 버튼이 동작하도록 `logout`에는 `SuspendedUserGuard`를 붙이지 않는다.
 - **응답 204(정책 미개정):** 정책에 성공 응답 형태가 없어 두 API 모두 본문 없이 204로 정했다(사용자 결정). 프론트는 쿠키만 믿고 응답 값을 쓰지 않는다. orval 훅은 `usePostAuthRefresh`·`usePostAuthLogout`(반환 `void`)이고 `packages/api/openapi/user.json`·`src/generated/user/`가 갱신되었다.
-- **검증:** Vitest `auth.integration.test.ts` 13개와 서버 전체 344개, typecheck(10개)·lint·Prettier. 시험은 실제 `AuthModule`·오류 필터·`cookie-parser`를 연결하고 DB만 가짜로 두었으며, 쿠키 이름은 운영과 같게 접두사를 켰다. `fia` 누락과 쿠키 삭제 누락을 일부러 넣으면 시험이 실패함도 확인했다. 공용 개발 DB(SSM 터널)에서 Postman으로 `login-as` 뒤 `logout`의 쿠키 삭제와 `refresh`의 `gn_at` 변경을 확인했다(사용자 확인).
-- **미검증:** 실제 DB에서 정지 계정의 403·쿠키 유지, `gn_rt` 변경과 `fia` 유지, 90일 초과 등 실패 경로 응답, 브라우저·Safari 쿠키 저장.
+- **검증:** Vitest `auth.integration.test.ts` 13개와 서버 전체 344개, typecheck(10개)·lint·Prettier. 시험은 실제 `AuthModule`·오류 필터·`cookie-parser`를 연결하고 DB만 가짜로 두었으며, 쿠키 이름은 운영과 같게 접두사를 켰다. `fia` 누락과 쿠키 삭제 누락을 일부러 넣으면 시험이 실패함도 확인했다. 공용 개발 DB(SSM 터널)에서 Postman으로 `login-as` 뒤 `logout`의 쿠키 삭제와 `refresh`의 `gn_at` 변경을 확인했고, 정지 계정은 `logout`이 되고 `refresh`가 403으로 나오며 403 뒤에도 쿠키가 남아 있는 것도 확인했다(사용자 확인).
+- **미검증:** `gn_rt` 변경과 `fia` 유지, 90일 초과 등 실패 경로 응답, 브라우저·Safari 쿠키 저장.
 - **미구현:** `logout`의 "이 브라우저 웹 푸시 구독 삭제"(구독 저장·삭제 코드가 없어 6주차에 이어붙인다), 프론트의 401 갱신 인터셉터(동시 401 대기열·갱신 실패 시 `①`·정지 시 `㊽-2`). 어드민 `POST /auth/logout`(A1)은 별도 작업이다.
 
 ## 명령 및 Turborepo
