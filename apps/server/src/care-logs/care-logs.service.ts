@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.ts
-// 🔨 상태: 구현 — removeTodayBySpot(C 계약, 2026-12-17) · API 5개(2026-12-18) · 오류 문구(message) 추가(2026-12-20). 순서는 C 계약 → 정책 04 §8.2 → 내부 함수.
+// 🔨 상태: 구현 — removeTodayBySpot(C 계약, 2026-12-17) · API 5개(2026-12-18) · 오류 문구(message) 추가(2026-12-20). 순서는 C 계약 → 정책 04 §8.2 → 내부 함수. · 급식 기록 · 해제에 밥자리 잠금(2026-12-21, SOS 완료와 경합 방지).
 // 🔗 협력 및 연결 — care-logs.controller.ts, care-logs.module.ts, care-logs.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -158,7 +158,7 @@ export class CareLogService {
    * - targetDate ≠ 오늘이면 400 DATE_CHANGED, 내 밥자리가 아니거나 삭제됐으면 404
    * - 하루 1개: 이미 있으면(연타 · 이웃 기록) 만들지 않고 지금 기록을 돌려줘요.
    * - 새로 생겼을 때만 C의 누적 급식 수 +1 (같은 트랜잭션)
-   * - 행 잠금 없음: ON CONFLICT DO NOTHING이라 동시 요청이어도 +1은 한 번뿐이에요.
+   * - 밥자리 행을 잠가요: SOS 완료 취소와 동시에 돌면 기록이 사라질 수 있어서예요(+1은 ON CONFLICT로 한 번뿐).
    */
   async createLog(
     userId: number,
@@ -173,7 +173,7 @@ export class CareLogService {
       });
     }
     return this.prismaService.db.transaction(async (tx: Tx) => {
-      if ((await this.careLogsRepository.findMySpot(tx, userId, spotId)) === null) {
+      if ((await this.careLogsRepository.lockMySpot(tx, userId, spotId)) === null) {
         throw new NotFoundException();
       }
       const created = await this.careLogsRepository.createLogIfAbsent(tx, spotId, userId, today);
@@ -191,7 +191,7 @@ export class CareLogService {
    * - SOS_NEIGHBOR 기록은 지울 수 없어요 → 409 STATE_CHANGED
    * - 같은 날 COMPLETED SOS가 있으면 지우지 않고 가장 먼저 완료한 수락자의 SOS_NEIGHBOR 기록으로 바꿔요(누적 수 그대로).
    * - 그 밖에는 OWNER 기록을 지우고, 실제로 지웠을 때만 누적 급식 수 -1
-   * - 행 잠금 없음: 지운 · 바꾼 행 수(0/1)로 판단해서 동시 요청이어도 -1은 한 번뿐이에요.
+   * - 밥자리 행을 잠가요: SOS 완료와 동시에 돌면 완료된 SOS가 안 보여 기록을 지울 수 있어서예요(-1은 지운 행 수로 한 번뿐).
    */
   async deleteLog(
     userId: number,
@@ -206,7 +206,7 @@ export class CareLogService {
       });
     }
     return this.prismaService.db.transaction(async (tx: Tx) => {
-      if ((await this.careLogsRepository.findMySpot(tx, userId, spotId)) === null) {
+      if ((await this.careLogsRepository.lockMySpot(tx, userId, spotId)) === null) {
         throw new NotFoundException();
       }
       const log = await this.careLogsRepository.findLogBySpotAndDate(tx, spotId, today);

@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.repository.ts
-// 🔨 상태: SOS 마감 함수 2개·reopenByAcceptor·밥자리 화면용 읽기 3개·알림용 밥자리 별칭 읽기 구현(2026-12-20), API용 함수는 미구현.
+// 🔨 상태: SOS 마감 함수 2개·reopenByAcceptor·밥자리 화면용 읽기 3개·알림용 밥자리 별칭 읽기 구현(2026-12-20) · API 7개용 함수 구현(2026-12-21). Cron ②용 함수는 미구현.
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.module.ts, feeding-sos.scheduler.ts, feeding-sos.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -26,7 +26,7 @@
 // `GuardianApplicationService.removeAllByUser(tx, userId)` | 탈퇴자의 승급 B 신청 · 증빙 사진 · 희망 동네 삭제, 사진 파일은 커밋 후 S3 삭제 | 없음 | A 탈퇴
 
 import { Injectable } from '@nestjs/common';
-import type { SosCloseReason } from './feeding-sos.types.js';
+import type { SosCloseReason, SosStatus, SosTimeSlot } from './feeding-sos.types.js';
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { SosForView, SpotForSosView } from './spot-sos-view.js';
@@ -44,6 +44,60 @@ export interface ReopenedSos {
   spotId: number;
   requesterId: number;
 }
+
+/** 상태를 바꾼 SOS 한 건에서 알림·후처리에 필요한 칸 (수락 · 완료 · 완료 취소) */
+export interface ChangedSos {
+  id: number;
+  spotId: number;
+  requesterId: number;
+}
+
+/** SOS API가 읽는 밥자리 칸. canView에 그대로 넘길 수 있어요. */
+export interface SpotForSos {
+  id: number;
+  authorId: number;
+  alias: string;
+  lat: number;
+  lng: number;
+  isHiddenByAdmin: boolean;
+  deletedAt: Date | null;
+}
+
+/** SOS 한 건 (상세 응답 · 권한 판단용) */
+export interface SosRow {
+  id: number;
+  spotId: number;
+  requesterId: number;
+  /** KST 날짜 'YYYY-MM-DD' */
+  targetDate: string;
+  timeSlot: SosTimeSlot;
+  memo: string;
+  status: SosStatus;
+  closeReason: SosCloseReason | null;
+  acceptedByUserId: number | null;
+  acceptedAt: Date | null;
+  completedAt: Date | null;
+  createdAt: Date;
+}
+
+/** SOS 작성 때 넣는 값 */
+export interface NewSos {
+  spotId: number;
+  requesterId: number;
+  targetDate: string;
+  timeSlot: SosTimeSlot;
+  memo: string;
+}
+
+const SPOT_FOR_SOS = [
+  'id',
+  'authorId',
+  'alias',
+  'lat',
+  'lng',
+  'isHiddenByAdmin',
+  'deletedAt',
+] as const;
 
 @Injectable()
 export class FeedingSosRepository {
@@ -108,5 +162,164 @@ export class FeedingSosRepository {
       .where((s) => s.completedAt.lt(end))
       .select('id', 'status', 'targetDate', 'timeSlot', 'acceptedByUserId')
       .all();
+  }
+
+  // ── SOS API (정책 04 §6.6 ~ §6.11) ──
+
+  /** 밥자리를 읽어요(삭제 포함). 없으면 null. 상세 · 수락이 써요. */
+  async findSpot(tx: Tx, spotId: number): Promise<SpotForSos | null> {
+    return tx.orm.public.FeedingSpot.where({ id: spotId })
+      .select(...SPOT_FOR_SOS)
+      .first();
+  }
+
+  /**
+   * 밥자리를 읽으면서 트랜잭션이 끝날 때까지 그 행을 잠가요(FOR NO KEY UPDATE).
+   * 작성 · 완료 · 완료 취소, 돌봄 일지 해제가 같은 밥자리에서 동시에 돌지 않게 해요.
+   * NO KEY라서 그 밥자리를 가리키는 행(care_logs · feeding_sos) 추가는 막지 않아요.
+   */
+  async lockSpot(tx: Tx, spotId: number): Promise<SpotForSos | null> {
+    return tx.orm.public.FeedingSpot.where({ id: spotId })
+      .select(...SPOT_FOR_SOS)
+      .forNoKeyUpdate()
+      .first();
+  }
+
+  /** 그 밥자리에 활성 SOS(OPEN · ACCEPTED)가 있나요? */
+  async hasActiveSos(tx: Tx, spotId: number): Promise<boolean> {
+    const row = await tx.orm.public.FeedingSos.where({ spotId })
+      .where((s) => s.status.in(['OPEN', 'ACCEPTED']))
+      .select('id')
+      .first();
+    return row !== null;
+  }
+
+  /** SOS를 OPEN으로 만들고 id를 돌려줘요. */
+  async createSos(tx: Tx, input: NewSos): Promise<number> {
+    const created = await tx.orm.public.FeedingSos.create(input);
+    return created.id;
+  }
+
+  /** SOS 한 건. 없으면 null. */
+  async findSosById(tx: Tx, sosId: number): Promise<SosRow | null> {
+    return tx.orm.public.FeedingSos.where({ id: sosId })
+      .select(
+        'id',
+        'spotId',
+        'requesterId',
+        'targetDate',
+        'timeSlot',
+        'memo',
+        'status',
+        'closeReason',
+        'acceptedByUserId',
+        'acceptedAt',
+        'completedAt',
+        'createdAt',
+      )
+      .first();
+  }
+
+  /** 요청자 닉네임(상세 제목 줄). 없으면 null. */
+  async findNickname(tx: Tx, userId: number): Promise<string | null> {
+    const user = await tx.orm.public.User.where({ id: userId }).select('nickname').first();
+    return user?.nickname ?? null;
+  }
+
+  /** 요청자 마감: 화면이 알던 상태(expectedStatus) 그대로일 때만 CLOSED(OWNER_CLOSED). 0개면 409. */
+  async closeByRequester(
+    tx: Tx,
+    sosId: number,
+    requesterId: number,
+    expectedStatus: 'OPEN' | 'ACCEPTED',
+  ): Promise<ClosedSos[]> {
+    return tx.orm.public.FeedingSos.where({ id: sosId, requesterId, status: expectedStatus })
+      .select('id', 'spotId', 'acceptedByUserId')
+      .updateAll({ status: 'CLOSED', closeReason: 'OWNER_CLOSED', closedAt: new Date() });
+  }
+
+  /** 수락: OPEN이고 대상일이 오늘 이후일 때만 ACCEPTED. 동시에 눌러도 한 명만 1개를 받아요. */
+  async acceptOpen(tx: Tx, sosId: number, userId: number, today: string): Promise<ChangedSos[]> {
+    return tx.orm.public.FeedingSos.where({ id: sosId, status: 'OPEN' })
+      .where((s) => s.targetDate.gte(today))
+      .select('id', 'spotId', 'requesterId')
+      .updateAll({ status: 'ACCEPTED', acceptedByUserId: userId, acceptedAt: new Date() });
+  }
+
+  /** 포기: 내가 수락한 ACCEPTED이고 대상일 자정 전일 때만 OPEN으로. */
+  async giveUp(tx: Tx, sosId: number, userId: number, today: string): Promise<ReopenedSos[]> {
+    return tx.orm.public.FeedingSos.where({
+      id: sosId,
+      acceptedByUserId: userId,
+      status: 'ACCEPTED',
+    })
+      .where((s) => s.targetDate.gte(today))
+      .select('id', 'spotId', 'requesterId')
+      .updateAll({ status: 'OPEN', acceptedByUserId: null, acceptedAt: null });
+  }
+
+  /** 완료: 내가 수락한 ACCEPTED이고 대상일이 오늘일 때만 COMPLETED. */
+  async complete(tx: Tx, sosId: number, userId: number, today: string): Promise<ChangedSos[]> {
+    return tx.orm.public.FeedingSos.where({
+      id: sosId,
+      acceptedByUserId: userId,
+      status: 'ACCEPTED',
+      targetDate: today,
+    })
+      .select('id', 'spotId', 'requesterId')
+      .updateAll({ status: 'COMPLETED', completedAt: new Date() });
+  }
+
+  /** 완료 취소: 내가 완료한 COMPLETED이고 대상일 자정 전일 때만 ACCEPTED로. */
+  async cancelComplete(
+    tx: Tx,
+    sosId: number,
+    userId: number,
+    today: string,
+  ): Promise<ChangedSos[]> {
+    return tx.orm.public.FeedingSos.where({
+      id: sosId,
+      acceptedByUserId: userId,
+      status: 'COMPLETED',
+    })
+      .where((s) => s.targetDate.gte(today))
+      .select('id', 'spotId', 'requesterId')
+      .updateAll({ status: 'ACCEPTED', completedAt: null });
+  }
+
+  /** 그 밥자리 · 그날 COMPLETED SOS가 하나라도 남아 있나요? (완료 취소 후 이웃 기록을 지울지 판단) */
+  async hasCompletedSosOn(tx: Tx, spotId: number, date: string): Promise<boolean> {
+    const row = await tx.orm.public.FeedingSos.where({
+      spotId,
+      targetDate: date,
+      status: 'COMPLETED',
+    })
+      .select('id')
+      .first();
+    return row !== null;
+  }
+
+  // ── 완료 · 완료 취소의 급식 기록 (care_logs도 D 테이블) ──
+
+  /** 그날 SOS_NEIGHBOR 기록을 만들어요. 이미 있으면(OWNER · SOS_NEIGHBOR) 건너뜀. 1 = 새로 생김. */
+  async createNeighborLogIfAbsent(
+    tx: Tx,
+    spotId: number,
+    userId: number,
+    date: string,
+  ): Promise<number> {
+    return tx.orm.public.CareLog.createAndCount(
+      [{ spotId, careDate: date, fedByType: 'SOS_NEIGHBOR', fedByUserId: userId }],
+      { onConflict: 'skip', conflictOn: ['spotId', 'careDate'] },
+    );
+  }
+
+  /** 그날 SOS_NEIGHBOR 기록만 지워요(OWNER는 남김). 지운 행 수(0 또는 1). */
+  async deleteNeighborLog(tx: Tx, spotId: number, date: string): Promise<number> {
+    return tx.orm.public.CareLog.where({
+      spotId,
+      careDate: date,
+      fedByType: 'SOS_NEIGHBOR',
+    }).deleteAndCount();
   }
 }

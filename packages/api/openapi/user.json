@@ -1044,6 +1044,313 @@
           "CareLogs"
         ]
       }
+    },
+    "/api/v1/feeding-spots/{spotId}/sos": {
+      "post": {
+        "operationId": "FeedingSosController_create",
+        "parameters": [
+          {
+            "name": "spotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostFeedingSpotsSpotIdSosDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SosDetailResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "급식 SOS 작성 (내 밥자리 · 활성 1개 · 오늘~다음 주 일요일)",
+        "tags": [
+          "FeedingSos"
+        ]
+      }
+    },
+    "/api/v1/feeding-sos/{sosId}": {
+      "get": {
+        "operationId": "FeedingSosController_getDetail",
+        "parameters": [
+          {
+            "name": "sosId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SosDetailResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "SOS 상세 (볼 수 없으면 404)",
+        "tags": [
+          "FeedingSos"
+        ]
+      }
+    },
+    "/api/v1/feeding-sos/{sosId}/close": {
+      "post": {
+        "operationId": "FeedingSosController_close",
+        "parameters": [
+          {
+            "name": "sosId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostFeedingSosSosIdCloseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SosDetailResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "요청자 마감 (화면이 알던 상태와 다르면 409)",
+        "tags": [
+          "FeedingSos"
+        ]
+      }
+    },
+    "/api/v1/feeding-sos/{sosId}/accept": {
+      "post": {
+        "operationId": "FeedingSosController_accept",
+        "parameters": [
+          {
+            "name": "sosId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SosDetailResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "이웃 수락 (다른 이웃이 먼저면 409 ALREADY_ACCEPTED + sos)",
+        "tags": [
+          "FeedingSos"
+        ]
+      }
+    },
+    "/api/v1/feeding-sos/{sosId}/give-up": {
+      "post": {
+        "operationId": "FeedingSosController_giveUp",
+        "parameters": [
+          {
+            "name": "sosId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SosDetailResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "수락 포기 → 다시 OPEN (대상일 자정 전)",
+        "tags": [
+          "FeedingSos"
+        ]
+      }
+    },
+    "/api/v1/feeding-sos/{sosId}/complete": {
+      "post": {
+        "operationId": "FeedingSosController_complete",
+        "parameters": [
+          {
+            "name": "sosId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SosDetailResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "급식 완료 (대상일 당일만) → 이웃 급식 기록",
+        "tags": [
+          "FeedingSos"
+        ]
+      }
+    },
+    "/api/v1/feeding-sos/{sosId}/cancel-complete": {
+      "post": {
+        "operationId": "FeedingSosController_cancelComplete",
+        "parameters": [
+          {
+            "name": "sosId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SosDetailResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "완료 취소 → 다시 ACCEPTED (대상일 자정 전 · 새 SOS가 있으면 409)",
+        "tags": [
+          "FeedingSos"
+        ]
+      }
     }
   },
   "info": {
@@ -2137,6 +2444,158 @@
         },
         "required": [
           "memo"
+        ]
+      },
+      "PostFeedingSpotsSpotIdSosDto": {
+        "type": "object",
+        "properties": {
+          "targetDate": {
+            "type": "string",
+            "example": "2026-12-04"
+          },
+          "timeSlot": {
+            "type": "string",
+            "enum": [
+              "MORNING",
+              "AFTERNOON",
+              "EVENING",
+              "ANY"
+            ]
+          },
+          "memo": {
+            "type": "string",
+            "example": "사료는 문 옆 통에 있어요. 물도 갈아 주세요.",
+            "minLength": 10,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "targetDate",
+          "timeSlot",
+          "memo"
+        ]
+      },
+      "SosSpotDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 12
+          },
+          "alias": {
+            "type": "string",
+            "example": "연남동 놀이터 뒤"
+          }
+        },
+        "required": [
+          "id",
+          "alias"
+        ]
+      },
+      "SosDetailResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 77
+          },
+          "spot": {
+            "$ref": "#/components/schemas/SosSpotDto"
+          },
+          "requesterNickname": {
+            "type": "string",
+            "example": "길냥이",
+            "description": "닉네임이 없으면 빈 문자열"
+          },
+          "targetDate": {
+            "type": "string",
+            "example": "2026-12-04",
+            "description": "대상일(KST 날짜)"
+          },
+          "timeSlot": {
+            "type": "string",
+            "enum": [
+              "MORNING",
+              "AFTERNOON",
+              "EVENING",
+              "ANY"
+            ]
+          },
+          "memo": {
+            "type": "string",
+            "example": "사료는 문 옆 통에 있어요. 물도 갈아 주세요."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "ACCEPTED",
+              "COMPLETED",
+              "CLOSED",
+              "EXPIRED"
+            ]
+          },
+          "closeReason": {
+            "type": "string",
+            "enum": [
+              "OWNER_CLOSED",
+              "SPOT_DELETED",
+              "ADMIN_ACTION"
+            ],
+            "nullable": true
+          },
+          "viewerRole": {
+            "type": "string",
+            "enum": [
+              "REQUESTER",
+              "ACCEPTOR",
+              "NEIGHBOR"
+            ],
+            "description": "보는 사람이 이 SOS에서 누구인지"
+          },
+          "acceptedAt": {
+            "type": "string",
+            "example": "2026-12-04T09:10:00+09:00",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "example": "2026-12-04T18:40:00+09:00",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-03T21:00:00+09:00"
+          }
+        },
+        "required": [
+          "id",
+          "spot",
+          "requesterNickname",
+          "targetDate",
+          "timeSlot",
+          "memo",
+          "status",
+          "closeReason",
+          "viewerRole",
+          "acceptedAt",
+          "completedAt",
+          "createdAt"
+        ]
+      },
+      "PostFeedingSosSosIdCloseDto": {
+        "type": "object",
+        "properties": {
+          "expectedStatus": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "ACCEPTED"
+            ]
+          }
+        },
+        "required": [
+          "expectedStatus"
         ]
       },
       "ErrorResponseDto": {

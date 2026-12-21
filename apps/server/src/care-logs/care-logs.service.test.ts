@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — CareLogService 단위 테스트
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.test.ts
-// 🔨 상태: 단위 테스트 — removeTodayBySpot(2026-12-17) · API 5개(2026-12-18), 함수마다 KST 자정 경계 포함 · 오류 문구 확인(2026-12-20).
+// 🔨 상태: 단위 테스트 — removeTodayBySpot(2026-12-17) · API 5개(2026-12-18), 함수마다 KST 자정 경계 포함 · 오류 문구 확인(2026-12-20). · 급식 기록 · 해제에 밥자리 잠금(2026-12-21, SOS 완료와 경합 방지).
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요.
@@ -57,6 +57,7 @@ function setup({
     deleteLogBySpotAndDate: vi.fn().mockResolvedValue(logCount),
     deleteMemoBySpotAndDate: vi.fn().mockResolvedValue(memoCount),
     findMySpot: vi.fn().mockResolvedValue(spotFound ? { id: SPOT_ID } : null),
+    lockMySpot: vi.fn().mockResolvedValue(spotFound ? { id: SPOT_ID } : null),
     // 받은 content를 그대로 저장한 것처럼 돌려줘요.
     upsertMemo: vi.fn(
       (_tx: Tx, _spotId: number, _authorId: number, _date: string, content: string) =>
@@ -320,8 +321,9 @@ describe('CareLogService.createLog (POST /feeding-spots/:spotId/care-log)', () =
     await expect(service.createLog(USER_ID, SPOT_ID, { targetDate: TODAY })).resolves.toEqual({
       careLog: { type: 'OWNER', fedAt: '2026-12-18T18:40:00+09:00' },
     });
-    // 트랜잭션의 tx로, 급식한 사람 = 로그인한 작성자, 날짜 = 오늘(KST)
-    expect(repository.findMySpot).toHaveBeenCalledWith(tx, USER_ID, SPOT_ID);
+    // 트랜잭션의 tx로 밥자리를 잠그고, 급식한 사람 = 로그인한 작성자, 날짜 = 오늘(KST)
+    expect(repository.lockMySpot).toHaveBeenCalledWith(tx, USER_ID, SPOT_ID);
+    expect(repository.findMySpot).not.toHaveBeenCalled();
     expect(repository.createLogIfAbsent).toHaveBeenCalledWith(tx, SPOT_ID, USER_ID, TODAY);
     expect(spotCore.changeFeedCount).toHaveBeenCalledTimes(1);
     expect(spotCore.changeFeedCount).toHaveBeenCalledWith(tx, SPOT_ID, 1);
@@ -389,6 +391,15 @@ describe('CareLogService.createLog (POST /feeding-spots/:spotId/care-log)', () =
 });
 
 describe('CareLogService.deleteLog (DELETE /feeding-spots/:spotId/care-log)', () => {
+  it('SOS 완료와 동시에 돌지 않게 밥자리를 잠그는 lockMySpot으로 확인해요', async () => {
+    const { service, repository } = setup();
+
+    await service.deleteLog(USER_ID, SPOT_ID, { targetDate: TODAY });
+
+    expect(repository.lockMySpot).toHaveBeenCalledWith(tx, USER_ID, SPOT_ID);
+    expect(repository.findMySpot).not.toHaveBeenCalled();
+  });
+
   beforeEach(() => {
     freezeNow('2026-12-18T03:00:00Z'); // KST 2026-12-18 12:00 (낮)
   });
