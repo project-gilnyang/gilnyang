@@ -1,13 +1,12 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — GuardianApplicationService 단위 테스트
 // 📍 이 파일: apps/server/src/guardian/guardian.service.test.ts
-// 🔨 상태: reject · approve 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · 409 문구 확인(2026-12-21) — 정책 04 §6.17 · 01 §6.5 기준.
+// 🔨 상태: reject · approve 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · 409 문구 확인 · promote 연결 · false면 409 확인(2026-12-21) — 정책 04 §6.17 · 01 §6.5 기준.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요. 리포지토리는 가짜(vi.fn)로 바꿔 끼워요.
 // 알림은 afterCommit을 가짜로 바꿔, 누구에게 어떤 알림이 예약되는지 확인해요.
-// TODO(C setInitial·A promote 확정 후): 승인 시 신청 동네로 setInitial, 'EVIDENCE'로 promote를 부르는지,
-//   409일 때는 부르지 않는지 테스트 추가
+// TODO(C setInitial 확정 후): 승인 시 신청 동네로 setInitial을 부르는지, 409일 때는 부르지 않는지 테스트 추가
 
 import { ConflictException } from '@nestjs/common';
 import { ERROR_CODE } from '@gilnyang/shared';
@@ -21,6 +20,7 @@ import type {
   RejectedApplication,
 } from './guardian.repository.js';
 import type { NotificationService } from '../notifications/notifications.service.js';
+import type { UsersService } from '../users/users.service.js';
 import { GuardianApplicationService } from './guardian.service.js';
 
 // afterCommit은 진짜 트랜잭션의 tx가 아니면 오류를 던져요. 테스트에서는 예약된 일을 모아 두고,
@@ -56,6 +56,11 @@ const PROMOTION_NOTICE = {
   targetId: null,
 };
 
+/** 승급(promote)을 기록만 하는 가짜 A 사용자 서비스 */
+function fakeUsersService() {
+  return { promote: vi.fn().mockResolvedValue(true) };
+}
+
 /** 알림 저장(notify)을 기록만 하는 가짜 알림 서비스 */
 function fakeNotificationService() {
   return { notify: vi.fn().mockResolvedValue(undefined) };
@@ -71,11 +76,13 @@ function setup(rejected: RejectedApplication[]) {
     rejectPending: vi.fn().mockResolvedValue(rejected),
   };
   const notificationService = fakeNotificationService();
+  const usersService = fakeUsersService();
   const service = new GuardianApplicationService(
     repository as unknown as GuardianRepository,
     notificationService as unknown as NotificationService,
+    usersService as unknown as UsersService,
   );
-  return { service, repository, notificationService };
+  return { service, repository, notificationService, usersService };
 }
 
 describe('GuardianApplicationService.reject', () => {
@@ -167,11 +174,13 @@ function setupApprove({
     findApplicationRegions: vi.fn().mockResolvedValue(regions),
   };
   const notificationService = fakeNotificationService();
+  const usersService = fakeUsersService();
   const service = new GuardianApplicationService(
     repository as unknown as GuardianRepository,
     notificationService as unknown as NotificationService,
+    usersService as unknown as UsersService,
   );
-  return { service, repository, notificationService };
+  return { service, repository, notificationService, usersService };
 }
 
 /** approve가 409 APPLICATION_STATE_CHANGED로 거절되는지 확인해요. */
@@ -292,6 +301,33 @@ describe('GuardianApplicationService.approve', () => {
 
     await service.approve(tx, APPLICATION_ID, ADMIN_ID).catch(() => undefined);
 
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('승인하면 같은 tx에서 신청자(userId)를 EVIDENCE로 수호집사 승급해요', async () => {
+    const { service, usersService } = setupApprove();
+
+    await service.approve(tx, APPLICATION_ID, ADMIN_ID);
+
+    expect(usersService.promote).toHaveBeenCalledTimes(1);
+    expect(usersService.promote).toHaveBeenCalledWith(tx, USER_ID, 'EVIDENCE');
+  });
+
+  it('이미 처리된 신청 · 신청자 확인에서 409면 승급하지 않아요', async () => {
+    const processed = setupApprove({ approved: [] });
+    await processed.service.approve(tx, APPLICATION_ID, ADMIN_ID).catch(() => undefined);
+    expect(processed.usersService.promote).not.toHaveBeenCalled();
+
+    const suspended = setupApprove({ applicant: { status: 'SUSPENDED', role: 'BUTLER' } });
+    await suspended.service.approve(tx, APPLICATION_ID, ADMIN_ID).catch(() => undefined);
+    expect(suspended.usersService.promote).not.toHaveBeenCalled();
+  });
+
+  it('승급된 행이 없으면(promote가 false) 409 APPLICATION_STATE_CHANGED, 알림은 예약하지 않아요', async () => {
+    const { service, usersService } = setupApprove();
+    usersService.promote.mockResolvedValue(false);
+
+    await expectConflict(service.approve(tx, APPLICATION_ID, ADMIN_ID));
     expect(scheduled).toHaveLength(0);
   });
 });
