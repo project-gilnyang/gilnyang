@@ -1,8 +1,8 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: B — 비즈니스 정책 (도감 발급 · 수정 · 조회 · 삭제 · 타 담당 계약)
 // 📍 이 파일: apps/server/src/cats/cats.service.ts
-// 🔨 상태: 구현 완료 — 응급 알림(A·C 연동 TODO) 제외 도감 CRUD · 계약 3종 구현.
-// 🔗 협력 및 연결 — cats.controller.ts, cats.repository.ts, cat-analyses/, A·C 연동 TODO.
+// 🔨 상태: 구현 완료 — 도감 CRUD · 계약 3종 · 응급 제보 afterCommit 알림 연결.
+// 🔗 협력 및 연결 — cats.controller.ts, cats.service.ts, cat-analyses/, notifications/, neighborhoods/.
 // 📚 근거 — 00 §6, 02 §5.7·§6.7~6.11·§9, 06 §2.1.
 // ══════════════════════════════════════════════════════════════
 
@@ -16,7 +16,14 @@ import {
 } from '@nestjs/common';
 
 import { resolveCoatAttribute } from '../cat-analyses/cat-metadata.constants.js';
+import { afterCommit } from '../common/transaction/after-commit.js';
 import type { Tx } from '../common/transaction/transaction.types.js';
+import { NeighborhoodService } from '../neighborhoods/neighborhoods.service.js';
+import {
+  NOTIFICATION_TARGET_TYPE,
+  NOTIFICATION_TYPE,
+} from '../notifications/notification.types.js';
+import { NotificationService } from '../notifications/notifications.service.js';
 import {
   CatsRepository,
   PUBLIC_CAT_FILTER,
@@ -51,10 +58,16 @@ function assertAuthor(detail: CatWithAuthor, userId: number, forbiddenMessage: s
 
 const BASE_RARE_PERCENT = 2;
 const FIELD_VERIFIED_RARE_PERCENT = 4;
+const EMERGENCY_NOTIFY_RADIUS_KM = 3;
+const EMERGENCY_NOTIFY_TITLE = '🚨 근처에 도움이 필요한 냥이가 있어요';
 
 @Injectable()
 export class CatsService {
-  constructor(private readonly repository: CatsRepository) {}
+  constructor(
+    private readonly repository: CatsRepository,
+    private readonly neighborhoodService: NeighborhoodService,
+    private readonly notificationService: NotificationService,
+  ) {}
 
   /**
    * [담당 간 계약] C 지도 핀 등에서 사용하는 공개 가능 카드 필터 조건.
@@ -99,11 +112,32 @@ export class CatsService {
         const percent = isFieldVerified ? FIELD_VERIFIED_RARE_PERCENT : BASE_RARE_PERCENT;
         return randomInt(100) < percent;
       },
-    });
+      onCreated: (tx, createdCat) => {
+        if (!createdCat.isEmergency) return;
+        afterCommit(tx, async () => {
+          const guardianIds = await this.neighborhoodService.findGuardianIdsWithin(
+            createdCat.lat,
+            createdCat.lng,
+            EMERGENCY_NOTIFY_RADIUS_KM,
+            { excludeUserId: userId },
+          );
+          if (guardianIds.length === 0) return;
 
-    if (cat.isEmergency) {
-      // TODO(A·C): NeighborhoodService.findGuardianIdsWithin + NotificationService.notify(EMERGENCY_CAT) 연결
-    }
+          await Promise.all(
+            guardianIds.map((guardianId) =>
+              this.notificationService.notify({
+                userId: guardianId,
+                type: NOTIFICATION_TYPE.EMERGENCY_CAT,
+                title: EMERGENCY_NOTIFY_TITLE,
+                targetName: createdCat.name,
+                targetType: NOTIFICATION_TARGET_TYPE.CAT,
+                targetId: createdCat.id,
+              }),
+            ),
+          );
+        });
+      },
+    });
 
     return {
       id: cat.id,

@@ -119,6 +119,7 @@ export class CatsRepository {
     regionName: string;
     isEmergency: boolean;
     computeIsRare: (ctx: { isFieldVerified: boolean; hasDuplicateImageHash: boolean }) => boolean;
+    onCreated?: (tx: Tx, cat: CatRecord) => void;
   }): Promise<CatRecord> {
     const now = new Date();
 
@@ -178,7 +179,7 @@ export class CatsRepository {
         hasDuplicateImageHash: existingSameHash !== null,
       });
 
-      return tx.orm.public.Cat.create({
+      const cat = await tx.orm.public.Cat.create({
         authorId: params.userId,
         analysisId: params.analysisId,
         catalogNo,
@@ -198,6 +199,9 @@ export class CatsRepository {
         artBgUrl: analysis.artBgUrl,
         bodyBgUrl: analysis.bodyBgUrl,
       });
+
+      params.onCreated?.(tx, cat);
+      return cat;
     });
   }
 
