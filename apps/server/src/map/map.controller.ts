@@ -1,9 +1,9 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — HTTP 진입점
 // 📍 이 파일: apps/server/src/map/map.controller.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — map.module.ts, map.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 구현(2026-12-21) — GET /map/pins.
+// 🔗 협력 및 연결 — map.module.ts, map.service.ts.
+// 📚 근거 — 03 §8.1.
 //
 // DTO 검증, Swagger, 가드 적용. 서비스 호출만; DB 직접 접근 금지.
 // 고양이 핀 최대 300 + truncated; B publicFilter 사용. 밥자리 핀은 nearby API만.
@@ -17,4 +17,29 @@
 // `NeighborhoodService.setInitial(tx, userId, regions)` | 동네 1~2곳 + 14일 제한 | 없음 | D 승급 A · D `approve`
 // `NeighborhoodService.findGuardianIdsWithin(lat, lng, km = 3, { excludeUserId })` | 반경 안 `ACTIVE` 수호집사 ID (PostGIS) | 없음 | B 응급 제보, D SOS
 // `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
-export {};
+
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+
+import { ReqUser, type RequestUser } from '../common/decorators/req-user.decorator.js';
+import { MaintenanceGuard } from '../common/guards/maintenance.guard.js';
+import { OptionalAuthGuard } from '../common/guards/optional-auth.guard.js';
+import { GetMapPinsQueryDto, GetMapPinsResponseDto } from './dto/get-map-pins.dto.js';
+import { MapService } from './map.service.js';
+
+@ApiTags('Map')
+@Controller('map')
+export class MapController {
+  constructor(private readonly mapService: MapService) {}
+
+  @Get('pins')
+  @UseGuards(MaintenanceGuard, OptionalAuthGuard)
+  @ApiOperation({ summary: '지도 고양이 핀 조회 (비로그인 허용, 최대 300 + truncated)' })
+  @ApiOkResponse({ type: GetMapPinsResponseDto })
+  async getPins(
+    @ReqUser() user: RequestUser | undefined,
+    @Query() query: GetMapPinsQueryDto,
+  ): Promise<GetMapPinsResponseDto> {
+    return this.mapService.getPins(user, query);
+  }
+}
