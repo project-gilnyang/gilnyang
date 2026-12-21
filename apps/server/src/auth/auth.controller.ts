@@ -19,4 +19,37 @@
 // `UserService.nextCatalogNo(tx, userId)` | 도감 번호 원자 +1 | 없음 | B
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
-export {};
+
+import { Controller, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { ApiCookieAuth, ApiNoContentResponse, ApiOperation } from '@nestjs/swagger';
+import { AuthService } from './auth.service.js';
+import { MaintenanceGuard } from '../common/guards/maintenance.guard.js';
+import type { Request, Response } from 'express';
+import { AuthGuard } from '../common/guards/auth.guard.js';
+import { USER_COOKIE_AUTH } from '../common/swagger/swagger.js';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  //POST: refresh
+  @ApiOperation({ summary: '토큰 갱신 (refresh 쿠키로 새 쿠키 2개 발급)' })
+  @ApiNoContentResponse({ description: '갱신 성공 시 본문없음, 새 쿠키 발급' })
+  @Post('refresh')
+  @HttpCode(204)
+  @UseGuards(MaintenanceGuard)
+  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
+    return this.authService.refresh(req, res);
+  }
+
+  //POST: logout
+  @ApiOperation({ summary: '로그아웃 (쿠키 2개 삭제)' })
+  @ApiNoContentResponse({ description: '로그아웃 성공 시 본문 없음' })
+  @ApiCookieAuth(USER_COOKIE_AUTH)
+  @Post('logout')
+  @HttpCode(204)
+  @UseGuards(MaintenanceGuard, AuthGuard)
+  async logout(@Res({ passthrough: true }) res: Response): Promise<void> {
+    return this.authService.logout(res);
+  }
+}

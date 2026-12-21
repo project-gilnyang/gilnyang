@@ -16,8 +16,8 @@ function pointInCell(row: number, col: number, latRatio: number, lngRatio: numbe
   };
 }
 
-const ROW = 8347;
-const COL = 22277;
+const ROW = 15026;
+const COL = 42325;
 
 describe('blurCatLocation', () => {
   it('같은 고양이는 항상 같은 점이다', () => {

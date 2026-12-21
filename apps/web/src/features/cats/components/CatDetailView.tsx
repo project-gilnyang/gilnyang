@@ -30,6 +30,9 @@ export interface CatDetailViewProps {
   initialCat: GetCatsCatIdResponseDto | null;
 }
 
+/** 남의 글은 약 270m 칸 안의 흐린 좌표라서, 칸 전체가 보이게 더 넓게 본다(02 §5.8). */
+const BLURRED_MAP_LEVEL = 5;
+
 const EAR_CUT_LABEL: Record<GetCatsCatIdResponseDto['earCut'], string> = {
   YES: '✂️ 있음 · TNR 완료',
   NONE: '😺 없음',
@@ -167,7 +170,12 @@ export function CatDetailView({ catId, initialCat }: CatDetailViewProps) {
           <section className={styles.section}>
             <h2 className={styles.sectionLabel}>📍 마주친 위치</h2>
             <div className={styles.mapBox}>
-              <StaticMap lat={cat.lat} lng={cat.lng} ariaLabel="마주친 위치 지도 미리보기" />
+              <StaticMap
+                lat={cat.lat}
+                lng={cat.lng}
+                level={cat.isMine ? undefined : BLURRED_MAP_LEVEL}
+                ariaLabel="마주친 위치 지도 미리보기"
+              />
             </div>
             <div className={styles.locationRow}>
               <MapPinIcon width={16} height={16} aria-hidden />

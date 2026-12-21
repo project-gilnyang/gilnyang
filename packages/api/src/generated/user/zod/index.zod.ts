@@ -1,3 +1,4 @@
+export * from './auth/auth.zod';
 export * from './care-logs/care-logs.zod';
 export * from './cat-analyses/cat-analyses.zod';
 export * from './cats/cats.zod';

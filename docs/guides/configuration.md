@@ -316,6 +316,25 @@ A 담당 사용자 요청이다(정책 01 §9.1, 02 §5.6, 05 §6.8). 다른 담
 - **실제 DB 확인(2026-12-21):** 쿠키 없이 `GET /api/v1/me` 401, `login-as`(body 없음) 뒤 `/me` 200, `GUARDIAN_BUTLER` 로그인 뒤 `/me`가 수호집사, `SUSPENDED` 로그인 뒤 `/me` 403 `USER_SUSPENDED`, 쿠키 없이 헤더 `x-dev-user-id`만 붙이면 401(헤더가 더 이상 통하지 않음), 어드민 `login-as` 200과 쿠키, 어드민 쿠키로 사용자 API(`/me`) 401. 점검 설정 행이 꺼진 상태(`MaintenanceGuard`가 통과)에서의 흐름이다.
 - **미검증:** 점검 중(`is_active=true`) 503의 실제 DB 응답(점검 설정 API가 없어 DB를 직접 고쳐야 함), 정지 사용자의 `OptionalAuthGuard` 403, 만료·위조·탈퇴 쿠키의 실제 DB 응답, 브라우저·Safari 쿠키 저장(Postman만 사용). `GET /api/v1/maintenance`·점검 설정 API(A5)·`/auth/refresh`·로그아웃은 아직 없다(점검 예외는 주소로만 처리해 두었다).
 
+### 토큰 갱신 `POST /auth/refresh`·로그아웃 `POST /auth/logout` (2026-12-21)
+
+A 담당 사용자가 코드를 작성하고 Claude가 TODO 뼈대·검토·Vitest·문서를 맡았다(정책 01 §6.3·§6.7, 06 §8.1 #2·#3).
+
+- **파일:** `auth/auth.controller.ts`(주소·가드·204·Swagger), `auth/auth.service.ts`(`refresh`·`logout`·실패 도우미 `unauthorizedAndClear`), `auth/auth.repository.ts`(`findUserById`), `auth/auth.module.ts`(컨트롤러·서비스·리포지토리 등록), `auth/auth.integration.test.ts`. 토큰·쿠키 도구는 기존 `TokenService`·`CookieService`를 쓴다.
+
+| 요청                 | 가드                                                 | 결과                                                                                                 |
+| -------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `POST /auth/refresh` | `MaintenanceGuard`만 (access가 만료된 상태라 A 없음) | 성공 204 + 새 access·refresh 쿠키 / 실패 401 + 쿠키 2개 삭제 / 정지 403 `USER_SUSPENDED` + 쿠키 유지 |
+| `POST /auth/logout`  | `MaintenanceGuard`, `AuthGuard` (S 없음)             | 204 + access·refresh 쿠키 2개 삭제                                                                   |
+
+- **`refresh` 순서:** ① refresh 쿠키 읽기 → ② `verifyUserRefreshToken`(서명·만료·처음 로그인부터 90일 상한, 실패는 `null`) → ③ `users` 조회(없거나 `WITHDRAWN`이면 실패) → ④ `SUSPENDED`면 403, 쿠키 유지 → ⑤ `ACTIVE`면 새 access·refresh를 쿠키로 내려준다. ①②③ 실패는 `unauthorizedAndClear`가 쿠키 삭제 헤더를 `res`에 먼저 담고 401을 던진다(오류 응답에도 `Set-Cookie`가 실려 나간다). 이유(위조·만료·탈퇴 등)는 응답에 구분해 알려 주지 않는다.
+- **`fia`:** 새 refresh는 `generateUserRefreshToken(user.id, payload.fia)`로 처음 로그인 시각을 그대로 옮겨 적는다. 넘기지 않으면 갱신할 때마다 90일이 다시 시작되어 상한이 사라진다(Vitest가 이를 잡는다).
+- **정지 계정:** 서명이 맞은 토큰에서만 `users.status`를 확인하므로 위조 토큰으로 계정 상태를 알아낼 수 없다. 403 때 쿠키를 지우지 않아 정지가 풀리면 다시 로그인하지 않아도 돌아온다. `㊽-2`의 `로그아웃` 버튼이 동작하도록 `logout`에는 `SuspendedUserGuard`를 붙이지 않는다.
+- **응답 204(정책 미개정):** 정책에 성공 응답 형태가 없어 두 API 모두 본문 없이 204로 정했다(사용자 결정). 프론트는 쿠키만 믿고 응답 값을 쓰지 않는다. orval 훅은 `usePostAuthRefresh`·`usePostAuthLogout`(반환 `void`)이고 `packages/api/openapi/user.json`·`src/generated/user/`가 갱신되었다.
+- **검증:** Vitest `auth.integration.test.ts` 13개와 서버 전체 344개, typecheck(10개)·lint·Prettier. 시험은 실제 `AuthModule`·오류 필터·`cookie-parser`를 연결하고 DB만 가짜로 두었으며, 쿠키 이름은 운영과 같게 접두사를 켰다. `fia` 누락과 쿠키 삭제 누락을 일부러 넣으면 시험이 실패함도 확인했다. 공용 개발 DB(SSM 터널)에서 Postman으로 `login-as` 뒤 `logout`의 쿠키 삭제와 `refresh`의 `gn_at` 변경을 확인했고, 정지 계정은 `logout`이 되고 `refresh`가 403으로 나오며 403 뒤에도 쿠키가 남아 있는 것도 확인했다(사용자 확인).
+- **미검증:** `gn_rt` 변경과 `fia` 유지, 90일 초과 등 실패 경로 응답, 브라우저·Safari 쿠키 저장.
+- **미구현:** `logout`의 "이 브라우저 웹 푸시 구독 삭제"(구독 저장·삭제 코드가 없어 6주차에 이어붙인다), 프론트의 401 갱신 인터셉터(동시 401 대기열·갱신 실패 시 `①`·정지 시 `㊽-2`). 어드민 `POST /auth/logout`(A1)은 별도 작업이다.
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
