@@ -6,10 +6,10 @@
  * OpenAPI spec version: 1.0
  */
 
-export type GetCatsCaredSort = typeof GetCatsCaredSort[keyof typeof GetCatsCaredSort];
+export type GetCatsMineSort = typeof GetCatsMineSort[keyof typeof GetCatsMineSort];
 
 
-export const GetCatsCaredSort = {
+export const GetCatsMineSort = {
   latest: 'latest',
   oldest: 'oldest',
 } as const;

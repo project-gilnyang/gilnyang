@@ -536,7 +536,7 @@ flowchart LR
 
 | 먼저                        | 나중                         | 담당 |
 | --------------------------- | ---------------------------- | ---- |
-| `GET /cats/cared`           | `GET /cats/:catId`           | B    |
+| `GET /cats/mine`            | `GET /cats/:catId`           | B    |
 | `GET /feeding-spots/nearby` | `GET /feeding-spots/:spotId` | C    |
 
 ---

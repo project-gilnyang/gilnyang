@@ -17,7 +17,7 @@ import { ERROR_CODE } from '@gilnyang/shared';
 
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { PrismaService } from '../database/prisma.service.js';
-import { CARED_SORT, type CaredSort } from './dto/get-cats-cared.dto.js';
+import { MY_CATS_SORT, type MyCatsSort } from './dto/get-cats-mine.dto.js';
 import type { CatAttribute, EarCutStatus } from './dto/post-cats.dto.js';
 
 export const PUBLIC_AUTHOR_STATUSES = ['ACTIVE', 'WITHDRAWN'] as const;
@@ -245,48 +245,42 @@ export class CatsRepository {
     return updatedCount > 0;
   }
 
-  async findCaredCats(
+  /**
+   * 안부 탭 목록: 내가 등록한 카드만 (02 §6.15). 운영자 숨김 카드는 배지를 붙여 남기고, 내가 삭제한 카드만 뺀다.
+   * totalCount는 커서와 상관없는 전체 수다.
+   */
+  async findMyCats(
     userId: number,
-    params: { sort: CaredSort; cursor?: number; limit: number },
-  ): Promise<{ items: CatRecord[]; nextCursor: number | null }> {
-    // 정렬 기준은 고양이 등록 순서(02 §6.15). cats.id는 등록할 때마다 1씩 늘어나므로
-    // 챙긴 순서(cat_cares.id)가 아니라 cat_id로 정렬하고, 커서도 마지막 고양이 ID를 쓴다.
-    const isOldest = params.sort === CARED_SORT.OLDEST;
-    let query = this.prisma.db.orm.public.CatCare.where({ userId });
+    params: { sort: MyCatsSort; cursor?: number; limit: number },
+  ): Promise<{ items: CatRecord[]; nextCursor: number | null; totalCount: number }> {
+    const isOldest = params.sort === MY_CATS_SORT.OLDEST;
+    const myCats = this.prisma.db.orm.public.Cat.where({ authorId: userId }).where((c) =>
+      c.deletedAt.isNull(),
+    );
 
+    // cats.id는 등록할 때마다 늘어나므로 등록 순서이고, 커서도 마지막 고양이 ID를 쓴다.
+    let page = myCats;
     if (params.cursor !== undefined) {
       const cursor = params.cursor;
-      query = query.where((c) => (isOldest ? c.catId.gt(cursor) : c.catId.lt(cursor)));
+      page = page.where((c) => (isOldest ? c.id.gt(cursor) : c.id.lt(cursor)));
     }
 
-    const cares = await query.orderBy((c) => (isOldest ? c.catId.asc() : c.catId.desc())).all();
+    // 다음 페이지가 있는지 알기 위해 1개 더 읽는다.
+    const [rows, total] = await Promise.all([
+      page
+        .orderBy((c) => (isOldest ? c.id.asc() : c.id.desc()))
+        .limit(params.limit + 1)
+        .all(),
+      myCats.aggregate((agg) => ({ count: agg.count() })),
+    ]);
 
-    const items: CatRecord[] = [];
-    let lastCatId: number | null = null;
-    let hasMore = false;
-
-    for (const care of cares) {
-      const detail = await this.findByIdWithAuthor(care.catId);
-      if (!detail) continue;
-
-      const { cat, author } = detail;
-      const isVisibleAuthor = author.status === 'ACTIVE' || author.status === 'WITHDRAWN';
-      if (cat.deletedAt !== null || !isVisibleAuthor) {
-        continue;
-      }
-
-      if (items.length >= params.limit) {
-        hasMore = true;
-        break;
-      }
-
-      items.push(cat);
-      lastCatId = care.catId;
-    }
+    const items = rows.slice(0, params.limit);
+    const hasMore = rows.length > params.limit;
 
     return {
       items,
-      nextCursor: hasMore ? lastCatId : null,
+      nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null,
+      totalCount: total.count,
     };
   }
 

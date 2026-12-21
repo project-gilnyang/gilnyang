@@ -7,7 +7,7 @@
 // ══════════════════════════════════════════════════════════════
 //
 // 🧭 이 파일이 하는 일
-//    orval이 만든 훅(`useGetCatsCared` 등)은 요청을 직접 보내지 않고 이 파일의 `customInstance`에게 맡겨요.
+//    orval이 만든 훅(`useGetCatsMine` 등)은 요청을 직접 보내지 않고 이 파일의 `customInstance`에게 맡겨요.
 //    그래서 요청 설정(주소 앞부분, 쿠키, 오류 처리)을 여기 한 곳에서만 바꾸면 모든 API 호출에 적용돼요.
 //
 //    컴포넌트 → orval 훅(useXxx) → TanStack Query → customInstance(여기) → axios → 서버

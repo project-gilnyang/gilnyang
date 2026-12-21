@@ -276,7 +276,7 @@ A 담당 사용자 요청이다(정책 01 §9.1, 02 §5.6, 05 §6.8). 다른 담
 | `src/generated/{user,admin}/`                                            | orval 생성물(커밋, 직접 수정 금지, Prettier 제외).                                                                                 |
 
 - **만드는 법:** API를 바꾼 담당이 ① `pnpm --filter @gilnyang/server openapi` ② `pnpm --filter @gilnyang/api generate` 후 바뀐 JSON·`generated`를 함께 커밋한다(정책 07 §5 #5).
-- **이름 규칙:** 훅·함수 이름은 서버 메서드 이름이 아니라 "요청 방식+주소"다(`GET /cats/cared` → `getCatsCared`·`useGetCatsCared`). 서버 메서드 이름을 쓰면 `useCatsControllerGetCaredCats`처럼 길고 컨트롤러 이름이 바뀌면 프론트가 깨진다. 요청 방식+주소는 API마다 유일하다.
+- **이름 규칙:** 훅·함수 이름은 서버 메서드 이름이 아니라 "요청 방식+주소"다(`GET /cats/mine` → `getCatsMine`·`useGetCatsMine`). 서버 메서드 이름을 쓰면 `useCatsControllerGetMyCats`처럼 길고 컨트롤러 이름이 바뀌면 프론트가 깨진다. 요청 방식+주소는 API마다 유일하다.
 - **baseURL(정책과 다름):** 정책 07 §4.1 표는 baseURL을 `/api/v1`로 적었지만 Swagger 경로가 이미 `/api/v1/cats`처럼 앞부분을 포함해 또 붙이면 중복되므로 비워 뒀다(**사용자 결정 전 제안, 정책 미개정**). web·admin은 같은 도메인 rewrites라 쿠키는 자동 전송된다.
 - **오류 타입:** Swagger의 `default` 오류 응답(`ErrorResponseDto`) 덕에 모든 훅의 기본 오류 타입이 `ErrorType<ErrorResponseDto>`가 된다(`error.response?.data.code`로 분기). 이는 Swagger 작업의 미검증 항목이던 "orval이 `default`를 어떻게 다루는지"의 확인 결과다.
 - **검증:** 같은 입력으로 두 번 생성해 결과가 같음, `pnpm typecheck`(10개)·`pnpm lint`·Prettier·`pnpm install --frozen-lockfile`·`pnpm peers check`. web·admin에 임시 페이지(`/orval-check`, 이후 삭제)로 `@gilnyang/api`·`/user`·`/user/zod`·`/admin`·`/admin/zod`를 import해 `next build`가 생성 코드를 번들하는 것을 확인했다.

@@ -11,7 +11,7 @@ import { isAxiosError } from 'axios';
 
 import {
   deleteCatsCatIdCare,
-  getGetCatsCaredQueryKey,
+  getGetCatsMineQueryKey,
   getGetCatsCatIdQueryKey,
   postCatsCatIdCare,
   useDeleteCatsCatId,
@@ -86,7 +86,7 @@ export function useCareToggle({
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: detailQueryKey });
-      void queryClient.invalidateQueries({ queryKey: getGetCatsCaredQueryKey() });
+      void queryClient.invalidateQueries({ queryKey: getGetCatsMineQueryKey() });
     },
   });
 
@@ -108,7 +108,7 @@ export function useDeleteCat() {
     mutation: {
       onSuccess: (_data, { catId }) => {
         queryClient.removeQueries({ queryKey: getGetCatsCatIdQueryKey(catId) });
-        void queryClient.invalidateQueries({ queryKey: getGetCatsCaredQueryKey() });
+        void queryClient.invalidateQueries({ queryKey: getGetCatsMineQueryKey() });
       },
     },
   });

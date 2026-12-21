@@ -30,7 +30,7 @@ import { CareService } from './care.service.js';
 import { CatsService } from './cats.service.js';
 import { DeleteCatsCatIdCareResponseDto } from './dto/delete-cats-catid-care.dto.js';
 import { DeleteCatsCatIdResponseDto } from './dto/delete-cats-catid.dto.js';
-import { GetCatsCaredQueryDto, GetCatsCaredResponseDto } from './dto/get-cats-cared.dto.js';
+import { GetCatsMineQueryDto, GetCatsMineResponseDto } from './dto/get-cats-mine.dto.js';
 import { GetCatsCatIdResponseDto } from './dto/get-cats-catid.dto.js';
 import { PatchCatsCatIdDto, PatchCatsCatIdResponseDto } from './dto/patch-cats-catid.dto.js';
 import { PostCatsCatIdCareResponseDto } from './dto/post-cats-catid-care.dto.js';
@@ -57,17 +57,17 @@ export class CatsController {
 
   /**
    * ⚠️ 라우트 등록 순서 주의 (02 §8, 06 §1.6):
-   * 정적 경로 `GET /cats/cared`를 동적 경로 `GET /cats/:catId`보다 먼저 등록해야 한다.
+   * 정적 경로 `GET /cats/mine`를 동적 경로 `GET /cats/:catId`보다 먼저 등록해야 한다.
    */
-  @Get('cared')
+  @Get('mine')
   @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
-  @ApiOperation({ summary: '안부 탭 목록 조회' })
-  @ApiOkResponse({ type: GetCatsCaredResponseDto })
-  async getCaredCats(
+  @ApiOperation({ summary: '안부 탭 목록 조회 (내가 등록한 고양이)' })
+  @ApiOkResponse({ type: GetCatsMineResponseDto })
+  async getMyCats(
     @ReqUser() user: RequestUser,
-    @Query() query: GetCatsCaredQueryDto,
-  ): Promise<GetCatsCaredResponseDto> {
-    return this.catsService.getCaredCats(user.id, query);
+    @Query() query: GetCatsMineQueryDto,
+  ): Promise<GetCatsMineResponseDto> {
+    return this.catsService.getMyCats(user.id, query);
   }
 
   @Get(':catId')
