@@ -19,8 +19,8 @@ export const root = style({
   borderRadius: vars.radius.full,
   background: `color-mix(in srgb, ${vars.color.fg.onNeutralSolid} 55%, transparent)`,
   boxShadow: `0 8px 16px color-mix(in srgb, ${vars.color.fg.neutral} 14%, transparent), inset 0 1px 0 color-mix(in srgb, ${vars.color.fg.onNeutralSolid} 90%, transparent)`,
+  // -webkit-과 함께 적으면 빌드에서 표준 속성이 빠져 Chrome에 블러가 안 걸림. -webkit-은 빌드가 자동 생성함.
   backdropFilter: 'blur(24px)',
-  WebkitBackdropFilter: 'blur(24px)',
 });
 
 export const item = style({
