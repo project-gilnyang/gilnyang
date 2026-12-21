@@ -112,7 +112,6 @@ export class SosService {
 
     // C가 밥자리 존재를 먼저 확인하고 부르므로, 없으면 잘못된 호출이에요 (결정 2026-12-17: 404).
     if (spot === null) {
-      // TODO(A 오류 필터 확정 후): 오류 code 붙이기
       throw new NotFoundException();
     }
 
