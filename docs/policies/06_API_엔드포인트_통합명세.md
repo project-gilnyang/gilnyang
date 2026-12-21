@@ -129,25 +129,25 @@ flowchart LR
 | 5   | POST   | `/cats`                            | M, A, S | 발급 (분석 작업 1회 소비 · 도감 번호 · 레어 · 응급 알림)                                                                                 |
 | 6   | PATCH  | `/cats/:catId`                     | M, A, S | 내 카드 수정 (사진 · 응급 · 레어 제외)                                                                                                   |
 | 7   | GET    | `/cats/mine`                       | M, A, S | 안부 탭 — 내가 등록한 고양이 (`sort=latest\|oldest`, `cursor` · `limit` 기본 20 · 최대 50, `totalCount`, 숨김 배지 포함)                 |
-| 8   | GET    | `/cats/:catId`                     | M, oA   | 상세. SEO 서버 렌더링(비로그인) + 브라우저 재조회(개인화). 숨김은 작성자만                                                               |
+| 8   | GET    | `/cats/:catId`                     | M, oA   | 상세. SEO 서버 렌더링(비로그인) + 브라우저 재조회(개인화). 숨김은 작성자만. 좌표는 작성자 본인만 정확한 값, 그 밖에는 흐린 값            |
 | 9   | DELETE | `/cats/:catId`                     | M, A, S | 내 카드 소프트 삭제                                                                                                                      |
 | 10  | POST   | `/cats/:catId/care`                | M, A, S | 안부 챙기기 + `care_count + 1`                                                                                                           |
 | 11  | DELETE | `/cats/:catId/care`                | M, A, S | 해제 + `care_count - 1`                                                                                                                  |
 
 ### 2.3 C — 지도 · 밥자리 · 동네 (10개)
 
-| #   | Method | 주소                      | 가드       | 하는 일                                                                                                      |
-| --- | ------ | ------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------ |
-| 1   | GET    | `/map/pins`               | M, oA      | **고양이 핀만** (화면 범위, `caredOnly`, 최대 300 + `truncated`). B `publicFilter`로 정지 · 숨김 · 삭제 제외 |
-| 2   | GET    | `/feeding-spots/nearby`   | M, A, G, S | 3km 안 밥자리 핀 (**지도 밥자리 핀의 유일한 출처**, 최대 300 · `truncated`)                                  |
-| 3   | POST   | `/feeding-spots`          | M, A, G, S | 등록 (사진 1~3 · 별칭 ≤20 · 메모 ≤200 · 서버 3km 검증)                                                       |
-| 4   | GET    | `/feeding-spots/:spotId`  | M, A, G, S | 상세 + `view`(D `getSpotSosView`). 이웃 응답에 `address` 없음                                                |
-| 5   | PATCH  | `/feeding-spots/:spotId`  | M, A, G, S | 수정 (활성 SOS면 위치 변경 `400`)                                                                            |
-| 6   | DELETE | `/feeding-spots/:spotId`  | M, A, G, S | 삭제 (쿼리 `expectedSosStatus=NONE\|OPEN\|ACCEPTED` → `409`, D 함수로 SOS 마감 · 오늘 기록 정리)             |
-| 7   | GET    | `/neighborhoods/search`   | M, A, S    | 행정동 검색 (위저드 · 마이 공용)                                                                             |
-| 8   | GET    | `/me/neighborhoods`       | M, A, G, S | 활동 동네                                                                                                    |
-| 9   | POST   | `/me/neighborhoods`       | M, A, G, S | 동네 2 추가 (+14일)                                                                                          |
-| 10  | PATCH  | `/me/neighborhoods/:slot` | M, A, G, S | 동네 바꾸기 (14일 안이면 `400`)                                                                              |
+| #   | Method | 주소                      | 가드       | 하는 일                                                                                                                      |
+| --- | ------ | ------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 1   | GET    | `/map/pins`               | M, oA      | **고양이 핀만** (화면 범위, `caredOnly`, 최대 300 + `truncated`). B `publicFilter`로 정지 · 숨김 · 삭제 제외. 좌표는 흐린 값 |
+| 2   | GET    | `/feeding-spots/nearby`   | M, A, G, S | 3km 안 밥자리 핀 (**지도 밥자리 핀의 유일한 출처**, 최대 300 · `truncated`)                                                  |
+| 3   | POST   | `/feeding-spots`          | M, A, G, S | 등록 (사진 1~3 · 별칭 ≤20 · 메모 ≤200 · 서버 3km 검증)                                                                       |
+| 4   | GET    | `/feeding-spots/:spotId`  | M, A, G, S | 상세 + `view`(D `getSpotSosView`). 이웃 응답에 `address` 없음                                                                |
+| 5   | PATCH  | `/feeding-spots/:spotId`  | M, A, G, S | 수정 (활성 SOS면 위치 변경 `400`)                                                                                            |
+| 6   | DELETE | `/feeding-spots/:spotId`  | M, A, G, S | 삭제 (쿼리 `expectedSosStatus=NONE\|OPEN\|ACCEPTED` → `409`, D 함수로 SOS 마감 · 오늘 기록 정리)                             |
+| 7   | GET    | `/neighborhoods/search`   | M, A, S    | 행정동 검색 (위저드 · 마이 공용)                                                                                             |
+| 8   | GET    | `/me/neighborhoods`       | M, A, G, S | 활동 동네                                                                                                                    |
+| 9   | POST   | `/me/neighborhoods`       | M, A, G, S | 동네 2 추가 (+14일)                                                                                                          |
+| 10  | PATCH  | `/me/neighborhoods/:slot` | M, A, G, S | 동네 바꾸기 (14일 안이면 `400`)                                                                                              |
 
 ### 2.4 D — 급식 SOS · 돌봄 일지 · 승급 (15개)
 

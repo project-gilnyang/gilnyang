@@ -9,6 +9,7 @@ import {
 } from '../notifications/notification.types.js';
 import type { NotificationService } from '../notifications/notifications.service.js';
 import type { UsersService } from '../users/users.service.js';
+import { blurCatLocation } from './cat-location.js';
 import type { CatRecord, CatsRepository } from './cats.repository.js';
 import { CatsService } from './cats.service.js';
 import { MY_CATS_SORT } from './dto/get-cats-mine.dto.js';
@@ -181,6 +182,25 @@ describe('CatsService', () => {
     expect(guestWithdrawn.authorNickname).toBe('탈퇴한 사용자');
     expect(guestWithdrawn.isMine).toBe(false);
     expect(guestWithdrawn.isCared).toBe(false);
+  });
+
+  it('getCatDetail은 작성자 본인에게만 정확한 좌표를 준다', async () => {
+    const cat = createSampleCat({ authorId: 7 });
+    const repository = {
+      findByIdWithAuthor: vi.fn().mockResolvedValue({
+        cat,
+        author: { id: 7, nickname: '집사', status: 'ACTIVE' },
+      }),
+      isCaredByUser: vi.fn().mockResolvedValue(false),
+    } as unknown as CatsRepository;
+    const service = createCatsService(repository);
+    const exact = { lat: cat.lat, lng: cat.lng };
+    const blurred = blurCatLocation(cat);
+    expect(blurred).not.toEqual(exact);
+
+    expect(await service.getCatDetail(7, 101)).toMatchObject(exact);
+    expect(await service.getCatDetail(99, 101)).toMatchObject(blurred);
+    expect(await service.getCatDetail(null, 101)).toMatchObject(blurred);
   });
 
   it('updateCat과 deleteCat은 작성자 본인이 아니면 ForbiddenException을 던진다', async () => {

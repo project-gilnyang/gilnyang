@@ -22,10 +22,10 @@ import { TEXT_LENGTH, countGraphemes, todayKst } from '@gilnyang/shared';
 import { createCat, extractApiErrorCode, type CreatedCat } from '../api';
 import * as styles from './CatRegisterForm.css';
 import {
-  ATTRIBUTE_LABELS,
   COAT_GROUPS,
   EAR_CUT_OPTIONS,
   findCoatDisplay,
+  formatAttribute,
   sliceGraphemes,
 } from './cat-form.constants';
 
@@ -194,7 +194,7 @@ export function CatRegisterForm({ analysis, onBack, onExpired, onSuccess }: CatR
                 <span className={styles.coatDetailDesc}>{selectedCoat.description}</span>
               </div>
               <span className={styles.attributeBadge({ attribute: selectedCoat.attribute })}>
-                {ATTRIBUTE_LABELS[selectedCoat.attribute]}
+                {formatAttribute(selectedCoat.attribute)} 속성
               </span>
             </div>
           )}

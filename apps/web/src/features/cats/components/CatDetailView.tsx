@@ -22,26 +22,13 @@ import { BottomSheet, Modal, enqueueSnackbar } from '@gilnyang/ui';
 
 import { useCatDetail, useDeleteCat } from '../hooks/useCatDetail';
 import { CareToggle } from './CareToggle';
+import { formatAttribute } from './cat-form.constants';
 import * as styles from './CatDetailView.css';
 
 export interface CatDetailViewProps {
   catId: number;
   initialCat: GetCatsCatIdResponseDto | null;
 }
-
-const ATTRIBUTE_BADGE: Record<GetCatsCatIdResponseDto['attribute'], string> = {
-  SUN: '☀️ 햇살',
-  FOREST: '🌿 숲',
-  WATER: '💧 물',
-  MOON: '🌙 달',
-};
-
-const ATTRIBUTE_PILL: Record<GetCatsCatIdResponseDto['attribute'], string> = {
-  SUN: '☀️ 햇살 속성',
-  FOREST: '🌿 숲 속성',
-  WATER: '💧 물 속성',
-  MOON: '🌙 달 속성',
-};
 
 const EAR_CUT_LABEL: Record<GetCatsCatIdResponseDto['earCut'], string> = {
   YES: '✂️ 있음 · TNR 완료',
@@ -135,7 +122,7 @@ export function CatDetailView({ catId, initialCat }: CatDetailViewProps) {
           <div className={styles.badges}>
             {cat.isRare && <span className={styles.badge({ tone: 'rare' })}>💎 레어</span>}
             <span className={styles.badge({ tone: 'attribute' })}>
-              {ATTRIBUTE_BADGE[cat.attribute]}
+              {formatAttribute(cat.attribute)}
             </span>
             {cat.isFieldVerified && (
               <span className={styles.badge({ tone: 'verified' })}>✅ 현장인증</span>
@@ -160,7 +147,7 @@ export function CatDetailView({ catId, initialCat }: CatDetailViewProps) {
                 {coat?.description && <span className={styles.coatDesc}>{coat.description}</span>}
               </div>
               <span className={styles.badge({ tone: 'attribute' })}>
-                {ATTRIBUTE_PILL[cat.attribute]}
+                {formatAttribute(cat.attribute)} 속성
               </span>
             </div>
           </section>

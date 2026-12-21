@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — 앱 레이아웃 및 공통 Provider
 // 📍 이 파일: apps/web/src/app/layout.tsx
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: 공통 메타데이터, 전역 스타일, 글꼴 및 AppProviders 적용.
 // 🔗 협력 및 연결 — error.tsx, loading.tsx, manifest.ts, not-found.tsx, page.tsx, robots.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -18,8 +18,21 @@ import { notoSansKr } from '@/styles/fonts';
 // 서버 데이터 캐시(TanStack Query) 등 앱 전체 Provider.
 import { AppProviders } from '@/providers/AppProviders';
 
-// 임시: 배포 확인용 최소 구현이에요. 담당자가 실제 구현으로 교체해 주세요.
+// 배포 시 Docker 빌드에서 사이트 주소를 전달한다. 값이 없을 때만 로컬 주소를 사용한다.
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() ?? 'http://localhost:3000';
+const metadataBase = URL.parse(siteUrl);
+
+// URL.parse가 'https:example.com'이나 '/path/..'을 정상 주소로 보정하기 전의 형식도 확인한다.
+if (
+  !metadataBase ||
+  !/^https?:\/\/[^/\\\s@]+\/?$/i.test(siteUrl) ||
+  metadataBase.href !== `${metadataBase.origin}/`
+) {
+  throw new Error('NEXT_PUBLIC_SITE_URL은 올바른 HTTP 또는 HTTPS 사이트 루트 주소여야 합니다.');
+}
+
 export const metadata: Metadata = {
+  metadataBase,
   title: '길냥',
   robots: { index: false, follow: false }, // 검색 노출 기본값 noindex (정책 05)
 };
