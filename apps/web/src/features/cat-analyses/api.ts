@@ -1,16 +1,16 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: B — AI 분석 API 호출 (도감 등록 ㉜ · ㉜-1)
 // 📍 이 파일: apps/web/src/features/cat-analyses/api.ts
-// 🔨 상태: A의 axios 인스턴스(packages/api)가 아직 없어 web의 axios로 직접 부른다.
-//   TODO(A): 공용 인스턴스가 생기면 그것으로 바꾼다(그전까지 401 갱신 · 503 · 정지 공통 처리 없음).
-//   타입은 서버 DTO(apps/server/src/cat-analyses/dto)와 같게 손으로 맞췄다. orval 생성 후 그 타입으로 바꾼다.
+// 🔨 상태: 공용 `axiosInstance`(@gilnyang/api)와 취소 함수 `postCatAnalysesAnalysisIdCancel`(@gilnyang/api/user) 사용.
+//   (`postCatAnalyses`는 Swagger DTO에 `file` 필드가 없어 직접 FormData로 전송하고,
+//    `GetCatAnalysisResponseDto`의 nullable 문자열은 `{ [key: string]: unknown } | null`로 생성되어 엄격 타입을 유지한다.)
 // 📚 근거 — 02 §6.2 · §6.3 · §8, 06 API.
 //   POST /api/v1/cat-analyses | 사진 1장(`file`) + 현장인증 여부 → { analysisId } (20MB 초과 413)
 //   GET /api/v1/cat-analyses/:analysisId | 진행 상태 · 결과 (폴링)
 //   POST /api/v1/cat-analyses/:analysisId/cancel | `취소하고 돌아가기`
 // ══════════════════════════════════════════════════════════════
-import axios from 'axios';
-
+import { axiosInstance } from '@gilnyang/api';
+import { postCatAnalysesAnalysisIdCancel } from '@gilnyang/api/user';
 import type { CatAttribute, EarCutStatus } from '@gilnyang/cat-card';
 
 export type AnalysisStatus = 'PROCESSING' | 'SUCCEEDED' | 'FAILED_RECOGNITION' | 'FAILED_ERROR';
@@ -47,19 +47,15 @@ export async function startCatAnalysis(file: File, isFieldVerified: boolean): Pr
   form.append('file', file);
   form.append('isFieldVerified', String(isFieldVerified));
 
-  const { data } = await axios.post<{ analysisId: string }>('/api/v1/cat-analyses', form, {
-    withCredentials: true,
-  });
+  const { data } = await axiosInstance.post<{ analysisId: string }>('/api/v1/cat-analyses', form);
   return data.analysisId;
 }
 
 export async function getCatAnalysis(analysisId: string): Promise<CatAnalysis> {
-  const { data } = await axios.get<CatAnalysis>(`/api/v1/cat-analyses/${analysisId}`, {
-    withCredentials: true,
-  });
+  const { data } = await axiosInstance.get<CatAnalysis>(`/api/v1/cat-analyses/${analysisId}`);
   return data;
 }
 
 export async function cancelCatAnalysis(analysisId: string): Promise<void> {
-  await axios.post(`/api/v1/cat-analyses/${analysisId}/cancel`, null, { withCredentials: true });
+  await postCatAnalysesAnalysisIdCancel(analysisId);
 }
