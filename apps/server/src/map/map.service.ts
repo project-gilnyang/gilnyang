@@ -62,17 +62,15 @@ export class MapService {
     const visible = truncated ? rows.slice(0, MAP_PIN_LIMIT) : rows;
 
     // 비 로그인: 빈 명단, 로그인: 필터 적용 여부에 따라 챙기는 고양이 ID 목록 구한다.
-    const caredIds =
-      userId === null
-        ? new Set<number>()
-        : new Set(
-            caredOnly
-              ? visible.map((r) => r.id)
-              : await this.repository.findCaredCatIds(
-                  userId,
-                  visible.map((r) => r.id),
-                ),
-          );
+    const visibleIds = visible.map((r) => r.id);
+
+    let caredIds = new Set<number>();
+    if (userId !== null && visibleIds.length > 0) {
+      // ♡ 필터면 이미 내가 챙기는 고양이만 가져왔으니 전부 true예요. 따로 조회하지 않아요.
+      caredIds = caredOnly
+        ? new Set(visibleIds)
+        : new Set(await this.repository.findCaredCatIds(userId, visibleIds));
+    }
 
     return {
       pins: visible.map((r) => ({
