@@ -80,6 +80,15 @@ export class CatAnalysesRepository {
     await this.prisma.db.orm.public.CatAnalysis.where({ id: analysisId }).update(data);
   }
 
+  /** 아직 PROCESSING인 행만 FAILED_ERROR로 바꾼다. 이미 끝난 결과는 덮어쓰지 않는다. */
+  async failIfProcessing(analysisId: string, userId: number): Promise<void> {
+    await this.prisma.db.orm.public.CatAnalysis.where({
+      id: analysisId,
+      userId,
+      status: 'PROCESSING',
+    }).updateAndCount({ status: 'FAILED_ERROR' });
+  }
+
   async findExpiredUnused(now: Date): Promise<CatAnalysisRecord[]> {
     return this.prisma.db.orm.public.CatAnalysis.where((c) => c.usedAt.isNull())
       .where((c) => c.expiresAt.lte(now))

@@ -233,7 +233,7 @@ describe.runIf(RUN)('B 동시성 · Cron ④ (공용 개발 DB)', () => {
     const scopedRepo = Object.create(analyses) as CatAnalysesRepository;
     scopedRepo.findExpiredUnused = async (now: Date) =>
       (await analyses.findExpiredUnused(now)).filter((r) => r.userId === author.id);
-    const s3 = { deleteObjects: vi.fn(async () => undefined) } as unknown as S3StorageService;
+    const s3 = { deleteObjects: vi.fn(async () => []) } as unknown as S3StorageService;
     await new CatAnalysesScheduler(scopedRepo, s3).cleanupExpiredAnalyses();
 
     const [usedRow, freeRow] = await Promise.all([

@@ -6,11 +6,11 @@
 
 import { BadRequestException } from '@nestjs/common';
 import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { UPLOAD_PURPOSE } from './dto/post-uploads-images.dto.js';
 import { ImageUrlService, PRIVATE_IMAGE_SIGN_TTL_SECONDS } from './image-url.service.js';
-import type { S3StorageService, S3UploadInput } from './s3-storage.service.js';
+import { S3StorageService, type S3UploadInput } from './s3-storage.service.js';
 import { UploadsService } from './uploads.service.js';
 
 function createMockS3Storage() {
@@ -149,5 +149,42 @@ describe('ImageUrlService', () => {
     const service = new ImageUrlService(mock);
 
     await expect(service.sign('   ')).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('S3StorageService.deleteObjects', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  function createService(response: object) {
+    vi.stubEnv('S3_PUBLIC_BUCKET', 'test-public');
+    const service = new S3StorageService();
+    const send = vi.spyOn(service['client'], 'send').mockImplementation(async () => response);
+    return { service, send };
+  }
+
+  it('모두 지웠으면 빈 배열을 돌려준다', async () => {
+    const { service } = createService({});
+    await expect(service.deleteObjects('public', ['a.webp', 'b.webp'])).resolves.toEqual([]);
+  });
+
+  it('요청은 성공했지만 일부 파일을 못 지웠으면 그 키를 돌려준다', async () => {
+    const { service } = createService({ Errors: [{ Key: 'b.webp', Code: 'InternalError' }] });
+    await expect(service.deleteObjects('public', ['a.webp', 'b.webp'])).resolves.toEqual([
+      'b.webp',
+    ]);
+  });
+
+  it('어떤 파일이 실패했는지 모르면 묶음 전체를 실패로 본다', async () => {
+    const { service } = createService({ Errors: [{ Code: 'InternalError' }] });
+    await expect(service.deleteObjects('public', ['a.webp', 'b.webp'])).resolves.toEqual([
+      'a.webp',
+      'b.webp',
+    ]);
+  });
+
+  it('지울 키가 없으면 S3를 부르지 않는다', async () => {
+    const { service, send } = createService({});
+    await expect(service.deleteObjects('public', [])).resolves.toEqual([]);
+    expect(send).not.toHaveBeenCalled();
   });
 });
