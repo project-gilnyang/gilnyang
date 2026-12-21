@@ -47,6 +47,13 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 - **검증:** `pnpm install --frozen-lockfile`, server typecheck·build, web·admin typecheck, 로컬 import 확인을 마쳤다. server Docker 이미지를 `linux/arm64`·`linux/amd64`로 빌드해 컨테이너 안에서 `sharp` 변환과 `web-push`·AWS SDK·`@nestjs/schedule` import를 확인했다. `pnpm audit --prod`(server)의 22건(high 21, moderate 1)은 모두 기존 Prisma 내부 경로(`prisma > @prisma/compute-sdk > … > tar`)이며 새 패키지에서 나온 것은 없다. 각 패키지의 실제 기능 연결(Cron 등록, 전역 검증 파이프, S3 호출, 푸시 발송)은 담당자 구현 때 검증한다.
 - **보류 및 확정:** 앱(web·admin) 테스트 도구는 아래 "테스트 도구(Vitest)" 기록대로 나중에 Vitest로 추가한다. AI SDK는 B 스파이크 결과 `@google/genai 3.9.0`이 확정·설치되었고(`@tensorflow/tfjs-node`·`openai` 미사용), server에는 `@nestjs/swagger 12.1.3`·`helmet 8.3.0`도 설치되어 있다.
 
+### 촬영 월 읽기 `exifr` (2026-12-21)
+
+- **추가:** web dependencies에 `exifr 7.1.3`(MIT, 의존성 없음)을 정확한 버전으로 넣었다. 도감 등록에서 원본 사진의 촬영 시각만 읽어 월(1~12)을 `takenMonth`로 보낸다(정책 02 §6.2 · 07 §3.9). 위치는 읽지 않는다.
+- **선정 근거:** 확인 시점(2026-12-21) 최신 안정판이다. `exifreader 4.58.0`은 WebP까지 지원하지만 용량이 약 두 배(gzip 약 50KB, `exifr` 약 26KB)라 고르지 않았다. `exifr`는 2022년 이후 새 버전이 없다. 작은 묶음인 `exifr/dist/lite`는 촬영 시각만 골라 읽을 때 오류가 나서 기본 묶음(full)을 쓴다.
+- **동작:** 사진을 골랐을 때만 동적 import한다. 촬영 시각이 없거나, 읽지 못하거나(WebP 포함), 3초를 넘기면 촬영 월 없이 등록을 이어간다.
+- **검증:** `--frozen-lockfile`·`pnpm peers check`·typecheck·lint·web build를 확인했다. 개발 서버와 운영 빌드의 헤드리스 Chrome에서 API 응답을 가짜로 두고 JPG·PNG·HEIC의 월 전송, WebP·촬영일 없는 사진의 미전송, `다시 시도` 때 같은 월 전송, `exifr` 다운로드가 멈춘 상황을 확인했다. 촬영일이 있는 사진은 만든 시험용 파일이며, **휴대폰 원본 사진과 실제 AI 배경의 계절 반영은 미검증**이다.
+
 ### 인증 설정 결정 (2026-12-16)
 
 A 담당 사용자 결정이다. 쿠키 읽기 방식과 `@nestjs/config`는 정책에 정해져 있지 않아 A가 정했다. **코드에는 `NODE_ENV`·`DATABASE_URL` 검증과 `cookieParser` 연결까지 적용했다.** 쿠키·토큰 코드는 아직 없다.

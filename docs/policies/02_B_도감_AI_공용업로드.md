@@ -386,11 +386,11 @@ flowchart TD
     B -- "아니요" --> X1["㉜-4 스낵바: 지원하지 않는 사진 형식이에요. 다른 사진을 골라 주세요.<br/>선택 초기화"]
     B -- "예" --> C{"원본 20MB 이하?"}
     C -- "아니요" --> X2["스낵바: 사진 용량이 너무 커요. 다른 사진을 골라 주세요.<br/>선택 초기화"]
-    C -- "예" --> D{"HEIC?"}
+    C -- "예" --> M["원본의 EXIF에서 촬영 월(1~12)만 읽기<br/>(없으면 비움 · 위치는 읽지 않음)"]
+    M --> D{"HEIC?"}
     D -- "예" --> E["heic2any로 JPG 변환 (동적 import)"]
-    D -- "아니요" --> M
-    E --> M["EXIF에서 촬영 월(1~12)만 읽기<br/>(없으면 비움 · 위치는 읽지 않음)"]
-    M --> F["browser-image-compression<br/>긴 변 2048px · JPG · EXIF 제거"]
+    D -- "아니요" --> F
+    E --> F["browser-image-compression<br/>긴 변 2048px · JPG · EXIF 제거"]
     F --> G["POST /cat-analyses (사진 + 촬영 여부 + 촬영 월)"]
 ```
 
