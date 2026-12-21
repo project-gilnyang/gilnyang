@@ -35,6 +35,8 @@
 
 ## 현재 진행 상태
 
+- **web Route Group(2026-12-21, E)** 일반 페이지 27개와 탭 레이아웃·CatRegisterClient를 `apps/web/src/app/(app)/`로 이동했다. 공통 AppLayout은 이 그룹에만 연결하고 하위 `(tabs)`에서 네 탭에만 TabBarNavigation을 렌더링한다. 개발 미리보기와 루트 특수 파일은 그룹 밖에 있어 루트 오류·로딩·404의 AppLayout 적용은 보장되지 않는다. B가 구현한 상세 페이지와 Open Graph 이미지는 `(app)/cats/[catId]/`에 함께 두고 상세 화면의 중복 AppLayout을 제거했다(정책 02·07 경로와 다름, 사용자 결정, 정책 미개정). 상세는 [폴더 구조 가이드](docs/guides/folder-structure.md)를 따른다.
+
 - STEP 01-1~01-9 설정 및 공통 도구 설치·실행 버전·`pnpm install --frozen-lockfile` 검증은 Node `26.14.0`, pnpm `12.28.0`에서 완료했다.
 - **Node.js 보안 업데이트(2026-12-21)** CVE-2026-143945 수정에 따라 `.nvmrc`와 세 앱 Dockerfile의 기본값을 Node.js `26.15.1` LTS로 변경했다. pnpm은 `12.28.0`을 유지한다. 사용자가 Apple Silicon Mac의 일반 터미널에서 설치·공급망 보안·peer 검사와 Turbo 캐시 없이 타입 검사(10/10)·lint(10/10)·테스트(2/2)·빌드(4/4)를 확인했다. 테스트 301개가 통과했고 실패는 없었다. server 통합 테스트 6개는 건너뛰었다. Docker 이미지 빌드는 PR CI에서 확인할 예정이며 컨테이너 실행과 헬스 체크도 미검증이다. 상세 결과는 [통합 설정 가이드](docs/guides/configuration.md)에 기록했다.
 - STEP 02-1~02-8 공통 설정 작성이 완료되었다. ESLint 10 React 검사는 `@eslint-react/eslint-plugin` 대체 설정을 사용한다. 설정 검증은 상세 통합 가이드의 검증 결과·한계를 따른다.

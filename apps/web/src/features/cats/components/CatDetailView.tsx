@@ -18,7 +18,7 @@ import type { GetCatsCatIdResponseDto } from '@gilnyang/api/user';
 import { COAT_DISPLAYS, CatCardArt } from '@gilnyang/cat-card';
 import { StaticMap } from '@gilnyang/map';
 import { toKst } from '@gilnyang/shared';
-import { AppLayout, BottomSheet, Modal, enqueueSnackbar } from '@gilnyang/ui';
+import { BottomSheet, Modal, enqueueSnackbar } from '@gilnyang/ui';
 
 import { useCatDetail, useDeleteCat } from '../hooks/useCatDetail';
 import { CareToggle } from './CareToggle';
@@ -67,17 +67,9 @@ export function CatDetailView({ catId, initialCat }: CatDetailViewProps) {
 
   if (!cat) {
     if (isLoading) {
-      return (
-        <AppLayout>
-          <div className={styles.fallbackState}>고양이 정보를 불러오는 중이에요...</div>
-        </AppLayout>
-      );
+      return <div className={styles.fallbackState}>고양이 정보를 불러오는 중이에요...</div>;
     }
-    return (
-      <AppLayout>
-        <div className={styles.fallbackState}>고양이를 찾을 수 없어요.</div>
-      </AppLayout>
-    );
+    return <div className={styles.fallbackState}>고양이를 찾을 수 없어요.</div>;
   }
 
   const coat = COAT_DISPLAYS.find((item) => item.code === cat.coatCode);
@@ -97,7 +89,7 @@ export function CatDetailView({ catId, initialCat }: CatDetailViewProps) {
   };
 
   return (
-    <AppLayout>
+    <>
       <div className={styles.page}>
         <div className={styles.hero}>
           <CatCardArt
@@ -244,6 +236,6 @@ export function CatDetailView({ catId, initialCat }: CatDetailViewProps) {
         loading={deleteMutation.isPending}
         onConfirm={handleConfirmDelete}
       />
-    </AppLayout>
+    </>
   );
 }

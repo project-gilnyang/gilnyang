@@ -19,7 +19,7 @@ import {
 import { COAT_DISPLAYS, CatCardArt, type EarCutStatus } from '@gilnyang/cat-card';
 import { LocationPicker, StaticMap, type LocationPickerResult } from '@gilnyang/map';
 import { TEXT_LENGTH, countGraphemes, toKst } from '@gilnyang/shared';
-import { AppLayout, enqueueSnackbar } from '@gilnyang/ui';
+import { enqueueSnackbar } from '@gilnyang/ui';
 
 import { useCatDetail } from '../hooks/useCatDetail';
 import * as styles from './CatRegisterForm.css';
@@ -50,32 +50,24 @@ export function CatEditForm({ catId, initialCat }: CatEditFormProps) {
 
   if (!cat) {
     return (
-      <AppLayout>
-        <div style={{ padding: 24, textAlign: 'center' }}>
-          {isLoading ? '고양이 정보를 불러오는 중이에요...' : '고양이를 찾을 수 없어요.'}
-        </div>
-      </AppLayout>
+      <div style={{ padding: 24, textAlign: 'center' }}>
+        {isLoading ? '고양이 정보를 불러오는 중이에요...' : '고양이를 찾을 수 없어요.'}
+      </div>
     );
   }
 
   if (!cat.isMine) {
     return (
-      <AppLayout>
-        <div style={{ padding: 24, textAlign: 'center' }}>
-          <p>내가 등록한 카드만 수정할 수 있어요.</p>
-          <button type="button" onClick={handleBack}>
-            돌아가기
-          </button>
-        </div>
-      </AppLayout>
+      <div style={{ padding: 24, textAlign: 'center' }}>
+        <p>내가 등록한 카드만 수정할 수 있어요.</p>
+        <button type="button" onClick={handleBack}>
+          돌아가기
+        </button>
+      </div>
     );
   }
 
-  return (
-    <AppLayout>
-      <CatEditInnerForm key={`${cat.id}-${cat.createdAt}`} cat={cat} onBack={handleBack} />
-    </AppLayout>
-  );
+  return <CatEditInnerForm key={`${cat.id}-${cat.createdAt}`} cat={cat} onBack={handleBack} />;
 }
 
 function CatEditInnerForm({ cat, onBack }: { cat: GetCatsCatIdResponseDto; onBack: () => void }) {
