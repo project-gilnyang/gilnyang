@@ -146,12 +146,12 @@ erDiagram
 
 #### 5) `guardian_application_images` (Track B 증빙 사진 · 1~5장)
 
-| 컬럼             | 타입                               | 제약                                                          | 설명                       |
-| ---------------- | ---------------------------------- | ------------------------------------------------------------- | -------------------------- |
-| `id`             | `INT GENERATED ALWAYS AS IDENTITY` | `PK`                                                          | 이미지 ID                  |
-| `application_id` | `INT`                              | `NOT NULL, FK -> guardian_applications(id) ON DELETE CASCADE` | 신청 ID                    |
-| `image_url`      | `TEXT`                             | `NOT NULL`                                                    | 리사이즈(2048px)된 JPG URL |
-| `sort_order`     | `SMALLINT`                         | `NOT NULL, CHECK (sort_order BETWEEN 1 AND 5)`                | 정렬 순서                  |
+| 컬럼             | 타입                               | 제약                                                          | 설명                                     |
+| ---------------- | ---------------------------------- | ------------------------------------------------------------- | ---------------------------------------- |
+| `id`             | `INT GENERATED ALWAYS AS IDENTITY` | `PK`                                                          | 이미지 ID                                |
+| `application_id` | `INT`                              | `NOT NULL, FK -> guardian_applications(id) ON DELETE CASCADE` | 신청 ID                                  |
+| `image_url`      | `TEXT`                             | `NOT NULL`                                                    | 리사이즈(2048px)된 WebP의 S3 키 (비공개) |
+| `sort_order`     | `SMALLINT`                         | `NOT NULL, CHECK (sort_order BETWEEN 1 AND 5)`                | 정렬 순서                                |
 
 #### 5-1) `guardian_application_neighborhoods` (Track B 신청 동네 · 1~2곳)
 
@@ -194,7 +194,7 @@ erDiagram
 | `id`                  | `UUID`         | `PK DEFAULT gen_random_uuid()`                | 분석 작업 ID (`analysis_id`, 클라이언트에 노출)                                                 |
 | `user_id`             | `INT`          | `NOT NULL, FK -> users(id) ON DELETE CASCADE` | 요청 회원 ID                                                                                    |
 | `status`              | `VARCHAR(25)`  | `NOT NULL DEFAULT 'PROCESSING'`               | `'PROCESSING'` \| `'SUCCEEDED'` \| `'FAILED_RECOGNITION'` (`㉜-2`) \| `'FAILED_ERROR'` (`㉜-3`) |
-| `source_image_url`    | `TEXT`         | `NOT NULL`                                    | 리사이즈(2048px)된 JPG 원본 URL                                                                 |
+| `source_image_url`    | `TEXT`         | `NOT NULL`                                    | 리사이즈(2048px)된 원본 WebP의 S3 키 (비공개)                                                   |
 | `image_hash`          | `CHAR(64)`     | `NOT NULL`                                    | 서버가 정리한 원본 사진(WebP)의 SHA-256 (동일 사진 재등록 레어 추첨 제외용)                     |
 | `is_field_verified`   | `BOOLEAN`      | `NOT NULL DEFAULT FALSE`                      | 현장인증 여부 (`㉜` 촬영 여부 — 서버 보관)                                                      |
 | `cutout_image_url`    | `TEXT`         | `NULL` 허용                                   | 누끼 이미지 URL                                                                                 |
