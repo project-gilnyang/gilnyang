@@ -22,6 +22,8 @@ import type {
 
 import type {
   ErrorResponseDto,
+  GetMapCatsParams,
+  GetMapCatsResponseDto,
   GetMapPinsParams,
   GetMapPinsResponseDto
 } from '../../models';
@@ -134,6 +136,100 @@ export function useGetMapPins<TData = Awaited<ReturnType<typeof getMapPins>>, TE
   const queryOptions = getGetMapPinsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMapPins>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary 지도 하단 목록 시트용 고양이 요약 (화면 중심에서 가까운 순, 최대 20마리)
+ */
+export const getMapCats = (
+    params: GetMapCatsParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<GetMapCatsResponseDto>(
+      {url: `/api/v1/map/cats`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetMapCatsQueryKey = (params?: GetMapCatsParams,) => {
+    const queryKey = [
+    `/api/v1/map/cats`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getMapCats>>, ErrorType<ErrorResponseDto>>;
+    }
+
+
+export const getGetMapCatsQueryOptions = <TData = Awaited<ReturnType<typeof getMapCats>>, TError = ErrorType<ErrorResponseDto>>(params: GetMapCatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMapCats>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMapCatsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMapCats>>> = ({ signal }) => getMapCats(params, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMapCats>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMapCats>>, TError> }
+}
+
+export type GetMapCatsQueryResult = NonNullable<Awaited<ReturnType<typeof getMapCats>>>
+export type GetMapCatsQueryError = ErrorType<ErrorResponseDto>
+
+
+/** @summary 지도 하단 목록 시트용 고양이 요약 (화면 중심에서 가까운 순, 최대 20마리) */
+export function useGetMapCats<TData = Awaited<ReturnType<typeof getMapCats>>, TError = ErrorType<ErrorResponseDto>>(
+ params: GetMapCatsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMapCats>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMapCats>>,
+          TError,
+          Awaited<ReturnType<typeof getMapCats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMapCats>>, TError> }
+/** @summary 지도 하단 목록 시트용 고양이 요약 (화면 중심에서 가까운 순, 최대 20마리) */
+export function useGetMapCats<TData = Awaited<ReturnType<typeof getMapCats>>, TError = ErrorType<ErrorResponseDto>>(
+ params: GetMapCatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMapCats>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMapCats>>,
+          TError,
+          Awaited<ReturnType<typeof getMapCats>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMapCats>>, TError> }
+/** @summary 지도 하단 목록 시트용 고양이 요약 (화면 중심에서 가까운 순, 최대 20마리) */
+export function useGetMapCats<TData = Awaited<ReturnType<typeof getMapCats>>, TError = ErrorType<ErrorResponseDto>>(
+ params: GetMapCatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMapCats>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMapCats>>, TError> }
+/** @summary 지도 하단 목록 시트용 고양이 요약 (화면 중심에서 가까운 순, 최대 20마리) */
+export function useGetMapCats<TData = Awaited<ReturnType<typeof getMapCats>>, TError = ErrorType<ErrorResponseDto>>(
+ params: GetMapCatsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMapCats>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMapCats>>, TError> } {
+
+  const queryOptions = getGetMapCatsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMapCats>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

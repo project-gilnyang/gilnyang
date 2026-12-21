@@ -1,9 +1,10 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: C — 데이터 접근 계층 (지도 고양이 핀)
+// 👤 담당: C — 데이터 접근 계층 (지도 고양이 핀 · 목록 요약)
 // 📍 이 파일: apps/server/src/map/map.repository.ts
-// 🔨 상태: 구현(2026-12-21) — 실 DB 확인은 별도 필요.
+// 🔨 상태: 구현(2026-12-21) — 핀 조회 · 목록 요약 조회. 목록 요약은 실 DB curl 확인(2026-12-21), 20마리 초과 · isRare · TNR 데이터는 미확인.
 // 🔗 협력 및 연결 — map.service.ts, cats/cats.repository.ts(PublicCatFilter).
-// 📚 근거 — 02 §5.7(공개 조건), 03 §6.2.
+// 📚 근거 — 02 §5.7(공개 조건), 03 §6.2. (목록 요약은 정책 03 미반영, B와 합의)
+// 화면 범위: sw = south west, ne = north east . 남서쪽, 북동쪽 모서리
 
 import { Injectable } from '@nestjs/common';
 
@@ -68,5 +69,13 @@ export class MapRepository {
       .select('catId')
       .all();
     return cares.map((c) => c.catId);
+  }
+
+  /** 목록 시트용 요약. 입력한 ID 순서는 보장하지 않으므로 호출한 쪽이 다시 정렬한다. */
+  async findCatSummaries(ids: number[]) {
+    if (ids.length === 0) return [];
+    return this.prisma.db.orm.public.Cat.where((c) => c.id.in(ids))
+      .select('id', 'name', 'note', 'attribute', 'earCut', 'isRare', 'cutoutImageUrl', 'artBgUrl')
+      .all();
   }
 }
