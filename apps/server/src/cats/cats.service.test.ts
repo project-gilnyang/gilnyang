@@ -242,7 +242,7 @@ describe('CatsService', () => {
     expect(res.nextCursor).toBe(55);
     expect(res.items).toHaveLength(1);
     expect(res.items[0]?.isHiddenByAdmin).toBe(true);
-    expect(res.items[0]?.createdAt).toBe('2026-12-17T10:00:00.000Z');
+    expect(res.items[0]?.createdAt).toBe('2026-12-17T19:00:00+09:00');
     expect(res.totalCount).toBe(8);
   });
 

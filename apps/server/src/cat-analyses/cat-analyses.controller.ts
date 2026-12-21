@@ -11,6 +11,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
@@ -19,7 +20,14 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiConsumes,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import { ReqUser, type RequestUser } from '../common/decorators/req-user.decorator.js';
 import { AuthGuard } from '../common/guards/auth.guard.js';
@@ -59,7 +67,7 @@ export class CatAnalysesController {
       },
     },
   })
-  @ApiOkResponse({ type: PostCatAnalysesResponseDto })
+  @ApiCreatedResponse({ type: PostCatAnalysesResponseDto })
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: IMAGE_UPLOAD.maxOriginalBytes },
@@ -85,6 +93,7 @@ export class CatAnalysesController {
   }
 
   @Post(':analysisId/cancel')
+  @HttpCode(200)
   @UseGuards(MaintenanceGuard, AuthGuard)
   @ApiOperation({ summary: 'AI 분석 취소하고 돌아가기' })
   @ApiOkResponse({ type: PostCatAnalysisCancelResponseDto })

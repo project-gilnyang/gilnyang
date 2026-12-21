@@ -224,6 +224,7 @@ describe('CatAnalysesService', () => {
     expect(result.status).toBe(ANALYSIS_STATUS.SUCCEEDED);
     expect(result.stage).toBeNull();
     expect(Number.isNaN(Date.parse(result.expiresAt))).toBe(false);
+    expect(result.expiresAt).toMatch(/\+09:00$/);
     expect(result.cutoutImageUrl).toBe(`https://img.gilnyang.com/cutout/${analysisId}.webp`);
     expect(result.artBgUrl).toBe(`https://img.gilnyang.com/bg/${analysisId}-art.webp`);
     expect(result.bodyBgUrl).toBe(`https://img.gilnyang.com/bg/${analysisId}-body.webp`);

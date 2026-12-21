@@ -67,7 +67,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -257,7 +257,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -381,7 +381,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
@@ -1485,7 +1485,7 @@
           "createdAt": {
             "type": "string",
             "description": "고양이 등록 시각",
-            "example": "2026-12-17T10:00:00.000Z"
+            "example": "2026-12-17T19:00:00+09:00"
           }
         },
         "required": [
