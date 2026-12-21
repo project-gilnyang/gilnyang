@@ -15,7 +15,7 @@
 // `afterCommit(tx, fn)` | 커밋 후 실행 등록 | — | 전원
 // `NotificationService.notify(...)` | 알림함 저장 (+ 웹 푸시) | — | 전원
 // `NotificationService.sendNoticePush(...)` | 공지 웹 푸시만 | — | E `A4`
-// `UserService.promote(tx, userId, type)` | 수호집사로 · `promoted_at` · `promotion_type` | 없음 | D 승급 A · D `approve`
+// `UserService.promote(tx, userId, type)` | 수호집사로 · `promoted_at` · `promotion_type` | 승급됐으면 true, 바뀐 행이 없으면 false(오류 코드는 호출한 쪽이 정함) | D 승급 A · D `approve`
 // `UserService.nextCatalogNo(tx, userId)` | 도감 번호 원자 +1 | 없음 | B
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
@@ -66,15 +66,13 @@ export class UsersService {
     };
   }
 
-  async promote(tx: Tx, userId: number, type: 'INVITE_CODE' | 'EVIDENCE'): Promise<void> {
+  // 수호집사로 승급해요. 승급이 됐으면 true, 바뀐 행이 없으면(이미 수호집사거나 없는 사용자) false예요.
+  // 이 함수는 "승급이 됐는가"라는 사실만 알려 줘요. 그게 오류인지, 오류라면 어떤 code·status를 쓸지는
+  // 부른 담당(D·E)이 반환값을 보고 정해요. 그래서 반환값을 반드시 확인해야 해요.
+  // 예) if (!(await usersService.promote(tx, userId, 'EVIDENCE'))) throw new ConflictException({ code: ... })
+  async promote(tx: Tx, userId: number, type: 'INVITE_CODE' | 'EVIDENCE'): Promise<boolean> {
     const promotedCount = await this.userRepository.promote(tx, userId, type);
-
-    if (promotedCount === 0) {
-      throw new ConflictException({
-        code: ERROR_CODE.STATE_CHANGED,
-        message: '상태가 바뀌었어요. 다시 확인해 주세요.',
-      });
-    }
+    return promotedCount > 0;
   }
 
   async nextCatalogNo(tx: Tx, userId: number): Promise<number> {
