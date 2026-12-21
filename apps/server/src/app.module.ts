@@ -43,6 +43,7 @@ import { AdminDevModule } from './admin/login-as/login-as.module.js';
 import { CareLogsModule } from './care-logs/care-logs.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { UsersModule } from './users/users.module.js';
+import { MapModule } from './map/map.module.js';
 
 /**
  * 사용자 앱 API 모듈 (`gilnyang.com/api/v1/*`, 06 §2).
@@ -59,7 +60,8 @@ const USER_API_MODULES: Type[] = [
   CatAnalysesModule,
   CatsModule,
   // ── C: 지도 · 밥자리 · 동네
-  // MapModule, FeedingSpotsModule, NeighborhoodsModule,
+  MapModule,
+  // FeedingSpotsModule, NeighborhoodsModule,
   // ── D: 급식 SOS · 돌봄 일지 · 승급
   CareLogsModule,
   // ── E: 공지 · 초대 코드
