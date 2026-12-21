@@ -11,7 +11,8 @@
 //
 // 💡 크기는 부모가 정한다(부모 영역을 100%로 채운다). 부모에 height를 주지 않으면 높이가 0이다.
 // 💡 props를 숫자 두 개(lat, lng)로 받는 이유: 서버 컴포넌트(B 상세 화면)에서 넘기기 쉽게 하려고.
-// 💡 props 이름·기본값은 정책에 없어 제안한 값이다. 마커 모양(SDK 기본 마커 vs 📍)도 팀 확인이 필요하다.
+// 💡 props 이름·기본값은 정책에 없어 제안한 값이다.
+// 💡 이미지 지도는 마커 모양을 바꿀 수 없어서, SDK 마커를 끄고 지도 한가운데에 📍 핀을 겹쳐 그린다.
 import { StaticMap as SdkStaticMap } from 'react-kakao-maps-sdk';
 
 import { MapGate } from '../KakaoMap/MapGate';
@@ -51,9 +52,12 @@ export function StaticMap({
             key={`${lat},${lng},${level}`}
             center={{ lat, lng }}
             level={level}
-            marker // 중심에 SDK 기본 마커. 마커 모양은 팀 확인 필요.
+            marker={false}
             className={styles.map}
           />
+        </div>
+        <div className={styles.pin} aria-hidden="true">
+          📍
         </div>
         {onClick ? (
           <button

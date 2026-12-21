@@ -17,9 +17,9 @@ export interface GetCatsCatIdResponseDto {
   earCut: GetCatsCatIdResponseDtoEarCut;
   /** @nullable */
   note?: string | null;
-  /** 위도. 작성자 본인만 정확한 값, 그 밖에는 약 500m 칸 안의 흐린 값 */
+  /** 위도. 작성자 본인만 정확한 값, 그 밖에는 약 270m 칸 안의 흐린 값 */
   lat: number;
-  /** 경도. 작성자 본인만 정확한 값, 그 밖에는 약 500m 칸 안의 흐린 값 */
+  /** 경도. 작성자 본인만 정확한 값, 그 밖에는 약 270m 칸 안의 흐린 값 */
   lng: number;
   regionName: string;
   isRare: boolean;
