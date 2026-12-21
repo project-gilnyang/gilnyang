@@ -2,7 +2,7 @@
 // 👤 담당: E — web 하단 탭 라우팅 연결
 // 📍 이 파일: apps/web/src/components/TabBarNavigation.tsx
 // 🔨 상태: pathname에 따른 활성 탭·Next Link·목록 하단 공간 연결.
-// 🔗 협력 및 연결 — (tabs)/layout.tsx, packages/ui TabBar.
+// 🔗 협력 및 연결 — (app)/(tabs)/layout.tsx, packages/ui TabBar.
 // 📚 근거 — 정책 00 §4.2, 정책 05 §3.2, 정책 07 §4.5.
 // ══════════════════════════════════════════════════════════════
 'use client';

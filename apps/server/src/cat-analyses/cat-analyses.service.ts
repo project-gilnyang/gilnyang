@@ -9,7 +9,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 
-import { IMAGE_UPLOAD } from '@gilnyang/shared';
+import { IMAGE_UPLOAD, toKst } from '@gilnyang/shared';
 import {
   BadRequestException,
   Injectable,
@@ -23,6 +23,7 @@ import { CAT_ATTRIBUTE } from '../cats/dto/post-cats.dto.js';
 import { ImageUrlService } from '../uploads/image-url.service.js';
 import { S3StorageService } from '../uploads/s3-storage.service.js';
 import type { UploadedImageFile } from '../uploads/uploads.service.js';
+import { publicImageKeysOf } from './analysis-image-keys.js';
 import {
   BriaBackgroundClient,
   CutoutNormalizer,
@@ -50,9 +51,12 @@ const ALLOWED_MIME_TYPES = new Set<string>([...IMAGE_UPLOAD.allowedMimeTypes, 'i
 
 const ANALYSIS_TTL_MS = 60 * 60 * 1000;
 const PIPELINE_TIMEOUT_MS = 60_000;
+/** AI 배경은 그림 생성과 검사를 합쳐 20초까지만 기다린다. 넘으면 배경 없이 진행한다 (02 §6.4) */
+const BACKGROUND_TIMEOUT_MS = 20_000;
 const SOURCE_WEBP_QUALITY = 85;
 const PUBLIC_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 const PIPELINE_TIMEOUT_REASON = 'PIPELINE_TIMEOUT';
+const BACKGROUND_TIMEOUT_REASON = 'BACKGROUND_TIMEOUT';
 
 class PipelineAbortError extends Error {
   constructor(readonly reason: string) {
@@ -162,20 +166,37 @@ export class CatAnalysesService implements OnModuleDestroy {
       imageBuffer: normalizedWebp,
       takenMonth: dto.takenMonth,
       signal: controller.signal,
-    }).finally(() => {
-      clearTimeout(timeoutId);
-      this.activeControllers.delete(record.id);
-      this.activeStages.delete(record.id);
-      if (this.userActiveAnalysis.get(userId) === record.id) {
-        this.userActiveAnalysis.delete(userId);
-      }
-    });
+    })
+      .catch((error: unknown) => {
+        // 결과를 저장하지 못한 경우(DB 오류 등). 행은 PROCESSING으로 남고, 다음 조회 때 getAnalysis가 정리한다.
+        this.logger.error(
+          `Failed to save result for analysis ${record.id}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      })
+      .finally(() => {
+        clearTimeout(timeoutId);
+        this.activeControllers.delete(record.id);
+        this.activeStages.delete(record.id);
+        if (this.userActiveAnalysis.get(userId) === record.id) {
+          this.userActiveAnalysis.delete(userId);
+        }
+      });
 
     return { analysisId: record.id };
   }
 
   async getAnalysis(userId: number, analysisId: string): Promise<GetCatAnalysisResponseDto> {
-    const record = await this.repository.findByIdAndUser(analysisId, userId);
+    let record = await this.repository.findByIdAndUser(analysisId, userId);
+
+    // DB는 진행 중인데 이 서버에서 돌고 있지 않으면(분석 도중 서버 재시작 등) 끝날 수 없는 작업이다.
+    // 계속 기다리지 않게 실패로 바꾼다. 그 사이 끝난 결과를 덮어쓰지 않도록 아직 PROCESSING인 행만 바꾸고 다시 읽는다.
+    if (record?.status === ANALYSIS_STATUS.PROCESSING && !this.activeControllers.has(analysisId)) {
+      await this.repository.failIfProcessing(analysisId, userId);
+      record = await this.repository.findByIdAndUser(analysisId, userId);
+    }
+
     if (!record) {
       throw new NotFoundException('분석 작업을 찾을 수 없어요.');
     }
@@ -204,7 +225,7 @@ export class CatAnalysesService implements OnModuleDestroy {
       artBgUrl: record.artBgUrl,
       bodyBgUrl: record.bodyBgUrl,
       suggested,
-      expiresAt: record.expiresAt.toISOString(),
+      expiresAt: toKst(record.expiresAt).format(),
     };
   }
 
@@ -257,7 +278,8 @@ export class CatAnalysesService implements OnModuleDestroy {
         this.tryProcessBackgrounds(analysisId, vision, takenMonth, signal),
       ]);
 
-      if (signal.aborted) return;
+      // 여기까지 왔으면 인식 · 누끼 · 초안은 끝났다. 60초가 지났어도 배경만 없는 것이므로 성공으로 저장한다 (02 §6.3 · §6.4).
+      if (signal.aborted && signal.reason !== PIPELINE_TIMEOUT_REASON) return;
 
       const latest = await this.repository.findByIdAndUser(analysisId, userId);
       if (!latest || latest.expiresAt.getTime() <= Date.now()) {
@@ -292,7 +314,7 @@ export class CatAnalysesService implements OnModuleDestroy {
       throw new PipelineAbortError(typeof signal.reason === 'string' ? signal.reason : 'CANCELLED');
     }
 
-    const cutoutKey = `cutout/${analysisId}.webp`;
+    const cutoutKey = publicImageKeysOf(analysisId).cutout;
     await this.s3Storage.upload({
       visibility: 'public',
       key: cutoutKey,
@@ -314,6 +336,12 @@ export class CatAnalysesService implements OnModuleDestroy {
     takenMonth: number | undefined,
     signal: AbortSignal,
   ): Promise<{ artBgUrl: string | null; bodyBgUrl: string | null }> {
+    const timeout = new AbortController();
+    const timeoutId = setTimeout(
+      () => timeout.abort(BACKGROUND_TIMEOUT_REASON),
+      BACKGROUND_TIMEOUT_MS,
+    );
+
     try {
       const attribute = resolveCoatAttribute(vision.suggestedCoatCode) ?? CAT_ATTRIBUTE.SUN;
       const season = resolveSeason({ aiSeason: vision.season, takenMonth });
@@ -325,7 +353,7 @@ export class CatAnalysesService implements OnModuleDestroy {
           timeOfDay: vision.timeOfDay,
           attribute,
         }),
-        signal,
+        AbortSignal.any([signal, timeout.signal]),
       );
 
       if (!generated || signal.aborted) {
@@ -334,8 +362,7 @@ export class CatAnalysesService implements OnModuleDestroy {
 
       this.activeStages.set(analysisId, ANALYSIS_STAGE.NAMING);
 
-      const artKey = `bg/${analysisId}-art.webp`;
-      const bodyKey = `bg/${analysisId}-body.webp`;
+      const { artBg: artKey, bodyBg: bodyKey } = publicImageKeysOf(analysisId);
 
       await Promise.all([
         this.s3Storage.upload({
@@ -359,7 +386,11 @@ export class CatAnalysesService implements OnModuleDestroy {
         bodyBgUrl: this.imageUrl.toPublicUrl(bodyKey),
       };
     } catch (error) {
-      if (!(error instanceof PipelineAbortError)) {
+      if (error instanceof PipelineAbortError) {
+        if (error.reason === BACKGROUND_TIMEOUT_REASON) {
+          this.logger.warn(`Background timed out for analysis ${analysisId}; falling back to null`);
+        }
+      } else {
         this.logger.warn(
           `Background generation failed for analysis ${analysisId}; falling back to null: ${
             error instanceof Error ? error.message : String(error)
@@ -367,6 +398,8 @@ export class CatAnalysesService implements OnModuleDestroy {
         );
       }
       return { artBgUrl: null, bodyBgUrl: null };
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 

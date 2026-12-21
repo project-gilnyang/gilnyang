@@ -28,7 +28,20 @@ const ERROR_MESSAGE = '지도를 불러오지 못했어요';
 function MapError({ className }: { className?: string }) {
   return (
     <div className={[styles.box, className].filter(Boolean).join(' ')} role="alert">
-      {ERROR_MESSAGE}
+      <span className={styles.iconBadge} aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path
+            d="M12 21s7-5.686 7-11a7 7 0 1 0-14 0c0 5.314 7 11 7 11Z"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="12" cy="10" r="2.5" stroke="currentColor" strokeWidth="1.8" />
+        </svg>
+      </span>
+      <p className={styles.message}>{ERROR_MESSAGE}</p>
+      <p className={styles.subMessage}>잠시 후 다시 확인해 주세요</p>
     </div>
   );
 }

@@ -17,6 +17,8 @@ export interface GetCatsCatIdResponseDto {
   earCut: GetCatsCatIdResponseDtoEarCut;
   /** @nullable */
   note?: string | null;
+  lat: number;
+  lng: number;
   regionName: string;
   isRare: boolean;
   isFieldVerified: boolean;

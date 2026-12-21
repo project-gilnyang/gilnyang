@@ -36,7 +36,7 @@ describe('CatAnalysesScheduler (Cron ④)', () => {
     } as unknown as CatAnalysesRepository;
 
     const s3Storage = {
-      deleteObjects: vi.fn(async () => undefined),
+      deleteObjects: vi.fn(async () => []),
     } as unknown as S3StorageService;
 
     const scheduler = new CatAnalysesScheduler(repository, s3Storage);
@@ -49,7 +49,7 @@ describe('CatAnalysesScheduler (Cron ④)', () => {
   it('deletes private and public S3 objects first, then deletes DB records', async () => {
     const callOrder: string[] = [];
     const records = [
-      createExpiredRecord({ id: 'a1' }),
+      createExpiredRecord(),
       createExpiredRecord({
         id: 'a2',
         sourceImageUrl: 'private/cat-source/10/orig-2.webp',
@@ -70,6 +70,7 @@ describe('CatAnalysesScheduler (Cron ④)', () => {
     const s3Storage = {
       deleteObjects: vi.fn(async (visibility: 'public' | 'private', keys: string[]) => {
         callOrder.push(`s3:${visibility}:${keys.join(',')}`);
+        return [];
       }),
     } as unknown as S3StorageService;
 
@@ -83,9 +84,14 @@ describe('CatAnalysesScheduler (Cron ④)', () => {
     expect(s3Storage.deleteObjects).toHaveBeenCalledWith('public', [
       'cutout/analysis-1.webp',
       'bg/analysis-1-art.webp',
+      'bg/analysis-1-body.webp',
+      // DB에 주소가 없어도 이름을 만들어 함께 지운다
+      'cutout/a2.webp',
+      'bg/a2-art.webp',
+      'bg/a2-body.webp',
     ]);
-    expect(repository.deleteByIds).toHaveBeenCalledWith(['a1', 'a2']);
-    expect(callOrder[callOrder.length - 1]).toBe('db:a1,a2');
+    expect(repository.deleteByIds).toHaveBeenCalledWith(['analysis-1', 'a2']);
+    expect(callOrder[callOrder.length - 1]).toBe('db:analysis-1,a2');
   });
 
   it('keeps DB rows intact when S3 deletion fails so the next run can retry', async () => {
@@ -107,6 +113,33 @@ describe('CatAnalysesScheduler (Cron ④)', () => {
     expect(repository.deleteByIds).not.toHaveBeenCalled();
   });
 
+  it('일부 파일만 지우지 못하면 그 작업의 행만 남긴다', async () => {
+    const records = ['ok', 'public-failed', 'private-failed'].map((id) =>
+      createExpiredRecord({
+        id,
+        sourceImageUrl: `private/cat-source/10/${id}.webp`,
+        cutoutImageUrl: null,
+        artBgUrl: null,
+      }),
+    );
+    const repository = {
+      findExpiredUnused: vi.fn(async () => records),
+      findReferencedImageUrls: vi.fn(async () => new Set<string>()),
+      deleteByIds: vi.fn(async () => undefined),
+    } as unknown as CatAnalysesRepository;
+    const s3Storage = {
+      deleteObjects: vi.fn(async (visibility: 'public' | 'private') =>
+        visibility === 'public'
+          ? ['bg/public-failed-art.webp']
+          : ['private/cat-source/10/private-failed.webp'],
+      ),
+    } as unknown as S3StorageService;
+
+    await new CatAnalysesScheduler(repository, s3Storage).cleanupExpiredAnalyses();
+
+    expect(repository.deleteByIds).toHaveBeenCalledWith(['ok']);
+  });
+
   it('skips records whose images are still used by cats (double check, 02 §10)', async () => {
     const records = [
       createExpiredRecord({ id: 'used-by-cat' }),
@@ -126,7 +159,7 @@ describe('CatAnalysesScheduler (Cron ④)', () => {
       deleteByIds: vi.fn(async () => undefined),
     } as unknown as CatAnalysesRepository;
     const s3Storage = {
-      deleteObjects: vi.fn(async () => undefined),
+      deleteObjects: vi.fn(async () => []),
     } as unknown as S3StorageService;
 
     const scheduler = new CatAnalysesScheduler(repository, s3Storage);
@@ -135,7 +168,11 @@ describe('CatAnalysesScheduler (Cron ④)', () => {
     expect(s3Storage.deleteObjects).toHaveBeenCalledWith('private', [
       'private/cat-source/10/safe.webp',
     ]);
-    expect(s3Storage.deleteObjects).toHaveBeenCalledWith('public', []);
+    expect(s3Storage.deleteObjects).toHaveBeenCalledWith('public', [
+      'cutout/safe.webp',
+      'bg/safe-art.webp',
+      'bg/safe-body.webp',
+    ]);
     expect(repository.deleteByIds).toHaveBeenCalledWith(['safe']);
   });
 });

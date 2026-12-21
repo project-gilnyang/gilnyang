@@ -4,7 +4,7 @@
 // 👤 담당: B — 도감 등록 앞부분 흐름: ㉜ 사진 선택 → ㉜-1 분석 중 → (㉜-2 · ㉜-3 실패) → 성공
 // 📍 이 파일: apps/web/src/features/cat-analyses/components/CatAnalysisFlow.tsx
 // 🔨 상태:
-//   - 사진 검사(형식 → 20MB) → HEIC 변환 · 긴 변 2048px JPG(lib/image-preprocess) → `POST /cat-analyses` → 1.5초 폴링.
+//   - 사진 검사(형식 → 20MB) → 원본에서 촬영 월 읽기 → HEIC 변환 · 긴 변 2048px JPG(lib/image-preprocess) → `POST /cat-analyses` → 1.5초 폴링.
 //   - 잘못된 파일이면 선택을 초기화하고 스낵바 문구를 띄운다(㉜-4).
 //   - `취소하고 돌아가기`: 폴링을 멈추고 `cancel`을 부른 뒤 ㉜로 돌아간다. 화면을 떠나도 같은 방식으로 취소한다.
 //   - 성공하면 `onSucceeded`로 결과를 넘긴다(㉝은 페이지가 이어서 보여 준다).
@@ -16,7 +16,7 @@ import { isAxiosError } from 'axios';
 
 import { enqueueSnackbar } from '@gilnyang/ui';
 
-import { checkImageFile, preprocessImage } from '@/lib/image-preprocess';
+import { checkImageFile, preprocessImage, readTakenMonth } from '@/lib/image-preprocess';
 
 import { cancelCatAnalysis, startCatAnalysis, type CatAnalysis } from '../api';
 import { useCatAnalysis } from '../hooks/useCatAnalyses';
@@ -34,6 +34,13 @@ export interface CatAnalysisFlowProps {
   onClose: () => void;
 }
 
+/** 다시 시도할 때도 그대로 보내는 값 */
+interface PreparedPhoto {
+  file: File;
+  isFieldVerified: boolean;
+  takenMonth: number | undefined;
+}
+
 type Phase = 'select' | 'running' | 'startFailed';
 
 export function CatAnalysisFlow({ onSucceeded, onClose }: CatAnalysisFlowProps) {
@@ -41,8 +48,8 @@ export function CatAnalysisFlow({ onSucceeded, onClose }: CatAnalysisFlowProps) 
   const [photoSrc, setPhotoSrc] = useState<string | null>(null);
   const [analysisId, setAnalysisId] = useState<string | null>(null);
 
-  /** 다시 시도할 때 쓰는 변환된 사진과 현장인증 여부 */
-  const preparedRef = useRef<{ file: File; isFieldVerified: boolean } | null>(null);
+  /** 다시 시도할 때 쓰는 변환된 사진 · 현장인증 여부 · 촬영 월 */
+  const preparedRef = useRef<PreparedPhoto | null>(null);
   /** 취소 · 새 선택 뒤에 늦게 끝난 요청을 버리기 위한 번호 */
   const runTokenRef = useRef(0);
   /** 화면을 떠날 때 진행 중인 작업을 취소하려고 최신 값을 둔다 */
@@ -66,9 +73,9 @@ export function CatAnalysisFlow({ onSucceeded, onClose }: CatAnalysisFlowProps) 
     if (text) enqueueSnackbar(text);
   };
 
-  const start = async (file: File, isFieldVerified: boolean, token: number) => {
+  const start = async (photo: PreparedPhoto, token: number) => {
     try {
-      const id = await startCatAnalysis(file, isFieldVerified);
+      const id = await startCatAnalysis(photo.file, photo.isFieldVerified, photo.takenMonth);
       if (token !== runTokenRef.current) {
         // 기다리는 사이에 취소했으면 서버 작업도 취소한다.
         void cancelCatAnalysis(id).catch(() => undefined);
@@ -98,6 +105,9 @@ export function CatAnalysisFlow({ onSucceeded, onClose }: CatAnalysisFlowProps) 
     replacePhoto(null);
     setPhase('running');
 
+    // 변환하면 EXIF가 사라지므로 원본에서 먼저 읽는다(02 §6.2).
+    const takenMonth = await readTakenMonth(file);
+
     let converted: File;
     try {
       converted = await preprocessImage(file);
@@ -108,9 +118,10 @@ export function CatAnalysisFlow({ onSucceeded, onClose }: CatAnalysisFlowProps) 
     }
     if (token !== runTokenRef.current) return;
 
-    preparedRef.current = { file: converted, isFieldVerified };
+    const prepared: PreparedPhoto = { file: converted, isFieldVerified, takenMonth };
+    preparedRef.current = prepared;
     replacePhoto(converted);
-    await start(converted, isFieldVerified, token);
+    await start(prepared, token);
   };
 
   const handleRetry = () => {
@@ -124,7 +135,7 @@ export function CatAnalysisFlow({ onSucceeded, onClose }: CatAnalysisFlowProps) 
     runningIdRef.current = null;
     setAnalysisId(null);
     setPhase('running');
-    void start(current.file, current.isFieldVerified, token);
+    void start(current, token);
   };
 
   const handleCancel = () => {

@@ -134,6 +134,16 @@ describe('CatAnalysesRepository', () => {
     await expect(repo.markCancelled('id-2', 7, now)).resolves.toBe(false);
   });
 
+  it('failIfProcessing은 아직 PROCESSING인 내 작업만 FAILED_ERROR로 바꾼다', async () => {
+    const { prisma, catAnalysis, updateAndCount } = createPrismaMock();
+    const repo = new CatAnalysesRepository(prisma);
+
+    await repo.failIfProcessing('id-1', 7);
+
+    expect(catAnalysis.where).toHaveBeenCalledWith({ id: 'id-1', userId: 7, status: 'PROCESSING' });
+    expect(updateAndCount).toHaveBeenCalledWith({ status: 'FAILED_ERROR' });
+  });
+
   it('markResult는 해당 id 행의 분석 결과와 상태를 업데이트한다', async () => {
     const { prisma, catAnalysis, update } = createPrismaMock();
     update.mockResolvedValue(createSampleRecord({ status: ANALYSIS_STATUS.SUCCEEDED }));

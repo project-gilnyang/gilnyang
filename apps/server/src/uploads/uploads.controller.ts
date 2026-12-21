@@ -9,7 +9,7 @@
 import { IMAGE_UPLOAD } from '@gilnyang/shared';
 import { Body, Controller, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiConsumes, ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ReqUser, type RequestUser } from '../common/decorators/req-user.decorator.js';
 import { AuthGuard } from '../common/guards/auth.guard.js';
@@ -45,7 +45,7 @@ export class UploadsController {
       },
     },
   })
-  @ApiOkResponse({ type: PostUploadsImagesResponseDto })
+  @ApiCreatedResponse({ type: PostUploadsImagesResponseDto })
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: IMAGE_UPLOAD.maxOriginalBytes },

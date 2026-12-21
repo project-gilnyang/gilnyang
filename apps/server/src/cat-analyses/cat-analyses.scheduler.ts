@@ -11,6 +11,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 
 import { S3StorageService } from '../uploads/s3-storage.service.js';
+import { publicImageKeysOf } from './analysis-image-keys.js';
 import { CatAnalysesRepository, type CatAnalysisRecord } from './cat-analyses.repository.js';
 
 function extractPublicS3Key(urlOrKey: string | null): string | null {
@@ -30,29 +31,20 @@ function extractPublicS3Key(urlOrKey: string | null): string | null {
   return trimmed.replace(/^\/+/, '') || null;
 }
 
-function collectS3Keys(records: CatAnalysisRecord[]): {
-  privateKeys: string[];
-  publicKeys: string[];
-} {
-  const privateKeys: string[] = [];
-  const publicKeys: string[] = [];
+/**
+ * 작업 하나가 만든 파일의 키.
+ * 공개 이미지는 DB에 주소가 없어도 이름을 만들어 함께 지운다. 누끼가 실패하면 먼저 올라간 배경의 주소가 DB에 남지 않기 때문이다.
+ */
+function collectS3Keys(record: CatAnalysisRecord): { privateKeys: string[]; publicKeys: string[] } {
+  const sourceKey = record.sourceImageUrl.trim().replace(/^\/+/, '');
+  const savedKeys = [record.cutoutImageUrl, record.artBgUrl, record.bodyBgUrl]
+    .map(extractPublicS3Key)
+    .filter((key): key is string => key !== null);
 
-  for (const record of records) {
-    const sourceKey = record.sourceImageUrl.trim().replace(/^\/+/, '');
-    if (sourceKey) {
-      privateKeys.push(sourceKey);
-    }
-
-    const candidates = [record.cutoutImageUrl, record.artBgUrl, record.bodyBgUrl];
-    for (const candidate of candidates) {
-      const key = extractPublicS3Key(candidate);
-      if (key) {
-        publicKeys.push(key);
-      }
-    }
-  }
-
-  return { privateKeys, publicKeys };
+  return {
+    privateKeys: sourceKey ? [sourceKey] : [],
+    publicKeys: [...new Set([...savedKeys, ...Object.values(publicImageKeysOf(record.id))])],
+  };
 }
 
 @Injectable()
@@ -97,16 +89,38 @@ export class CatAnalysesScheduler {
         return;
       }
 
-      const { privateKeys, publicKeys } = collectS3Keys(expired);
+      const targets = expired.map((record) => ({ id: record.id, ...collectS3Keys(record) }));
 
       // S3 삭제가 먼저 성공해야만 DB 행을 지워 고아 파일을 방지한다.
-      await Promise.all([
-        this.s3Storage.deleteObjects('private', privateKeys),
-        this.s3Storage.deleteObjects('public', publicKeys),
+      const [failedPrivate, failedPublic] = await Promise.all([
+        this.s3Storage.deleteObjects(
+          'private',
+          targets.flatMap((target) => target.privateKeys),
+        ),
+        this.s3Storage.deleteObjects(
+          'public',
+          targets.flatMap((target) => target.publicKeys),
+        ),
       ]);
 
-      await this.repository.deleteByIds(expired.map((record) => record.id));
-      this.logger.log(`Cleaned up ${expired.length} expired cat_analyses records`);
+      // 지우지 못한 파일이 있는 작업만 행을 남겨 다음 회차에 다시 시도한다.
+      const failedPrivateKeys = new Set(failedPrivate);
+      const failedPublicKeys = new Set(failedPublic);
+      const deletedIds = targets
+        .filter(
+          (target) =>
+            !target.privateKeys.some((key) => failedPrivateKeys.has(key)) &&
+            !target.publicKeys.some((key) => failedPublicKeys.has(key)),
+        )
+        .map((target) => target.id);
+
+      const retryCount = targets.length - deletedIds.length;
+      if (retryCount > 0) {
+        this.logger.warn(`Cron ④ kept ${retryCount} records; some S3 files were not deleted`);
+      }
+
+      await this.repository.deleteByIds(deletedIds);
+      this.logger.log(`Cleaned up ${deletedIds.length} expired cat_analyses records`);
     } catch (error) {
       this.logger.error(
         `Cron ④ cleanup failed; remaining records will retry next hour: ${

@@ -11,6 +11,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseIntPipe,
   Patch,
@@ -18,7 +19,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ReqUser, type RequestUser } from '../common/decorators/req-user.decorator.js';
 import { AuthGuard } from '../common/guards/auth.guard.js';
@@ -30,7 +31,7 @@ import { CareService } from './care.service.js';
 import { CatsService } from './cats.service.js';
 import { DeleteCatsCatIdCareResponseDto } from './dto/delete-cats-catid-care.dto.js';
 import { DeleteCatsCatIdResponseDto } from './dto/delete-cats-catid.dto.js';
-import { GetCatsCaredQueryDto, GetCatsCaredResponseDto } from './dto/get-cats-cared.dto.js';
+import { GetCatsMineQueryDto, GetCatsMineResponseDto } from './dto/get-cats-mine.dto.js';
 import { GetCatsCatIdResponseDto } from './dto/get-cats-catid.dto.js';
 import { PatchCatsCatIdDto, PatchCatsCatIdResponseDto } from './dto/patch-cats-catid.dto.js';
 import { PostCatsCatIdCareResponseDto } from './dto/post-cats-catid-care.dto.js';
@@ -47,7 +48,7 @@ export class CatsController {
   @Post()
   @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
   @ApiOperation({ summary: '도감 카드 발급 (분석 작업 1회 소비)' })
-  @ApiOkResponse({ type: PostCatsResponseDto })
+  @ApiCreatedResponse({ type: PostCatsResponseDto })
   async createCat(
     @ReqUser() user: RequestUser,
     @Body() dto: PostCatsDto,
@@ -57,17 +58,17 @@ export class CatsController {
 
   /**
    * ⚠️ 라우트 등록 순서 주의 (02 §8, 06 §1.6):
-   * 정적 경로 `GET /cats/cared`를 동적 경로 `GET /cats/:catId`보다 먼저 등록해야 한다.
+   * 정적 경로 `GET /cats/mine`를 동적 경로 `GET /cats/:catId`보다 먼저 등록해야 한다.
    */
-  @Get('cared')
+  @Get('mine')
   @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
-  @ApiOperation({ summary: '안부 탭 목록 조회' })
-  @ApiOkResponse({ type: GetCatsCaredResponseDto })
-  async getCaredCats(
+  @ApiOperation({ summary: '안부 탭 목록 조회 (내가 등록한 고양이)' })
+  @ApiOkResponse({ type: GetCatsMineResponseDto })
+  async getMyCats(
     @ReqUser() user: RequestUser,
-    @Query() query: GetCatsCaredQueryDto,
-  ): Promise<GetCatsCaredResponseDto> {
-    return this.catsService.getCaredCats(user.id, query);
+    @Query() query: GetCatsMineQueryDto,
+  ): Promise<GetCatsMineResponseDto> {
+    return this.catsService.getMyCats(user.id, query);
   }
 
   @Get(':catId')
@@ -105,6 +106,7 @@ export class CatsController {
   }
 
   @Post(':catId/care')
+  @HttpCode(200)
   @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
   @ApiOperation({ summary: '안부 챙기기 등록 (+1)' })
   @ApiOkResponse({ type: PostCatsCatIdCareResponseDto })

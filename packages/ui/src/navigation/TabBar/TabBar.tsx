@@ -2,7 +2,7 @@
 // 👤 담당: E — 공용 하단 네비게이션
 // 📍 이 파일: packages/ui/src/navigation/TabBar/TabBar.tsx
 // 🔨 상태: 표시 컴포넌트 구현. 라우트·알림 연결은 앱에서 담당.
-// 🔗 협력 및 연결 — TabBar.css.ts, index.ts, apps/web/src/app/(tabs)/layout.tsx
+// 🔗 협력 및 연결 — TabBar.css.ts, index.ts, apps/web/src/app/(app)/(tabs)/layout.tsx
 // 📚 근거 — 정책 00 §4.2, 정책 05 §3.2, 정책 07 §4.5, Figma 999:810.
 // ══════════════════════════════════════════════════════════════
 import { Fragment, type ReactNode } from 'react';

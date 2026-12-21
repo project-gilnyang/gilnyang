@@ -89,10 +89,10 @@ flowchart LR
 
 ### 1.6 ⚠️ 주소 등록 순서
 
-| 먼저 등록                          | 나중에 등록                         | 담당 | 이유                       |
-| ---------------------------------- | ----------------------------------- | ---- | -------------------------- |
-| `GET /api/v1/cats/cared`           | `GET /api/v1/cats/:catId`           | B    | 반대면 `cared`를 ID로 읽음 |
-| `GET /api/v1/feeding-spots/nearby` | `GET /api/v1/feeding-spots/:spotId` | C    | 같은 이유                  |
+| 먼저 등록                          | 나중에 등록                         | 담당 | 이유                      |
+| ---------------------------------- | ----------------------------------- | ---- | ------------------------- |
+| `GET /api/v1/cats/mine`            | `GET /api/v1/cats/:catId`           | B    | 반대면 `mine`를 ID로 읽음 |
+| `GET /api/v1/feeding-spots/nearby` | `GET /api/v1/feeding-spots/:spotId` | C    | 같은 이유                 |
 
 > `/feeding-spots/:spotId/sos` · `/care-log` · `/care-memo`는 **D의 컨트롤러**, `/feeding-spots`와 `/feeding-spots/:spotId`는 **C의 컨트롤러**예요. 앞부분이 같으니 경로를 끝까지 써서 등록해요.
 
@@ -128,7 +128,7 @@ flowchart LR
 | 4   | POST   | `/cat-analyses/:analysisId/cancel` | M, A    | `취소하고 돌아가기`                                                                                                                      |
 | 5   | POST   | `/cats`                            | M, A, S | 발급 (분석 작업 1회 소비 · 도감 번호 · 레어 · 응급 알림)                                                                                 |
 | 6   | PATCH  | `/cats/:catId`                     | M, A, S | 내 카드 수정 (사진 · 응급 · 레어 제외)                                                                                                   |
-| 7   | GET    | `/cats/cared`                      | M, A, S | 안부 탭 (`sort=latest\|oldest`, `cursor` · `limit` 기본 20 · 최대 50, 숨김 배지 포함)                                                    |
+| 7   | GET    | `/cats/mine`                       | M, A, S | 안부 탭 — 내가 등록한 고양이 (`sort=latest\|oldest`, `cursor` · `limit` 기본 20 · 최대 50, `totalCount`, 숨김 배지 포함)                 |
 | 8   | GET    | `/cats/:catId`                     | M, oA   | 상세. SEO 서버 렌더링(비로그인) + 브라우저 재조회(개인화). 숨김은 작성자만                                                               |
 | 9   | DELETE | `/cats/:catId`                     | M, A, S | 내 카드 소프트 삭제                                                                                                                      |
 | 10  | POST   | `/cats/:catId/care`                | M, A, S | 안부 챙기기 + `care_count + 1`                                                                                                           |

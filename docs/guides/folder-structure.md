@@ -22,11 +22,17 @@ docs/        정책, ERD, 개발 가이드
 
 ## 앱 내부 구성
 
-- `apps/web/src/app`: Next.js App Router 진입점·레이아웃·경로. 하단 탭 화면(홈·안부·돌봄·MY)은 Route Group `(tabs)`에 두고, 나머지는 화면별 경로로 나눈다. URL은 페이지 단위이며 위저드 단계·바텀시트·모달·카드 오버레이는 별도 URL을 만들지 않는다. `/cats/[catId]` 외의 세부 URL은 2026-12-14 Figma 기준 제안이며 팀 확인 대상이다. 홈과 `ui-preview`를 제외한 페이지 파일은 동작 구현이 아닌 스텁이다.
+- `apps/web/src/app`의 두 Route Group은 URL에 포함되지 않는다. 위저드 단계·바텀시트·모달·카드 오버레이는 별도 URL을 만들지 않는다. 기존 세부 URL의 팀 확인 상태는 유지한다.
+  - 루트 `layout.tsx`에서 테마·글꼴·메타데이터·AppProviders를 유지한다. `error.tsx`·`loading.tsx`·`not-found.tsx`는 하위 AppLayout 적용이 보장되지 않는다. `healthz/`·`manifest.ts`·`robots.ts`·`sitemap.ts`도 루트에 둔다.
+  - `(app)/layout.tsx`에서 일반 사용자 화면에 AppLayout을 한 번 적용한다(최대 430px, 최소 100dvh, 중앙 정렬).
+  - `(app)/(tabs)/layout.tsx`는 홈·`cats/`·`care-logs/`·`me/`의 네 페이지에만 TabBarNavigation을 추가한다.
+  - `(app)/` 바로 아래에 cats·me 하위 화면, feeding-sos·feeding-spots·guardian·login·maintenance·notices·notifications·privacy·suspended·terms를 둔다. B의 `cats/new/`는 page.tsx와 CatRegisterClient.tsx를 함께 둔다.
+  - `ui-preview/`는 개발 전용이며 두 그룹 밖에 둔다(공통 미리보기 최대 960px).
+  - **사용자 결정, 정책 미개정** — 정책 02·07의 경로 `app/cats/[catId]/opengraph-image.tsx`는 이 구조에서 `app/(app)/cats/[catId]/opengraph-image.tsx`에 해당한다. B가 구현한 공유 이미지와 상세 페이지를 같은 디렉터리에 두며, 상세 화면은 상위 그룹의 AppLayout을 사용한다.
 - `apps/admin/src/app`: Next.js App Router 진입점·레이아웃·경로. 사이드바가 있는 화면은 Route Group `(console)`에 두고 로그인은 밖에 둔다. 모달·빈 목록은 별도 URL을 만들지 않는다. 세부 URL은 2026-12-14 Figma 기준 제안이며 팀 확인 대상이다. 홈을 제외한 페이지 파일은 동작 구현이 아닌 스텁이다.
 - 프론트엔드 `src/features`: 화면 기능별 컴포넌트와 훅. `features/*`는 다른 `features/*`를 직접 import하지 않으며, 여러 담당이 함께 쓰는 웹 공용 컴포넌트(예: `PhotoUploader`)는 `src/components/`에 둔다. `components`, `hooks`, `providers` 등은 앱 공통 UI 기반이며 도메인 소유권을 바꾸지 않는다.
 - `apps/server/src/<domain>`: 도메인 모듈. 필요에 따라 controller(HTTP), service(정책·유스케이스), repository(저장소 접근), DTO(요청 검증), module(의존성 연결), 테스트(`*.test.ts`)를 둔다.
-- `apps/server/src/common`: 담당 A가 소유하는 공통 가드·오류·예외·인터셉터 등. 다른 담당은 공통 기능을 중복 구현하지 않고 계약을 호출한다. `guards/`는 틀만 있고(개발·테스트에서만 임시 사용자로 통과) 진짜 인증은 미구현이며, 요청 사용자는 `decorators/req-user.decorator.ts`의 `@ReqUser()`로 꺼낸다.
+- `apps/server/src/common`: 담당 A가 소유하는 공통 가드·오류·예외·인터셉터 등. 다른 담당은 공통 기능을 중복 구현하지 않고 계약을 호출한다. `guards/`는 2026-12-20 실제 쿠키 검사로 구현됐고(개발용 헤더 제거, `login-as` 쿠키로 시험), 요청 사용자는 `decorators/req-user.decorator.ts`의 `@ReqUser()`로 꺼낸다.
 - `apps/server/src/config` · `database` · `health`: 서버 환경변수 검증(`env.validation.ts`), Prisma 연결 모듈(`PrismaService`·`@Global()` `PrismaModule`), `/health` 체크를 둔다. 트랜잭션 콜백의 `tx` 타입 `Tx`는 `common/transaction/transaction.types.ts`에 있다. Swagger 문서 생성은 `common/swagger/`(`swagger.ts`·`error-response.dto.ts`), JSON 저장 스크립트는 `src/openapi/generate-openapi.ts`(`pnpm --filter @gilnyang/server openapi`, 출력 `packages/api/openapi/user.json`·`admin.json`)에 있다(2026-12-20, 상세는 [통합 설정 가이드](configuration.md)의 "Swagger 문서와 JSON 생성").
 - `apps/server/src/prisma`: Prisma 8 데이터 계약. `contract.prisma`(원본, 정책의 단일 `schema.prisma` 역할)와 `prisma contract emit` 생성물 `contract.json`·`contract.d.ts`(직접 수정 금지)를 둔다.
 - `apps/server/migrations`: Prisma 8 마이그레이션(`migrations/app/`에 생성). `apps/server/prisma.config.ts`가 위 경로를 설정한다. 시드는 `apps/server/scripts/seed.ts`다.

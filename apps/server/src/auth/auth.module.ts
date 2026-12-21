@@ -20,11 +20,14 @@
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
 
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { TokenService } from './token.service.js';
 import { JwtModule } from '@nestjs/jwt';
 import { CookieService } from './cookie.service.js';
 
+// @Global: 가드(AuthGuard 등)가 TokenService·CookieService를 쓰기 때문이에요. 가드는 "가드를 붙인 컨트롤러의 모듈" 안에서
+// 만들어져서, 전역이 아니면 cats·uploads 같은 모든 모듈이 `imports: [AuthModule]`을 넣어야 해요(PrismaModule과 같은 이유).
+@Global()
 @Module({
   imports: [JwtModule.register({})],
   controllers: [],

@@ -80,6 +80,13 @@ class InMemoryCatAnalysesRepository {
     return true;
   }
 
+  async failIfProcessing(analysisId: string, userId: number): Promise<void> {
+    const record = this.records.get(analysisId);
+    if (record?.userId === userId && record.status === ANALYSIS_STATUS.PROCESSING) {
+      record.status = ANALYSIS_STATUS.FAILED_ERROR;
+    }
+  }
+
   async markResult(
     analysisId: string,
     data: Partial<CatAnalysisRecord> & { status: AnalysisStatus },
@@ -150,7 +157,7 @@ function createHarness(options?: {
       uploads.push(input);
       return input.key;
     }),
-    deleteObjects: vi.fn(async () => undefined),
+    deleteObjects: vi.fn(async () => []),
     getPresignedGetUrl: vi.fn(async (key: string) => `https://signed.example/${key}`),
   } as unknown as S3StorageService;
 
@@ -217,6 +224,7 @@ describe('CatAnalysesService', () => {
     expect(result.status).toBe(ANALYSIS_STATUS.SUCCEEDED);
     expect(result.stage).toBeNull();
     expect(Number.isNaN(Date.parse(result.expiresAt))).toBe(false);
+    expect(result.expiresAt).toMatch(/\+09:00$/);
     expect(result.cutoutImageUrl).toBe(`https://img.gilnyang.com/cutout/${analysisId}.webp`);
     expect(result.artBgUrl).toBe(`https://img.gilnyang.com/bg/${analysisId}-art.webp`);
     expect(result.bodyBgUrl).toBe(`https://img.gilnyang.com/bg/${analysisId}-body.webp`);
@@ -334,6 +342,120 @@ describe('CatAnalysesService', () => {
 
     expect(repository.records.get(analysisId)?.status).toBe(ANALYSIS_STATUS.PROCESSING);
     expect(briaClient.removeBackground).not.toHaveBeenCalled();
+  });
+
+  describe('시간 초과', () => {
+    const never = <T>() => new Promise<T>(() => {});
+
+    // sharp는 실제로 돌아야 하므로 setTimeout만 가짜로 바꾸고, 남은 작업은 setImmediate로 흘려보낸다.
+    async function settle(): Promise<void> {
+      for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+    }
+    async function startAndAdvance(service: CatAnalysesService, ms: number): Promise<string> {
+      const file = await createSampleImageFile();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const { analysisId } = await service.startAnalysis(3, file, { isFieldVerified: false });
+        await settle();
+        vi.advanceTimersByTime(ms);
+        await settle();
+        return analysisId;
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+
+    it('배경이 20초 안에 안 끝나면 배경 없이 성공한다', async () => {
+      const { service } = createHarness({ imageImpl: () => never() });
+
+      const analysisId = await startAndAdvance(service, 20_000);
+
+      const result = await service.getAnalysis(3, analysisId);
+      expect(result.status).toBe(ANALYSIS_STATUS.SUCCEEDED);
+      expect(result.cutoutImageUrl).not.toBeNull();
+      expect(result.artBgUrl).toBeNull();
+      expect(result.bodyBgUrl).toBeNull();
+    });
+
+    it('배경이 20초 직전이면 아직 기다린다', async () => {
+      const { service } = createHarness({ imageImpl: () => never() });
+
+      const analysisId = await startAndAdvance(service, 19_999);
+
+      expect((await service.getAnalysis(3, analysisId)).status).toBe(ANALYSIS_STATUS.PROCESSING);
+      service.onModuleDestroy();
+    });
+
+    it('누끼가 끝난 뒤 배경을 기다리다 60초가 되면 배경 없이 성공한다', async () => {
+      // 인식이 45초 걸려, 배경 20초 제한보다 전체 60초가 먼저 온다.
+      const { service } = createHarness({
+        visionImpl: () =>
+          new Promise((resolve) => setTimeout(() => resolve(createVisionPass()), 45_000)),
+        imageImpl: () => never(),
+      });
+      const file = await createSampleImageFile();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const { analysisId } = await service.startAnalysis(3, file, { isFieldVerified: false });
+        await settle();
+        vi.advanceTimersByTime(45_000);
+        await settle();
+        expect((await service.getAnalysis(3, analysisId)).status).toBe(ANALYSIS_STATUS.PROCESSING);
+        vi.advanceTimersByTime(15_000);
+        await settle();
+
+        const result = await service.getAnalysis(3, analysisId);
+        expect(result.status).toBe(ANALYSIS_STATUS.SUCCEEDED);
+        expect(result.cutoutImageUrl).not.toBeNull();
+        expect(result.artBgUrl).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('누끼가 60초까지 안 끝나면 FAILED_ERROR', async () => {
+      const { service } = createHarness({ briaImpl: () => never() });
+
+      const analysisId = await startAndAdvance(service, 60_000);
+
+      expect((await service.getAnalysis(3, analysisId)).status).toBe(ANALYSIS_STATUS.FAILED_ERROR);
+    });
+  });
+
+  it('서버가 재시작돼 돌고 있지 않은 PROCESSING 작업은 조회 때 FAILED_ERROR로 바꾼다', async () => {
+    const { service, repository } = createHarness();
+    const orphan = await repository.createPending({
+      userId: 3,
+      sourceImageUrl: 'private/cat-source/3/a.webp',
+      imageHash: 'a'.repeat(64),
+      isFieldVerified: false,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+
+    const result = await service.getAnalysis(3, orphan.id);
+
+    expect(result.status).toBe(ANALYSIS_STATUS.FAILED_ERROR);
+    expect(result.stage).toBeNull();
+  });
+
+  it('조회하는 사이에 분석이 끝났으면 성공 결과를 덮어쓰지 않는다', async () => {
+    const { service, repository } = createHarness();
+    const record = await repository.createPending({
+      userId: 3,
+      sourceImageUrl: 'private/cat-source/3/a.webp',
+      imageHash: 'a'.repeat(64),
+      isFieldVerified: false,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    // 첫 조회는 PROCESSING을 돌려주고, 그 직후 결과가 저장된 상황
+    const find = repository.findByIdAndUser.bind(repository);
+    vi.spyOn(repository, 'findByIdAndUser').mockImplementationOnce(async (id, userId) => {
+      const stale = await find(id, userId);
+      await repository.markResult(id, { status: ANALYSIS_STATUS.SUCCEEDED });
+      return stale;
+    });
+
+    expect((await service.getAnalysis(3, record.id)).status).toBe(ANALYSIS_STATUS.SUCCEEDED);
   });
 
   it('throws BadRequestException for invalid files and NotFoundException for missing analysis', async () => {

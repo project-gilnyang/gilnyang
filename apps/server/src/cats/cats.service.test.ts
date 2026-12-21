@@ -2,10 +2,45 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Tx } from '../common/transaction/transaction.types.js';
+import type { NeighborhoodService } from '../neighborhoods/neighborhoods.service.js';
+import {
+  NOTIFICATION_TARGET_TYPE,
+  NOTIFICATION_TYPE,
+} from '../notifications/notification.types.js';
+import type { NotificationService } from '../notifications/notifications.service.js';
+import type { UsersService } from '../users/users.service.js';
 import type { CatRecord, CatsRepository } from './cats.repository.js';
 import { CatsService } from './cats.service.js';
-import { CARED_SORT } from './dto/get-cats-cared.dto.js';
+import { MY_CATS_SORT } from './dto/get-cats-mine.dto.js';
 import { CAT_ATTRIBUTE, EAR_CUT_STATUS } from './dto/post-cats.dto.js';
+
+const { afterCommitMock } = vi.hoisted(() => ({
+  afterCommitMock: vi.fn(),
+}));
+
+vi.mock('../common/transaction/after-commit.js', () => ({
+  afterCommit: afterCommitMock,
+}));
+
+function createCatsService(
+  repository: CatsRepository,
+  deps: {
+    neighborhoodService?: NeighborhoodService;
+    notificationService?: NotificationService;
+    usersService?: UsersService;
+  } = {},
+) {
+  const neighborhoodService =
+    deps.neighborhoodService ??
+    ({ findGuardianIdsWithin: vi.fn().mockResolvedValue([]) } as unknown as NeighborhoodService);
+  const notificationService =
+    deps.notificationService ??
+    ({ notify: vi.fn().mockResolvedValue(undefined) } as unknown as NotificationService);
+  const usersService =
+    deps.usersService ??
+    ({ nextCatalogNo: vi.fn().mockResolvedValue(1) } as unknown as UsersService);
+  return new CatsService(repository, neighborhoodService, notificationService, usersService);
+}
 
 function createSampleCat(overrides: Partial<CatRecord> = {}): CatRecord {
   return {
@@ -42,7 +77,7 @@ function createSampleCat(overrides: Partial<CatRecord> = {}): CatRecord {
 describe('CatsService', () => {
   it('publicFilter는 삭제/숨김 제외 및 ACTIVE·WITHDRAWN 작성자만 허용한다', () => {
     const repository = {} as unknown as CatsRepository;
-    const service = new CatsService(repository);
+    const service = createCatsService(repository);
 
     expect(service.publicFilter()).toEqual({
       deletedAt: null,
@@ -55,7 +90,7 @@ describe('CatsService', () => {
     const repository = {
       setHidden: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false),
     } as unknown as CatsRepository;
-    const service = new CatsService(repository);
+    const service = createCatsService(repository);
     const tx = {} as Tx;
 
     await expect(service.setHidden(tx, 101, true, 99)).resolves.toBeUndefined();
@@ -76,7 +111,7 @@ describe('CatsService', () => {
       }),
     } as unknown as CatsRepository;
 
-    const service = new CatsService(repository);
+    const service = createCatsService(repository);
     const res = await service.createCat(7, {
       analysisId: '6d3f1a2b-4c5d-6e7f-8a9b-0c1d2e3f4a5b',
       name: ' 치즈 ',
@@ -97,7 +132,7 @@ describe('CatsService', () => {
 
   it('createCat은 유효하지 않은 coatCode면 BadRequestException을 던진다', async () => {
     const repository = {} as unknown as CatsRepository;
-    const service = new CatsService(repository);
+    const service = createCatsService(repository);
 
     await expect(
       service.createCat(7, {
@@ -118,7 +153,7 @@ describe('CatsService', () => {
       findByIdWithAuthor: vi.fn(),
       isCaredByUser: vi.fn().mockResolvedValue(true),
     } as unknown as CatsRepository;
-    const service = new CatsService(repository);
+    const service = createCatsService(repository);
 
     // 1) 운영자 숨김: 남에게는 404, 본인에게는 조회 허용
     vi.mocked(repository.findByIdWithAuthor).mockResolvedValue({
@@ -157,7 +192,7 @@ describe('CatsService', () => {
       updateCat: vi.fn().mockResolvedValue(createSampleCat({ name: '새이름' })),
       softDeleteCat: vi.fn().mockResolvedValue(true),
     } as unknown as CatsRepository;
-    const service = new CatsService(repository);
+    const service = createCatsService(repository);
 
     await expect(service.updateCat(99, 101, { name: '해킹' })).rejects.toThrow(ForbiddenException);
     await expect(service.deleteCat(99, 101)).rejects.toThrow(ForbiddenException);
@@ -184,7 +219,7 @@ describe('CatsService', () => {
         updateCat: vi.fn(),
         softDeleteCat: vi.fn(),
       } as unknown as CatsRepository;
-      const service = new CatsService(repository);
+      const service = createCatsService(repository);
 
       await expect(service.updateCat(99, 101, { name: '해킹' })).rejects.toThrow(NotFoundException);
       await expect(service.deleteCat(99, 101)).rejects.toThrow(NotFoundException);
@@ -193,18 +228,138 @@ describe('CatsService', () => {
     }
   });
 
-  it('getCaredCats는 정렬/커서 목록과 nextCursor를 반환한다', async () => {
+  it('getMyCats는 숨김 카드를 포함한 목록과 nextCursor · 전체 수 · 등록일을 반환한다', async () => {
     const repository = {
-      findCaredCats: vi.fn().mockResolvedValue({
+      findMyCats: vi.fn().mockResolvedValue({
         items: [createSampleCat({ isHiddenByAdmin: true })],
         nextCursor: 55,
+        totalCount: 8,
       }),
     } as unknown as CatsRepository;
-    const service = new CatsService(repository);
+    const service = createCatsService(repository);
 
-    const res = await service.getCaredCats(7, { sort: CARED_SORT.LATEST, limit: 20 });
+    const res = await service.getMyCats(7, { sort: MY_CATS_SORT.LATEST, limit: 20 });
     expect(res.nextCursor).toBe(55);
     expect(res.items).toHaveLength(1);
     expect(res.items[0]?.isHiddenByAdmin).toBe(true);
+    expect(res.items[0]?.createdAt).toBe('2026-12-17T19:00:00+09:00');
+    expect(res.totalCount).toBe(8);
+  });
+
+  it('createCat은 응급 제보(isEmergency=true)일 때 afterCommit에 3km 수호집사 알림을 등록한다', async () => {
+    afterCommitMock.mockReset();
+    const fakeTx = { id: 'tx-1' } as unknown as Tx;
+    const createdCat = createSampleCat({
+      id: 202,
+      name: '길동이',
+      lat: 37.55,
+      lng: 126.92,
+      isEmergency: true,
+    });
+    const repository = {
+      createCatFromAnalysis: vi.fn(async (params) => {
+        params.onCreated?.(fakeTx, createdCat);
+        return createdCat;
+      }),
+    } as unknown as CatsRepository;
+    const findGuardianIdsWithin = vi.fn().mockResolvedValue([11, 22]);
+    const notify = vi.fn().mockResolvedValue(undefined);
+    const service = createCatsService(repository, {
+      neighborhoodService: { findGuardianIdsWithin } as unknown as NeighborhoodService,
+      notificationService: { notify } as unknown as NotificationService,
+    });
+
+    await service.createCat(7, {
+      analysisId: createdCat.analysisId ?? '6d3f1a2b-4c5d-6e7f-8a9b-0c1d2e3f4a5b',
+      name: '길동이',
+      coatCode: 'CHEESE',
+      earCut: EAR_CUT_STATUS.YES,
+      note: null,
+      lat: 37.55,
+      lng: 126.92,
+      regionName: '마포구 연남동',
+      isEmergency: true,
+    });
+
+    expect(afterCommitMock).toHaveBeenCalledTimes(1);
+    expect(afterCommitMock).toHaveBeenCalledWith(fakeTx, expect.any(Function));
+
+    const registeredCallback = afterCommitMock.mock.calls[0]?.[1] as () => Promise<void>;
+    await registeredCallback();
+
+    expect(findGuardianIdsWithin).toHaveBeenCalledWith(37.55, 126.92, 3, { excludeUserId: 7 });
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(notify).toHaveBeenNthCalledWith(1, {
+      userId: 11,
+      type: NOTIFICATION_TYPE.EMERGENCY_CAT,
+      title: '🚨 근처에 도움이 필요한 냥이가 있어요',
+      targetName: '길동이',
+      targetType: NOTIFICATION_TARGET_TYPE.CAT,
+      targetId: 202,
+    });
+    expect(notify).toHaveBeenNthCalledWith(2, {
+      userId: 22,
+      type: NOTIFICATION_TYPE.EMERGENCY_CAT,
+      title: '🚨 근처에 도움이 필요한 냥이가 있어요',
+      targetName: '길동이',
+      targetType: NOTIFICATION_TARGET_TYPE.CAT,
+      targetId: 202,
+    });
+  });
+
+  it('createCat은 일반 제보(isEmergency=false)일 때 afterCommit 알림을 등록하지 않는다', async () => {
+    afterCommitMock.mockReset();
+    const fakeTx = { id: 'tx-2' } as unknown as Tx;
+    const createdCat = createSampleCat({ isEmergency: false });
+    const repository = {
+      createCatFromAnalysis: vi.fn(async (params) => {
+        params.onCreated?.(fakeTx, createdCat);
+        return createdCat;
+      }),
+    } as unknown as CatsRepository;
+    const service = createCatsService(repository);
+
+    await service.createCat(7, {
+      analysisId: createdCat.analysisId ?? '6d3f1a2b-4c5d-6e7f-8a9b-0c1d2e3f4a5b',
+      name: '치즈',
+      coatCode: 'CHEESE',
+      earCut: EAR_CUT_STATUS.YES,
+      note: null,
+      lat: 37.5635,
+      lng: 126.9235,
+      regionName: '마포구 연남동',
+      isEmergency: false,
+    });
+
+    expect(afterCommitMock).not.toHaveBeenCalled();
+  });
+
+  it('createCat은 트랜잭션 안에서 UsersService.nextCatalogNo(tx, userId)로 도감 번호를 발급한다', async () => {
+    const fakeTx = { id: 'tx-catalog' } as unknown as Tx;
+    const nextCatalogNo = vi.fn().mockResolvedValue(42);
+    const repository = {
+      createCatFromAnalysis: vi.fn(async (params) => {
+        const catalogNo = await params.issueCatalogNo(fakeTx);
+        return createSampleCat({ catalogNo });
+      }),
+    } as unknown as CatsRepository;
+    const service = createCatsService(repository, {
+      usersService: { nextCatalogNo } as unknown as UsersService,
+    });
+
+    const res = await service.createCat(7, {
+      analysisId: '6d3f1a2b-4c5d-6e7f-8a9b-0c1d2e3f4a5b',
+      name: '치즈',
+      coatCode: 'CHEESE',
+      earCut: EAR_CUT_STATUS.YES,
+      note: null,
+      lat: 37.5635,
+      lng: 126.9235,
+      regionName: '마포구 연남동',
+      isEmergency: false,
+    });
+
+    expect(nextCatalogNo).toHaveBeenCalledWith(fakeTx, 7);
+    expect(res.catalogNo).toBe(42);
   });
 });

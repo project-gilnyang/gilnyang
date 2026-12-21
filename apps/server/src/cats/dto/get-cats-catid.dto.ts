@@ -37,6 +37,12 @@ export class GetCatsCatIdResponseDto {
   @ApiPropertyOptional({ type: String, nullable: true, example: '연남동 골목 대장' })
   note: string | null;
 
+  @ApiProperty({ example: 37.5635 })
+  lat: number;
+
+  @ApiProperty({ example: 126.9235 })
+  lng: number;
+
   @ApiProperty({ example: '마포구 연남동' })
   regionName: string;
 

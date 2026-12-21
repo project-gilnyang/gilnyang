@@ -9,10 +9,43 @@ import { vars } from '@gilnyang/theme';
 export const box = style({
   width: '100%',
   height: '100%',
+  minHeight: 120,
   display: 'flex',
+  flexDirection: 'column',
   alignItems: 'center',
   justifyContent: 'center',
-  backgroundColor: vars.color.bg.neutralMuted,
+  gap: vars.dimension.x2,
+  padding: vars.dimension.x4,
+  backgroundColor: vars.color.bg.neutralWeak,
   color: vars.color.fg.neutralMuted,
   fontFamily: vars.typography.fontFamily,
+  textAlign: 'center',
+});
+
+export const iconBadge = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: 36,
+  height: 36,
+  borderRadius: '9999px',
+  backgroundColor: vars.color.bg.layerDefault,
+  color: vars.color.fg.brand,
+  boxShadow: '0 1px 4px rgba(0, 0, 0, 0.06)',
+});
+
+export const message = style({
+  margin: 0,
+  fontSize: 13,
+  fontWeight: 600,
+  lineHeight: '18px',
+  color: vars.color.fg.neutralMuted,
+});
+
+export const subMessage = style({
+  margin: 0,
+  fontSize: 12,
+  fontWeight: 400,
+  lineHeight: '16px',
+  color: vars.color.fg.neutralSubtle,
 });

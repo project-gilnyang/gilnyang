@@ -47,6 +47,13 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 - **검증:** `pnpm install --frozen-lockfile`, server typecheck·build, web·admin typecheck, 로컬 import 확인을 마쳤다. server Docker 이미지를 `linux/arm64`·`linux/amd64`로 빌드해 컨테이너 안에서 `sharp` 변환과 `web-push`·AWS SDK·`@nestjs/schedule` import를 확인했다. `pnpm audit --prod`(server)의 22건(high 21, moderate 1)은 모두 기존 Prisma 내부 경로(`prisma > @prisma/compute-sdk > … > tar`)이며 새 패키지에서 나온 것은 없다. 각 패키지의 실제 기능 연결(Cron 등록, 전역 검증 파이프, S3 호출, 푸시 발송)은 담당자 구현 때 검증한다.
 - **보류 및 확정:** 앱(web·admin) 테스트 도구는 아래 "테스트 도구(Vitest)" 기록대로 나중에 Vitest로 추가한다. AI SDK는 B 스파이크 결과 `@google/genai 3.9.0`이 확정·설치되었고(`@tensorflow/tfjs-node`·`openai` 미사용), server에는 `@nestjs/swagger 12.1.3`·`helmet 8.3.0`도 설치되어 있다.
 
+### 촬영 월 읽기 `exifr` (2026-12-21)
+
+- **추가:** web dependencies에 `exifr 7.1.3`(MIT, 의존성 없음)을 정확한 버전으로 넣었다. 도감 등록에서 원본 사진의 촬영 시각만 읽어 월(1~12)을 `takenMonth`로 보낸다(정책 02 §6.2 · 07 §3.9). 위치는 읽지 않는다.
+- **선정 근거:** 확인 시점(2026-12-21) 최신 안정판이다. `exifreader 4.58.0`은 WebP까지 지원하지만 용량이 약 두 배(gzip 약 50KB, `exifr` 약 26KB)라 고르지 않았다. `exifr`는 2022년 이후 새 버전이 없다. 작은 묶음인 `exifr/dist/lite`는 촬영 시각만 골라 읽을 때 오류가 나서 기본 묶음(full)을 쓴다.
+- **동작:** 사진을 골랐을 때만 동적 import한다. 촬영 시각이 없거나, 읽지 못하거나(WebP 포함), 3초를 넘기면 촬영 월 없이 등록을 이어간다.
+- **검증:** `--frozen-lockfile`·`pnpm peers check`·typecheck·lint·web build를 확인했다. 개발 서버와 운영 빌드의 헤드리스 Chrome에서 API 응답을 가짜로 두고 JPG·PNG·HEIC의 월 전송, WebP·촬영일 없는 사진의 미전송, `다시 시도` 때 같은 월 전송, `exifr` 다운로드가 멈춘 상황을 확인했다. 촬영일이 있는 사진은 만든 시험용 파일이며, **휴대폰 원본 사진과 실제 AI 배경의 계절 반영은 미검증**이다.
+
 ### 인증 설정 결정 (2026-12-16)
 
 A 담당 사용자 결정이다. 쿠키 읽기 방식과 `@nestjs/config`는 정책에 정해져 있지 않아 A가 정했다. **코드에는 `NODE_ENV`·`DATABASE_URL` 검증과 `cookieParser` 연결까지 적용했다.** 쿠키·토큰 코드는 아직 없다.
@@ -199,7 +206,32 @@ A 담당 사용자 요청이다(정책 01 §6.4·§8.3). 프론트가 로그인 
 - **승급 신청 읽기:** 심사 상태는 D 테이블(`GuardianApplication`)을 repository에서 직접 `SELECT`한다. D 서비스는 주입하지 않는다(정책 00 §6.5).
 - **null 처리:** 사용자가 없으면 404, DB에서 `nickname`·`provider`가 `null`(탈퇴 계정 등)이면 응답은 빈 문자열이다. 정상 가입 사용자에게는 값이 있어 쓰이지 않는 방어 처리다.
 - **지금의 한계:** `AuthGuard`가 개발용 헤더(`x-dev-user-id`, 없으면 `DEV_USER`) 방식이라 `login-as`가 내려준 쿠키만으로는 `/me`가 사용자를 알아보지 못한다. 쿠키를 읽는 실제 가드가 들어오면 쿠키로 동작한다.
-- **검증:** typecheck·lint·Prettier와 Vitest `users.service.test.ts` 8개(없는 사용자 404, 사진 없음 `null`·있음 서명 URL, 신청 없음 `null`·있음 `status`와 `+09:00` `createdAt`, 사용자 칸 그대로, `nickname`·`provider` `null` 처리)를 서울·UTC·LA·오클랜드에서 확인했다. 테스트는 repository·`ImageUrlService`를 가짜로 바꾼 것이라 실제 쿼리는 확인되지 않는다. 서버를 켜 `/api/v1/me`가 등록되고(404 아님) 정수가 아닌 `x-dev-user-id`가 401임을 확인했다. **실제 DB(SSM 터널)에서 200 본문·정지 사용자 403·없는 id 401, 실제 S3 서명 URL은 확인하지 않았다(미검증).**
+- **검증:** typecheck·lint·Prettier와 Vitest `users.service.test.ts` 8개(없는 사용자 404, 사진 없음 `null`·있음 서명 URL, 신청 없음 `null`·있음 `status`와 `+09:00` `createdAt`, 사용자 칸 그대로, `nickname`·`provider` `null` 처리)를 서울·UTC·LA·오클랜드에서 확인했다. 테스트는 repository·`ImageUrlService`를 가짜로 바꾼 것이라 실제 쿼리는 확인되지 않는다. 서버를 켜 `/api/v1/me`가 등록되고(404 아님) 정수가 아닌 `x-dev-user-id`가 401임을 확인했다. 2026-12-21 공용 개발 DB(SSM 터널)에 서버를 연결해 Postman으로 확인했다(사용자 실행·확인): 헤더 없음(`DEV_USER` id 1)·집사(`x-dev-user-id`)·수호집사 200과 본문(`profileImageUrl: null`·`latestApplication: null`), 정지 사용자 403, 없는 id 401, 정수가 아닌 값 401. **시드 사용자에 사진·승급 신청이 없어 실제 S3 서명 URL과 `latestApplication`에 값이 있을 때의 `createdAt`(+09:00)은 DB로 확인하지 못했다(미검증, Vitest로만 확인).** 응답 맨 위에는 `createdAt`이 없고 `latestApplication` 안에만 있다.
+
+### 계약 함수 `UsersService` 5개 (2026-12-20)
+
+A 담당 사용자 요청이다(정책 01 §9.1, 02 §5.6, 05 §6.8). 다른 담당이 호출하는 users 테이블 쓰기 함수이며 컨트롤러·라우트는 없다. 정책 표의 `UserService`는 실제 클래스 `UsersService`(`apps/server/src/users/`)이고 `UsersModule`이 export한다(사용자 결정, 정책 미개정).
+
+| 함수                                | 호출   | 바꾸는 값                                                                         | 실패                                           |
+| ----------------------------------- | ------ | --------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `promote(tx, userId, type)`         | D      | `role='GUARDIAN_BUTLER'`, `promoted_at`, `promotion_type` (`WHERE role='BUTLER'`) | 0행이면 오류 없이 `false`(승급되면 `true`)     |
+| `nextCatalogNo(tx, userId)`         | B      | `next_catalog_no + 1`, 발급 번호(바뀐 값 - 1) 반환                                | 사용자 없음 404                                |
+| `incrementInviteIssued(tx, userId)` | E      | `invite_code_issued_count + 1`, 올린 뒤 값 반환                                   | 사용자 없음 404, 4번째는 DB `CHECK(0..3)` 오류 |
+| `suspend(tx, userId)`               | A `A3` | `status='SUSPENDED'`, `suspended_at` (`WHERE status='ACTIVE'`)                    | 0행이면 아래                                   |
+| `unsuspend(tx, userId)`             | A `A3` | `status='ACTIVE'`, `suspended_at=NULL` (`WHERE status='SUSPENDED'`)               | 0행이면 아래                                   |
+
+- **구성:** repository는 `tx`를 받아 UPDATE를 보내고 바뀐 행 수나 바뀐 행을 돌려주며, service가 0행 판단과 오류를 맡는다. Prisma 8의 `updateAll` 결과는 전용 타입이라 repository 메서드에 `async`를 붙여 일반 `Promise`로 만든다(안 붙이면 TS2883).
+- **`promote` 반환값(2026-12-21 변경, 사용자 결정, 정책 미개정):** 처음에는 0행이면 409 `STATE_CHANGED`를 던졌다. 그런데 `STATE_CHANGED`는 C의 SOS 공통 code(모달 닫기·화면 갱신)이고, 승급 심사는 D의 `APPLICATION_STATE_CHANGED`("이미 처리되었거나 상태가 바뀐 신청이에요"), 초대 코드 승급은 E가 따로 정해야 하는데 화면을 모르는 `promote`가 code를 고르면 화면이 받는 code가 갈릴 수 있었다. 그래서 `promote`는 승급되면 `true`, 바뀐 행이 없으면 `false`만 돌려주고, 호출한 담당이 `if (!promoted) throw new ConflictException({ code: ... })`로 자기 화면에 맞는 code를 정한다. 호출하는 코드가 아직 없을 때(D는 주석 TODO, E는 미작성) 바꿔서 다른 담당 코드는 영향이 없다. 반환값을 확인하지 않으면 승급이 안 됐는데도 넘어가므로 호출한 쪽이 반드시 확인한다.
+- **한 문장 UPDATE:** 읽고 서버에서 더하지 않고 `fns.raw`로 DB가 `+ 1`을 계산하게 해 동시 요청에도 번호·발급 수가 겹치지 않는다. 컬럼 타입이 `INTEGER`(`pg/int4@1`)·`SMALLINT`(`pg/int2@1`)라 `returns`에 맞춰 쓴다.
+- **발급 한도:** 평생 3개는 DB `CHECK(0..3)`(`contract.prisma`의 `@@check`)이 지킨다. 읽고 검사하면 동시 요청에 뚫리므로 service에서 검사하지 않고, 4번째의 DB 오류를 그대로 던져 E가 `INVITE_LIMIT_REACHED`(400)로 바꾼다.
+- **`suspend`·`unsuspend` 0행 처리:** UPDATE는 0행의 이유를 알려 주지 않으므로 `assertNotWithdrawn`이 같은 `tx`로 사용자를 다시 읽는다. 없으면 404, `WITHDRAWN`이면 409 `ALREADY_WITHDRAWN`(정책 01 §7.2), 이미 원하는 상태(정지를 또 정지, 해제를 또 해제)면 오류 없이 끝난다(정책에 명시가 없어 멱등으로 정했다). 정지 때 D의 SOS 마감·재오픈과 알림은 이 함수가 아니라 이후 `A3` API가 같은 트랜잭션에서 부른다.
+- **검증:** typecheck·lint·Prettier와 Vitest `users.service.test.ts` 27개(기존 `getMe` 8 + 계약 함수 19: `promote` 3, `nextCatalogNo` 3, `incrementInviteIssued` 3, `suspend`·`unsuspend` 각 5)를 서울·UTC·LA·오클랜드에서 확인했다. 서버 전체 테스트도 통과했다. Vitest는 repository를 가짜로 바꾼 시험이다. 2026-12-21 공용 개발 DB(SSM 터널)에서 `pnpm build` 결과(`dist`)와 임시 스크립트(커밋하지 않고 삭제)로 5개 함수를 실제 실행해 26개 확인이 모두 통과했다(Claude 실행).
+  - **시험 방식:** 시드 사용자(`테스트집사`·`테스트집사2`·`테스트집사3`·`테스트수호`·`테스트정지`)로 `db.transaction` 안에서 호출하고 마지막에 일부러 오류를 던져 되돌렸다. 시작 전과 끝난 뒤 시드 사용자의 `role`·`status`·`nextCatalogNo`·`inviteCodeIssuedCount`·`promotionType`이 같음을 비교했다.
+  - **확인한 것:** `promote`(성공 시 `GUARDIAN_BUTLER`·`promotionType`·`promotedAt` 저장, 이미 승급·원래 수호집사·없는 id는 오류 없이 `false`, 2026-12-21 `boolean` 반환으로 바꾼 뒤 같은 방식으로 DB 재확인), `nextCatalogNo`(첫 호출은 시작 번호, 둘째는 +1, DB 값은 +2, 없는 id 404), `incrementInviteIssued`(3까지 1씩 증가, 없는 id 404, 4번째는 DB 오류), `suspend`·`unsuspend`(`ACTIVE`↔`SUSPENDED`와 `suspendedAt` 저장·비움, 이미 그 상태면 오류 없이 통과, 없는 id 404, 트랜잭션 안에서 잠깐 `WITHDRAWN`으로 바꾼 계정은 409 `ALREADY_WITHDRAWN`).
+  - **4번째 초대 코드의 실제 오류:** `SqlQueryError`, `code: '23514'`(Postgres CHECK 위반), 제약 이름 `users_invite_code_issued_count_range_<해시>`. 해시는 계약이 바뀌면 달라질 수 있어 E는 `code`로 판별하고 제약 이름 전체 비교는 피한다.
+  - **`nextCatalogNo`:** 컬럼은 "다음에 발급할 번호"(사용자마다 따로)이고 `UPDATE ... RETURNING`은 바뀐 뒤 값을 돌려주므로 `- 1`이 발급 번호다.
+  - **미검증:** 동시 요청에서 번호·발급 수가 겹치지 않는지(되돌리는 시험이라 겹쳐 볼 수 없음, 한 문장 UPDATE 구조가 근거), 커밋된 뒤의 값, 호출하는 담당 코드(B·D·E)와의 연결. 로컬 Node는 26.7.0이라 팀 기준 26.15.1에서는 실행하지 않았다.
+- **남은 연결:** B의 `cats.repository.ts`는 `TODO(A)` 주석의 임시 UPDATE를 `UsersService.nextCatalogNo` 호출로 바꿔야 한다(이번에 건드리지 않음). D·E도 이 함수를 호출하도록 연결한다.
 
 ### 전역 오류 필터 `AllExceptionsFilter` (2026-12-20)
 
@@ -252,12 +284,37 @@ A 담당 사용자 요청이다(정책 01 §6.4·§8.3). 프론트가 로그인 
 | `src/generated/{user,admin}/`                                            | orval 생성물(커밋, 직접 수정 금지, Prettier 제외).                                                                                 |
 
 - **만드는 법:** API를 바꾼 담당이 ① `pnpm --filter @gilnyang/server openapi` ② `pnpm --filter @gilnyang/api generate` 후 바뀐 JSON·`generated`를 함께 커밋한다(정책 07 §5 #5).
-- **이름 규칙:** 훅·함수 이름은 서버 메서드 이름이 아니라 "요청 방식+주소"다(`GET /cats/cared` → `getCatsCared`·`useGetCatsCared`). 서버 메서드 이름을 쓰면 `useCatsControllerGetCaredCats`처럼 길고 컨트롤러 이름이 바뀌면 프론트가 깨진다. 요청 방식+주소는 API마다 유일하다.
+- **이름 규칙:** 훅·함수 이름은 서버 메서드 이름이 아니라 "요청 방식+주소"다(`GET /cats/mine` → `getCatsMine`·`useGetCatsMine`). 서버 메서드 이름을 쓰면 `useCatsControllerGetMyCats`처럼 길고 컨트롤러 이름이 바뀌면 프론트가 깨진다. 요청 방식+주소는 API마다 유일하다.
 - **baseURL(정책과 다름):** 정책 07 §4.1 표는 baseURL을 `/api/v1`로 적었지만 Swagger 경로가 이미 `/api/v1/cats`처럼 앞부분을 포함해 또 붙이면 중복되므로 비워 뒀다(**사용자 결정 전 제안, 정책 미개정**). web·admin은 같은 도메인 rewrites라 쿠키는 자동 전송된다.
 - **오류 타입:** Swagger의 `default` 오류 응답(`ErrorResponseDto`) 덕에 모든 훅의 기본 오류 타입이 `ErrorType<ErrorResponseDto>`가 된다(`error.response?.data.code`로 분기). 이는 Swagger 작업의 미검증 항목이던 "orval이 `default`를 어떻게 다루는지"의 확인 결과다.
 - **검증:** 같은 입력으로 두 번 생성해 결과가 같음, `pnpm typecheck`(10개)·`pnpm lint`·Prettier·`pnpm install --frozen-lockfile`·`pnpm peers check`. web·admin에 임시 페이지(`/orval-check`, 이후 삭제)로 `@gilnyang/api`·`/user`·`/user/zod`·`/admin`·`/admin/zod`를 import해 `next build`가 생성 코드를 번들하는 것을 확인했다.
 - **발견한 것(서버 쪽 후속):** `POST /cats`의 `note`(`string | null`)가 Swagger에서 `type: object`로 나가 생성 타입이 `{ [key: string]: unknown } | null`이 된다. 서버 DTO의 `@ApiPropertyOptional`에 `type: String`을 넣어야 한다(B 담당 `post-cats.dto.ts`, 같은 패턴의 다른 `string | null` 필드도 확인 필요).
 - **미구현·미검증:** 401 갱신 대기열·503 `MAINTENANCE`·403 `USER_SUSPENDED` 전역 처리(refresh 이후), 서버용 `fetch` 함수(07 §7.7), 생성 zod의 글자 수 `.max()`를 `countGraphemes`로 덮어쓰는 방법(07 §4.4, "orval 출력 세부"는 A가 전원과 공유할 미정 항목), CI의 API 계약 검사(08 §8.2 #7), 어드민 훅(어드민 API가 0개라 `generated/admin/endpoints`가 없고 `admin.ts`에 TODO), 실제 화면에서의 호출·`useInfiniteQuery` 등 사용 방식 확인, B가 직접 쓰고 있는 axios 호출 코드를 생성 훅으로 바꾸는 일(각 담당).
+
+### 실제 가드와 개발용 헤더 제거 (2026-12-20)
+
+> 브랜치 `feat/authguard-work`. 2026-12-21 공용 개발 DB로 확인한 뒤 팀에 알리고 PR을 올린다. 앞의 "개발용 사용자 헤더(2026-12-18)" 절의 헤더는 이 작업으로 사라진다.
+
+- **한 요청이 지나는 길:** `쿠키 → cookie-parser → MaintenanceGuard → AuthGuard → SuspendedUserGuard → 컨트롤러`.
+
+| 가드                     | 통과                                                                      | 실패                                                 | 담는 값                 |
+| ------------------------ | ------------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------- |
+| `MaintenanceGuard` (M)   | 점검 아님, 점검 설정 행 없음, `GET /api/v1/maintenance`·`/api/admin/v1/*` | 503 `MAINTENANCE` + `startAt`·`endAt`(KST)·`message` | —                       |
+| `AuthGuard` (A)          | 유효한 사용자 access 쿠키 + DB에 있는 비탈퇴 사용자(정지 포함)            | 401 (쿠키 없음·위조·만료·없는 사용자·탈퇴)           | `request.user`          |
+| `OptionalAuthGuard` (oA) | 비로그인·무효 토큰은 `user` 없이 통과, 정상 사용자는 담고 통과            | 정지 사용자 403 `USER_SUSPENDED`                     | `request.user`(있을 때) |
+| `SuspendedUserGuard` (S) | `ACTIVE` (변경 없음)                                                      | 403 `USER_SUSPENDED`                                 | —                       |
+| `GuardianGuard` (G)      | `GUARDIAN_BUTLER` (변경 없음)                                             | 403                                                  | —                       |
+| `AdminAuthGuard` (Adm)   | 유효한 어드민 쿠키 + DB `admins`에 있는 운영자                            | 401                                                  | `request.admin`         |
+
+- **파일:** `common/guards/find-request-user.ts`(쿠키 → 토큰 검증 → DB 조회, `AuthGuard`·`OptionalAuthGuard` 공용), 각 가드 파일, `common/guards/dev-only.ts`(`isDevLoginAllowed()` — `login-as`가 운영에서 막히는 안전장치). 토큰에는 id만 있고 `role`·`status`는 매 요청 DB에서 읽는다(승급·정지가 바로 반영됨).
+- **`AuthModule` `@Global()`:** 가드는 "가드를 붙인 컨트롤러의 모듈" 안에서 만들어지므로, 가드가 쓰는 `TokenService`·`CookieService`가 전역이 아니면 `cats`·`uploads` 같은 모든 모듈이 `imports: [AuthModule]`을 넣어야 한다(`PrismaModule`과 같은 이유). 전역으로 두어 다른 담당 모듈은 바꾸지 않았다. HTTP 연결 시험에서 `@Global`을 빼면 서버 시작이 실패함을 확인했다.
+- **제거한 것:** 개발용 헤더 `x-dev-user-id`, 임시 사용자 `DEV_USER`, `resolveDevUser`, 개발·테스트에서 검사 없이 통과시키던 분기, `AdminAuthGuard`의 `{ id: 1 }` 임시 통과. `dev-user.ts`는 삭제하고 환경 확인 함수만 `dev-only.ts`(`isDevLoginAllowed`)로 옮겼다.
+- **팀에 미치는 영향(병합 전 공지 필요):** 로그인이 필요한 API를 curl·Postman·Swagger로 시험하던 방식이 `x-dev-user-id: N` 헤더에서 **`POST /api/v1/dev/login-as` 쿠키**로 바뀐다. 예: `curl -c cookies.txt -X POST localhost:4000/api/v1/dev/login-as -H 'Content-Type: application/json' -d '{}'` 뒤 `curl -b cookies.txt …`. 로컬 HTTP에서는 `.env.development`에 `AUTH_COOKIE_PREFIX_ENABLED=false`가 필요하다. Swagger 화면(`/docs/user`)에서 `login-as`를 실행하면 브라우저가 쿠키를 저장해 이후 "Try it out"에 자동으로 붙는다. 각자의 Vitest는 가드를 직접 만들어 쓰거나 `@ReqUser()` 값을 넣는 방식이라 서버 전체 테스트(병합 후 326개)는 그대로 통과했다.
+- **동작이 달라진 것:** `OptionalAuthGuard`가 정지 사용자에게 403을 낸다(정책 01 §3.2에 이미 있던 내용이며 기존 틀은 통과시켰음). 기존 `OptionalAuthGuard`를 쓰는 공개 화면(예: 고양이 상세)에서 정지 사용자는 403이 된다.
+- **`MaintenanceGuard` 비고:** 요청마다 DB 1행을 읽는다(단순함을 택함, 부담이 되면 짧게 캐시). `message`가 비어 있으면 공통 오류 필터가 503 기본 문구를 채운다(프론트의 "비우면 기본 문구"와 맞는지는 프론트 연결 때 확인). 점검 여부는 `is_active`만 보고 `start_at`·`end_at`은 표시용이다(정책 01 §3.2 표기 그대로).
+- **검증:** Vitest 33개(실제 `TokenService`·`CookieService`로 쿠키를 만들어 가드를 시험 — 쿠키 없음·위조·만료·다른 종류의 토큰·없는 사용자·탈퇴·정지·헤더 무시, 어드민 쿠키 분리, 점검 예외 경로, HTTP까지 이어지는 연결 시험), 서버 전체 326개(`develop` 병합 후), typecheck·lint·Prettier. 빌드한 서버가 DB 없이 시작되는 것도 확인했다.
+- **실제 DB 확인(2026-12-21):** 쿠키 없이 `GET /api/v1/me` 401, `login-as`(body 없음) 뒤 `/me` 200, `GUARDIAN_BUTLER` 로그인 뒤 `/me`가 수호집사, `SUSPENDED` 로그인 뒤 `/me` 403 `USER_SUSPENDED`, 쿠키 없이 헤더 `x-dev-user-id`만 붙이면 401(헤더가 더 이상 통하지 않음), 어드민 `login-as` 200과 쿠키, 어드민 쿠키로 사용자 API(`/me`) 401. 점검 설정 행이 꺼진 상태(`MaintenanceGuard`가 통과)에서의 흐름이다.
+- **미검증:** 점검 중(`is_active=true`) 503의 실제 DB 응답(점검 설정 API가 없어 DB를 직접 고쳐야 함), 정지 사용자의 `OptionalAuthGuard` 403, 만료·위조·탈퇴 쿠키의 실제 DB 응답, 브라우저·Safari 쿠키 저장(Postman만 사용). `GET /api/v1/maintenance`·점검 설정 API(A5)·`/auth/refresh`·로그아웃은 아직 없다(점검 예외는 주소로만 처리해 두었다).
 
 ## 명령 및 Turborepo
 
