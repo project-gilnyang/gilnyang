@@ -7,6 +7,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
+import { blurCatLocation, expandBoundsToCells } from '../cats/cat-location.js';
 import { PUBLIC_CAT_FILTER } from '../cats/cats.repository.js';
 import type { CatsService } from '../cats/cats.service.js';
 import type { RequestUser } from '../common/decorators/req-user.decorator.js';
@@ -104,11 +105,42 @@ describe('MapService.getPins', () => {
 
       expect(catsService.publicFilter).toHaveBeenCalledTimes(1);
       expect(repository.findCatPins).toHaveBeenCalledWith({
-        bounds: query,
+        bounds: expandBoundsToCells(query),
         filter: PUBLIC_CAT_FILTER,
         caredByUserId: null,
         limit: 301,
       });
+    });
+  });
+
+  describe('위치 흐리기', () => {
+    it('핀에는 실제 좌표 대신 흐린 좌표를 담는다', async () => {
+      const [row] = createRows(1) as [CatPinRow];
+      const { service } = createService([row]);
+
+      const { pins } = await service.getPins(USER, createQuery());
+
+      expect(pins[0]).toMatchObject(blurCatLocation(row));
+      expect(pins[0]?.lat).not.toBe(row.lat);
+      expect(pins[0]?.lng).not.toBe(row.lng);
+    });
+
+    it('흐린 좌표가 화면 밖이면 핀을 주지 않는다', async () => {
+      const [row] = createRows(1) as [CatPinRow];
+      const { service } = createService([row]);
+      const pin = blurCatLocation(row);
+
+      // 실제 위치는 화면 밖이라도, 화면 안에 있는지는 흐린 좌표로만 판단한다.
+      const around = (point: { lat: number; lng: number }) =>
+        createQuery({
+          swLat: point.lat - 0.0001,
+          neLat: point.lat + 0.0001,
+          swLng: point.lng - 0.0001,
+          neLng: point.lng + 0.0001,
+        });
+
+      expect((await service.getPins(USER, around(row))).pins).toHaveLength(0);
+      expect((await service.getPins(USER, around(pin))).pins).toHaveLength(1);
     });
   });
 
@@ -128,9 +160,9 @@ describe('MapService.getPins', () => {
       const result = await service.getPins(USER, createQuery());
 
       expect(result.pins).toEqual([
-        { catId: 1, lat: 37.56, lng: 126.92, isCared: false },
-        { catId: 2, lat: 37.56, lng: 126.92, isCared: true },
-        { catId: 3, lat: 37.56, lng: 126.92, isCared: false },
+        expect.objectContaining({ catId: 1, isCared: false }),
+        expect.objectContaining({ catId: 2, isCared: true }),
+        expect.objectContaining({ catId: 3, isCared: false }),
       ]);
       // 잘리기 전이 아니라 응답에 담기는 고양이 ID로만 조회한다.
       expect(repository.findCaredCatIds).toHaveBeenCalledWith(USER.id, [1, 2, 3]);

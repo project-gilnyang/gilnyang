@@ -2,7 +2,7 @@
 // 👤 담당: C — 비즈니스 정책
 // 📍 이 파일: apps/server/src/map/map.service.ts
 // 🔨 상태: 구현(2026-12-21) — GET /map/pins만. 밥자리 핀은 feeding-spots/nearby가 맡는다.
-// 🔗 협력 및 연결 — map.controller.ts, map.repository.ts, cats/cats.service.ts(publicFilter).
+// 🔗 협력 및 연결 — map.controller.ts, map.repository.ts, cats/cats.service.ts(publicFilter), cats/cat-location.ts(위치 흐리기).
 // 📚 근거 — 03 §6.2·§8.1.
 //
 // 권한·상태·트랜잭션 처리. 남의 테이블 쓰기는 주인 함수에 tx 전달. 알림 afterCommit.
@@ -20,6 +20,7 @@
 
 import { BadRequestException, Injectable } from '@nestjs/common';
 
+import { blurCatLocation, expandBoundsToCells, isInBounds } from '../cats/cat-location.js';
 import { CatsService } from '../cats/cats.service.js';
 import type { RequestUser } from '../common/decorators/req-user.decorator.js';
 import type { GetMapPinsQueryDto, GetMapPinsResponseDto } from './dto/get-map-pins.dto.js';
@@ -50,7 +51,8 @@ export class MapService {
 
     // 300개보다 많은지 알기 위해 하나 더(301개) 가져온다.
     const rows = await this.repository.findCatPins({
-      bounds: query,
+      // 실제 좌표를 화면 범위 그대로 찾으면 범위를 좁혀 가며 정확한 위치를 알아낼 수 있다.
+      bounds: expandBoundsToCells(query),
       filter: this.catsService.publicFilter(),
       caredByUserId: caredOnly ? userId : null,
       limit: MAP_PIN_LIMIT + 1,
@@ -59,7 +61,11 @@ export class MapService {
     // 300개보다 많은지 판단.
     const truncated = rows.length > MAP_PIN_LIMIT;
     // 300개보다 많으면 300개까지 자르고, 아니면 전체 반환.
-    const visible = truncated ? rows.slice(0, MAP_PIN_LIMIT) : rows;
+    const limited = truncated ? rows.slice(0, MAP_PIN_LIMIT) : rows;
+    // 내 고양이도 포함해 모두 흐린 좌표로 바꾸고, 그 점이 화면 안에 있는 핀만 남긴다.
+    const visible = limited
+      .map((r) => ({ id: r.id, ...blurCatLocation(r) }))
+      .filter((r) => isInBounds(r, query));
 
     // 비 로그인: 빈 명단, 로그인: 필터 적용 여부에 따라 챙기는 고양이 ID 목록 구한다.
     const visibleIds = visible.map((r) => r.id);

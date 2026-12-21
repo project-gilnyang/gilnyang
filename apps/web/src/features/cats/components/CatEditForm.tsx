@@ -84,11 +84,9 @@ function CatEditInnerForm({ cat, onBack }: { cat: GetCatsCatIdResponseDto; onBac
   const [note, setNote] = useState(() =>
     sliceGraphemes(cat.note ?? '', TEXT_LENGTH.catGreeting.max),
   );
-  const [location, setLocation] = useState<LocationPickerResult>({
-    lat: cat.lat,
-    lng: cat.lng,
-    regionName: cat.regionName,
-  });
+  // 위치를 새로 고르기 전에는 null. 저장할 때 바꾼 위치만 보낸다.
+  const [pickedLocation, setPickedLocation] = useState<LocationPickerResult | null>(null);
+  const location = pickedLocation ?? cat;
   const [isPickerOpen, setIsPickerOpen] = useState(false);
 
   const selectedCoat = findCoatDisplay(coatCode) ?? COAT_DISPLAYS[0];
@@ -110,9 +108,11 @@ function CatEditInnerForm({ cat, onBack }: { cat: GetCatsCatIdResponseDto; onBac
           coatCode: selectedCoat.code,
           earCut,
           note: note.trim() || null,
-          lat: location.lat,
-          lng: location.lng,
-          regionName: location.regionName,
+          ...(pickedLocation && {
+            lat: pickedLocation.lat,
+            lng: pickedLocation.lng,
+            regionName: pickedLocation.regionName,
+          }),
         },
       });
       await Promise.all([
@@ -285,7 +285,7 @@ function CatEditInnerForm({ cat, onBack }: { cat: GetCatsCatIdResponseDto; onBac
             title="마주친 위치"
             initial={location}
             onConfirm={(picked) => {
-              setLocation(picked);
+              setPickedLocation(picked);
               setIsPickerOpen(false);
             }}
             onClose={() => setIsPickerOpen(false)}
