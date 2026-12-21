@@ -1,9 +1,9 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — NestJS DI 연결
 // 📍 이 파일: apps/server/src/map/map.module.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — map.controller.ts, map.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 구현(2026-12-21) — 고양이 핀만. 밥자리 모듈은 후속.
+// 🔗 협력 및 연결 — map.controller.ts, map.service.ts, map.repository.ts, cats(CatsModule).
+// 📚 근거 — 00 X6(map → cats 한 방향), 03 §6.2.
 //
 // Controller와 Provider 등록, 필요한 서비스만 export. 순환 의존성 검토.
 // 고양이 핀 최대 300 + truncated; B publicFilter 사용. 밥자리 핀은 nearby API만.
@@ -17,4 +17,17 @@
 // `NeighborhoodService.setInitial(tx, userId, regions)` | 동네 1~2곳 + 14일 제한 | 없음 | D 승급 A · D `approve`
 // `NeighborhoodService.findGuardianIdsWithin(lat, lng, km = 3, { excludeUserId })` | 반경 안 `ACTIVE` 수호집사 ID (PostGIS) | 없음 | B 응급 제보, D SOS
 // `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
-export {};
+
+import { Module } from '@nestjs/common';
+
+import { CatsModule } from '../cats/cats.module.js';
+import { MapController } from './map.controller.js';
+import { MapRepository } from './map.repository.js';
+import { MapService } from './map.service.js';
+
+@Module({
+  imports: [CatsModule],
+  controllers: [MapController],
+  providers: [MapService, MapRepository],
+})
+export class MapModule {}
