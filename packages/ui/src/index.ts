@@ -1,8 +1,8 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — 공용 UI 패키지 진입점
 // 📍 이 파일: packages/ui/src/index.ts
-// 🔨 상태: AppLayout, Button, Modal, BottomSheet, TabBar, Snackbar 공개 export. 지도는 @gilnyang/map 소유.
-// 🔗 협력 및 연결 — layouts/AppLayout, components/Button·Modal·BottomSheet·Snackbar, navigation/TabBar
+// 🔨 상태: AppLayout, Button, Modal, BottomSheet, TabBar, Snackbar, TermsNotice 공개 export. 지도는 @gilnyang/map 소유.
+// 🔗 협력 및 연결 — layouts/AppLayout, components/Button·Modal·BottomSheet·Snackbar·TermsNotice, navigation/TabBar
 // ══════════════════════════════════════════════════════════════
 export { AppLayout } from './layouts/AppLayout';
 export type { AppLayoutProps } from './layouts/AppLayout';
@@ -17,3 +17,5 @@ export type { TabBarItem, TabBarItemId, TabBarLinkProps, TabBarProps } from './n
 export { Snackbar, SnackbarHost } from './components/Snackbar';
 export type { SnackbarHostProps, SnackbarProps } from './components/Snackbar';
 export { enqueueSnackbar } from './stores/snackbar.store';
+export { TermsNotice } from './components/TermsNotice';
+export type { TermsNoticeLinkProps, TermsNoticeProps } from './components/TermsNotice';

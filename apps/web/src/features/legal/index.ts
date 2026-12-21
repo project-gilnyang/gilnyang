@@ -1,9 +1,20 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — 공개 export 진입점
 // 📍 이 파일: apps/web/src/features/legal/index.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — 호출하는 모듈 및 담당 정책의 협업 계약 확인. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: LegalPage 틀과 빈 문서 데이터 export. 본문은 법률 검토 후 반영.
+// 🔗 협력 및 연결 — components/LegalPage.tsx, content/terms.ts, content/privacy.ts
+// 📚 근거 — 05 §6.6, 07 §4.10.
 //
 // MY24 이용약관 · MY25 개인정보 처리방침. 로그인 안내 문구 TermsNotice는 packages/ui 사용.
-export {};
+export { LegalPage } from './components/LegalPage';
+export type {
+  LegalBlock,
+  LegalDocument,
+  LegalEffectiveDate,
+  LegalListBlock,
+  LegalPageProps,
+  LegalParagraphBlock,
+  LegalSection,
+} from './components/LegalPage';
+export { termsDocument } from './content/terms';
+export { privacyDocument } from './content/privacy';
