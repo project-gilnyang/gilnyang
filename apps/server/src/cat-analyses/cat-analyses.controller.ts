@@ -19,7 +19,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiConsumes, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiConsumes, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ReqUser, type RequestUser } from '../common/decorators/req-user.decorator.js';
 import { AuthGuard } from '../common/guards/auth.guard.js';
@@ -40,6 +40,25 @@ export class CatAnalysesController {
   @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
   @ApiOperation({ summary: '도감 사진 AI 분석 시작 (1시간 유효, 파일 필드 file, 20MB 초과 413)' })
   @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file', 'isFieldVerified'],
+      properties: {
+        file: { type: 'string', format: 'binary', description: '고양이 사진 파일 (최대 20MB)' },
+        isFieldVerified: {
+          type: 'boolean',
+          description: '현장인증 여부 (카메라 직접 촬영이면 true)',
+        },
+        takenMonth: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 12,
+          description: 'EXIF에서 추출한 촬영 월(1~12). 미저장, AI 배경 계절 프롬프트에만 사용',
+        },
+      },
+    },
+  })
   @ApiOkResponse({ type: PostCatAnalysesResponseDto })
   @UseInterceptors(
     FileInterceptor('file', {

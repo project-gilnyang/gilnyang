@@ -60,6 +60,7 @@ export class PostCatsDto {
 
   @GraphemeLength(TEXT_LENGTH.catGreeting.min, TEXT_LENGTH.catGreeting.max)
   @ApiPropertyOptional({
+    type: String,
     maxLength: TEXT_LENGTH.catGreeting.max,
     nullable: true,
     example: '연남동 골목 대장',
@@ -104,7 +105,7 @@ export class PostCatsResponseDto {
   @ApiProperty({ enum: EAR_CUT_STATUS, example: EAR_CUT_STATUS.YES })
   earCut: EarCutStatus;
 
-  @ApiPropertyOptional({ nullable: true, example: '연남동 골목 대장' })
+  @ApiPropertyOptional({ type: String, nullable: true, example: '연남동 골목 대장' })
   note: string | null;
 
   @ApiProperty({ example: '마포구 연남동' })
@@ -119,10 +120,10 @@ export class PostCatsResponseDto {
   @ApiProperty({ example: 'https://img.gilnyang.com/cutout/101.webp' })
   cutoutImageUrl: string;
 
-  @ApiPropertyOptional({ nullable: true, example: null })
+  @ApiPropertyOptional({ type: String, nullable: true, example: null })
   artBgUrl: string | null;
 
-  @ApiPropertyOptional({ nullable: true, example: null })
+  @ApiPropertyOptional({ type: String, nullable: true, example: null })
   bodyBgUrl: string | null;
 
   @ApiProperty({ example: '2026-12-01T09:12:00+09:00' })

@@ -14,6 +14,8 @@ import * as zod from 'zod';
 export const postCatsBodyNameMin = 1;
 export const postCatsBodyNameMax = 12;
 
+export const postCatsBodyNoteMax = 100;
+
 
 
 export const PostCatsBody = zod.object({
@@ -21,9 +23,7 @@ export const PostCatsBody = zod.object({
   "name": zod.string().min(postCatsBodyNameMin).max(postCatsBodyNameMax),
   "coatCode": zod.string(),
   "earCut": zod.enum(['YES', 'NONE', 'UNKNOWN']),
-  "note": zod.looseObject({
-
-}).nullish(),
+  "note": zod.string().max(postCatsBodyNoteMax).nullish(),
   "lat": zod.number(),
   "lng": zod.number(),
   "regionName": zod.string(),
@@ -37,19 +37,13 @@ export const PostCatsResponse = zod.object({
   "coatCode": zod.string(),
   "attribute": zod.enum(['SUN', 'FOREST', 'WATER', 'MOON']),
   "earCut": zod.enum(['YES', 'NONE', 'UNKNOWN']),
-  "note": zod.looseObject({
-
-}).nullish(),
+  "note": zod.string().nullish(),
   "regionName": zod.string(),
   "isRare": zod.boolean(),
   "isFieldVerified": zod.boolean(),
   "cutoutImageUrl": zod.string(),
-  "artBgUrl": zod.looseObject({
-
-}).nullish(),
-  "bodyBgUrl": zod.looseObject({
-
-}).nullish(),
+  "artBgUrl": zod.string().nullish(),
+  "bodyBgUrl": zod.string().nullish(),
   "createdAt": zod.string()
 })
 
@@ -75,24 +69,18 @@ export const GetCatsCaredResponse = zod.object({
   "catalogNo": zod.number(),
   "name": zod.string(),
   "coatCode": zod.string(),
-  "attribute": zod.string(),
-  "earCut": zod.string(),
+  "attribute": zod.enum(['SUN', 'FOREST', 'WATER', 'MOON']),
+  "earCut": zod.enum(['YES', 'NONE', 'UNKNOWN']),
   "regionName": zod.string(),
   "isRare": zod.boolean(),
   "isFieldVerified": zod.boolean(),
   "cutoutImageUrl": zod.string(),
-  "artBgUrl": zod.looseObject({
-
-}).nullish(),
-  "bodyBgUrl": zod.looseObject({
-
-}).nullish(),
+  "artBgUrl": zod.string().nullish(),
+  "bodyBgUrl": zod.string().nullish(),
   "careCount": zod.number(),
   "isHiddenByAdmin": zod.boolean()
 })),
-  "nextCursor": zod.looseObject({
-
-}).nullish()
+  "nextCursor": zod.number().nullish()
 })
 
 /**
@@ -107,25 +95,17 @@ export const GetCatsCatIdResponse = zod.object({
   "catalogNo": zod.number(),
   "name": zod.string(),
   "coatCode": zod.string(),
-  "attribute": zod.string(),
-  "earCut": zod.string(),
-  "note": zod.looseObject({
-
-}).nullish(),
+  "attribute": zod.enum(['SUN', 'FOREST', 'WATER', 'MOON']),
+  "earCut": zod.enum(['YES', 'NONE', 'UNKNOWN']),
+  "note": zod.string().nullish(),
   "regionName": zod.string(),
   "isRare": zod.boolean(),
   "isFieldVerified": zod.boolean(),
   "cutoutImageUrl": zod.string(),
-  "artBgUrl": zod.looseObject({
-
-}).nullish(),
-  "bodyBgUrl": zod.looseObject({
-
-}).nullish(),
+  "artBgUrl": zod.string().nullish(),
+  "bodyBgUrl": zod.string().nullish(),
   "careCount": zod.number(),
-  "authorNickname": zod.looseObject({
-
-}).nullish(),
+  "authorNickname": zod.string().nullish(),
   "isMine": zod.boolean(),
   "isCared": zod.boolean(),
   "isHiddenByAdmin": zod.boolean(),
@@ -142,15 +122,15 @@ export const PatchCatsCatIdParams = zod.object({
 export const patchCatsCatIdBodyNameMin = 1;
 export const patchCatsCatIdBodyNameMax = 12;
 
+export const patchCatsCatIdBodyNoteMax = 100;
+
 
 
 export const PatchCatsCatIdBody = zod.object({
   "name": zod.string().min(patchCatsCatIdBodyNameMin).max(patchCatsCatIdBodyNameMax).optional(),
   "coatCode": zod.string().optional(),
   "earCut": zod.enum(['YES', 'NONE', 'UNKNOWN']).optional(),
-  "note": zod.looseObject({
-
-}).nullish(),
+  "note": zod.string().max(patchCatsCatIdBodyNoteMax).nullish(),
   "lat": zod.number().optional(),
   "lng": zod.number().optional(),
   "regionName": zod.string().optional()

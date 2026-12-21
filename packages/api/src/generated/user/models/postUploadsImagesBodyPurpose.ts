@@ -9,10 +9,10 @@
 /**
  * 업로드 용도 (S3 비공개 버킷 경로 접두사 결정)
  */
-export type PostUploadsImagesDtoPurpose = typeof PostUploadsImagesDtoPurpose[keyof typeof PostUploadsImagesDtoPurpose];
+export type PostUploadsImagesBodyPurpose = typeof PostUploadsImagesBodyPurpose[keyof typeof PostUploadsImagesBodyPurpose];
 
 
-export const PostUploadsImagesDtoPurpose = {
+export const PostUploadsImagesBodyPurpose = {
   PROFILE: 'PROFILE',
   GUARDIAN_EVIDENCE: 'GUARDIAN_EVIDENCE',
   FEEDING_SPOT: 'FEEDING_SPOT',

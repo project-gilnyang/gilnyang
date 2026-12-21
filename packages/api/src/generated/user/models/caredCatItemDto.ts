@@ -5,24 +5,24 @@
  * 사용자 앱(web) API. 주소 앞부분은 `/api/v1`이에요.
  * OpenAPI spec version: 1.0
  */
-import type { CaredCatItemDtoArtBgUrl } from './caredCatItemDtoArtBgUrl';
-import type { CaredCatItemDtoBodyBgUrl } from './caredCatItemDtoBodyBgUrl';
+import type { CaredCatItemDtoAttribute } from './caredCatItemDtoAttribute';
+import type { CaredCatItemDtoEarCut } from './caredCatItemDtoEarCut';
 
 export interface CaredCatItemDto {
   id: number;
   catalogNo: number;
   name: string;
   coatCode: string;
-  attribute: string;
-  earCut: string;
+  attribute: CaredCatItemDtoAttribute;
+  earCut: CaredCatItemDtoEarCut;
   regionName: string;
   isRare: boolean;
   isFieldVerified: boolean;
   cutoutImageUrl: string;
   /** @nullable */
-  artBgUrl?: CaredCatItemDtoArtBgUrl;
+  artBgUrl?: string | null;
   /** @nullable */
-  bodyBgUrl?: CaredCatItemDtoBodyBgUrl;
+  bodyBgUrl?: string | null;
   careCount: number;
   isHiddenByAdmin: boolean;
 }
