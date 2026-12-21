@@ -24,6 +24,7 @@ import {
   NOTIFICATION_TYPE,
 } from '../notifications/notification.types.js';
 import { NotificationService } from '../notifications/notifications.service.js';
+import { UsersService } from '../users/users.service.js';
 import {
   CatsRepository,
   PUBLIC_CAT_FILTER,
@@ -67,6 +68,7 @@ export class CatsService {
     private readonly repository: CatsRepository,
     private readonly neighborhoodService: NeighborhoodService,
     private readonly notificationService: NotificationService,
+    private readonly usersService: UsersService,
   ) {}
 
   /**
@@ -105,6 +107,7 @@ export class CatsService {
       lng: dto.lng,
       regionName: dto.regionName.trim(),
       isEmergency: dto.isEmergency,
+      issueCatalogNo: (tx) => this.usersService.nextCatalogNo(tx, userId),
       computeIsRare: ({ isFieldVerified, hasDuplicateImageHash }) => {
         if (hasDuplicateImageHash) {
           return false;
