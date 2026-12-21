@@ -187,7 +187,7 @@ export function CatAnalysisFlow({ onSucceeded, onClose }: CatAnalysisFlowProps) 
         kind="error"
         photoSrc={photoSrc}
         onPrimary={handleRetry}
-        onClose={onClose}
+        onClose={() => resetToSelect()}
       />
     );
   }
