@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/guardian/guardian.service.ts
-// 🔨 상태: reject·approve 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20). approve의 setInitial·promote는 A·C 확정 후. API 함수는 미구현.
+// 🔨 상태: reject·approve 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · 409 오류 문구(message) 추가(2026-12-21). approve의 setInitial·promote는 A·C 확정 후. API 함수는 미구현.
 // 🔗 협력 및 연결 — guardian.controller.ts, guardian.module.ts, guardian.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.17 승급 심사 처리 — `GuardianApplicationService.approve` · `reject` (✅ 2026.12.04)
@@ -23,7 +23,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { GuardianRepository } from './guardian.repository.js';
-import { ERROR_CODE } from '@gilnyang/shared';
+import { ERROR_CODE, ERROR_DEFINITIONS } from '@gilnyang/shared';
 import { NotificationService } from '../notifications/notifications.service.js';
 import { afterCommit } from '../common/transaction/after-commit.js';
 
@@ -37,14 +37,20 @@ export class GuardianApplicationService {
   async approve(tx: Tx, applicationId: number, adminId: number): Promise<void> {
     const approved = await this.guardianRepository.approvePending(tx, applicationId, adminId);
     if (approved.length === 0) {
-      throw new ConflictException({ code: ERROR_CODE.APPLICATION_STATE_CHANGED });
+      throw new ConflictException({
+        code: ERROR_CODE.APPLICATION_STATE_CHANGED,
+        message: ERROR_DEFINITIONS.APPLICATION_STATE_CHANGED.message,
+      });
     }
 
     const [application] = approved;
     const applicant = await this.guardianRepository.findApplicantForReview(tx, application.userId);
     // 승급 A로 이미 수호집사 · 정지 · 탈퇴 (04 §6.17 경합)
     if (!applicant || applicant.status !== 'ACTIVE' || applicant.role !== 'BUTLER') {
-      throw new ConflictException({ code: ERROR_CODE.APPLICATION_STATE_CHANGED });
+      throw new ConflictException({
+        code: ERROR_CODE.APPLICATION_STATE_CHANGED,
+        message: ERROR_DEFINITIONS.APPLICATION_STATE_CHANGED.message,
+      });
     }
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- C setInitial TODO에서 씀, 확정 후 지우기
@@ -70,7 +76,10 @@ export class GuardianApplicationService {
   async reject(tx: Tx, applicationId: number, adminId: number): Promise<void> {
     const rejected = await this.guardianRepository.rejectPending(tx, applicationId, adminId);
     if (rejected.length === 0) {
-      throw new ConflictException({ code: ERROR_CODE.APPLICATION_STATE_CHANGED });
+      throw new ConflictException({
+        code: ERROR_CODE.APPLICATION_STATE_CHANGED,
+        message: ERROR_DEFINITIONS.APPLICATION_STATE_CHANGED.message,
+      });
     }
     const [application] = rejected; // 409를 지났으니 정확히 1건
 
