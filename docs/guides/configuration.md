@@ -285,7 +285,7 @@ A 담당 사용자 요청이다(정책 01 §9.1, 02 §5.6, 05 §6.8). 다른 담
 
 ### 실제 가드와 개발용 헤더 제거 (2026-12-20)
 
-> 팀 협의 전 작업이다. 브랜치 `feat/authguard-work`에서 커밋까지만 했고, PR·병합은 협의 뒤에 정한다. 앞의 "개발용 사용자 헤더(2026-12-18)" 절의 헤더는 이 작업으로 사라진다.
+> 브랜치 `feat/authguard-work`. 2026-12-21 공용 개발 DB로 확인한 뒤 팀에 알리고 PR을 올린다. 앞의 "개발용 사용자 헤더(2026-12-18)" 절의 헤더는 이 작업으로 사라진다.
 
 - **한 요청이 지나는 길:** `쿠키 → cookie-parser → MaintenanceGuard → AuthGuard → SuspendedUserGuard → 컨트롤러`.
 
@@ -301,11 +301,12 @@ A 담당 사용자 요청이다(정책 01 §9.1, 02 §5.6, 05 §6.8). 다른 담
 - **파일:** `common/guards/find-request-user.ts`(쿠키 → 토큰 검증 → DB 조회, `AuthGuard`·`OptionalAuthGuard` 공용), 각 가드 파일, `common/guards/dev-only.ts`(`isDevLoginAllowed()` — `login-as`가 운영에서 막히는 안전장치). 토큰에는 id만 있고 `role`·`status`는 매 요청 DB에서 읽는다(승급·정지가 바로 반영됨).
 - **`AuthModule` `@Global()`:** 가드는 "가드를 붙인 컨트롤러의 모듈" 안에서 만들어지므로, 가드가 쓰는 `TokenService`·`CookieService`가 전역이 아니면 `cats`·`uploads` 같은 모든 모듈이 `imports: [AuthModule]`을 넣어야 한다(`PrismaModule`과 같은 이유). 전역으로 두어 다른 담당 모듈은 바꾸지 않았다. HTTP 연결 시험에서 `@Global`을 빼면 서버 시작이 실패함을 확인했다.
 - **제거한 것:** 개발용 헤더 `x-dev-user-id`, 임시 사용자 `DEV_USER`, `resolveDevUser`, 개발·테스트에서 검사 없이 통과시키던 분기, `AdminAuthGuard`의 `{ id: 1 }` 임시 통과. `dev-user.ts`는 삭제하고 환경 확인 함수만 `dev-only.ts`(`isDevLoginAllowed`)로 옮겼다.
-- **팀에 미치는 영향(병합 전 공지 필요):** 로그인이 필요한 API를 curl·Postman·Swagger로 시험하던 방식이 `x-dev-user-id: N` 헤더에서 **`POST /api/v1/dev/login-as` 쿠키**로 바뀐다. 예: `curl -c cookies.txt -X POST localhost:4000/api/v1/dev/login-as -H 'Content-Type: application/json' -d '{}'` 뒤 `curl -b cookies.txt …`. 로컬 HTTP에서는 `.env.development`에 `AUTH_COOKIE_PREFIX_ENABLED=false`가 필요하다. Swagger 화면(`/docs/user`)에서 `login-as`를 실행하면 브라우저가 쿠키를 저장해 이후 "Try it out"에 자동으로 붙는다. 각자의 Vitest는 가드를 직접 만들어 쓰거나 `@ReqUser()` 값을 넣는 방식이라 서버 전체 테스트 297개는 그대로 통과했다.
+- **팀에 미치는 영향(병합 전 공지 필요):** 로그인이 필요한 API를 curl·Postman·Swagger로 시험하던 방식이 `x-dev-user-id: N` 헤더에서 **`POST /api/v1/dev/login-as` 쿠키**로 바뀐다. 예: `curl -c cookies.txt -X POST localhost:4000/api/v1/dev/login-as -H 'Content-Type: application/json' -d '{}'` 뒤 `curl -b cookies.txt …`. 로컬 HTTP에서는 `.env.development`에 `AUTH_COOKIE_PREFIX_ENABLED=false`가 필요하다. Swagger 화면(`/docs/user`)에서 `login-as`를 실행하면 브라우저가 쿠키를 저장해 이후 "Try it out"에 자동으로 붙는다. 각자의 Vitest는 가드를 직접 만들어 쓰거나 `@ReqUser()` 값을 넣는 방식이라 서버 전체 테스트(병합 후 326개)는 그대로 통과했다.
 - **동작이 달라진 것:** `OptionalAuthGuard`가 정지 사용자에게 403을 낸다(정책 01 §3.2에 이미 있던 내용이며 기존 틀은 통과시켰음). 기존 `OptionalAuthGuard`를 쓰는 공개 화면(예: 고양이 상세)에서 정지 사용자는 403이 된다.
 - **`MaintenanceGuard` 비고:** 요청마다 DB 1행을 읽는다(단순함을 택함, 부담이 되면 짧게 캐시). `message`가 비어 있으면 공통 오류 필터가 503 기본 문구를 채운다(프론트의 "비우면 기본 문구"와 맞는지는 프론트 연결 때 확인). 점검 여부는 `is_active`만 보고 `start_at`·`end_at`은 표시용이다(정책 01 §3.2 표기 그대로).
-- **검증:** Vitest 33개(실제 `TokenService`·`CookieService`로 쿠키를 만들어 가드를 시험 — 쿠키 없음·위조·만료·다른 종류의 토큰·없는 사용자·탈퇴·정지·헤더 무시, 어드민 쿠키 분리, 점검 예외 경로, HTTP까지 이어지는 연결 시험), 서버 전체 297개, typecheck·lint·Prettier. 빌드한 서버가 DB 없이 시작되는 것도 확인했다.
-- **미검증:** SSM 터널이 닫혀 있어 실제 DB로는 확인하지 못했다(`login-as` → 쿠키 → 가드 → 실제 `users`·`admins`·`maintenance_settings` 조회, 브라우저·Safari 쿠키). `GET /api/v1/maintenance`·점검 설정 API(A5)·`/auth/refresh`·로그아웃은 아직 없다(점검 예외는 주소로만 처리해 두었다).
+- **검증:** Vitest 33개(실제 `TokenService`·`CookieService`로 쿠키를 만들어 가드를 시험 — 쿠키 없음·위조·만료·다른 종류의 토큰·없는 사용자·탈퇴·정지·헤더 무시, 어드민 쿠키 분리, 점검 예외 경로, HTTP까지 이어지는 연결 시험), 서버 전체 326개(`develop` 병합 후), typecheck·lint·Prettier. 빌드한 서버가 DB 없이 시작되는 것도 확인했다.
+- **실제 DB 확인(2026-12-21):** 쿠키 없이 `GET /api/v1/me` 401, `login-as`(body 없음) 뒤 `/me` 200, `GUARDIAN_BUTLER` 로그인 뒤 `/me`가 수호집사, `SUSPENDED` 로그인 뒤 `/me` 403 `USER_SUSPENDED`, 쿠키 없이 헤더 `x-dev-user-id`만 붙이면 401(헤더가 더 이상 통하지 않음), 어드민 `login-as` 200과 쿠키, 어드민 쿠키로 사용자 API(`/me`) 401. 점검 설정 행이 꺼진 상태(`MaintenanceGuard`가 통과)에서의 흐름이다.
+- **미검증:** 점검 중(`is_active=true`) 503의 실제 DB 응답(점검 설정 API가 없어 DB를 직접 고쳐야 함), 정지 사용자의 `OptionalAuthGuard` 403, 만료·위조·탈퇴 쿠키의 실제 DB 응답, 브라우저·Safari 쿠키 저장(Postman만 사용). `GET /api/v1/maintenance`·점검 설정 API(A5)·`/auth/refresh`·로그아웃은 아직 없다(점검 예외는 주소로만 처리해 두었다).
 
 ## 명령 및 Turborepo
 
