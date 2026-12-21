@@ -1,8 +1,9 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: B — 도감 등록(㉝) · 수정(㉝-1) 공용 폼 상수 · 헬퍼
+// 👤 담당: B — 도감 등록(㉝) · 수정(㉝-1) 공용 폼 상수 · 헬퍼 (속성 이름은 상세 ⑤도 사용)
 // 📍 이 파일: apps/web/src/features/cats/components/cat-form.constants.ts
 // ══════════════════════════════════════════════════════════════
 import {
+  ATTRIBUTE_DISPLAYS,
   COAT_DISPLAYS,
   type CatAttribute,
   type CoatDisplay,
@@ -15,12 +16,11 @@ export const COAT_GROUPS: ReadonlyArray<{ title: string; codes: readonly string[
   { title: '단색·포인트 계열', codes: ['ALL_BLACK', 'ALL_WHITE', 'CREAM', 'GRAY', 'POINT'] },
 ];
 
-export const ATTRIBUTE_LABELS: Record<CatAttribute, string> = {
-  SUN: '☀️ 햇살 속성',
-  FOREST: '🌿 숲 속성',
-  WATER: '💧 물 속성',
-  MOON: '🌙 달 속성',
-};
+/** 속성 이름 (예: 🌿 풀숲). 이름은 카드와 같은 표를 쓴다. */
+export function formatAttribute(attribute: CatAttribute): string {
+  const { emoji, label } = ATTRIBUTE_DISPLAYS[attribute];
+  return `${emoji} ${label}`;
+}
 
 export const EAR_CUT_OPTIONS: ReadonlyArray<{ value: EarCutStatus; label: string }> = [
   { value: 'NONE', label: '😺 없음' },
