@@ -137,7 +137,26 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/PostUploadsImagesDto"
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "업로드할 이미지 파일 (최대 20MB)"
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "enum": [
+                      "PROFILE",
+                      "GUARDIAN_EVIDENCE",
+                      "FEEDING_SPOT"
+                    ],
+                    "description": "업로드 용도 (S3 비공개 버킷 경로 접두사 결정)"
+                  }
+                }
               }
             }
           }
@@ -179,7 +198,28 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/PostCatAnalysesDto"
+                "type": "object",
+                "required": [
+                  "file",
+                  "isFieldVerified"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "고양이 사진 파일 (최대 20MB)"
+                  },
+                  "isFieldVerified": {
+                    "type": "boolean",
+                    "description": "현장인증 여부 (카메라 직접 촬영이면 true)"
+                  },
+                  "takenMonth": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "EXIF에서 추출한 촬영 월(1~12). 미저장, AI 배경 계절 프롬프트에만 사용"
+                  }
+                }
               }
             }
           }
@@ -981,21 +1021,6 @@
           "isRead"
         ]
       },
-      "PostUploadsImagesDto": {
-        "type": "object",
-        "properties": {
-          "purpose": {
-            "type": "string",
-            "enum": [
-              "PROFILE",
-              "GUARDIAN_EVIDENCE",
-              "FEEDING_SPOT"
-            ],
-            "description": "업로드 용도 (S3 비공개 버킷 경로 접두사 결정)",
-            "example": "FEEDING_SPOT"
-          }
-        }
-      },
       "PostUploadsImagesResponseDto": {
         "type": "object",
         "properties": {
@@ -1007,26 +1032,6 @@
         },
         "required": [
           "key"
-        ]
-      },
-      "PostCatAnalysesDto": {
-        "type": "object",
-        "properties": {
-          "isFieldVerified": {
-            "type": "boolean",
-            "description": "현장인증 여부 (카메라 직접 촬영이면 true)",
-            "example": true
-          },
-          "takenMonth": {
-            "type": "number",
-            "description": "EXIF에서 추출한 촬영 월(1~12). 미저장, AI 배경 계절 프롬프트에만 사용",
-            "minimum": 1,
-            "maximum": 12,
-            "example": 10
-          }
-        },
-        "required": [
-          "isFieldVerified"
         ]
       },
       "PostCatAnalysesResponseDto": {
@@ -1046,27 +1051,27 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "object",
+            "type": "string",
             "example": "치즈",
             "nullable": true
           },
           "coatCode": {
-            "type": "object",
+            "type": "string",
             "example": "CHEESE",
             "nullable": true
           },
           "attribute": {
-            "type": "object",
+            "type": "string",
             "example": "SUN",
             "nullable": true
           },
           "earCut": {
-            "type": "object",
+            "type": "string",
             "example": "YES",
             "nullable": true
           },
           "note": {
-            "type": "object",
+            "type": "string",
             "example": "연남동 골목 대장",
             "nullable": true
           }
@@ -1101,17 +1106,17 @@
             "example": null
           },
           "cutoutImageUrl": {
-            "type": "object",
+            "type": "string",
             "example": "https://img.gilnyang.com/cutout/6d3f.webp",
             "nullable": true
           },
           "artBgUrl": {
-            "type": "object",
+            "type": "string",
             "example": null,
             "nullable": true
           },
           "bodyBgUrl": {
-            "type": "object",
+            "type": "string",
             "example": null,
             "nullable": true
           },
@@ -1175,7 +1180,7 @@
             "example": "YES"
           },
           "note": {
-            "type": "object",
+            "type": "string",
             "maxLength": 100,
             "nullable": true,
             "example": "연남동 골목 대장"
@@ -1247,7 +1252,7 @@
             "example": "YES"
           },
           "note": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "연남동 골목 대장"
           },
@@ -1268,12 +1273,12 @@
             "example": "https://img.gilnyang.com/cutout/101.webp"
           },
           "artBgUrl": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": null
           },
           "bodyBgUrl": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": null
           },
@@ -1317,10 +1322,21 @@
           },
           "attribute": {
             "type": "string",
+            "enum": [
+              "SUN",
+              "FOREST",
+              "WATER",
+              "MOON"
+            ],
             "example": "SUN"
           },
           "earCut": {
             "type": "string",
+            "enum": [
+              "YES",
+              "NONE",
+              "UNKNOWN"
+            ],
             "example": "YES"
           },
           "regionName": {
@@ -1340,11 +1356,11 @@
             "example": "https://img.gilnyang.com/cutout/101.webp"
           },
           "artBgUrl": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "bodyBgUrl": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "careCount": {
@@ -1381,7 +1397,7 @@
             }
           },
           "nextCursor": {
-            "type": "object",
+            "type": "number",
             "nullable": true,
             "example": null
           }
@@ -1411,14 +1427,25 @@
           },
           "attribute": {
             "type": "string",
+            "enum": [
+              "SUN",
+              "FOREST",
+              "WATER",
+              "MOON"
+            ],
             "example": "SUN"
           },
           "earCut": {
             "type": "string",
+            "enum": [
+              "YES",
+              "NONE",
+              "UNKNOWN"
+            ],
             "example": "YES"
           },
           "note": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "연남동 골목 대장"
           },
@@ -1439,12 +1466,12 @@
             "example": "https://img.gilnyang.com/cutout/101.webp"
           },
           "artBgUrl": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": null
           },
           "bodyBgUrl": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": null
           },
@@ -1453,7 +1480,7 @@
             "example": 6
           },
           "authorNickname": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "example": "졸린고등어"
           },
@@ -1513,7 +1540,7 @@
             ]
           },
           "note": {
-            "type": "object",
+            "type": "string",
             "maxLength": 100,
             "nullable": true
           },

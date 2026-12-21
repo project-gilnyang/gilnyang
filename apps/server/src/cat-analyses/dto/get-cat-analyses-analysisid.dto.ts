@@ -27,19 +27,19 @@ export const ANALYSIS_STAGE = {
 export type AnalysisStage = (typeof ANALYSIS_STAGE)[keyof typeof ANALYSIS_STAGE];
 
 export class SuggestedCatInfoDto {
-  @ApiPropertyOptional({ example: '치즈', nullable: true })
+  @ApiPropertyOptional({ type: String, example: '치즈', nullable: true })
   name: string | null;
 
-  @ApiPropertyOptional({ example: 'CHEESE', nullable: true })
+  @ApiPropertyOptional({ type: String, example: 'CHEESE', nullable: true })
   coatCode: string | null;
 
-  @ApiPropertyOptional({ example: 'SUN', nullable: true })
+  @ApiPropertyOptional({ type: String, example: 'SUN', nullable: true })
   attribute: string | null;
 
-  @ApiPropertyOptional({ example: 'YES', nullable: true })
+  @ApiPropertyOptional({ type: String, example: 'YES', nullable: true })
   earCut: string | null;
 
-  @ApiPropertyOptional({ example: '연남동 골목 대장', nullable: true })
+  @ApiPropertyOptional({ type: String, example: '연남동 골목 대장', nullable: true })
   note: string | null;
 }
 
@@ -54,15 +54,16 @@ export class GetCatAnalysisResponseDto {
   stage: AnalysisStage | null;
 
   @ApiPropertyOptional({
+    type: String,
     example: 'https://img.gilnyang.com/cutout/6d3f.webp',
     nullable: true,
   })
   cutoutImageUrl: string | null;
 
-  @ApiPropertyOptional({ example: null, nullable: true })
+  @ApiPropertyOptional({ type: String, example: null, nullable: true })
   artBgUrl: string | null;
 
-  @ApiPropertyOptional({ example: null, nullable: true })
+  @ApiPropertyOptional({ type: String, example: null, nullable: true })
   bodyBgUrl: string | null;
 
   @ApiPropertyOptional({ type: SuggestedCatInfoDto, nullable: true })

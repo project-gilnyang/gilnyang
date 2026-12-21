@@ -5,9 +5,6 @@
  * 사용자 앱(web) API. 주소 앞부분은 `/api/v1`이에요.
  * OpenAPI spec version: 1.0
  */
-import type { GetCatAnalysisResponseDtoArtBgUrl } from './getCatAnalysisResponseDtoArtBgUrl';
-import type { GetCatAnalysisResponseDtoBodyBgUrl } from './getCatAnalysisResponseDtoBodyBgUrl';
-import type { GetCatAnalysisResponseDtoCutoutImageUrl } from './getCatAnalysisResponseDtoCutoutImageUrl';
 import type { GetCatAnalysisResponseDtoStage } from './getCatAnalysisResponseDtoStage';
 import type { GetCatAnalysisResponseDtoStatus } from './getCatAnalysisResponseDtoStatus';
 import type { SuggestedCatInfoDto } from './suggestedCatInfoDto';
@@ -18,11 +15,11 @@ export interface GetCatAnalysisResponseDto {
   /** @nullable */
   stage?: GetCatAnalysisResponseDtoStage;
   /** @nullable */
-  cutoutImageUrl?: GetCatAnalysisResponseDtoCutoutImageUrl;
+  cutoutImageUrl?: string | null;
   /** @nullable */
-  artBgUrl?: GetCatAnalysisResponseDtoArtBgUrl;
+  artBgUrl?: string | null;
   /** @nullable */
-  bodyBgUrl?: GetCatAnalysisResponseDtoBodyBgUrl;
+  bodyBgUrl?: string | null;
   /** @nullable */
   suggested?: SuggestedCatInfoDto | null;
   /** 분석 결과 만료 시각 (ISO 8601) */

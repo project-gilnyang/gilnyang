@@ -12,6 +12,7 @@ import * as zod from 'zod';
  * @summary 공용 이미지 업로드 (비공개 버킷 S3 키 반환)
  */
 export const PostUploadsImagesBody = zod.object({
+  "file": zod.instanceof(Blob),
   "purpose": zod.enum(['PROFILE', 'GUARDIAN_EVIDENCE', 'FEEDING_SPOT']).optional().describe('업로드 용도 (S3 비공개 버킷 경로 접두사 결정)')
 })
 
