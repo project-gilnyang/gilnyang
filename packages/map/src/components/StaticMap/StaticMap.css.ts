@@ -16,6 +16,28 @@ export const map = style({
   height: '100%',
 });
 
+// 지도 한가운데의 핀. Figma `663:727`과 같다(40px 원, 주황 테두리 3px).
+// 테두리는 시안 값 #FF6600이라 같은 색인 bg.brandSolid를 쓴다(stroke.brandSolid는 더 진한 #E14D00).
+export const pin = style({
+  position: 'absolute',
+  zIndex: 1,
+  top: '50%',
+  left: '50%',
+  transform: 'translate(-50%, -50%)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  boxSizing: 'border-box',
+  width: 40,
+  height: 40,
+  border: `3px solid ${vars.color.bg.brandSolid}`,
+  borderRadius: 999,
+  background: vars.color.bg.layerFloating,
+  fontSize: 20,
+  lineHeight: 1,
+  pointerEvents: 'none',
+});
+
 // 지도 전체를 덮는 공통 모양. 카카오 정적 지도의 링크보다 위에 놓여 클릭을 가로챈다
 const overlayBase = {
   position: 'absolute',
