@@ -5,16 +5,16 @@
  * 사용자 앱(web) API. 주소 앞부분은 `/api/v1`이에요.
  * OpenAPI spec version: 1.0
  */
-import type { CaredCatItemDtoAttribute } from './caredCatItemDtoAttribute';
-import type { CaredCatItemDtoEarCut } from './caredCatItemDtoEarCut';
+import type { MyCatItemDtoAttribute } from './myCatItemDtoAttribute';
+import type { MyCatItemDtoEarCut } from './myCatItemDtoEarCut';
 
-export interface CaredCatItemDto {
+export interface MyCatItemDto {
   id: number;
   catalogNo: number;
   name: string;
   coatCode: string;
-  attribute: CaredCatItemDtoAttribute;
-  earCut: CaredCatItemDtoEarCut;
+  attribute: MyCatItemDtoAttribute;
+  earCut: MyCatItemDtoEarCut;
   regionName: string;
   isRare: boolean;
   isFieldVerified: boolean;
@@ -25,4 +25,6 @@ export interface CaredCatItemDto {
   bodyBgUrl?: string | null;
   careCount: number;
   isHiddenByAdmin: boolean;
+  /** 고양이 등록 시각 */
+  createdAt: string;
 }

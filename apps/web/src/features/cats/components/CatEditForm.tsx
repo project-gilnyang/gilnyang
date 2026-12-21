@@ -11,7 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ChevronLeftIcon, MapPinIcon, SparklesIcon } from '@heroicons/react/24/outline';
 
 import {
-  getGetCatsCaredQueryKey,
+  getGetCatsMineQueryKey,
   getGetCatsCatIdQueryKey,
   usePatchCatsCatId,
   type GetCatsCatIdResponseDto,
@@ -125,7 +125,7 @@ function CatEditInnerForm({ cat, onBack }: { cat: GetCatsCatIdResponseDto; onBac
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: getGetCatsCatIdQueryKey(cat.id) }),
-        queryClient.invalidateQueries({ queryKey: getGetCatsCaredQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getGetCatsMineQueryKey() }),
       ]);
       enqueueSnackbar('냥이 정보를 수정했어요.');
       router.replace(`/cats/${cat.id}`);

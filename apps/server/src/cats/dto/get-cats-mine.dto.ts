@@ -1,9 +1,9 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: B — 요청·응답 DTO (안부 탭 목록)
-// 📍 이 파일: apps/server/src/cats/dto/get-cats-cared.dto.ts
-// 🔨 상태: Level 2 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 📍 이 파일: apps/server/src/cats/dto/get-cats-mine.dto.ts
+// 🔨 상태: 구현 — 내가 등록한 고양이 목록 + 전체 수 · 등록일.
 // 🔗 협력 및 연결 — cats.controller.ts, cats.service.ts.
-// 📚 근거 — 02 §6.11·§8, 06 §2.1.
+// 📚 근거 — 02 §6.15·§8, 06 §2.1.
 // ══════════════════════════════════════════════════════════════
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -17,18 +17,18 @@ import {
   type EarCutStatus,
 } from './post-cats.dto.js';
 
-export const CARED_SORT = {
+export const MY_CATS_SORT = {
   LATEST: 'latest',
   OLDEST: 'oldest',
 } as const;
 
-export type CaredSort = (typeof CARED_SORT)[keyof typeof CARED_SORT];
+export type MyCatsSort = (typeof MY_CATS_SORT)[keyof typeof MY_CATS_SORT];
 
-export class GetCatsCaredQueryDto {
-  @ApiPropertyOptional({ enum: CARED_SORT, default: CARED_SORT.LATEST })
+export class GetCatsMineQueryDto {
+  @ApiPropertyOptional({ enum: MY_CATS_SORT, default: MY_CATS_SORT.LATEST })
   @IsOptional()
-  @IsEnum(CARED_SORT)
-  sort?: CaredSort = CARED_SORT.LATEST;
+  @IsEnum(MY_CATS_SORT)
+  sort?: MyCatsSort = MY_CATS_SORT.LATEST;
 
   @ApiPropertyOptional({
     description: '커서: 직전 응답의 nextCursor(마지막 고양이 ID). 고양이 등록 순서로 정렬',
@@ -48,7 +48,7 @@ export class GetCatsCaredQueryDto {
   limit?: number = 20;
 }
 
-export class CaredCatItemDto {
+export class MyCatItemDto {
   @ApiProperty({ example: 101 })
   id: number;
 
@@ -90,12 +90,21 @@ export class CaredCatItemDto {
 
   @ApiProperty({ example: false })
   isHiddenByAdmin: boolean;
+
+  @ApiProperty({ description: '고양이 등록 시각', example: '2026-12-17T10:00:00.000Z' })
+  createdAt: string;
 }
 
-export class GetCatsCaredResponseDto {
-  @ApiProperty({ type: [CaredCatItemDto] })
-  items: CaredCatItemDto[];
+export class GetCatsMineResponseDto {
+  @ApiProperty({ type: [MyCatItemDto] })
+  items: MyCatItemDto[];
 
   @ApiPropertyOptional({ type: Number, nullable: true, example: null })
   nextCursor: number | null;
+
+  @ApiProperty({
+    description: '내가 등록한 고양이 전체 수 (삭제 제외, 운영자 숨김 포함). 커서와 상관없음',
+    example: 8,
+  })
+  totalCount: number;
 }

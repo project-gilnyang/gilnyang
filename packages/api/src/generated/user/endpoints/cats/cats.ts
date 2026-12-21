@@ -28,9 +28,9 @@ import type {
   DeleteCatsCatIdCareResponseDto,
   DeleteCatsCatIdResponseDto,
   ErrorResponseDto,
-  GetCatsCaredParams,
-  GetCatsCaredResponseDto,
   GetCatsCatIdResponseDto,
+  GetCatsMineParams,
+  GetCatsMineResponseDto,
   PatchCatsCatIdDto,
   PatchCatsCatIdResponseDto,
   PostCatsCatIdCareResponseDto,
@@ -127,16 +127,16 @@ export const usePostCats = <TError = ErrorType<ErrorResponseDto>,
       return useMutation(getPostCatsMutationOptions(options), queryClient);
     }
     /**
- * @summary 안부 탭 목록 조회
+ * @summary 안부 탭 목록 조회 (내가 등록한 고양이)
  */
-export const getCatsCared = (
-    params?: GetCatsCaredParams,
+export const getCatsMine = (
+    params?: GetCatsMineParams,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
 
 
-      return customInstance<GetCatsCaredResponseDto>(
-      {url: `/api/v1/cats/cared`, method: 'GET',
+      return customInstance<GetCatsMineResponseDto>(
+      {url: `/api/v1/cats/mine`, method: 'GET',
         params, signal
     },
       options);
@@ -145,72 +145,72 @@ export const getCatsCared = (
 
 
 
-export const getGetCatsCaredQueryKey = (params?: GetCatsCaredParams,) => {
+export const getGetCatsMineQueryKey = (params?: GetCatsMineParams,) => {
     const queryKey = [
-    `/api/v1/cats/cared`, ...(params ? [params] : [])
+    `/api/v1/cats/mine`, ...(params ? [params] : [])
     ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getCatsCared>>, ErrorType<ErrorResponseDto>>;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getCatsMine>>, ErrorType<ErrorResponseDto>>;
     }
 
 
-export const getGetCatsCaredQueryOptions = <TData = Awaited<ReturnType<typeof getCatsCared>>, TError = ErrorType<ErrorResponseDto>>(params?: GetCatsCaredParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCatsCared>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+export const getGetCatsMineQueryOptions = <TData = Awaited<ReturnType<typeof getCatsMine>>, TError = ErrorType<ErrorResponseDto>>(params?: GetCatsMineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCatsMine>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetCatsCaredQueryKey(params);
+  const queryKey =  queryOptions?.queryKey ?? getGetCatsMineQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCatsCared>>> = ({ signal }) => getCatsCared(params, requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCatsMine>>> = ({ signal }) => getCatsMine(params, requestOptions, signal);
 
 
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCatsCared>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCatsCared>>, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCatsMine>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCatsMine>>, TError> }
 }
 
-export type GetCatsCaredQueryResult = NonNullable<Awaited<ReturnType<typeof getCatsCared>>>
-export type GetCatsCaredQueryError = ErrorType<ErrorResponseDto>
+export type GetCatsMineQueryResult = NonNullable<Awaited<ReturnType<typeof getCatsMine>>>
+export type GetCatsMineQueryError = ErrorType<ErrorResponseDto>
 
 
-/** @summary 안부 탭 목록 조회 */
-export function useGetCatsCared<TData = Awaited<ReturnType<typeof getCatsCared>>, TError = ErrorType<ErrorResponseDto>>(
- params: undefined |  GetCatsCaredParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCatsCared>>, TError, TData>> & Pick<
+/** @summary 안부 탭 목록 조회 (내가 등록한 고양이) */
+export function useGetCatsMine<TData = Awaited<ReturnType<typeof getCatsMine>>, TError = ErrorType<ErrorResponseDto>>(
+ params: undefined |  GetCatsMineParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCatsMine>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getCatsCared>>,
+          Awaited<ReturnType<typeof getCatsMine>>,
           TError,
-          Awaited<ReturnType<typeof getCatsCared>>
+          Awaited<ReturnType<typeof getCatsMine>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCatsCared>>, TError> }
-/** @summary 안부 탭 목록 조회 */
-export function useGetCatsCared<TData = Awaited<ReturnType<typeof getCatsCared>>, TError = ErrorType<ErrorResponseDto>>(
- params?: GetCatsCaredParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCatsCared>>, TError, TData>> & Pick<
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCatsMine>>, TError> }
+/** @summary 안부 탭 목록 조회 (내가 등록한 고양이) */
+export function useGetCatsMine<TData = Awaited<ReturnType<typeof getCatsMine>>, TError = ErrorType<ErrorResponseDto>>(
+ params?: GetCatsMineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCatsMine>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getCatsCared>>,
+          Awaited<ReturnType<typeof getCatsMine>>,
           TError,
-          Awaited<ReturnType<typeof getCatsCared>>
+          Awaited<ReturnType<typeof getCatsMine>>
         > , 'initialData'
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCatsCared>>, TError> }
-/** @summary 안부 탭 목록 조회 */
-export function useGetCatsCared<TData = Awaited<ReturnType<typeof getCatsCared>>, TError = ErrorType<ErrorResponseDto>>(
- params?: GetCatsCaredParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCatsCared>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCatsMine>>, TError> }
+/** @summary 안부 탭 목록 조회 (내가 등록한 고양이) */
+export function useGetCatsMine<TData = Awaited<ReturnType<typeof getCatsMine>>, TError = ErrorType<ErrorResponseDto>>(
+ params?: GetCatsMineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCatsMine>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCatsCared>>, TError> }
-/** @summary 안부 탭 목록 조회 */
-export function useGetCatsCared<TData = Awaited<ReturnType<typeof getCatsCared>>, TError = ErrorType<ErrorResponseDto>>(
- params?: GetCatsCaredParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCatsCared>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCatsMine>>, TError> }
+/** @summary 안부 탭 목록 조회 (내가 등록한 고양이) */
+export function useGetCatsMine<TData = Awaited<ReturnType<typeof getCatsMine>>, TError = ErrorType<ErrorResponseDto>>(
+ params?: GetCatsMineParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCatsMine>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCatsCared>>, TError> } {
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCatsMine>>, TError> } {
 
-  const queryOptions = getGetCatsCaredQueryOptions(params,options)
+  const queryOptions = getGetCatsMineQueryOptions(params,options)
 
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCatsCared>>, TError> };
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getCatsMine>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

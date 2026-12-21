@@ -6,10 +6,10 @@
  * OpenAPI spec version: 1.0
  */
 
-export type CaredCatItemDtoAttribute = typeof CaredCatItemDtoAttribute[keyof typeof CaredCatItemDtoAttribute];
+export type MyCatItemDtoAttribute = typeof MyCatItemDtoAttribute[keyof typeof MyCatItemDtoAttribute];
 
 
-export const CaredCatItemDtoAttribute = {
+export const MyCatItemDtoAttribute = {
   SUN: 'SUN',
   FOREST: 'FOREST',
   WATER: 'WATER',

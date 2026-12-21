@@ -6,10 +6,10 @@
  * OpenAPI spec version: 1.0
  */
 
-export type CaredCatItemDtoEarCut = typeof CaredCatItemDtoEarCut[keyof typeof CaredCatItemDtoEarCut];
+export type MyCatItemDtoEarCut = typeof MyCatItemDtoEarCut[keyof typeof MyCatItemDtoEarCut];
 
 
-export const CaredCatItemDtoEarCut = {
+export const MyCatItemDtoEarCut = {
   YES: 'YES',
   NONE: 'NONE',
   UNKNOWN: 'UNKNOWN',
