@@ -1,13 +1,14 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — 비즈니스 정책
 // 📍 이 파일: apps/server/src/map/map.service.ts
-// 🔨 상태: 구현(2026-12-21) — GET /map/pins, GET /map/cats(목록 요약). 단위 테스트 통과 · 실 DB curl 확인(2026-12-21). 20마리 초과 · isRare · TNR 데이터는 미확인. 밥자리 핀은 feeding-spots/nearby가 맡는다.
+// 🔨 상태: 구현(2026-12-21) — GET /map/pins, GET /map/cats(목록 요약). 단위 테스트 · 실 DB 확인 전. 밥자리 핀은 feeding-spots/nearby가 맡는다.
 // 🔗 협력 및 연결 — map.controller.ts, map.repository.ts, cats/cats.service.ts(publicFilter), cats/cat-location.ts(위치 흐리기).
 // 📚 근거 — 03 §6.2·§8.1. (/map/cats는 정책 03 미반영 — 사용자 결정: 화면 중심 거리순 · 최대 20마리, B와 합의)
 //
 // 권한·상태·트랜잭션 처리. 남의 테이블 쓰기는 주인 함수에 tx 전달. 알림 afterCommit.
 // 고양이 핀 최대 300 + truncated; B publicFilter 사용. 밥자리 핀은 nearby API만.
-// GET /api/v1/map/pins | 가드 M, oA | **고양이 핀만** (화면 범위, `caredOnly`, 최대 300 + `truncated`). B `publicFilter`로 정지 · 숨김 · 삭제 제외
+// GET /api/v1/map/cats | 가드 M, oA | 하단 목록 시트용 요약. 화면 중심에서 가까운 순 최대 20마리, 거리는 흐린 좌표 기준(핀과 같은 후보 최신 300개).
+// 이미지 URL은 DB의 공개 URL을 그대로 내린다(서명 불필요). 좌표는 응답에 넣지 않는다.
 // 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
 // `SpotCoreService.canView(user, spot)` | 밥자리 열람 가능? (3km · 숨김 · 삭제 · 작성자 `ACTIVE`, 작성자 예외) | 없음 | D SOS
 // `SpotService.findVisibleNear(user, bounds)` | 지도용 밥자리 목록 | 없음 | `GET /feeding-spots/nearby`
