@@ -37,10 +37,16 @@ export class GetCatsCatIdResponseDto {
   @ApiPropertyOptional({ type: String, nullable: true, example: '연남동 골목 대장' })
   note: string | null;
 
-  @ApiProperty({ example: 37.5635 })
+  @ApiProperty({
+    example: 37.5635,
+    description: '위도. 작성자 본인만 정확한 값, 그 밖에는 약 500m 칸 안의 흐린 값',
+  })
   lat: number;
 
-  @ApiProperty({ example: 126.9235 })
+  @ApiProperty({
+    example: 126.9235,
+    description: '경도. 작성자 본인만 정확한 값, 그 밖에는 약 500m 칸 안의 흐린 값',
+  })
   lng: number;
 
   @ApiProperty({ example: '마포구 연남동' })

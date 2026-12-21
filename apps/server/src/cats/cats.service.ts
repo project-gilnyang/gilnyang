@@ -26,6 +26,7 @@ import {
 } from '../notifications/notification.types.js';
 import { NotificationService } from '../notifications/notifications.service.js';
 import { UsersService } from '../users/users.service.js';
+import { blurCatLocation } from './cat-location.js';
 import {
   CatsRepository,
   PUBLIC_CAT_FILTER,
@@ -251,6 +252,9 @@ export class CatsService {
       throw new NotFoundException('고양이 카드를 찾을 수 없어요.');
     }
 
+    // 정확한 좌표는 작성자 본인만 받는다(수정 화면에 필요, 02 §5.8).
+    const location = isMine ? detail.cat : blurCatLocation(detail.cat);
+
     const isCared =
       viewerUserId !== null ? await this.repository.isCaredByUser(viewerUserId, catId) : false;
 
@@ -265,8 +269,8 @@ export class CatsService {
       attribute: detail.cat.attribute,
       earCut: detail.cat.earCut,
       note: detail.cat.note,
-      lat: detail.cat.lat,
-      lng: detail.cat.lng,
+      lat: location.lat,
+      lng: location.lng,
       regionName: detail.cat.regionName,
       isRare: detail.cat.isRare,
       isFieldVerified: detail.cat.isFieldVerified,

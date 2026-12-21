@@ -683,6 +683,89 @@
         ]
       }
     },
+    "/api/v1/map/pins": {
+      "get": {
+        "operationId": "MapController_getPins",
+        "parameters": [
+          {
+            "name": "swLat",
+            "required": true,
+            "in": "query",
+            "description": "화면 남서쪽 위도",
+            "schema": {
+              "example": 37.55,
+              "type": "number"
+            }
+          },
+          {
+            "name": "swLng",
+            "required": true,
+            "in": "query",
+            "description": "화면 남서쪽 경도",
+            "schema": {
+              "example": 126.91,
+              "type": "number"
+            }
+          },
+          {
+            "name": "neLat",
+            "required": true,
+            "in": "query",
+            "description": "화면 북동쪽 위도",
+            "schema": {
+              "example": 37.57,
+              "type": "number"
+            }
+          },
+          {
+            "name": "neLng",
+            "required": true,
+            "in": "query",
+            "description": "화면 북동쪽 경도",
+            "schema": {
+              "example": 126.93,
+              "type": "number"
+            }
+          },
+          {
+            "name": "caredOnly",
+            "required": false,
+            "in": "query",
+            "description": "♡ 필터. 내가 안부 챙기는 고양이만(로그인한 경우). 비로그인이면 무시해요.",
+            "schema": {
+              "example": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetMapPinsResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "지도 고양이 핀 조회 (비로그인 허용, 최대 300 + truncated)",
+        "tags": [
+          "Map"
+        ]
+      }
+    },
     "/api/v1/care-logs/calendar": {
       "get": {
         "operationId": "CareLogsController_getCalendar",
@@ -1574,11 +1657,13 @@
           },
           "lat": {
             "type": "number",
-            "example": 37.5635
+            "example": 37.5635,
+            "description": "위도. 작성자 본인만 정확한 값, 그 밖에는 약 500m 칸 안의 흐린 값"
           },
           "lng": {
             "type": "number",
-            "example": 126.9235
+            "example": 126.9235,
+            "description": "경도. 작성자 본인만 정확한 값, 그 밖에는 약 500m 칸 안의 흐린 값"
           },
           "regionName": {
             "type": "string",
@@ -1752,6 +1837,54 @@
         "required": [
           "careCount",
           "isCared"
+        ]
+      },
+      "MapPinDto": {
+        "type": "object",
+        "properties": {
+          "catId": {
+            "type": "number",
+            "example": 101
+          },
+          "lat": {
+            "type": "number",
+            "example": 37.561,
+            "description": "위도. 약 500m 칸 안의 흐린 값"
+          },
+          "lng": {
+            "type": "number",
+            "example": 126.924,
+            "description": "경도. 약 500m 칸 안의 흐린 값"
+          },
+          "isCared": {
+            "type": "boolean",
+            "description": "내가 안부 챙기는 고양이인가요? (비로그인은 항상 false)"
+          }
+        },
+        "required": [
+          "catId",
+          "lat",
+          "lng",
+          "isCared"
+        ]
+      },
+      "GetMapPinsResponseDto": {
+        "type": "object",
+        "properties": {
+          "pins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapPinDto"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "화면 안에 300개보다 많아서 잘렸나요?"
+          }
+        },
+        "required": [
+          "pins",
+          "truncated"
         ]
       },
       "GetCareLogsCalendarRangeDto": {
