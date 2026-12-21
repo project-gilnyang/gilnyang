@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — SosService SOS API 7개 단위 테스트
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.api.test.ts
-// 🔨 상태: API 7개 일반 테스트(2026-12-21) — 권한 · 404/403/409/400 · 연타 · 알림 예약. 자정 경계 테스트는 별도.
+// 🔨 상태: API 7개 일반 테스트 · 자정 경계 테스트(2026-12-21) — 권한 · 404/403/409/400 · 연타 · 알림 예약 · KST 자정 · 시간대 · 주 경계.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요. 리포지토리 · C SpotCoreService는 가짜(vi.fn)로 바꿔 끼워요.
@@ -800,5 +800,237 @@ describe('SosService.cancelComplete', () => {
     const { service } = setup(null);
 
     await expectError(service.cancelComplete(ACCEPTOR_ID, SOS_ID), NotFoundException);
+  });
+});
+
+// ── 자정 경계 (정책 04 §6.10 Cron ② 직전의 경합 방어) ─────────────
+// Cron ②는 5분마다라 00:00 ~ 00:05 사이에는 어제 SOS가 아직 ACCEPTED로 남아 있어요.
+// 그래서 API가 직접 "오늘(KST)"과 비교해 거절해야 해요. 여기서는 가짜 리포지토리가
+// 실제 SQL의 WHERE 조건(대상일 = 오늘 / 대상일 >= 오늘)을 흉내 내서, 서비스가
+// 자정 전후로 넘기는 "오늘"이 맞는지까지 확인해요. KST = UTC + 9시간.
+
+/** "지금"을 UTC 시각으로 바꿔요. */
+function at(isoUtc: string) {
+  vi.setSystemTime(new Date(isoUtc));
+}
+
+const BEFORE_MIDNIGHT = '2026-12-17T14:59:59Z'; // KST 12-17(목) 23:59:59
+const AFTER_MIDNIGHT = '2026-12-17T15:00:01Z'; // KST 12-18(금) 00:00:01
+
+/** 대상일 12-17 SOS 한 건으로, WHERE 조건을 흉내 내는 가짜 리포지토리를 만들어요. */
+function setupMidnight(sos: SosRow) {
+  const ctx = setup(sos);
+  const mine = (userId: number) => sos.acceptedByUserId === userId;
+  ctx.repository.acceptOpen.mockImplementation(
+    (_tx: unknown, _id: number, _userId: number, today: string) =>
+      Promise.resolve(sos.status === 'OPEN' && sos.targetDate >= today ? [changed] : []),
+  );
+  ctx.repository.giveUp.mockImplementation(
+    (_tx: unknown, _id: number, userId: number, today: string) =>
+      Promise.resolve(
+        sos.status === 'ACCEPTED' && mine(userId) && sos.targetDate >= today ? [changed] : [],
+      ),
+  );
+  ctx.repository.complete.mockImplementation(
+    (_tx: unknown, _id: number, userId: number, today: string) =>
+      Promise.resolve(
+        sos.status === 'ACCEPTED' && mine(userId) && sos.targetDate === today ? [changed] : [],
+      ),
+  );
+  ctx.repository.cancelComplete.mockImplementation(
+    (_tx: unknown, _id: number, userId: number, today: string) =>
+      Promise.resolve(
+        sos.status === 'COMPLETED' && mine(userId) && sos.targetDate >= today ? [changed] : [],
+      ),
+  );
+  return ctx;
+}
+
+describe('자정 경계 — 수락자 동작', () => {
+  it('대상일 23:59:59에는 완료돼요', async () => {
+    at(BEFORE_MIDNIGHT);
+    const { service, repository } = setupMidnight(acceptedRow());
+
+    await service.complete(ACCEPTOR_ID, SOS_ID);
+
+    expect(repository.complete).toHaveBeenCalledWith(tx, SOS_ID, ACCEPTOR_ID, '2026-12-17');
+    expect(repository.createNeighborLogIfAbsent).toHaveBeenCalledWith(
+      tx,
+      SPOT_ID,
+      ACCEPTOR_ID,
+      '2026-12-17',
+    );
+  });
+
+  it('다음 날 00:00:01에는 완료가 400 SOS_ENDED (Cron ② 전이라 아직 ACCEPTED여도)', async () => {
+    at(AFTER_MIDNIGHT);
+    const { service, repository, spotCoreService } = setupMidnight(acceptedRow());
+
+    await expectError(service.complete(ACCEPTOR_ID, SOS_ID), BadRequestException, 'SOS_ENDED');
+    expect(repository.complete).toHaveBeenCalledWith(tx, SOS_ID, ACCEPTOR_ID, '2026-12-18');
+    expect(repository.createNeighborLogIfAbsent).not.toHaveBeenCalled();
+    expect(spotCoreService.changeFeedCount).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('대상일 전날 23:59:59에는 완료가 400 SOS_NOT_TARGET_DATE, 자정이 지나면 완료돼요', async () => {
+    at('2026-12-16T14:59:59Z'); // KST 12-16 23:59:59
+    const early = setupMidnight(acceptedRow());
+    await expectError(
+      early.service.complete(ACCEPTOR_ID, SOS_ID),
+      BadRequestException,
+      'SOS_NOT_TARGET_DATE',
+    );
+
+    at('2026-12-16T15:00:00Z'); // KST 12-17 00:00:00
+    const onTime = setupMidnight(acceptedRow());
+    await onTime.service.complete(ACCEPTOR_ID, SOS_ID);
+    expect(scheduled).toHaveLength(1);
+  });
+
+  it('대상일 23:59:59에는 포기돼요', async () => {
+    at(BEFORE_MIDNIGHT);
+    const { service } = setupMidnight(acceptedRow());
+
+    await service.giveUp(ACCEPTOR_ID, SOS_ID);
+
+    expect(scheduled).toHaveLength(1);
+  });
+
+  it('다음 날 00:00:01에는 포기가 400 SOS_ENDED', async () => {
+    at(AFTER_MIDNIGHT);
+    const { service } = setupMidnight(acceptedRow());
+
+    await expectError(service.giveUp(ACCEPTOR_ID, SOS_ID), BadRequestException, 'SOS_ENDED');
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('대상일 23:59:59에는 완료 취소돼요', async () => {
+    at(BEFORE_MIDNIGHT);
+    const { service, repository } = setupMidnight(completedRow());
+
+    await service.cancelComplete(ACCEPTOR_ID, SOS_ID);
+
+    expect(repository.deleteNeighborLog).toHaveBeenCalledWith(tx, SPOT_ID, '2026-12-17');
+  });
+
+  it('다음 날 00:00:01에는 완료 취소가 400 SOS_ENDED, 어제 기록은 그대로예요', async () => {
+    at(AFTER_MIDNIGHT);
+    const { service, repository, spotCoreService } = setupMidnight(completedRow());
+
+    await expectError(
+      service.cancelComplete(ACCEPTOR_ID, SOS_ID),
+      BadRequestException,
+      'SOS_ENDED',
+    );
+    expect(repository.deleteNeighborLog).not.toHaveBeenCalled();
+    expect(spotCoreService.changeFeedCount).not.toHaveBeenCalled();
+  });
+
+  it('대상일 23:59:59에는 수락돼요', async () => {
+    at(BEFORE_MIDNIGHT);
+    const { service } = setupMidnight(sosRow());
+
+    await service.accept(acceptor, SOS_ID);
+
+    expect(scheduled).toHaveLength(1);
+  });
+
+  it('다음 날 00:00:01에는 수락이 400 SOS_ENDED (아직 OPEN이어도)', async () => {
+    at(AFTER_MIDNIGHT);
+    const { service } = setupMidnight(sosRow());
+
+    await expectError(service.accept(acceptor, SOS_ID), BadRequestException, 'SOS_ENDED');
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('수락자의 3km 예외는 대상일 23:59:59까지, 자정이 지나면 canView를 거쳐요', async () => {
+    at(BEFORE_MIDNIGHT);
+    const before = setup(acceptedRow());
+    before.spotCoreService.canView.mockResolvedValue(false);
+    await expect(before.service.getDetail(acceptor, SOS_ID)).resolves.toMatchObject({
+      viewerRole: 'ACCEPTOR',
+    });
+
+    at(AFTER_MIDNIGHT);
+    const after = setup(acceptedRow());
+    after.spotCoreService.canView.mockResolvedValue(false);
+    await expectError(after.service.getDetail(acceptor, SOS_ID), NotFoundException);
+  });
+});
+
+describe('자정 경계 — SOS 작성', () => {
+  const input = {
+    targetDate: TODAY,
+    timeSlot: 'MORNING' as const,
+    memo: '사료는 문 옆 통에 있어요.',
+  };
+
+  it('오늘 MORNING은 11:59:59까지 만들고 12:00:00부터 400 TIME_SLOT_PASSED', async () => {
+    at('2026-12-17T02:59:59Z'); // KST 11:59:59
+    const before = setup();
+    await before.service.create(REQUESTER_ID, SPOT_ID, input);
+    expect(before.repository.createSos).toHaveBeenCalledTimes(1);
+
+    at('2026-12-17T03:00:00Z'); // KST 12:00:00
+    const after = setup();
+    await expectError(
+      after.service.create(REQUESTER_ID, SPOT_ID, input),
+      BadRequestException,
+      'TIME_SLOT_PASSED',
+    );
+  });
+
+  it('오늘 AFTERNOON은 17:59:59까지, 18:00:00부터 400', async () => {
+    const afternoon = { ...input, timeSlot: 'AFTERNOON' as const };
+    at('2026-12-17T08:59:59Z'); // KST 17:59:59
+    await setup().service.create(REQUESTER_ID, SPOT_ID, afternoon);
+
+    at('2026-12-17T09:00:00Z'); // KST 18:00:00
+    await expectError(
+      setup().service.create(REQUESTER_ID, SPOT_ID, afternoon),
+      BadRequestException,
+      'TIME_SLOT_PASSED',
+    );
+  });
+
+  it('오늘 EVENING · ANY는 23:59:59에도 만들어요 (끝은 자정)', async () => {
+    at(BEFORE_MIDNIGHT);
+    for (const timeSlot of ['EVENING', 'ANY'] as const) {
+      const { service, repository } = setup();
+      await service.create(REQUESTER_ID, SPOT_ID, { ...input, timeSlot });
+      expect(repository.createSos).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('자정이 지나면 어제 날짜는 400 SOS_DATE_OUT_OF_RANGE', async () => {
+    at(AFTER_MIDNIGHT);
+
+    await expectError(
+      setup().service.create(REQUESTER_ID, SPOT_ID, { ...input, timeSlot: 'ANY' }),
+      BadRequestException,
+      'SOS_DATE_OUT_OF_RANGE',
+    );
+  });
+
+  it('일요일 23:59:59에는 다음 주 일요일(12-27)까지, 월요일 00:00:00부터는 그다음 일요일(01-03)까지', async () => {
+    const anyDay = (targetDate: string) => ({ ...input, targetDate, timeSlot: 'ANY' as const });
+
+    at('2026-12-20T14:59:59Z'); // KST 12-20(일) 23:59:59
+    await setup().service.create(REQUESTER_ID, SPOT_ID, anyDay('2026-12-27'));
+    await expectError(
+      setup().service.create(REQUESTER_ID, SPOT_ID, anyDay('2026-12-28')),
+      BadRequestException,
+      'SOS_DATE_OUT_OF_RANGE',
+    );
+
+    at('2026-12-20T15:00:00Z'); // KST 12-21(월) 00:00:00
+    await setup().service.create(REQUESTER_ID, SPOT_ID, anyDay('2026-12-28'));
+    await setup().service.create(REQUESTER_ID, SPOT_ID, anyDay('2027-01-03'));
+    await expectError(
+      setup().service.create(REQUESTER_ID, SPOT_ID, anyDay('2027-01-04')),
+      BadRequestException,
+      'SOS_DATE_OUT_OF_RANGE',
+    );
   });
 });
