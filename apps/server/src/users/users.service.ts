@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 비즈니스 정책
 // 📍 이 파일: apps/server/src/users/users.service.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: 구현 (26-12-19)
 // 🔗 협력 및 연결 — users.controller.ts, users.module.ts, users.repository.ts, users.scheduler.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 5.2 `users` — 회원
@@ -19,4 +19,49 @@
 // `UserService.nextCatalogNo(tx, userId)` | 도감 번호 원자 +1 | 없음 | B
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
-export {};
+
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { toKst } from '@gilnyang/shared';
+import { ImageUrlService } from '../uploads/image-url.service.js';
+import { UsersRepository } from './users.repository.js';
+import type { GetMeResponseDto } from './dto/get-me.dto.js';
+
+@Injectable()
+export class UsersService {
+  constructor(
+    private readonly userRepository: UsersRepository,
+    private readonly imageUrlService: ImageUrlService,
+  ) {}
+
+  async getMe(userId: number): Promise<GetMeResponseDto> {
+    //user 정보를 조회하기, 없으면 404 에러
+    const user = await this.userRepository.findById(userId);
+    if (!user) {
+      throw new NotFoundException('사용자를 찾을 수 없습니다.');
+    }
+    // 프로필 이미지 주소 만들기
+    // - DB의 user.profileImageUrl에는 주소가 아니라 비공개 S3 '키'가 들어 있다.
+    // - 키가 있으면 sign()으로 5분 동안 열리는 서명 URL로 바꾼다. (비동기라 await 필요)
+    // - 키가 없으면(사진 미등록) null. 프론트가 기본 이미지(🐱)를 보여 준다.
+    // - 서명 URL은 5분 뒤 만료되므로 DB에 저장하지 않고 요청마다 새로 만든다.
+    const profileImageUrl = user.profileImageUrl
+      ? await this.imageUrlService.sign(user.profileImageUrl)
+      : null;
+
+    //승급 신청의 상태를 조회
+    const application = await this.userRepository.findLatestApplication(userId);
+
+    //DTO 의 응답값에 맞게 application 안에서 속성을 뽑아오기
+    return {
+      id: user.id,
+      nickname: user.nickname ?? '',
+      profileImageUrl,
+      provider: user.provider ?? '',
+      role: user.role,
+      status: user.status,
+      latestApplication: application
+        ? { status: application.status, createdAt: toKst(application.createdAt).format() }
+        : null,
+    };
+  }
+}
