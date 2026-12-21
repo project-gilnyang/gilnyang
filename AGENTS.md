@@ -35,6 +35,8 @@
 
 ## 현재 진행 상태
 
+- **web 공유 이미지 기준 주소(2026-12-21, E)** 루트 `apps/web/src/app/layout.tsx`에서 기존 `NEXT_PUBLIC_SITE_URL`을 `metadataBase`에 연결했다. 미설정 시에만 `http://localhost:3000`을 사용한다. 로컬·운영 주소별 production 빌드를 로컬에서 실행해 공유 이미지 절대 주소와 기존 검색 노출 설정을 확인했다. Docker 및 운영 환경은 미검증이다. 상세는 [통합 설정 가이드](docs/guides/configuration.md)를 따른다.
+
 - **web Route Group(2026-12-21, E)** 일반 페이지 27개와 탭 레이아웃·CatRegisterClient를 `apps/web/src/app/(app)/`로 이동했다. 공통 AppLayout은 이 그룹에만 연결하고 하위 `(tabs)`에서 네 탭에만 TabBarNavigation을 렌더링한다. 개발 미리보기와 루트 특수 파일은 그룹 밖에 있어 루트 오류·로딩·404의 AppLayout 적용은 보장되지 않는다. B가 구현한 상세 페이지와 Open Graph 이미지는 `(app)/cats/[catId]/`에 함께 두고 상세 화면의 중복 AppLayout을 제거했다(정책 02·07 경로와 다름, 사용자 결정, 정책 미개정). 상세는 [폴더 구조 가이드](docs/guides/folder-structure.md)를 따른다.
 
 - STEP 01-1~01-9 설정 및 공통 도구 설치·실행 버전·`pnpm install --frozen-lockfile` 검증은 Node `26.14.0`, pnpm `12.28.0`에서 완료했다.
