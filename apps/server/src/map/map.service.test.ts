@@ -1,7 +1,8 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: C — MapService 단위 테스트 (GET /map/pins)
+// 👤 담당: C — MapService 단위 테스트 (GET /map/pins · GET /map/cats)
 // 📍 이 파일: apps/server/src/map/map.service.test.ts
 // 🔨 상태: 구현(2026-12-21) — 가짜 리포지토리로 서비스 로직만 확인. 실제 DB 쿼리는 확인하지 않는다.
+// 📚 근거 — 03 §6.2·§8.1. (/map/cats는 정책 03 미반영, B와 합의: 화면 중심 거리순 · 최대 20마리)
 // ══════════════════════════════════════════════════════════════
 
 import { BadRequestException } from '@nestjs/common';
@@ -37,10 +38,26 @@ function createRows(count: number): CatPinRow[] {
   }));
 }
 
+/** 목록 요약 행. 서명이 필요 없는 공개 URL이 그대로 내려가는지 보려고 URL 모양을 실제와 같게 둔다. */
+function createSummaryRow(id: number) {
+  return {
+    id,
+    name: `고양이${id}`,
+    note: null,
+    attribute: 'SUN',
+    earCut: 'YES',
+    isRare: false,
+    cutoutImageUrl: `https://img.gilnyang.com/cutout/${id}.webp`,
+    artBgUrl: null,
+  };
+}
+
 function createService(rows: CatPinRow[], caredIds: number[] = []) {
   const repository = {
     findCatPins: vi.fn().mockResolvedValue(rows),
     findCaredCatIds: vi.fn().mockResolvedValue(caredIds),
+    // 💡 일부러 요청한 순서의 반대로 돌려줘서, 서비스가 거리순으로 다시 정렬하는지 확인한다.
+    findCatSummaries: vi.fn(async (ids: number[]) => [...ids].reverse().map(createSummaryRow)),
   };
   const catsService = { publicFilter: vi.fn(() => PUBLIC_CAT_FILTER) };
   const service = new MapService(
@@ -213,6 +230,124 @@ describe('MapService.getPins', () => {
       for (const [params] of repository.findCatPins.mock.calls) {
         expect(params).toEqual(expect.objectContaining({ caredByUserId: null }));
       }
+    });
+  });
+});
+
+describe('MapService.getCats', () => {
+  it('남서 < 북동이 아니면 400이고 조회하지 않는다', async () => {
+    const { service, repository } = createService([]);
+
+    await expect(
+      service.getCats(USER, createQuery({ swLat: 37.58, neLat: 37.57 })),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(repository.findCatPins).not.toHaveBeenCalled();
+  });
+
+  it('화면 중심에서 가까운 순으로 정렬한다 (요약 조회 결과 순서와 무관)', async () => {
+    // 중심 lat 37.56. 칸(약 270m)보다 훨씬 멀리 떨어뜨려 흐림 처리로 순서가 바뀌지 않게 한다.
+    const rows: CatPinRow[] = [
+      { id: 3, lat: 37.6, lng: 126.92 }, // 가장 멀다
+      { id: 1, lat: 37.58, lng: 126.92 },
+      { id: 2, lat: 37.56, lng: 126.92 }, // 중심
+    ];
+    const { service, repository } = createService(rows);
+
+    const result = await service.getCats(USER, createQuery({ swLat: 37.5, neLat: 37.62 }));
+
+    expect(repository.findCatSummaries).toHaveBeenCalledWith([2, 1, 3]);
+    expect(result.cats.map((c) => c.catId)).toEqual([2, 1, 3]);
+  });
+
+  it('최대 20마리까지만 준다', async () => {
+    const { service, repository } = createService(createRows(50));
+
+    const result = await service.getCats(USER, createQuery());
+
+    const requestedIds = repository.findCatSummaries.mock.calls[0]?.[0] as number[];
+    expect(requestedIds).toHaveLength(20);
+    expect(new Set(requestedIds).size).toBe(20); // 중복 없음
+    expect(result.cats).toHaveLength(20);
+  });
+
+  it('0마리이면 빈 배열', async () => {
+    const { service } = createService([]);
+
+    const result = await service.getCats(USER, createQuery());
+
+    expect(result.cats).toEqual([]);
+  });
+
+  it('요약 조회에서 빠진 고양이(그 사이 삭제 등)는 건너뛴다', async () => {
+    const { service, repository } = createService(createRows(3));
+    // 2번 고양이가 요약 조회 시점에 사라졌다고 가정한다.
+    repository.findCatSummaries.mockResolvedValueOnce([createSummaryRow(1), createSummaryRow(3)]);
+
+    const result = await service.getCats(USER, createQuery());
+
+    // 💡 순서는 흐린 좌표의 거리순이라 미리 알 수 없으니, 서비스가 요청한 순서에서 2만 빠진 것과 같은지 본다.
+    const requestedIds = repository.findCatSummaries.mock.calls[0]?.[0] as number[];
+    expect(result.cats.map((c) => c.catId)).toEqual(requestedIds.filter((id) => id !== 2));
+  });
+
+  it('응답에는 좌표가 없고, 이미지 URL은 DB 값 그대로다', async () => {
+    const { service } = createService(createRows(1));
+
+    const result = await service.getCats(USER, createQuery());
+
+    expect(result.cats[0]).not.toHaveProperty('lat');
+    expect(result.cats[0]).not.toHaveProperty('lng');
+    expect(result.cats[0]?.cutoutImageUrl).toBe('https://img.gilnyang.com/cutout/1.webp');
+  });
+
+  it('핀과 같은 후보(301개 요청, publicFilter)를 쓴다', async () => {
+    const { service, repository, catsService } = createService([]);
+
+    await service.getCats(USER, createQuery());
+
+    expect(catsService.publicFilter).toHaveBeenCalled();
+    expect(repository.findCatPins).toHaveBeenCalledWith(
+      expect.objectContaining({ filter: PUBLIC_CAT_FILTER, limit: 301 }),
+    );
+  });
+
+  it('흐린 좌표가 화면 밖이면 목록에도 넣지 않는다', async () => {
+    const narrow = createQuery({ swLat: 37.56, neLat: 37.5601, swLng: 126.92, neLng: 126.9201 });
+    const row: CatPinRow = { id: 1, lat: 37.56, lng: 126.92 };
+    const blurred = blurCatLocation(row);
+    const inside =
+      blurred.lat >= narrow.swLat &&
+      blurred.lat <= narrow.neLat &&
+      blurred.lng >= narrow.swLng &&
+      blurred.lng <= narrow.neLng;
+    const { service } = createService([row]);
+
+    const result = await service.getCats(USER, narrow);
+
+    // 💡 흐린 좌표가 좁은 범위 안에 우연히 들어갈 수 있으니 계산 결과와 같은지로 확인한다.
+    expect(result.cats.length).toBe(inside ? 1 : 0);
+    void expandBoundsToCells; // 핀 테스트와 같은 import를 쓰므로 미사용 경고를 막는다.
+  });
+
+  describe('caredOnly', () => {
+    it('로그인 + caredOnly=true면 내 ID로 필터한다', async () => {
+      const { service, repository } = createService(createRows(1));
+
+      await service.getCats(USER, createQuery({ caredOnly: true }));
+
+      expect(repository.findCatPins).toHaveBeenCalledWith(
+        expect.objectContaining({ caredByUserId: USER.id }),
+      );
+    });
+
+    it('비로그인 + caredOnly=true면 무시한다', async () => {
+      const { service, repository } = createService(createRows(1));
+
+      await service.getCats(undefined, createQuery({ caredOnly: true }));
+
+      expect(repository.findCatPins).toHaveBeenCalledWith(
+        expect.objectContaining({ caredByUserId: null }),
+      );
     });
   });
 });

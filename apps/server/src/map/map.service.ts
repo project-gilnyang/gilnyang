@@ -1,9 +1,9 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — 비즈니스 정책
 // 📍 이 파일: apps/server/src/map/map.service.ts
-// 🔨 상태: 구현(2026-12-21) — GET /map/pins만. 밥자리 핀은 feeding-spots/nearby가 맡는다.
+// 🔨 상태: 구현(2026-12-21) — GET /map/pins, GET /map/cats(목록 요약). 단위 테스트 통과 · 실 DB curl 확인(2026-12-21). 20마리 초과 · isRare · TNR 데이터는 미확인. 밥자리 핀은 feeding-spots/nearby가 맡는다.
 // 🔗 협력 및 연결 — map.controller.ts, map.repository.ts, cats/cats.service.ts(publicFilter), cats/cat-location.ts(위치 흐리기).
-// 📚 근거 — 03 §6.2·§8.1.
+// 📚 근거 — 03 §6.2·§8.1. (/map/cats는 정책 03 미반영 — 사용자 결정: 화면 중심 거리순 · 최대 20마리, B와 합의)
 //
 // 권한·상태·트랜잭션 처리. 남의 테이블 쓰기는 주인 함수에 tx 전달. 알림 afterCommit.
 // 고양이 핀 최대 300 + truncated; B publicFilter 사용. 밥자리 핀은 nearby API만.
@@ -20,14 +20,28 @@
 
 import { BadRequestException, Injectable } from '@nestjs/common';
 
-import { blurCatLocation, expandBoundsToCells, isInBounds } from '../cats/cat-location.js';
+import {
+  blurCatLocation,
+  expandBoundsToCells,
+  isInBounds,
+  type LatLng,
+} from '../cats/cat-location.js';
 import { CatsService } from '../cats/cats.service.js';
 import type { RequestUser } from '../common/decorators/req-user.decorator.js';
+import type { GetMapCatsResponseDto } from './dto/get-map-cats.dto.js';
 import type { GetMapPinsQueryDto, GetMapPinsResponseDto } from './dto/get-map-pins.dto.js';
 import { MapRepository } from './map.repository.js';
 
-// 한 번에 내려주는 핀 최대 개수
 const MAP_PIN_LIMIT = 300;
+/** 하단 목록 시트에 보여 줄 최대 마릿수 (B와 합의, 정책 02 반영 예정) */
+const MAP_CAT_LIST_LIMIT = 20;
+
+/** 두 점 사이 거리의 제곱(비교 전용). 경도는 위도에 따라 줄어드는 만큼 보정한다. */
+function distanceScore(point: LatLng, center: LatLng): number {
+  const dLat = point.lat - center.lat;
+  const dLng = (point.lng - center.lng) * Math.cos((center.lat * Math.PI) / 180);
+  return dLat * dLat + dLng * dLng;
+}
 
 @Injectable()
 export class MapService {
@@ -40,39 +54,16 @@ export class MapService {
     user: RequestUser | undefined,
     query: GetMapPinsQueryDto,
   ): Promise<GetMapPinsResponseDto> {
-    // 남서 < 북동이 아니면(뒤집힌 범위·날짜 변경선 걸침) 지원하지 않는다.
-    if (query.swLat >= query.neLat || query.swLng >= query.neLng) {
-      throw new BadRequestException('지도 범위가 올바르지 않습니다.');
-    }
+    this.assertValidBounds(query);
 
     const userId = user?.id ?? null;
-    // ♡ 필터는 로그인한 경우에만 적용한다. 비로그인이면 무시하고 전체 핀을 준다(⓪ 안내는 화면 몫).
     const caredOnly = query.caredOnly === true && userId !== null;
 
-    // 300개보다 많은지 알기 위해 하나 더(301개) 가져온다.
-    const rows = await this.repository.findCatPins({
-      // 실제 좌표를 화면 범위 그대로 찾으면 범위를 좁혀 가며 정확한 위치를 알아낼 수 있다.
-      bounds: expandBoundsToCells(query),
-      filter: this.catsService.publicFilter(),
-      caredByUserId: caredOnly ? userId : null,
-      limit: MAP_PIN_LIMIT + 1,
-    });
-
-    // 300개보다 많은지 판단.
-    const truncated = rows.length > MAP_PIN_LIMIT;
-    // 300개보다 많으면 300개까지 자르고, 아니면 전체 반환.
-    const limited = truncated ? rows.slice(0, MAP_PIN_LIMIT) : rows;
-    // 내 고양이도 포함해 모두 흐린 좌표로 바꾸고, 그 점이 화면 안에 있는 핀만 남긴다.
-    const visible = limited
-      .map((r) => ({ id: r.id, ...blurCatLocation(r) }))
-      .filter((r) => isInBounds(r, query));
-
-    // 비 로그인: 빈 명단, 로그인: 필터 적용 여부에 따라 챙기는 고양이 ID 목록 구한다.
+    const { visible, truncated } = await this.collectVisible(query, caredOnly ? userId : null);
     const visibleIds = visible.map((r) => r.id);
 
     let caredIds = new Set<number>();
     if (userId !== null && visibleIds.length > 0) {
-      // ♡ 필터면 이미 내가 챙기는 고양이만 가져왔으니 전부 true예요. 따로 조회하지 않아요.
       caredIds = caredOnly
         ? new Set(visibleIds)
         : new Set(await this.repository.findCaredCatIds(userId, visibleIds));
@@ -87,5 +78,76 @@ export class MapService {
       })),
       truncated,
     };
+  }
+
+  /** 화면 안 고양이를 화면 중심에서 가까운 순으로 최대 20마리 요약한다. */
+  async getCats(
+    user: RequestUser | undefined,
+    query: GetMapPinsQueryDto,
+  ): Promise<GetMapCatsResponseDto> {
+    this.assertValidBounds(query);
+
+    const userId = user?.id ?? null;
+    const caredOnly = query.caredOnly === true && userId !== null;
+
+    const { visible } = await this.collectVisible(query, caredOnly ? userId : null);
+
+    const center: LatLng = {
+      lat: (query.swLat + query.neLat) / 2,
+      lng: (query.swLng + query.neLng) / 2,
+    };
+    // 💡 흐린 좌표 기준으로 정렬한다(핀과 같은 위치). 같은 거리면 id가 작은 쪽이 먼저.
+    const nearestIds = visible
+      .map((r) => ({ id: r.id, score: distanceScore(r, center) }))
+      .sort((a, b) => a.score - b.score || a.id - b.id)
+      .slice(0, MAP_CAT_LIST_LIMIT)
+      .map((r) => r.id);
+
+    const rows = await this.repository.findCatSummaries(nearestIds);
+    const byId = new Map(rows.map((r) => [r.id, r]));
+
+    return {
+      cats: nearestIds.flatMap((id) => {
+        const r = byId.get(id);
+        return r
+          ? [
+              {
+                catId: r.id,
+                name: r.name,
+                note: r.note,
+                attribute: r.attribute,
+                earCut: r.earCut,
+                isRare: r.isRare,
+                cutoutImageUrl: r.cutoutImageUrl,
+                artBgUrl: r.artBgUrl,
+              },
+            ]
+          : [];
+      }),
+    };
+  }
+
+  private assertValidBounds(query: GetMapPinsQueryDto) {
+    if (query.swLat >= query.neLat || query.swLng >= query.neLng) {
+      throw new BadRequestException('지도 범위가 올바르지 않습니다.');
+    }
+  }
+
+  /** 핀과 목록이 같이 쓰는 후보: 화면 범위 안의 공개 고양이(최신 300개), 흐린 좌표 기준. */
+  private async collectVisible(query: GetMapPinsQueryDto, caredByUserId: number | null) {
+    const rows = await this.repository.findCatPins({
+      bounds: expandBoundsToCells(query),
+      filter: this.catsService.publicFilter(),
+      caredByUserId,
+      limit: MAP_PIN_LIMIT + 1,
+    });
+
+    const truncated = rows.length > MAP_PIN_LIMIT;
+    const limited = truncated ? rows.slice(0, MAP_PIN_LIMIT) : rows;
+    const visible = limited
+      .map((r) => ({ id: r.id, ...blurCatLocation(r) }))
+      .filter((r) => isInBounds(r, query));
+
+    return { visible, truncated };
   }
 }
