@@ -6,7 +6,6 @@
  * OpenAPI spec version: 1.0
  */
 import type { PostCatsDtoEarCut } from './postCatsDtoEarCut';
-import type { PostCatsDtoNote } from './postCatsDtoNote';
 
 export interface PostCatsDto {
   analysisId: string;
@@ -21,7 +20,7 @@ export interface PostCatsDto {
      * @maxLength 100
      * @nullable
      */
-  note?: PostCatsDtoNote;
+  note?: string | null;
   lat: number;
   lng: number;
   regionName: string;

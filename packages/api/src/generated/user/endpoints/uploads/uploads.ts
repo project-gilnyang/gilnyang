@@ -17,7 +17,7 @@ import type {
 
 import type {
   ErrorResponseDto,
-  PostUploadsImagesDto,
+  PostUploadsImagesBody,
   PostUploadsImagesResponseDto
 } from '../../models';
 
@@ -33,13 +33,14 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
  * @summary 공용 이미지 업로드 (비공개 버킷 S3 키 반환)
  */
 export const postUploadsImages = (
-    postUploadsImagesDto: BodyType<PostUploadsImagesDto>,
+    postUploadsImagesBody: BodyType<PostUploadsImagesBody>,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
 
       const formData = new FormData();
-if(postUploadsImagesDto.purpose !== undefined) {
- formData.append(`purpose`, postUploadsImagesDto.purpose);
+formData.append(`file`, postUploadsImagesBody.file);
+if(postUploadsImagesBody.purpose !== undefined) {
+ formData.append(`purpose`, postUploadsImagesBody.purpose);
  }
 
       return customInstance<PostUploadsImagesResponseDto>(
@@ -83,9 +84,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type PostUploadsImagesMutationResult = NonNullable<Awaited<ReturnType<typeof postUploadsImages>>>
-    export type PostUploadsImagesMutationBody = BodyType<PostUploadsImagesDto>
+    export type PostUploadsImagesMutationBody = BodyType<PostUploadsImagesBody>
     export type PostUploadsImagesMutationError = ErrorType<ErrorResponseDto>
-    export type PostUploadsImagesMutationVariables = {data: BodyType<PostUploadsImagesDto>}
+    export type PostUploadsImagesMutationVariables = {data: BodyType<PostUploadsImagesBody>}
 
     /** @summary 공용 이미지 업로드 (비공개 버킷 S3 키 반환) */
 export const usePostUploadsImages = <TError = ErrorType<ErrorResponseDto>,

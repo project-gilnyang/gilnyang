@@ -5,11 +5,8 @@
  * 사용자 앱(web) API. 주소 앞부분은 `/api/v1`이에요.
  * OpenAPI spec version: 1.0
  */
-import type { PostCatsResponseDtoArtBgUrl } from './postCatsResponseDtoArtBgUrl';
 import type { PostCatsResponseDtoAttribute } from './postCatsResponseDtoAttribute';
-import type { PostCatsResponseDtoBodyBgUrl } from './postCatsResponseDtoBodyBgUrl';
 import type { PostCatsResponseDtoEarCut } from './postCatsResponseDtoEarCut';
-import type { PostCatsResponseDtoNote } from './postCatsResponseDtoNote';
 
 export interface PostCatsResponseDto {
   id: number;
@@ -19,14 +16,14 @@ export interface PostCatsResponseDto {
   attribute: PostCatsResponseDtoAttribute;
   earCut: PostCatsResponseDtoEarCut;
   /** @nullable */
-  note?: PostCatsResponseDtoNote;
+  note?: string | null;
   regionName: string;
   isRare: boolean;
   isFieldVerified: boolean;
   cutoutImageUrl: string;
   /** @nullable */
-  artBgUrl?: PostCatsResponseDtoArtBgUrl;
+  artBgUrl?: string | null;
   /** @nullable */
-  bodyBgUrl?: PostCatsResponseDtoBodyBgUrl;
+  bodyBgUrl?: string | null;
   createdAt: string;
 }

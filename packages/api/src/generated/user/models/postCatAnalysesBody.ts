@@ -6,7 +6,9 @@
  * OpenAPI spec version: 1.0
  */
 
-export interface PostCatAnalysesDto {
+export type PostCatAnalysesBody = {
+  /** 고양이 사진 파일 (최대 20MB) */
+  file: Blob | File;
   /** 현장인증 여부 (카메라 직접 촬영이면 true) */
   isFieldVerified: boolean;
   /**
@@ -15,4 +17,4 @@ export interface PostCatAnalysesDto {
      * @maximum 12
      */
   takenMonth?: number;
-}
+};

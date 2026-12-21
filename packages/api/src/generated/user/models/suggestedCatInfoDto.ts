@@ -5,21 +5,16 @@
  * 사용자 앱(web) API. 주소 앞부분은 `/api/v1`이에요.
  * OpenAPI spec version: 1.0
  */
-import type { SuggestedCatInfoDtoAttribute } from './suggestedCatInfoDtoAttribute';
-import type { SuggestedCatInfoDtoCoatCode } from './suggestedCatInfoDtoCoatCode';
-import type { SuggestedCatInfoDtoEarCut } from './suggestedCatInfoDtoEarCut';
-import type { SuggestedCatInfoDtoName } from './suggestedCatInfoDtoName';
-import type { SuggestedCatInfoDtoNote } from './suggestedCatInfoDtoNote';
 
 export interface SuggestedCatInfoDto {
   /** @nullable */
-  name?: SuggestedCatInfoDtoName;
+  name?: string | null;
   /** @nullable */
-  coatCode?: SuggestedCatInfoDtoCoatCode;
+  coatCode?: string | null;
   /** @nullable */
-  attribute?: SuggestedCatInfoDtoAttribute;
+  attribute?: string | null;
   /** @nullable */
-  earCut?: SuggestedCatInfoDtoEarCut;
+  earCut?: string | null;
   /** @nullable */
-  note?: SuggestedCatInfoDtoNote;
+  note?: string | null;
 }
