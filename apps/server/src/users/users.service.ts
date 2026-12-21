@@ -20,11 +20,12 @@
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
 
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { toKst } from '@gilnyang/shared';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ERROR_CODE, toKst } from '@gilnyang/shared';
 import { ImageUrlService } from '../uploads/image-url.service.js';
 import { UsersRepository } from './users.repository.js';
 import type { GetMeResponseDto } from './dto/get-me.dto.js';
+import { Tx } from '../common/transaction/transaction.types.js';
 
 @Injectable()
 export class UsersService {
@@ -63,5 +64,68 @@ export class UsersService {
         ? { status: application.status, createdAt: toKst(application.createdAt).format() }
         : null,
     };
+  }
+
+  async promote(tx: Tx, userId: number, type: 'INVITE_CODE' | 'EVIDENCE'): Promise<void> {
+    const promotedCount = await this.userRepository.promote(tx, userId, type);
+
+    if (promotedCount === 0) {
+      throw new ConflictException({
+        code: ERROR_CODE.STATE_CHANGED,
+        message: '상태가 바뀌었어요. 다시 확인해 주세요.',
+      });
+    }
+  }
+
+  async nextCatalogNo(tx: Tx, userId: number): Promise<number> {
+    const [issued] = await this.userRepository.increaseNextCatalogNo(tx, userId);
+    if (!issued) {
+      throw new NotFoundException('사용자 정보를 찾을 수 없어요.');
+    }
+
+    return issued.nextCatalogNo - 1;
+  }
+
+  async incrementInviteIssued(tx: Tx, userId: number): Promise<number> {
+    const [issued] = await this.userRepository.incrementInviteIssued(tx, userId);
+    if (!issued) {
+      throw new NotFoundException('사용자 정보를 찾을 수 없어요.');
+    }
+
+    return issued.inviteCodeIssuedCount;
+  }
+
+  //suspend, unsuspend 함수 동작(Update) 후 바뀐 행이 없을 경우에 그 이유를 이 함수에서 처리함
+  //바뀐 행이 없는 경우 1) 사용자 없는 경우, 2) 이미 탈퇴한 유저일 때
+  //각각 suspend, unsuspend 함수에서 update 전에 유저 상태를 조회할 경우 '읽음' 후에 다른 요청이 들어오는 동시성 문제가 발생할 수 있음
+  //따라서 동작 먼저 수행 -> 결과게 따른 원인을 처리하는 함수를 한 곳에서 실행 이 동시성 문제를 해결
+  private async assertNotWithdrawn(tx: Tx, userId: number): Promise<void> {
+    const result = await this.userRepository.findByIdInTx(tx, userId);
+    if (!result) {
+      throw new NotFoundException('사용자 정보를 찾을 수 없어요.');
+    }
+
+    if (result.status === 'WITHDRAWN') {
+      throw new ConflictException({
+        code: ERROR_CODE.ALREADY_WITHDRAWN,
+        message: '이미 탈퇴한 계정이에요.',
+      });
+    }
+  }
+
+  async suspend(tx: Tx, userId: number): Promise<void> {
+    const result = await this.userRepository.suspend(tx, userId);
+    if (result >= 1) {
+      return;
+    }
+    return await this.assertNotWithdrawn(tx, userId);
+  }
+
+  async unsuspend(tx: Tx, userId: number): Promise<void> {
+    const result = await this.userRepository.unsuspend(tx, userId);
+    if (result >= 1) {
+      return;
+    }
+    return await this.assertNotWithdrawn(tx, userId);
   }
 }
