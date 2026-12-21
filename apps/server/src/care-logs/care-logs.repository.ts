@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/care-logs/care-logs.repository.ts
-// 🔨 상태: 구현(2026-12-17~18) — C 계약(removeTodayBySpot)용 · API 5개용 함수. 서비스와 같은 순서로 묶었어요.
+// 🔨 상태: 구현(2026-12-17~18) — C 계약(removeTodayBySpot)용 · API 5개용 함수. 서비스와 같은 순서로 묶었어요. · 급식 기록 · 해제에 밥자리 잠금(2026-12-21, SOS 완료와 경합 방지).
 // 🔗 협력 및 연결 — care-logs.controller.ts, care-logs.module.ts, care-logs.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -56,6 +56,17 @@ export class CareLogsRepository {
   async findMySpot(tx: Tx, userId: number, spotId: number): Promise<{ id: number } | null> {
     return tx.orm.public.FeedingSpot.where({ id: spotId, authorId: userId, deletedAt: null })
       .select('id')
+      .first();
+  }
+
+  /**
+   * findMySpot과 같지만 트랜잭션이 끝날 때까지 밥자리 행을 잠가요(FOR NO KEY UPDATE).
+   * 급식 기록 · 해제가 같은 밥자리의 SOS 완료 · 완료 취소와 동시에 돌지 않게 해요. POST · DELETE가 써요.
+   */
+  async lockMySpot(tx: Tx, userId: number, spotId: number): Promise<{ id: number } | null> {
+    return tx.orm.public.FeedingSpot.where({ id: spotId, authorId: userId, deletedAt: null })
+      .select('id')
+      .forNoKeyUpdate()
       .first();
   }
 

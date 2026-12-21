@@ -11,6 +11,8 @@ import { NotFoundException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NotificationService } from '../notifications/notifications.service.js';
+import type { PrismaService } from '../database/prisma.service.js';
+import type { SpotCoreService } from '../feeding-spots/spot-core.service.js';
 import type { ClosedSos, FeedingSosRepository, ReopenedSos } from './feeding-sos.repository.js';
 import { SosService } from './feeding-sos.service.js';
 import type { SosForView, SpotForSosView } from './spot-sos-view.js';
@@ -65,6 +67,8 @@ function setup(closed: ClosedSos[] = [], reopened: ReopenedSos[] = []) {
   const service = new SosService(
     repository as unknown as FeedingSosRepository,
     notificationService as unknown as NotificationService,
+    {} as PrismaService, // 공유 함수는 넘겨받은 tx만 써요
+    {} as SpotCoreService,
   );
   return { service, repository, notificationService };
 }
@@ -349,6 +353,8 @@ function setupView({
   const service = new SosService(
     repository as unknown as FeedingSosRepository,
     fakeNotificationService() as unknown as NotificationService,
+    {} as PrismaService, // getSpotSosView는 트랜잭션 없이 읽어요
+    {} as SpotCoreService,
   );
   return { service, repository };
 }
