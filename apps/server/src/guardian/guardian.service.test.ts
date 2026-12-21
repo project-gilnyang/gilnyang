@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — GuardianApplicationService 단위 테스트
 // 📍 이 파일: apps/server/src/guardian/guardian.service.test.ts
-// 🔨 상태: reject · approve 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) — 정책 04 §6.17 · 01 §6.5 기준.
+// 🔨 상태: reject · approve 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · 409 문구 확인(2026-12-21) — 정책 04 §6.17 · 01 §6.5 기준.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요. 리포지토리는 가짜(vi.fn)로 바꿔 끼워요.
@@ -111,6 +111,7 @@ describe('GuardianApplicationService.reject', () => {
     expect((error as ConflictException).getStatus()).toBe(409);
     expect((error as ConflictException).getResponse()).toEqual({
       code: ERROR_CODE.APPLICATION_STATE_CHANGED,
+      message: '이미 처리되었거나 상태가 바뀐 신청이에요.',
     });
   });
 
@@ -179,6 +180,7 @@ async function expectConflict(promise: Promise<unknown>) {
   expect(error).toBeInstanceOf(ConflictException);
   expect((error as ConflictException).getResponse()).toEqual({
     code: ERROR_CODE.APPLICATION_STATE_CHANGED,
+    message: '이미 처리되었거나 상태가 바뀐 신청이에요.',
   });
 }
 

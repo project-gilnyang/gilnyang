@@ -6,10 +6,9 @@
  * OpenAPI spec version: 1.0
  */
 import type { CaredCatItemDto } from './caredCatItemDto';
-import type { GetCatsCaredResponseDtoNextCursor } from './getCatsCaredResponseDtoNextCursor';
 
 export interface GetCatsCaredResponseDto {
   items: CaredCatItemDto[];
   /** @nullable */
-  nextCursor?: GetCatsCaredResponseDtoNextCursor;
+  nextCursor?: number | null;
 }

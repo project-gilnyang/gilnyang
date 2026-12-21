@@ -6,7 +6,6 @@
  * OpenAPI spec version: 1.0
  */
 import type { PatchCatsCatIdDtoEarCut } from './patchCatsCatIdDtoEarCut';
-import type { PatchCatsCatIdDtoNote } from './patchCatsCatIdDtoNote';
 
 export interface PatchCatsCatIdDto {
   /**
@@ -20,7 +19,7 @@ export interface PatchCatsCatIdDto {
      * @maxLength 100
      * @nullable
      */
-  note?: PatchCatsCatIdDtoNote;
+  note?: string | null;
   lat?: number;
   lng?: number;
   regionName?: string;

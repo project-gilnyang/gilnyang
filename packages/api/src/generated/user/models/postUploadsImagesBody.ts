@@ -5,9 +5,11 @@
  * 사용자 앱(web) API. 주소 앞부분은 `/api/v1`이에요.
  * OpenAPI spec version: 1.0
  */
-import type { PostUploadsImagesDtoPurpose } from './postUploadsImagesDtoPurpose';
+import type { PostUploadsImagesBodyPurpose } from './postUploadsImagesBodyPurpose';
 
-export interface PostUploadsImagesDto {
+export type PostUploadsImagesBody = {
+  /** 업로드할 이미지 파일 (최대 20MB) */
+  file: Blob | File;
   /** 업로드 용도 (S3 비공개 버킷 경로 접두사 결정) */
-  purpose?: PostUploadsImagesDtoPurpose;
-}
+  purpose?: PostUploadsImagesBodyPurpose;
+};

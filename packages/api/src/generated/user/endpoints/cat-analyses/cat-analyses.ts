@@ -27,7 +27,7 @@ import type {
 import type {
   ErrorResponseDto,
   GetCatAnalysisResponseDto,
-  PostCatAnalysesDto,
+  PostCatAnalysesBody,
   PostCatAnalysesResponseDto,
   PostCatAnalysisCancelResponseDto
 } from '../../models';
@@ -59,14 +59,15 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
  * @summary 도감 사진 AI 분석 시작 (1시간 유효, 파일 필드 file, 20MB 초과 413)
  */
 export const postCatAnalyses = (
-    postCatAnalysesDto: BodyType<PostCatAnalysesDto>,
+    postCatAnalysesBody: BodyType<PostCatAnalysesBody>,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
 
       const formData = new FormData();
-formData.append(`isFieldVerified`, postCatAnalysesDto.isFieldVerified.toString())
-if(postCatAnalysesDto.takenMonth !== undefined) {
- formData.append(`takenMonth`, postCatAnalysesDto.takenMonth.toString())
+formData.append(`file`, postCatAnalysesBody.file);
+formData.append(`isFieldVerified`, postCatAnalysesBody.isFieldVerified.toString())
+if(postCatAnalysesBody.takenMonth !== undefined) {
+ formData.append(`takenMonth`, postCatAnalysesBody.takenMonth.toString())
  }
 
       return customInstance<PostCatAnalysesResponseDto>(
@@ -110,9 +111,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type PostCatAnalysesMutationResult = NonNullable<Awaited<ReturnType<typeof postCatAnalyses>>>
-    export type PostCatAnalysesMutationBody = BodyType<PostCatAnalysesDto>
+    export type PostCatAnalysesMutationBody = BodyType<PostCatAnalysesBody>
     export type PostCatAnalysesMutationError = ErrorType<ErrorResponseDto>
-    export type PostCatAnalysesMutationVariables = {data: BodyType<PostCatAnalysesDto>}
+    export type PostCatAnalysesMutationVariables = {data: BodyType<PostCatAnalysesBody>}
 
     /** @summary 도감 사진 AI 분석 시작 (1시간 유효, 파일 필드 file, 20MB 초과 413) */
 export const usePostCatAnalyses = <TError = ErrorType<ErrorResponseDto>,

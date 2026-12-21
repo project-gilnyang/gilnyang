@@ -8,7 +8,12 @@
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-import type { CatAttribute, EarCutStatus } from './post-cats.dto.js';
+import {
+  CAT_ATTRIBUTE,
+  EAR_CUT_STATUS,
+  type CatAttribute,
+  type EarCutStatus,
+} from './post-cats.dto.js';
 
 export class GetCatsCatIdResponseDto {
   @ApiProperty({ example: 101 })
@@ -23,14 +28,20 @@ export class GetCatsCatIdResponseDto {
   @ApiProperty({ example: 'CHEESE' })
   coatCode: string;
 
-  @ApiProperty({ example: 'SUN' })
+  @ApiProperty({ enum: CAT_ATTRIBUTE, example: CAT_ATTRIBUTE.SUN })
   attribute: CatAttribute;
 
-  @ApiProperty({ example: 'YES' })
+  @ApiProperty({ enum: EAR_CUT_STATUS, example: EAR_CUT_STATUS.YES })
   earCut: EarCutStatus;
 
-  @ApiPropertyOptional({ nullable: true, example: '연남동 골목 대장' })
+  @ApiPropertyOptional({ type: String, nullable: true, example: '연남동 골목 대장' })
   note: string | null;
+
+  @ApiProperty({ example: 37.5635 })
+  lat: number;
+
+  @ApiProperty({ example: 126.9235 })
+  lng: number;
 
   @ApiProperty({ example: '마포구 연남동' })
   regionName: string;
@@ -44,16 +55,16 @@ export class GetCatsCatIdResponseDto {
   @ApiProperty({ example: 'https://img.gilnyang.com/cutout/101.webp' })
   cutoutImageUrl: string;
 
-  @ApiPropertyOptional({ nullable: true, example: null })
+  @ApiPropertyOptional({ type: String, nullable: true, example: null })
   artBgUrl: string | null;
 
-  @ApiPropertyOptional({ nullable: true, example: null })
+  @ApiPropertyOptional({ type: String, nullable: true, example: null })
   bodyBgUrl: string | null;
 
   @ApiProperty({ example: 6 })
   careCount: number;
 
-  @ApiPropertyOptional({ nullable: true, example: '졸린고등어' })
+  @ApiPropertyOptional({ type: String, nullable: true, example: '졸린고등어' })
   authorNickname: string | null;
 
   @ApiProperty({ example: true })

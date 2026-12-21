@@ -114,19 +114,3 @@ export const optionEmphasis = style({
 export const hiddenInput = style({
   display: 'none',
 });
-
-/** ㉜-4 스낵바(Figma `271:352`): `#2A3038`, 문구만 */
-export const snackbar = style({
-  position: 'fixed',
-  left: '50%',
-  bottom: vars.dimension.x8,
-  transform: 'translateX(-50%)',
-  width: `calc(min(100vw, 430px) - ${vars.dimension.x8})`,
-  margin: 0,
-  padding: `${vars.dimension.x3} ${vars.dimension.x4}`,
-  borderRadius: vars.radius.r2,
-  background: vars.color.bg.neutralSolid,
-  fontSize: 14,
-  lineHeight: '19px',
-  color: vars.color.fg.onNeutralSolid,
-});

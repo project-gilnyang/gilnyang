@@ -4,7 +4,14 @@
 // ══════════════════════════════════════════════════════════════
 export { createCat, extractApiErrorCode, type CreateCatPayload, type CreatedCat } from './api';
 export {
+  CatCardRevealOverlay,
+  type CatCardRevealOverlayProps,
+} from './components/CatCardRevealOverlay';
+export {
   CatRegisterForm,
   type CatRegisterFormProps,
   type CatRegisterInitialAnalysis,
 } from './components/CatRegisterForm';
+export { CareToggle, type CareToggleProps } from './components/CareToggle';
+export { CatDetailView, type CatDetailViewProps } from './components/CatDetailView';
+export { fetchPublicCat } from './server';

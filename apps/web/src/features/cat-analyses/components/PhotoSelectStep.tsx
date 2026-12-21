@@ -6,8 +6,7 @@
 // 🔨 상태: Figma `125:213` · `271:332` 기준.
 //   - `지금 바로 촬영하기`는 `capture` 속성으로 카메라를 바로 열고, 이 경로로 고른 사진만 현장인증이다(02 §6.2).
 //   - 카메라 권한 화면은 없다(브라우저 기본 파일 선택 · 촬영 창).
-//   - 형식 · 용량 검사는 부모가 하고, 실패 문구(`message`)를 받아 아래에 띄운다.
-//   TODO(E): `Snackbar`가 `@gilnyang/ui`에서 export되면 그것으로 바꾼다. 지금은 같은 모양의 임시 안내.
+//   - 형식 · 용량 검사와 공용 `enqueueSnackbar` 호출은 부모(`CatAnalysisFlow`)가 담당한다.
 // 📚 근거 — 02 §6.2, 00 §4.2(스낵바).
 // ══════════════════════════════════════════════════════════════
 import { useRef, type ChangeEvent } from 'react';
@@ -23,14 +22,12 @@ export interface PhotoSelectStepProps {
   /** `isFieldVerified`: 카메라로 바로 찍었으면 true */
   onSelect: (file: File, isFieldVerified: boolean) => void;
   onBack: () => void;
-  /** ㉜-4 같은 안내 문구. 없으면 숨김 */
-  message: string | null;
 }
 
 /** Figma 오른쪽 화살표(`Navigation/ChevronRight`)는 heroicons와 모양이 달라 시안 SVG를 그대로 쓴다. */
 const CHEVRON_RIGHT_SRC = '/icons/chevron-right.svg';
 
-export function PhotoSelectStep({ onSelect, onBack, message }: PhotoSelectStepProps) {
+export function PhotoSelectStep({ onSelect, onBack }: PhotoSelectStepProps) {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const albumInputRef = useRef<HTMLInputElement>(null);
 
@@ -98,12 +95,6 @@ export function PhotoSelectStep({ onSelect, onBack, message }: PhotoSelectStepPr
         accept="image/jpeg,image/png,image/webp,image/heic,.heic"
         onChange={handleChange(false)}
       />
-
-      {message && (
-        <p className={styles.snackbar} role="status">
-          {message}
-        </p>
-      )}
     </div>
   );
 }

@@ -17,8 +17,9 @@ export const postCatAnalysesBodyTakenMonthMax = 12;
 
 
 export const PostCatAnalysesBody = zod.object({
+  "file": zod.instanceof(Blob),
   "isFieldVerified": zod.boolean().describe('현장인증 여부 (카메라 직접 촬영이면 true)'),
-  "takenMonth": zod.number().min(postCatAnalysesBodyTakenMonthMin).max(postCatAnalysesBodyTakenMonthMax).optional().describe('EXIF에서 추출한 촬영 월(1~12). 미저장, AI 배경 계절 프롬프트에만 사용')
+  "takenMonth": zod.int().min(postCatAnalysesBodyTakenMonthMin).max(postCatAnalysesBodyTakenMonthMax).optional().describe('EXIF에서 추출한 촬영 월(1~12). 미저장, AI 배경 계절 프롬프트에만 사용')
 })
 
 export const PostCatAnalysesResponse = zod.object({
@@ -36,31 +37,15 @@ export const GetCatAnalysesAnalysisIdResponse = zod.object({
   "analysisId": zod.string(),
   "status": zod.enum(['PROCESSING', 'SUCCEEDED', 'FAILED_RECOGNITION', 'FAILED_ERROR']),
   "stage": zod.union([zod.literal('CHECKING'),zod.literal('CUTOUT'),zod.literal('COAT'),zod.literal('NAMING'),zod.literal(null)]).nullish(),
-  "cutoutImageUrl": zod.looseObject({
-
-}).nullish(),
-  "artBgUrl": zod.looseObject({
-
-}).nullish(),
-  "bodyBgUrl": zod.looseObject({
-
-}).nullish(),
+  "cutoutImageUrl": zod.string().nullish(),
+  "artBgUrl": zod.string().nullish(),
+  "bodyBgUrl": zod.string().nullish(),
   "suggested": zod.object({
-  "name": zod.looseObject({
-
-}).nullish(),
-  "coatCode": zod.looseObject({
-
-}).nullish(),
-  "attribute": zod.looseObject({
-
-}).nullish(),
-  "earCut": zod.looseObject({
-
-}).nullish(),
-  "note": zod.looseObject({
-
-}).nullish()
+  "name": zod.string().nullish(),
+  "coatCode": zod.string().nullish(),
+  "attribute": zod.string().nullish(),
+  "earCut": zod.string().nullish(),
+  "note": zod.string().nullish()
 }).nullish(),
   "expiresAt": zod.string().describe('분석 결과 만료 시각 (ISO 8601)')
 })

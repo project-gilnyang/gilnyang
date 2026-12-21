@@ -10,7 +10,12 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
 
-import type { CatAttribute, EarCutStatus } from './post-cats.dto.js';
+import {
+  CAT_ATTRIBUTE,
+  EAR_CUT_STATUS,
+  type CatAttribute,
+  type EarCutStatus,
+} from './post-cats.dto.js';
 
 export const CARED_SORT = {
   LATEST: 'latest',
@@ -56,10 +61,10 @@ export class CaredCatItemDto {
   @ApiProperty({ example: 'CHEESE' })
   coatCode: string;
 
-  @ApiProperty({ example: 'SUN' })
+  @ApiProperty({ enum: CAT_ATTRIBUTE, example: CAT_ATTRIBUTE.SUN })
   attribute: CatAttribute;
 
-  @ApiProperty({ example: 'YES' })
+  @ApiProperty({ enum: EAR_CUT_STATUS, example: EAR_CUT_STATUS.YES })
   earCut: EarCutStatus;
 
   @ApiProperty({ example: '마포구 연남동' })
@@ -74,10 +79,10 @@ export class CaredCatItemDto {
   @ApiProperty({ example: 'https://img.gilnyang.com/cutout/101.webp' })
   cutoutImageUrl: string;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   artBgUrl: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
+  @ApiPropertyOptional({ type: String, nullable: true })
   bodyBgUrl: string | null;
 
   @ApiProperty({ example: 6 })
@@ -91,6 +96,6 @@ export class GetCatsCaredResponseDto {
   @ApiProperty({ type: [CaredCatItemDto] })
   items: CaredCatItemDto[];
 
-  @ApiPropertyOptional({ nullable: true, example: null })
+  @ApiPropertyOptional({ type: Number, nullable: true, example: null })
   nextCursor: number | null;
 }

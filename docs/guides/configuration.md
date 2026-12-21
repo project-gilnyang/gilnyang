@@ -6,7 +6,15 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 
 ## 런타임 및 패키지 관리
 
-- `.nvmrc`: Node.js `26.14.0`; `package.json` engines 허용 범위는 Node `>=26 <27`, pnpm `>=12 <13`이다.
+- `.nvmrc`: Node.js `26.15.1`; `package.json` engines 허용 범위는 Node `>=26 <27`, pnpm `>=12 <13`이다.
+- **Node.js 보안 업데이트(2026-12-21 확인)** [2026-12-09 보안 릴리스 26.15.0](https://nodejs.org/en/blog/release/v26.15.0)까지의 모든 26.x 버전은 [CVE-2026-143945 공식 공지](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)에 명시된 `JSON.parse()` 메모리 손상 취약점(Critical)의 영향을 받는다. 이 취약점을 수정한 [2026-12-17 릴리스 26.15.1 LTS](https://nodejs.org/en/blog/release/v26.15.1)를 개발·CI·세 앱 Docker 이미지의 기준으로 정했다.
+- Node.js `26.15.1`은 아래 Prisma·NestJS의 Node 허용 범위를 충족한다. 2026-12-21 사용자가 Apple Silicon Mac의 일반 macOS 터미널에서 다음 결과를 확인했다.
+  - Node.js 다운로드 파일의 SHA-256 체크섬을 검증하고 `v26.15.1`을 설치·활성화했다. pnpm `12.28.0` 실행, `pnpm install --frozen-lockfile`, 공급망 보안 정책 검사, `pnpm peers check`가 모두 통과했다.
+  - Turbo 캐시를 사용하지 않고 `pnpm turbo run typecheck --force`(10/10), `pnpm turbo run lint lint:root --force`(10/10)를 통과했다.
+  - `pnpm turbo run test --force`는 2개 작업 모두 통과했다. shared 21개와 server 280개로 총 301개 테스트가 통과했고 실패는 없었다. server 통합 테스트 6개는 건너뛰어 미검증 상태다.
+  - `pnpm turbo run build --force`는 4개 작업 모두 통과했다. shared TypeScript 빌드, server의 Prisma 계약 생성과 빌드, web·admin 프로덕션 빌드를 확인했다.
+  - `git diff --check`를 통과했다. 승인된 9개 파일만 변경했으며 `pnpm-lock.yaml`과 각 `package.json`은 그대로다.
+  - Docker 이미지 빌드는 PR CI에서 확인할 예정이다. 컨테이너 실행과 헬스 체크도 아직 검증하지 않았다.
 - 루트 `packageManager`: `pnpm@12.28.0`; private workspace 루트이며 공통 도구 11개를 정확한 버전으로 기록한다.
 - `pnpm-workspace.yaml`은 `apps/*`, `packages/*`를 탐색한다. web·admin·server `package.json`은 이름(`@gilnyang/web`·`@gilnyang/admin`·`@gilnyang/server`), scripts, 의존성이 채워졌다. `packages/*`의 `package.json`은 2026-12-15에 초기화했다(아래 "공용 패키지 구성").
 - `allowBuilds`는 설치 스크립트 실행 허용 목록이다. pnpm 12의 "awaiting approval"에 `prisma`·`@prisma/orm-postgres`·`@tanstack/react-table`이 표시되는 것은 빌드 스크립트가 아니라 **skills**(패키지가 제공하는 AI 에이전트 문서) 승인 요청이며 빌드·설치 결과와 무관하다. 두 Prisma 패키지에는 설치 스크립트가 없어 `allowBuilds`에 넣지 않는다.
@@ -21,7 +29,7 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 - **결정:** 사용자 결정으로 Prisma 8을 사용한다. Prisma 8은 정식판이 없고 RC만 배포되므로(확인 시점 npm `latest` = `prisma 8.0.0-rc.42`, `@prisma/orm-postgres 8.0.0-rc.28`) 최신 RC를 정확한 버전으로 고정한다. 정식판 최신은 Prisma 7 `7.10.1`이다.
 - **호환 조합:** 두 패키지는 RC 번호가 독립적이다. `prisma` CLI가 의존하는 `@prisma/orm-toolchain` 버전과 `@prisma/orm-*` 버전을 일치시켜야 하며, `prisma 8.0.0-rc.39~42`의 짝은 `8.0.0-rc.28`이다(npm 레지스트리 의존성 선언으로 확인).
 - **선언 패키지(server, 모두 정확한 버전):** dependencies — `prisma 8.0.0-rc.42`, `@prisma/orm-postgres`·`@prisma/orm-framework`·`@prisma/orm-toolchain`·`@prisma/orm-family-sql`·`@prisma/orm-target-postgres` `8.0.0-rc.28`, `pg 8.23.1`, `temporal-polyfill 1.0.9`; devDependencies — `@types/pg 8.23.1`, `@types/node 26.6.11`. `@prisma/orm-postgres` README가 앱에 플랫폼 패키지 4개와 `pg`·`@types/pg`·`temporal-polyfill`을 함께 선언하도록 안내한다. `prisma`는 운영 이미지의 `migrate` 서비스가 실행하므로 dependencies에 둔다.
-- **호환성:** Prisma engines `^22.18.0 || ^24.11.0 || >=26.0.0`, NestJS 12.6.3 engines `>= 20`으로 Node 26.14.0과 맞는다. Prisma와 NestJS 사이 peer 요구는 없다. TypeScript `>=5.9` 요구를 6.0.3이 충족한다. `pnpm peers check` 결과 문제 없음.
+- **초기 설정 당시 호환성:** Prisma engines `^22.18.0 || ^24.11.0 || >=26.0.0`, NestJS 12.6.3 engines `>= 20`으로 Node 26.14.0과 맞는다. Prisma와 NestJS 사이 peer 요구는 없다. TypeScript `>=5.9` 요구를 6.0.3이 충족한다. `pnpm peers check` 결과 문제 없음.
 - **Prisma 7과 다른 점:** 쿼리 엔진 바이너리가 없고 `pg` 드라이버를 쓴다(`binaryTargets`·openssl 불필요). `prisma generate` 대신 `prisma contract emit`이 `contract.json`·`contract.d.ts`를 만든다. 운영 반영은 `prisma migrate deploy` 대신 `prisma db migrate`다. 설정은 `prisma.config.ts`의 `definePrismaConfig({ orm: ormConfig({...}) })` 형식만 허용된다.
 - **구조(Prisma 8 표준):** `apps/server/prisma.config.ts`, `apps/server/src/prisma/contract.prisma`(원본)와 생성물 `contract.json`·`contract.d.ts`, `apps/server/migrations/`(마이그레이션은 `migrations/app/`에 생성). capability는 정책 08의 PostgreSQL 15+에 맞춰 `postgres15`를 요구한다. 시드는 `apps/server/scripts/seed.ts`다.
 - **위험·미해결:** RC 사이에 호환되지 않는 변경이 있을 수 있어 일정 중 버전을 올리지 않는다. `pnpm audit --prod`에서 Prisma CLI 내부 경로(`@prisma/compute-sdk`·`@alchemy.run/prisma` → `@vercel/nft` → `tar` 7.x)의 high 취약점이 보고되며 Prisma 내부 의존성이라 직접 고치지 않았다. deprecated 경고 28건도 Prisma 내부 빌드 도구에서 나온다. PostGIS는 `@prisma/orm-extension-postgis` 설치·등록이 필요하며 아직 설치하지 않았다. `contract.json`·`contract.d.ts`는 Prisma 8 업그레이드 안내("rewrites `contract.json` and `contract.d.ts`; commit both")에 따라 Git에 커밋한다(2026-12-11 사용자 승인).
@@ -182,6 +190,41 @@ A 담당(제이) 사용자 요청이다(정책 01 §3.8·§6.5, 00 §6.5). 알�
 - **검증:** Vitest 26개(서비스: 다음 페이지 판단·`nextCursor`·기본 `limit`·KST 변환·404·합산, 리포지토리: 가짜 Prisma로 `userId` 조건·커서 조건·`limit + 1`·`id`+`userId` 갱신), typecheck·lint·Prettier, 서버 전체 테스트를 확인했다. 컴파일된 앱(`dist`)을 가짜 DB로 띄워 실제 HTTP 12건을 확인했다(성공 응답과 `nextCursor`, `limit`·`cursor` 잘못된 값·모르는 쿼리·`:id` 문자 400, 바뀐 행 0건 404, `NODE_ENV=production`에서 401). 주소 앞부분 `/api/v1`은 이 확인에서 `setGlobalPrefix`로 흉내 냈고 실제 `RouterModule` 경로는 확인하지 않았다.
 - **미검증:** 공용 개발 DB에서의 실제 조회·갱신·개수(특히 `reads.none` 쿼리가 SQL로 맞게 나가는지), `x-dev-user-id` 헤더를 쓴 curl, 실제 `RouterModule`을 거친 주소, `afterCommit`+`notify` 조합.
 
+### 내 정보 조회 `GET /me` (2026-12-19)
+
+A 담당 사용자 요청이다(정책 01 §6.4·§8.3). 프론트가 로그인 여부·역할·승급 심사 상태를 확인하는 유일한 API다(토큰을 풀어 역할을 판단하지 않는다).
+
+- **구성:** `apps/server/src/users/`의 `UsersController`(`@Controller('me')`, 가드 `MaintenanceGuard`·`AuthGuard`·`SuspendedUserGuard`)·`UsersService.getMe`·`UsersRepository`(`findById`·`findLatestApplication`)·`dto/get-me.dto.ts`·`UsersModule`(`UploadsModule` import, `UsersService` export). `app.module.ts`의 `USER_API_MODULES`에 등록했다. `DELETE /users/me`(탈퇴)는 정책 00 §6.5에 따라 `UsersModule`이 아닌 탈퇴 전용 모듈에 둔다.
+- **응답:** `{ id, nickname, profileImageUrl, provider, role, status, latestApplication }`. `profileImageUrl`은 DB의 비공개 S3 키를 `ImageUrlService.sign`으로 5분 서명 URL로 바꾼 값이며 키가 없으면 `null`(프론트가 기본 이미지)이다. 서명 URL은 저장하지 않는다. `latestApplication`은 최근 승급 신청의 `{ status, createdAt }`이고 없으면 `null`이다. `createdAt`은 `toKst(...).format()`으로 `+09:00` 형식이다.
+- **승급 신청 읽기:** 심사 상태는 D 테이블(`GuardianApplication`)을 repository에서 직접 `SELECT`한다. D 서비스는 주입하지 않는다(정책 00 §6.5).
+- **null 처리:** 사용자가 없으면 404, DB에서 `nickname`·`provider`가 `null`(탈퇴 계정 등)이면 응답은 빈 문자열이다. 정상 가입 사용자에게는 값이 있어 쓰이지 않는 방어 처리다.
+- **지금의 한계:** `AuthGuard`가 개발용 헤더(`x-dev-user-id`, 없으면 `DEV_USER`) 방식이라 `login-as`가 내려준 쿠키만으로는 `/me`가 사용자를 알아보지 못한다. 쿠키를 읽는 실제 가드가 들어오면 쿠키로 동작한다.
+- **검증:** typecheck·lint·Prettier와 Vitest `users.service.test.ts` 8개(없는 사용자 404, 사진 없음 `null`·있음 서명 URL, 신청 없음 `null`·있음 `status`와 `+09:00` `createdAt`, 사용자 칸 그대로, `nickname`·`provider` `null` 처리)를 서울·UTC·LA·오클랜드에서 확인했다. 테스트는 repository·`ImageUrlService`를 가짜로 바꾼 것이라 실제 쿼리는 확인되지 않는다. 서버를 켜 `/api/v1/me`가 등록되고(404 아님) 정수가 아닌 `x-dev-user-id`가 401임을 확인했다. 2026-12-21 공용 개발 DB(SSM 터널)에 서버를 연결해 Postman으로 확인했다(사용자 실행·확인): 헤더 없음(`DEV_USER` id 1)·집사(`x-dev-user-id`)·수호집사 200과 본문(`profileImageUrl: null`·`latestApplication: null`), 정지 사용자 403, 없는 id 401, 정수가 아닌 값 401. **시드 사용자에 사진·승급 신청이 없어 실제 S3 서명 URL과 `latestApplication`에 값이 있을 때의 `createdAt`(+09:00)은 DB로 확인하지 못했다(미검증, Vitest로만 확인).** 응답 맨 위에는 `createdAt`이 없고 `latestApplication` 안에만 있다.
+
+### 계약 함수 `UsersService` 5개 (2026-12-20)
+
+A 담당 사용자 요청이다(정책 01 §9.1, 02 §5.6, 05 §6.8). 다른 담당이 호출하는 users 테이블 쓰기 함수이며 컨트롤러·라우트는 없다. 정책 표의 `UserService`는 실제 클래스 `UsersService`(`apps/server/src/users/`)이고 `UsersModule`이 export한다(사용자 결정, 정책 미개정).
+
+| 함수                                | 호출   | 바꾸는 값                                                                         | 실패                                           |
+| ----------------------------------- | ------ | --------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `promote(tx, userId, type)`         | D      | `role='GUARDIAN_BUTLER'`, `promoted_at`, `promotion_type` (`WHERE role='BUTLER'`) | 0행이면 409 `STATE_CHANGED`                    |
+| `nextCatalogNo(tx, userId)`         | B      | `next_catalog_no + 1`, 발급 번호(바뀐 값 - 1) 반환                                | 사용자 없음 404                                |
+| `incrementInviteIssued(tx, userId)` | E      | `invite_code_issued_count + 1`, 올린 뒤 값 반환                                   | 사용자 없음 404, 4번째는 DB `CHECK(0..3)` 오류 |
+| `suspend(tx, userId)`               | A `A3` | `status='SUSPENDED'`, `suspended_at` (`WHERE status='ACTIVE'`)                    | 0행이면 아래                                   |
+| `unsuspend(tx, userId)`             | A `A3` | `status='ACTIVE'`, `suspended_at=NULL` (`WHERE status='SUSPENDED'`)               | 0행이면 아래                                   |
+
+- **구성:** repository는 `tx`를 받아 UPDATE를 보내고 바뀐 행 수나 바뀐 행을 돌려주며, service가 0행 판단과 오류를 맡는다. Prisma 8의 `updateAll` 결과는 전용 타입이라 repository 메서드에 `async`를 붙여 일반 `Promise`로 만든다(안 붙이면 TS2883).
+- **한 문장 UPDATE:** 읽고 서버에서 더하지 않고 `fns.raw`로 DB가 `+ 1`을 계산하게 해 동시 요청에도 번호·발급 수가 겹치지 않는다. 컬럼 타입이 `INTEGER`(`pg/int4@1`)·`SMALLINT`(`pg/int2@1`)라 `returns`에 맞춰 쓴다.
+- **발급 한도:** 평생 3개는 DB `CHECK(0..3)`(`contract.prisma`의 `@@check`)이 지킨다. 읽고 검사하면 동시 요청에 뚫리므로 service에서 검사하지 않고, 4번째의 DB 오류를 그대로 던져 E가 `INVITE_LIMIT_REACHED`(400)로 바꾼다.
+- **`suspend`·`unsuspend` 0행 처리:** UPDATE는 0행의 이유를 알려 주지 않으므로 `assertNotWithdrawn`이 같은 `tx`로 사용자를 다시 읽는다. 없으면 404, `WITHDRAWN`이면 409 `ALREADY_WITHDRAWN`(정책 01 §7.2), 이미 원하는 상태(정지를 또 정지, 해제를 또 해제)면 오류 없이 끝난다(정책에 명시가 없어 멱등으로 정했다). 정지 때 D의 SOS 마감·재오픈과 알림은 이 함수가 아니라 이후 `A3` API가 같은 트랜잭션에서 부른다.
+- **검증:** typecheck·lint·Prettier와 Vitest `users.service.test.ts` 27개(기존 `getMe` 8 + 계약 함수 19: `promote` 3, `nextCatalogNo` 3, `incrementInviteIssued` 3, `suspend`·`unsuspend` 각 5)를 서울·UTC·LA·오클랜드에서 확인했다. 서버 전체 테스트도 통과했다. Vitest는 repository를 가짜로 바꾼 시험이다. 2026-12-21 공용 개발 DB(SSM 터널)에서 `pnpm build` 결과(`dist`)와 임시 스크립트(커밋하지 않고 삭제)로 5개 함수를 실제 실행해 26개 확인이 모두 통과했다(Claude 실행).
+  - **시험 방식:** 시드 사용자(`테스트집사`·`테스트집사2`·`테스트집사3`·`테스트수호`·`테스트정지`)로 `db.transaction` 안에서 호출하고 마지막에 일부러 오류를 던져 되돌렸다. 시작 전과 끝난 뒤 시드 사용자의 `role`·`status`·`nextCatalogNo`·`inviteCodeIssuedCount`·`promotionType`이 같음을 비교했다.
+  - **확인한 것:** `promote`(성공 시 `GUARDIAN_BUTLER`·`promotionType`·`promotedAt` 저장, 이미 승급·원래 수호집사·없는 id는 409 `STATE_CHANGED`), `nextCatalogNo`(첫 호출은 시작 번호, 둘째는 +1, DB 값은 +2, 없는 id 404), `incrementInviteIssued`(3까지 1씩 증가, 없는 id 404, 4번째는 DB 오류), `suspend`·`unsuspend`(`ACTIVE`↔`SUSPENDED`와 `suspendedAt` 저장·비움, 이미 그 상태면 오류 없이 통과, 없는 id 404, 트랜잭션 안에서 잠깐 `WITHDRAWN`으로 바꾼 계정은 409 `ALREADY_WITHDRAWN`).
+  - **4번째 초대 코드의 실제 오류:** `SqlQueryError`, `code: '23514'`(Postgres CHECK 위반), 제약 이름 `users_invite_code_issued_count_range_<해시>`. 해시는 계약이 바뀌면 달라질 수 있어 E는 `code`로 판별하고 제약 이름 전체 비교는 피한다.
+  - **`nextCatalogNo`:** 컬럼은 "다음에 발급할 번호"(사용자마다 따로)이고 `UPDATE ... RETURNING`은 바뀐 뒤 값을 돌려주므로 `- 1`이 발급 번호다.
+  - **미검증:** 동시 요청에서 번호·발급 수가 겹치지 않는지(되돌리는 시험이라 겹쳐 볼 수 없음, 한 문장 UPDATE 구조가 근거), 커밋된 뒤의 값, 호출하는 담당 코드(B·D·E)와의 연결. 로컬 Node는 26.7.0이라 팀 기준 26.15.1에서는 실행하지 않았다.
+- **남은 연결:** B의 `cats.repository.ts`는 `TODO(A)` 주석의 임시 UPDATE를 `UsersService.nextCatalogNo` 호출로 바꿔야 한다(이번에 건드리지 않음). D·E도 이 함수를 호출하도록 연결한다.
+
 ### 전역 오류 필터 `AllExceptionsFilter` (2026-12-20)
 
 - **파일:** `common/filters/http-exception.filter.ts`(`toErrorResponse` 순수 함수 + `AllExceptionsFilter` 클래스), `main.ts`의 `app.useGlobalFilters(new AllExceptionsFilter())`. 목적은 정책 01 §8.1·06의 오류 응답 `{ code, message }`를 모든 경로에서 같은 모양으로 내보내는 것이다.
@@ -331,7 +374,7 @@ web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`wri
 
 **workspace lint 연결(2026-12-15 사용자 요청):** 7개 workspace에 `"lint": "eslint ."`를 넣었다. 각 workspace에서 실행해도 ESLint 10이 위 폴더의 루트 `eslint.config.mjs`를 찾는다. 설정은 타입 정보를 쓰지 않아 Turbo `lint`에 `^build`를 두지 않는다. Prisma 생성물(`src/prisma/contract.d.ts`·`contract.json`, `migrations/snapshots/**`)은 검사에서 뺐고, 손으로 고칠 수 있는 `migration.ts`는 검사한다. Next 규칙 `no-html-link-for-pages`의 `settings.next.rootDir`는 실행 위치 기준이라 workspace 실행용 `./`를 추가했다(없으면 "Pages directory cannot be found" 경고). workspace 밖 JS/TS 파일은 `eslint.config.mjs`뿐이며 `lint:root`가 검사한다. 검증: `pnpm lint` 8개 작업 통과·두 번째 실행 8개 캐시 hit, 검사 파일 수 루트 실행과 workspace 합계 모두 424개(생성물 4개 제외), web·server·ui에 일부러 넣은 오류(`<a>` 내부 링크, `any`, 미사용 변수)를 각각 잡음(되돌림), `--print-config`로 web에 Next·React·Hooks 규칙, server에 Node 전역만 적용됨을 확인했다. Hooks 패키지 출력 metadata의 버전 표기와 manifest 버전 차이는 기존 검증 기록에 남아 있으므로 업그레이드 때 재확인한다.
 
-**커밋 전 검사 husky·lint-staged(2026-12-15 사용자 요청):** 정책 07 §3의 "`husky` + `lint-staged`"를 루트 devDependencies에 정확한 버전으로 설치했다. `husky 9.1.7`(최신 안정판, 2024-11, Node 18+), `lint-staged 17.7.0`(최신 안정판, 2026-12-06, Node 22.22.1+이라 Node 26.14.0 충족). 둘 다 배포 하루가 지나 `minimumReleaseAge`에 걸리지 않았고 예외를 추가하지 않았다.
+**커밋 전 검사 husky·lint-staged(2026-12-15 사용자 요청):** 정책 07 §3의 "`husky` + `lint-staged`"를 루트 devDependencies에 정확한 버전으로 설치했다. `husky 9.1.7`(최신 안정판, 2024-11, Node 18+), `lint-staged 17.7.0`(최신 안정판, 2026-12-06, Node 22.22.1+ 요구를 당시 Node 26.14.0이 충족). 둘 다 배포 하루가 지나 `minimumReleaseAge`에 걸리지 않았고 예외를 추가하지 않았다.
 
 - 루트 `prepare`는 `husky || true`다. `pnpm install` 때 `core.hooksPath`를 `.husky/_`로 등록한다(`.husky/_`는 husky가 Git에서 제외). `.git`이 없는 Docker 빌드에서는 husky가 ".git can't be found"를 출력하고 등록을 건너뛴다(web·admin·server builder 단계 확인). server의 `--prod` 설치 단계는 pnpm 12가 루트 `prepare`를 실행하지 않아 husky가 없어도 문제없음을 확인했다. `|| true`는 husky가 설치되지 않은 환경에서 `prepare`가 실행될 때를 대비한 안전장치다.
 - `.husky/pre-commit`은 `pnpm exec lint-staged`만 실행한다. 설정은 루트 `package.json`의 `lint-staged`이며, 스테이징한 JS/TS 파일은 `eslint --fix --no-warn-ignored` 후 `prettier --write --ignore-unknown`, 나머지 파일은 Prettier만 실행한다. `.prettierignore`와 ESLint 검사 제외 목록을 그대로 따르므로 Prisma 생성물은 건드리지 않는다. typecheck·test는 느려서 넣지 않고 CI가 검사한다.

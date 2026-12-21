@@ -5,31 +5,31 @@
  * 사용자 앱(web) API. 주소 앞부분은 `/api/v1`이에요.
  * OpenAPI spec version: 1.0
  */
-import type { GetCatsCatIdResponseDtoArtBgUrl } from './getCatsCatIdResponseDtoArtBgUrl';
-import type { GetCatsCatIdResponseDtoAuthorNickname } from './getCatsCatIdResponseDtoAuthorNickname';
-import type { GetCatsCatIdResponseDtoBodyBgUrl } from './getCatsCatIdResponseDtoBodyBgUrl';
-import type { GetCatsCatIdResponseDtoNote } from './getCatsCatIdResponseDtoNote';
+import type { GetCatsCatIdResponseDtoAttribute } from './getCatsCatIdResponseDtoAttribute';
+import type { GetCatsCatIdResponseDtoEarCut } from './getCatsCatIdResponseDtoEarCut';
 
 export interface GetCatsCatIdResponseDto {
   id: number;
   catalogNo: number;
   name: string;
   coatCode: string;
-  attribute: string;
-  earCut: string;
+  attribute: GetCatsCatIdResponseDtoAttribute;
+  earCut: GetCatsCatIdResponseDtoEarCut;
   /** @nullable */
-  note?: GetCatsCatIdResponseDtoNote;
+  note?: string | null;
+  lat: number;
+  lng: number;
   regionName: string;
   isRare: boolean;
   isFieldVerified: boolean;
   cutoutImageUrl: string;
   /** @nullable */
-  artBgUrl?: GetCatsCatIdResponseDtoArtBgUrl;
+  artBgUrl?: string | null;
   /** @nullable */
-  bodyBgUrl?: GetCatsCatIdResponseDtoBodyBgUrl;
+  bodyBgUrl?: string | null;
   careCount: number;
   /** @nullable */
-  authorNickname?: GetCatsCatIdResponseDtoAuthorNickname;
+  authorNickname?: string | null;
   isMine: boolean;
   isCared: boolean;
   isHiddenByAdmin: boolean;

@@ -19,4 +19,81 @@
 // `UserService.nextCatalogNo(tx, userId)` | 도감 번호 원자 +1 | 없음 | B
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
-export {};
+
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../database/prisma.service.js';
+import { Tx } from '../common/transaction/transaction.types.js';
+
+@Injectable()
+export class UsersRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  // 사용자 1건. 없으면 null
+  findById(userId: number) {
+    return this.prisma.db.orm.public.User.first({ id: userId });
+  }
+
+  // 가장 최근 승급 신청 1건. 없으면 null
+  // D의 서비스를 주입하지 않고 테이블을 직접 읽어요(정책 00 §6.5).
+  findLatestApplication(userId: number) {
+    return this.prisma.db.orm.public.GuardianApplication.where({ userId })
+      .orderBy((a) => a.createdAt.desc())
+      .first();
+  }
+
+  //promote 함수 작성, 승급한 데이터 행의 개수를 반환
+  async promote(tx: Tx, userId: number, type: 'INVITE_CODE' | 'EVIDENCE') {
+    return tx.orm.public.User.where({ id: userId, role: 'BUTLER' }).updateAndCount({
+      role: 'GUARDIAN_BUTLER',
+      promotedAt: new Date(),
+      promotionType: type,
+    });
+  }
+
+  //nextCatalogNo 함수 작성 -> 도감 번호 반환하는 역할
+  //User 행에서 바뀐 nextCatalogNo(배열)을 반환
+  async increaseNextCatalogNo(tx: Tx, userId: number) {
+    return tx.orm.public.User.where({ id: userId })
+      .select('nextCatalogNo') //바뀐 뒤의 nextCatalogNo 값을 선택
+      .updateAll((u, { fns }) => ({
+        nextCatalogNo: fns.raw`${u.nextCatalogNo} + 1`.returns('pg/int4@1'),
+        //fns.raw는 DB에서 "현재 값 + 1"을 직접 계산시키는 부분
+        //이유 -> 여러개의 동시 작업이 들어왔을때 서버에서 처리하면 동일한 값을 가질 수 있기때문에
+        //DB에서 여러개 작업을 행 별로 하나씩 처리해서 중복값을 방지할 수 있다.
+        //.returns('pg/int4@1') -> DB의 컬럼이 담고 있는 값의 타입을 의미한다
+        //여기서 pg/int4@1가 DB 컬럼 타입과 동일하다 라는 의미, int4 = INTEGER를 의미
+      }));
+  }
+
+  //incrementInviteIssued 함수 작성 -> 수호집사의 초대 코드 개수 결정 역할
+  async incrementInviteIssued(tx: Tx, userId: number) {
+    return tx.orm.public.User.where({ id: userId })
+      .select('inviteCodeIssuedCount')
+      .updateAll((u, { fns }) => ({
+        inviteCodeIssuedCount: fns.raw`${u.inviteCodeIssuedCount} + 1`.returns('pg/int2@1'),
+        //여기서 int2 = SMALLINT를 의미
+        //유저별 초대코드 개수 제한은 DB 제약으로 직접 처리한다.
+        //또 DB에서 계산하는 방식이기 때문에 DB 제약만으로 가능하다
+      }));
+  }
+
+  //정지: 활성(ACTIVE) 사용자를 SUSPENDED로 바꾸기
+  async suspend(tx: Tx, userId: number) {
+    return tx.orm.public.User.where({ id: userId, status: 'ACTIVE' }).updateAndCount({
+      status: 'SUSPENDED',
+      suspendedAt: new Date(),
+    });
+  }
+
+  //정지 해제: SUSPENDED 사용자를 ACTIVE로 바꾸기
+  async unsuspend(tx: Tx, userId: number) {
+    return tx.orm.public.User.where({ id: userId, status: 'SUSPENDED' }).updateAndCount({
+      status: 'ACTIVE',
+      suspendedAt: null,
+    });
+  }
+
+  async findByIdInTx(tx: Tx, userId: number) {
+    return tx.orm.public.User.first({ id: userId });
+  }
+}

@@ -31,8 +31,8 @@
 # 마지막 단계에는 실행에 필요한 파일만 복사해서 이미지를 가볍게 만들어요.
 # 빌드할 때 Docker에 넘기는 폴더는 레포 루트예요 (docker build -f apps/web/Dockerfile .)
 # 버전은 레포 기준이에요: .nvmrc(Node) · 루트 package.json의 packageManager(pnpm) · turbo
-# ARG: 빌드할 때만 쓰는 변수. 기본값은 Node 26.14.0
-ARG NODE_VERSION=26.14.0
+# ARG: 빌드할 때만 쓰는 변수. 기본값은 Node 26.15.1
+ARG NODE_VERSION=26.15.1
 # Node가 설치된 가벼운 Debian 이미지에서 시작하고, 이 단계에 "base"라는 이름을 붙여요
 FROM node:${NODE_VERSION}-slim AS base
 # 설치할 pnpm 버전
