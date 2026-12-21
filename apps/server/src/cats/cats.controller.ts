@@ -11,6 +11,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseIntPipe,
   Patch,
@@ -18,7 +19,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ReqUser, type RequestUser } from '../common/decorators/req-user.decorator.js';
 import { AuthGuard } from '../common/guards/auth.guard.js';
@@ -47,7 +48,7 @@ export class CatsController {
   @Post()
   @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
   @ApiOperation({ summary: '도감 카드 발급 (분석 작업 1회 소비)' })
-  @ApiOkResponse({ type: PostCatsResponseDto })
+  @ApiCreatedResponse({ type: PostCatsResponseDto })
   async createCat(
     @ReqUser() user: RequestUser,
     @Body() dto: PostCatsDto,
@@ -105,6 +106,7 @@ export class CatsController {
   }
 
   @Post(':catId/care')
+  @HttpCode(200)
   @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
   @ApiOperation({ summary: '안부 챙기기 등록 (+1)' })
   @ApiOkResponse({ type: PostCatsCatIdCareResponseDto })

@@ -91,7 +91,7 @@ export class MyCatItemDto {
   @ApiProperty({ example: false })
   isHiddenByAdmin: boolean;
 
-  @ApiProperty({ description: '고양이 등록 시각', example: '2026-12-17T10:00:00.000Z' })
+  @ApiProperty({ description: '고양이 등록 시각', example: '2026-12-17T19:00:00+09:00' })
   createdAt: string;
 }
 

@@ -9,7 +9,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 
-import { IMAGE_UPLOAD } from '@gilnyang/shared';
+import { IMAGE_UPLOAD, toKst } from '@gilnyang/shared';
 import {
   BadRequestException,
   Injectable,
@@ -225,7 +225,7 @@ export class CatAnalysesService implements OnModuleDestroy {
       artBgUrl: record.artBgUrl,
       bodyBgUrl: record.bodyBgUrl,
       suggested,
-      expiresAt: record.expiresAt.toISOString(),
+      expiresAt: toKst(record.expiresAt).format(),
     };
   }
 

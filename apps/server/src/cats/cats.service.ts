@@ -8,6 +8,7 @@
 
 import { randomInt } from 'node:crypto';
 
+import { toKst } from '@gilnyang/shared';
 import {
   BadRequestException,
   ForbiddenException,
@@ -156,7 +157,7 @@ export class CatsService {
       cutoutImageUrl: cat.cutoutImageUrl,
       artBgUrl: cat.artBgUrl,
       bodyBgUrl: cat.bodyBgUrl,
-      createdAt: cat.createdAt.toISOString(),
+      createdAt: toKst(cat.createdAt).format(),
     };
   }
 
@@ -200,7 +201,7 @@ export class CatsService {
 
     return {
       id: updated.id,
-      updatedAt: updated.updatedAt.toISOString(),
+      updatedAt: toKst(updated.updatedAt).format(),
     };
   }
 
@@ -229,7 +230,7 @@ export class CatsService {
       bodyBgUrl: cat.bodyBgUrl,
       careCount: cat.careCount,
       isHiddenByAdmin: cat.isHiddenByAdmin,
-      createdAt: cat.createdAt.toISOString(),
+      createdAt: toKst(cat.createdAt).format(),
     }));
 
     return {
@@ -277,7 +278,7 @@ export class CatsService {
       isMine,
       isCared,
       isHiddenByAdmin: detail.cat.isHiddenByAdmin,
-      createdAt: detail.cat.createdAt.toISOString(),
+      createdAt: toKst(detail.cat.createdAt).format(),
     };
   }
 
