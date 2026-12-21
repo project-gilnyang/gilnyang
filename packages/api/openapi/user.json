@@ -1,6 +1,99 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/me": {
+      "get": {
+        "operationId": "UsersController_getMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetMeResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "내 정보 + 최근 승급 신청 상태",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/uploads/images": {
+      "post": {
+        "operationId": "UploadsController_uploadImage",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "업로드할 이미지 파일 (최대 20MB)"
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "enum": [
+                      "PROFILE",
+                      "GUARDIAN_EVIDENCE",
+                      "FEEDING_SPOT"
+                    ],
+                    "description": "업로드 용도 (S3 비공개 버킷 경로 접두사 결정)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostUploadsImagesResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "공용 이미지 업로드 (비공개 버킷 S3 키 반환)",
+        "tags": [
+          "Uploads"
+        ]
+      }
+    },
     "/api/v1/notifications": {
       "get": {
         "operationId": "NotificationsController_getNotifications",
@@ -125,67 +218,6 @@
         "summary": "알림 읽음 표시 전환",
         "tags": [
           "Notifications"
-        ]
-      }
-    },
-    "/api/v1/uploads/images": {
-      "post": {
-        "operationId": "UploadsController_uploadImage",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "file"
-                ],
-                "properties": {
-                  "file": {
-                    "type": "string",
-                    "format": "binary",
-                    "description": "업로드할 이미지 파일 (최대 20MB)"
-                  },
-                  "purpose": {
-                    "type": "string",
-                    "enum": [
-                      "PROFILE",
-                      "GUARDIAN_EVIDENCE",
-                      "FEEDING_SPOT"
-                    ],
-                    "description": "업로드 용도 (S3 비공개 버킷 경로 접두사 결정)"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PostUploadsImagesResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "공용 이미지 업로드 (비공개 버킷 S3 키 반환)",
-        "tags": [
-          "Uploads"
         ]
       }
     },
@@ -893,6 +925,98 @@
       }
     },
     "schemas": {
+      "LatestApplicationDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED"
+            ],
+            "example": "PENDING"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-01T10:00:00+09:00"
+          }
+        },
+        "required": [
+          "status",
+          "createdAt"
+        ]
+      },
+      "GetMeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 42
+          },
+          "nickname": {
+            "type": "string",
+            "example": "졸린고등어"
+          },
+          "profileImageUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": "https://(서명 URL, 5분 유효)"
+          },
+          "provider": {
+            "type": "string",
+            "example": "KAKAO"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "BUTLER",
+              "GUARDIAN_BUTLER"
+            ],
+            "example": "BUTLER"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "WITHDRAWN"
+            ],
+            "example": "ACTIVE"
+          },
+          "latestApplication": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LatestApplicationDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "nickname",
+          "profileImageUrl",
+          "provider",
+          "role",
+          "status",
+          "latestApplication"
+        ]
+      },
+      "PostUploadsImagesResponseDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "비공개 S3 버킷에 저장된 객체 키 (WebP)",
+            "example": "private/spot/42/9f1c8a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b.webp"
+          }
+        },
+        "required": [
+          "key"
+        ]
+      },
       "NotificationItemDto": {
         "type": "object",
         "properties": {
@@ -1019,19 +1143,6 @@
         "required": [
           "id",
           "isRead"
-        ]
-      },
-      "PostUploadsImagesResponseDto": {
-        "type": "object",
-        "properties": {
-          "key": {
-            "type": "string",
-            "description": "비공개 S3 버킷에 저장된 객체 키 (WebP)",
-            "example": "private/spot/42/9f1c8a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b.webp"
-          }
-        },
-        "required": [
-          "key"
         ]
       },
       "PostCatAnalysesResponseDto": {
@@ -1449,6 +1560,14 @@
             "nullable": true,
             "example": "연남동 골목 대장"
           },
+          "lat": {
+            "type": "number",
+            "example": 37.5635
+          },
+          "lng": {
+            "type": "number",
+            "example": 126.9235
+          },
           "regionName": {
             "type": "string",
             "example": "마포구 연남동"
@@ -1508,6 +1627,8 @@
           "coatCode",
           "attribute",
           "earCut",
+          "lat",
+          "lng",
           "regionName",
           "isRare",
           "isFieldVerified",
