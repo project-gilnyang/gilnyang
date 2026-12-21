@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: B — 고양이 상세 공유 미리보기 이미지 (1200×630)
 // 📍 이 파일: apps/web/src/app/(app)/cats/[catId]/opengraph-image.tsx
-// 📚 근거 — 02 §6.14 (AI 배경 + 누끼 합성, 카드 테두리·글자·배지·원본 사진 금지).
+// 📚 근거 — 02 §6.5 (누끼를 놓는 영역), §6.14 (AI 배경 + 누끼 합성, 카드 테두리·글자·배지·원본 사진 금지).
 // ══════════════════════════════════════════════════════════════
 import { ImageResponse } from 'next/og';
 import sharp from 'sharp';
@@ -15,6 +15,10 @@ export const size = {
   height: 630,
 };
 export const contentType = 'image/png';
+
+/** 누끼를 놓는 영역: 가로 44% · 세로 84% (02 §6.5) */
+const CUTOUT_WIDTH = Math.round(size.width * 0.44);
+const CUTOUT_HEIGHT = Math.round(size.height * 0.84);
 
 const ATTRIBUTE_GRADIENT: Record<GetCatsCatIdResponseDto['attribute'], string> = {
   SUN: 'linear-gradient(155deg, #FFE8A3 0%, #FFB86C 100%)',
@@ -83,8 +87,8 @@ export default async function Image({ params }: ImageProps) {
           alt={cat?.name ?? ''}
           style={{
             position: 'relative',
-            width: 580,
-            height: 580,
+            width: CUTOUT_WIDTH,
+            height: CUTOUT_HEIGHT,
             objectFit: 'contain',
             objectPosition: 'center bottom',
           }}
