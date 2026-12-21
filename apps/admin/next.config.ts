@@ -29,6 +29,13 @@ const config: NextConfig = {
     '@gilnyang/cat-card',
   ],
 
+  // next dev가 앱 폴더에 AI 에이전트용 AGENTS.md를 만들지 않게 해요(2026-12-21 팀 결정, .gitignore에도 추가).
+  // agentRules는 Next 문서 안내, agentUpgrade는 업그레이드 안내 블록이에요. 둘 다 꺼야 파일이 생기지 않아요.
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
+
   async rewrites() {
     return [
       // ⚠️ 이 주소는 "빌드할 때" 굳어져요. 이미지에는 항상 compose 내부 주소(server:4000)가 들어가요
