@@ -5,10 +5,10 @@
  * 사용자 앱(web) API. 주소 앞부분은 `/api/v1`이에요.
  * OpenAPI spec version: 1.0
  */
-import type { GetCatsCaredSort } from './getCatsCaredSort';
+import type { GetCatsMineSort } from './getCatsMineSort';
 
-export type GetCatsCaredParams = {
-  sort?: GetCatsCaredSort;
+export type GetCatsMineParams = {
+  sort?: GetCatsMineSort;
   /** 커서: 직전 응답의 nextCursor(마지막 고양이 ID). 고양이 등록 순서로 정렬 */
   cursor?: number;
   /**

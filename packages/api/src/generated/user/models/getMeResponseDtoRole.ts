@@ -6,11 +6,10 @@
  * OpenAPI spec version: 1.0
  */
 
-export type CaredCatItemDtoEarCut = typeof CaredCatItemDtoEarCut[keyof typeof CaredCatItemDtoEarCut];
+export type GetMeResponseDtoRole = typeof GetMeResponseDtoRole[keyof typeof GetMeResponseDtoRole];
 
 
-export const CaredCatItemDtoEarCut = {
-  YES: 'YES',
-  NONE: 'NONE',
-  UNKNOWN: 'UNKNOWN',
+export const GetMeResponseDtoRole = {
+  BUTLER: 'BUTLER',
+  GUARDIAN_BUTLER: 'GUARDIAN_BUTLER',
 } as const;

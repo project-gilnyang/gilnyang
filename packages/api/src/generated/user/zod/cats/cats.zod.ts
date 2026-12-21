@@ -48,22 +48,22 @@ export const PostCatsResponse = zod.object({
 })
 
 /**
- * @summary 안부 탭 목록 조회
+ * @summary 안부 탭 목록 조회 (내가 등록한 고양이)
  */
-export const getCatsCaredQuerySortDefault = `latest`;
-export const getCatsCaredQueryLimitDefault = 20;
-export const getCatsCaredQueryLimitMin = 1;
-export const getCatsCaredQueryLimitMax = 50;
+export const getCatsMineQuerySortDefault = `latest`;
+export const getCatsMineQueryLimitDefault = 20;
+export const getCatsMineQueryLimitMin = 1;
+export const getCatsMineQueryLimitMax = 50;
 
 
 
-export const GetCatsCaredQueryParams = zod.object({
-  "sort": zod.enum(['latest', 'oldest']).default(getCatsCaredQuerySortDefault),
+export const GetCatsMineQueryParams = zod.object({
+  "sort": zod.enum(['latest', 'oldest']).default(getCatsMineQuerySortDefault),
   "cursor": zod.number().optional().describe('커서: 직전 응답의 nextCursor(마지막 고양이 ID). 고양이 등록 순서로 정렬'),
-  "limit": zod.number().min(getCatsCaredQueryLimitMin).max(getCatsCaredQueryLimitMax).default(getCatsCaredQueryLimitDefault)
+  "limit": zod.number().min(getCatsMineQueryLimitMin).max(getCatsMineQueryLimitMax).default(getCatsMineQueryLimitDefault)
 })
 
-export const GetCatsCaredResponse = zod.object({
+export const GetCatsMineResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.number(),
   "catalogNo": zod.number(),
@@ -78,9 +78,11 @@ export const GetCatsCaredResponse = zod.object({
   "artBgUrl": zod.string().nullish(),
   "bodyBgUrl": zod.string().nullish(),
   "careCount": zod.number(),
-  "isHiddenByAdmin": zod.boolean()
+  "isHiddenByAdmin": zod.boolean(),
+  "createdAt": zod.string().describe('고양이 등록 시각')
 })),
-  "nextCursor": zod.number().nullish()
+  "nextCursor": zod.number().nullish(),
+  "totalCount": zod.number().describe('내가 등록한 고양이 전체 수 (삭제 제외, 운영자 숨김 포함). 커서와 상관없음')
 })
 
 /**
@@ -98,6 +100,8 @@ export const GetCatsCatIdResponse = zod.object({
   "attribute": zod.enum(['SUN', 'FOREST', 'WATER', 'MOON']),
   "earCut": zod.enum(['YES', 'NONE', 'UNKNOWN']),
   "note": zod.string().nullish(),
+  "lat": zod.number(),
+  "lng": zod.number(),
   "regionName": zod.string(),
   "isRare": zod.boolean(),
   "isFieldVerified": zod.boolean(),

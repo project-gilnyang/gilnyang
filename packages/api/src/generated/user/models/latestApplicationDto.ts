@@ -5,10 +5,9 @@
  * 사용자 앱(web) API. 주소 앞부분은 `/api/v1`이에요.
  * OpenAPI spec version: 1.0
  */
-import type { CaredCatItemDto } from './caredCatItemDto';
+import type { LatestApplicationDtoStatus } from './latestApplicationDtoStatus';
 
-export interface GetCatsCaredResponseDto {
-  items: CaredCatItemDto[];
-  /** @nullable */
-  nextCursor?: number | null;
+export interface LatestApplicationDto {
+  status: LatestApplicationDtoStatus;
+  createdAt: string;
 }

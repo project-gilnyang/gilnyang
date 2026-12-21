@@ -17,8 +17,8 @@ import * as styles from './CatCardRevealOverlay.css';
 
 export interface CatCardRevealOverlayProps {
   cat: CreatedCat;
-  /** TODO(A): /me 조회가 연결되면 현재 로그인 닉네임을 넘긴다. */
-  authorNickname?: string | null;
+  /** 내 닉네임(`GET /me`). 아직 못 받았거나 비어 있으면 `집사`로 보여 준다. */
+  authorNickname?: string;
   onClose: () => void;
 }
 
@@ -47,7 +47,8 @@ export function CatCardRevealOverlay({ cat, authorNickname, onClose }: CatCardRe
     cutoutImageUrl: cat.cutoutImageUrl,
     artBgUrl: cat.artBgUrl ?? null,
     bodyBgUrl: cat.bodyBgUrl ?? null,
-    authorNickname: authorNickname ?? '집사',
+    // null을 넘기면 카드가 `탈퇴한 사용자`로 보여 주므로 대체 문구를 넣는다. /me는 닉네임이 없으면 빈 문자열이다.
+    authorNickname: authorNickname || '집사',
     createdAt: cat.createdAt,
   };
 
