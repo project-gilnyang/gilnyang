@@ -24,10 +24,10 @@ import { enqueueSnackbar } from '@gilnyang/ui';
 import { useCatDetail } from '../hooks/useCatDetail';
 import * as styles from './CatRegisterForm.css';
 import {
-  ATTRIBUTE_LABELS,
   COAT_GROUPS,
   EAR_CUT_OPTIONS,
   findCoatDisplay,
+  formatAttribute,
   sliceGraphemes,
 } from './cat-form.constants';
 
@@ -210,7 +210,7 @@ function CatEditInnerForm({ cat, onBack }: { cat: GetCatsCatIdResponseDto; onBac
                 <span className={styles.coatDetailDesc}>{selectedCoat.description}</span>
               </div>
               <span className={styles.attributeBadge({ attribute: selectedCoat.attribute })}>
-                {ATTRIBUTE_LABELS[selectedCoat.attribute]}
+                {formatAttribute(selectedCoat.attribute)} 속성
               </span>
             </div>
           )}
