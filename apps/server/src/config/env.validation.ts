@@ -38,22 +38,31 @@ export const envSchema = z
       .transform((value) => value === 'true'),
     // KAKAO_CLIENT_ID: z.string().trim().min(1),
     // KAKAO_CLIENT_SECRET: z.string().trim().min(1),
+    NAVER_CLIENT_ID: z.string().trim().min(1),
+    NAVER_CLIENT_SECRET: z.string().trim().min(1),
+    OAUTH_STATE_SECRET: z.string().min(32),
     // KAKAO_REDIRECT_URI: z.url(),
-    // OAUTH_STATE_SECRET: z.string().min(32),
+    NAVER_REDIRECT_URI: z.url(),
     // FRONTEND_URL: z.url(),
     // CORS_ORIGINS: z.string().optional().default(''),
   })
   .refine(
-    ({ JWT_USER_ACCESS_SECRET_KEY, JWT_USER_REFRESH_SECRET_KEY, JWT_ADMIN_ACCESS_SECRET_KEY }) =>
+    ({
+      JWT_USER_ACCESS_SECRET_KEY,
+      JWT_USER_REFRESH_SECRET_KEY,
+      JWT_ADMIN_ACCESS_SECRET_KEY,
+      OAUTH_STATE_SECRET,
+    }) =>
       new Set([
         JWT_USER_ACCESS_SECRET_KEY,
         JWT_USER_REFRESH_SECRET_KEY,
         JWT_ADMIN_ACCESS_SECRET_KEY,
-      ]).size === 3,
+        OAUTH_STATE_SECRET,
+      ]).size === 4,
     {
       // 값은 오류에 넣지 않고 변수 이름만 알려요.
       message:
-        '서명 키 3개(JWT_USER_ACCESS_SECRET_KEY, JWT_USER_REFRESH_SECRET_KEY, JWT_ADMIN_ACCESS_SECRET_KEY)는 서로 달라야 해요.',
+        '서명 키 4개(JWT_USER_ACCESS_SECRET_KEY, JWT_USER_REFRESH_SECRET_KEY, JWT_ADMIN_ACCESS_SECRET_KEY, OAUTH_STATE_SECRET)는 서로 달라야 해요.',
     },
   );
 
