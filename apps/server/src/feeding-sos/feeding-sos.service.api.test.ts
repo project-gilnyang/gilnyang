@@ -1,0 +1,804 @@
+// ══════════════════════════════════════════════════════════════
+// 👤 담당: D — SosService SOS API 7개 단위 테스트
+// 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.api.test.ts
+// 🔨 상태: API 7개 일반 테스트(2026-12-21) — 권한 · 404/403/409/400 · 연타 · 알림 예약. 자정 경계 테스트는 별도.
+// ══════════════════════════════════════════════════════════════
+//
+// DB 없이 서비스의 "판단"만 시험해요. 리포지토리 · C SpotCoreService는 가짜(vi.fn)로 바꿔 끼워요.
+// 트랜잭션은 콜백에 빈 tx를 그대로 넘기는 가짜예요. 알림은 afterCommit을 가짜로 바꿔 예약만 모아요.
+// "지금"은 KST 2026-12-17(목) 12:00으로 고정해요. 다음 주 일요일은 12-27이에요.
+
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { ERROR_CODE, ERROR_DEFINITIONS } from '@gilnyang/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { RequestUser } from '../common/decorators/req-user.decorator.js';
+import type { PrismaService } from '../database/prisma.service.js';
+import type { SpotCoreService } from '../feeding-spots/spot-core.service.js';
+import type { NotificationService } from '../notifications/notifications.service.js';
+import type { FeedingSosRepository, SosRow, SpotForSos } from './feeding-sos.repository.js';
+import { SosService } from './feeding-sos.service.js';
+
+const { scheduled } = vi.hoisted(() => ({
+  scheduled: [] as { tx: unknown; fn: () => unknown }[],
+}));
+vi.mock('../common/transaction/after-commit.js', () => ({
+  afterCommit: (tx: unknown, fn: () => unknown) => {
+    scheduled.push({ tx, fn });
+  },
+}));
+
+/** 예약된 알림을 커밋 후처럼 실행해요. */
+async function runScheduled() {
+  for (const job of scheduled) await job.fn();
+}
+
+type Tx = Parameters<SosService['closeActiveBySpot']>[0];
+const tx = {} as Tx;
+
+const TODAY = '2026-12-17';
+const YESTERDAY = '2026-12-16';
+const TOMORROW = '2026-12-18';
+const SOS_ID = 77;
+const SPOT_ID = 12;
+const ALIAS = '연남동 골목 밥자리';
+const REQUESTER_ID = 1;
+const ACCEPTOR_ID = 2;
+const NEIGHBOR_ID = 3;
+
+function guardian(id: number): RequestUser {
+  return { id, role: 'GUARDIAN_BUTLER', status: 'ACTIVE' };
+}
+const requester = guardian(REQUESTER_ID);
+const acceptor = guardian(ACCEPTOR_ID);
+const neighbor = guardian(NEIGHBOR_ID);
+
+/** 가짜 DB의 SOS 한 건. 기본은 오늘 저녁 · OPEN */
+function sosRow(over: Partial<SosRow> = {}): SosRow {
+  return {
+    id: SOS_ID,
+    spotId: SPOT_ID,
+    requesterId: REQUESTER_ID,
+    targetDate: TODAY,
+    timeSlot: 'EVENING',
+    memo: '사료는 문 옆 통에 있어요.',
+    status: 'OPEN',
+    closeReason: null,
+    acceptedByUserId: null,
+    acceptedAt: null,
+    completedAt: null,
+    createdAt: new Date('2026-12-16T12:00:00Z'), // KST 12-16 21:00
+    ...over,
+  };
+}
+
+function acceptedRow(over: Partial<SosRow> = {}): SosRow {
+  return sosRow({
+    status: 'ACCEPTED',
+    acceptedByUserId: ACCEPTOR_ID,
+    acceptedAt: new Date('2026-12-17T00:10:00Z'), // KST 09:10
+    ...over,
+  });
+}
+
+function completedRow(over: Partial<SosRow> = {}): SosRow {
+  return acceptedRow({
+    status: 'COMPLETED',
+    completedAt: new Date('2026-12-17T02:00:00Z'), // KST 11:00
+    ...over,
+  });
+}
+
+/** 가짜 DB의 밥자리. 기본은 요청자의 정상 밥자리 */
+function spotRow(over: Partial<SpotForSos> = {}): SpotForSos {
+  return {
+    id: SPOT_ID,
+    authorId: REQUESTER_ID,
+    alias: ALIAS,
+    lat: 37.5635,
+    lng: 126.9235,
+    isHiddenByAdmin: false,
+    deletedAt: null,
+    ...over,
+  };
+}
+
+/** 기본값을 넣은 가짜 리포지토리 · 트랜잭션 · C 서비스와, 그걸 넣은 SosService를 만들어요. */
+function setup(sos: SosRow | null = sosRow()) {
+  const repository = {
+    findSpot: vi.fn().mockResolvedValue(spotRow()),
+    lockSpot: vi.fn().mockResolvedValue(spotRow()),
+    hasActiveSos: vi.fn().mockResolvedValue(false),
+    createSos: vi.fn().mockResolvedValue(SOS_ID),
+    findSosById: vi.fn().mockResolvedValue(sos),
+    findNickname: vi.fn().mockResolvedValue('길냥이'),
+    findSpotAliases: vi.fn().mockResolvedValue([{ id: SPOT_ID, alias: ALIAS }]),
+    closeByRequester: vi.fn().mockResolvedValue([]),
+    acceptOpen: vi.fn().mockResolvedValue([]),
+    giveUp: vi.fn().mockResolvedValue([]),
+    complete: vi.fn().mockResolvedValue([]),
+    cancelComplete: vi.fn().mockResolvedValue([]),
+    hasCompletedSosOn: vi.fn().mockResolvedValue(false),
+    createNeighborLogIfAbsent: vi.fn().mockResolvedValue(1),
+    deleteNeighborLog: vi.fn().mockResolvedValue(1),
+  };
+  const notificationService = { notify: vi.fn().mockResolvedValue(undefined) };
+  const prismaService = {
+    db: { transaction: vi.fn((fn: (t: Tx) => Promise<unknown>) => fn(tx)) },
+  };
+  const spotCoreService = {
+    canView: vi.fn().mockResolvedValue(true),
+    changeFeedCount: vi.fn().mockResolvedValue(undefined),
+  };
+  const service = new SosService(
+    repository as unknown as FeedingSosRepository,
+    notificationService as unknown as NotificationService,
+    prismaService as unknown as PrismaService,
+    spotCoreService as unknown as SpotCoreService,
+  );
+  return { service, repository, notificationService, prismaService, spotCoreService };
+}
+
+/** SOS API가 { code, message }로 던지는 오류 code */
+type SosErrorCode =
+  | 'SOS_DATE_OUT_OF_RANGE'
+  | 'TIME_SLOT_PASSED'
+  | 'SOS_ALREADY_ACTIVE'
+  | 'STATE_CHANGED'
+  | 'SOS_ENDED'
+  | 'SOS_SPOT_DELETED'
+  | 'SOS_NOT_TARGET_DATE'
+  | 'NEW_SOS_EXISTS';
+
+/** 오류 종류와 응답 본문({ code, message })을 확인해요. code가 없으면 종류만 봐요. */
+async function expectError(
+  promise: Promise<unknown>,
+  type: new (...args: never[]) => Error,
+  code?: SosErrorCode,
+) {
+  const error = await promise.catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(type);
+  if (code) {
+    expect((error as ConflictException).getResponse()).toEqual({
+      code: ERROR_CODE[code],
+      message: ERROR_DEFINITIONS[code].message,
+    });
+  }
+}
+
+/** 요청자에게 가는 알림 한 건의 모양 (정책 01 §6.5) */
+function requesterNotice(type: string, title: string) {
+  return {
+    userId: REQUESTER_ID,
+    type,
+    title,
+    targetName: ALIAS,
+    targetType: 'SOS',
+    targetId: SOS_ID,
+  };
+}
+
+const changed = { id: SOS_ID, spotId: SPOT_ID, requesterId: REQUESTER_ID };
+
+beforeEach(() => {
+  scheduled.length = 0;
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-17T03:00:00Z')); // KST 12-17(목) 12:00
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+// ── create ─────────────────────────────────────────────────────
+
+describe('SosService.create', () => {
+  const input = {
+    targetDate: TODAY,
+    timeSlot: 'EVENING' as const,
+    memo: '사료는 문 옆 통에 있어요.',
+  };
+
+  it('밥자리를 잠근 뒤 SOS를 만들고 요청자 시점의 상세를 돌려줘요 (시각은 KST)', async () => {
+    const { service, repository } = setup();
+
+    const detail = await service.create(REQUESTER_ID, SPOT_ID, input);
+
+    expect(repository.lockSpot).toHaveBeenCalledWith(tx, SPOT_ID);
+    expect(repository.createSos).toHaveBeenCalledWith(tx, {
+      spotId: SPOT_ID,
+      requesterId: REQUESTER_ID,
+      ...input,
+    });
+    expect(repository.lockSpot.mock.invocationCallOrder[0]).toBeLessThan(
+      repository.createSos.mock.invocationCallOrder[0]!,
+    );
+    expect(detail).toEqual({
+      id: SOS_ID,
+      spot: { id: SPOT_ID, alias: ALIAS },
+      requesterNickname: '길냥이',
+      targetDate: TODAY,
+      timeSlot: 'EVENING',
+      memo: '사료는 문 옆 통에 있어요.',
+      status: 'OPEN',
+      closeReason: null,
+      viewerRole: 'REQUESTER',
+      acceptedAt: null,
+      completedAt: null,
+      createdAt: '2026-12-16T21:00:00+09:00',
+    });
+    expect(scheduled).toHaveLength(0); // SOS_CREATED는 팀 확인 전(TODO)
+  });
+
+  it('닉네임 · 별칭이 없으면 빈 문자열로 내려요', async () => {
+    const { service, repository } = setup();
+    repository.findNickname.mockResolvedValue(null);
+    repository.findSpotAliases.mockResolvedValue([]);
+
+    const detail = await service.create(REQUESTER_ID, SPOT_ID, input);
+
+    expect(detail.requesterNickname).toBe('');
+    expect(detail.spot).toEqual({ id: SPOT_ID, alias: '' });
+  });
+
+  it.each([
+    ['어제', YESTERDAY],
+    ['다음 주 월요일', '2026-12-28'],
+  ])('대상일이 %s이면 400 SOS_DATE_OUT_OF_RANGE, 트랜잭션도 열지 않아요', async (_label, date) => {
+    const { service, prismaService } = setup();
+
+    await expectError(
+      service.create(REQUESTER_ID, SPOT_ID, { ...input, targetDate: date }),
+      BadRequestException,
+      'SOS_DATE_OUT_OF_RANGE',
+    );
+    expect(prismaService.db.transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([TODAY, TOMORROW, '2026-12-27'])(
+    '대상일 %s(오늘 ~ 다음 주 일요일)는 만들어요',
+    async (date) => {
+      const { service, repository } = setup();
+
+      await service.create(REQUESTER_ID, SPOT_ID, { ...input, targetDate: date });
+
+      expect(repository.createSos).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('오늘 이미 끝난 시간대(12시 이후 MORNING)는 400 TIME_SLOT_PASSED', async () => {
+    const { service, repository } = setup();
+
+    await expectError(
+      service.create(REQUESTER_ID, SPOT_ID, { ...input, timeSlot: 'MORNING' }),
+      BadRequestException,
+      'TIME_SLOT_PASSED',
+    );
+    expect(repository.createSos).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['오늘 ANY', TODAY, 'ANY'],
+    ['오늘 AFTERNOON', TODAY, 'AFTERNOON'],
+    ['내일 MORNING', TOMORROW, 'MORNING'],
+  ] as const)('%s은 지난 시간대가 아니라 만들어요', async (_label, date, timeSlot) => {
+    const { service, repository } = setup();
+
+    await service.create(REQUESTER_ID, SPOT_ID, { ...input, targetDate: date, timeSlot });
+
+    expect(repository.createSos).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['없는 밥자리', null],
+    ['남의 밥자리', spotRow({ authorId: NEIGHBOR_ID })],
+    ['삭제된 밥자리', spotRow({ deletedAt: new Date('2026-12-16T00:00:00Z') })],
+  ])('%s면 404', async (_label, spot) => {
+    const { service, repository } = setup();
+    repository.lockSpot.mockResolvedValue(spot);
+
+    await expectError(service.create(REQUESTER_ID, SPOT_ID, input), NotFoundException);
+    expect(repository.createSos).not.toHaveBeenCalled();
+  });
+
+  it('운영자가 숨긴 밥자리면 403', async () => {
+    const { service, repository } = setup();
+    repository.lockSpot.mockResolvedValue(spotRow({ isHiddenByAdmin: true }));
+
+    await expectError(service.create(REQUESTER_ID, SPOT_ID, input), ForbiddenException);
+    expect(repository.createSos).not.toHaveBeenCalled();
+  });
+
+  it('활성 SOS가 이미 있으면 409 SOS_ALREADY_ACTIVE', async () => {
+    const { service, repository } = setup();
+    repository.hasActiveSos.mockResolvedValue(true);
+
+    await expectError(
+      service.create(REQUESTER_ID, SPOT_ID, input),
+      ConflictException,
+      'SOS_ALREADY_ACTIVE',
+    );
+    expect(repository.hasActiveSos).toHaveBeenCalledWith(tx, SPOT_ID);
+    expect(repository.createSos).not.toHaveBeenCalled();
+  });
+});
+
+// ── getDetail ──────────────────────────────────────────────────
+
+describe('SosService.getDetail', () => {
+  it('없는 SOS는 404', async () => {
+    const { service } = setup(null);
+
+    await expectError(service.getDetail(neighbor, SOS_ID), NotFoundException);
+  });
+
+  it.each([
+    ['요청자 마감', sosRow({ status: 'CLOSED', closeReason: 'OWNER_CLOSED' })],
+    ['만료', sosRow({ status: 'EXPIRED' })],
+    ['밥자리 삭제로 마감', sosRow({ status: 'CLOSED', closeReason: 'SPOT_DELETED' })],
+  ])('요청자는 %s도 봐요', async (_label, sos) => {
+    const { service, spotCoreService } = setup(sos);
+
+    const detail = await service.getDetail(requester, SOS_ID);
+
+    expect(detail.viewerRole).toBe('REQUESTER');
+    expect(spotCoreService.canView).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['요청자 마감', acceptedRow({ status: 'CLOSED', closeReason: 'OWNER_CLOSED' })],
+    ['만료', acceptedRow({ status: 'EXPIRED' })],
+  ])('%s는 수락자 · 이웃 모두 404 (canView도 부르지 않음)', async (_label, sos) => {
+    for (const user of [acceptor, neighbor]) {
+      const { service, spotCoreService } = setup(sos);
+      await expectError(service.getDetail(user, SOS_ID), NotFoundException);
+      expect(spotCoreService.canView).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each(['SPOT_DELETED', 'ADMIN_ACTION'] as const)(
+    '%s 마감은 수락자만 보고 다른 이웃은 404',
+    async (closeReason) => {
+      const sos = acceptedRow({ status: 'CLOSED', closeReason });
+
+      const forAcceptor = setup(sos);
+      const detail = await forAcceptor.service.getDetail(acceptor, SOS_ID);
+      expect(detail.viewerRole).toBe('ACCEPTOR');
+
+      const forNeighbor = setup(sos);
+      await expectError(forNeighbor.service.getDetail(neighbor, SOS_ID), NotFoundException);
+    },
+  );
+
+  it('수락자는 대상일 자정 전이면 canView 없이 봐요 (3km 밖 예외)', async () => {
+    const { service, spotCoreService } = setup(acceptedRow());
+
+    const detail = await service.getDetail(acceptor, SOS_ID);
+
+    expect(detail.viewerRole).toBe('ACCEPTOR');
+    expect(detail.acceptedAt).toBe('2026-12-17T09:10:00+09:00');
+    expect(spotCoreService.canView).not.toHaveBeenCalled();
+  });
+
+  it('대상일이 지난 수락자는 canView를 통과해야 봐요', async () => {
+    const { service, spotCoreService } = setup(completedRow({ targetDate: YESTERDAY }));
+    spotCoreService.canView.mockResolvedValue(false);
+
+    await expectError(service.getDetail(acceptor, SOS_ID), NotFoundException);
+    expect(spotCoreService.canView).toHaveBeenCalledTimes(1);
+  });
+
+  it('이웃은 canView를 통과하면 봐요 (밥자리 정보를 넘김)', async () => {
+    const { service, spotCoreService } = setup();
+
+    const detail = await service.getDetail(neighbor, SOS_ID);
+
+    expect(detail.viewerRole).toBe('NEIGHBOR');
+    expect(spotCoreService.canView).toHaveBeenCalledWith(neighbor, spotRow());
+  });
+
+  it('이웃이 canView를 통과하지 못하거나 밥자리가 없으면 404', async () => {
+    const blocked = setup();
+    blocked.spotCoreService.canView.mockResolvedValue(false);
+    await expectError(blocked.service.getDetail(neighbor, SOS_ID), NotFoundException);
+
+    const noSpot = setup();
+    noSpot.repository.findSpot.mockResolvedValue(null);
+    await expectError(noSpot.service.getDetail(neighbor, SOS_ID), NotFoundException);
+    expect(noSpot.spotCoreService.canView).not.toHaveBeenCalled();
+  });
+});
+
+// ── close ──────────────────────────────────────────────────────
+
+describe('SosService.close', () => {
+  it('화면이 알던 상태로 마감하고, 수락자가 있으면 커밋 후 SOS_CLOSED를 보내요', async () => {
+    const { service, repository, notificationService } = setup(
+      acceptedRow({ status: 'CLOSED', closeReason: 'OWNER_CLOSED' }),
+    );
+    repository.closeByRequester.mockResolvedValue([
+      { id: SOS_ID, spotId: SPOT_ID, acceptedByUserId: ACCEPTOR_ID },
+    ]);
+
+    const detail = await service.close(REQUESTER_ID, SOS_ID, 'ACCEPTED');
+
+    expect(repository.closeByRequester).toHaveBeenCalledWith(tx, SOS_ID, REQUESTER_ID, 'ACCEPTED');
+    expect(detail.status).toBe('CLOSED');
+    expect(notificationService.notify).not.toHaveBeenCalled(); // 커밋 전
+    await runScheduled();
+    expect(notificationService.notify).toHaveBeenCalledWith({
+      userId: ACCEPTOR_ID,
+      type: 'SOS_CLOSED',
+      title: '🍚 급식 SOS가 마감됐어요',
+      targetName: ALIAS,
+      targetType: 'SOS',
+      targetId: SOS_ID,
+    });
+  });
+
+  it('수락자가 없던 OPEN 마감은 알림이 없어요', async () => {
+    const { service, repository } = setup(
+      sosRow({ status: 'CLOSED', closeReason: 'OWNER_CLOSED' }),
+    );
+    repository.closeByRequester.mockResolvedValue([
+      { id: SOS_ID, spotId: SPOT_ID, acceptedByUserId: null },
+    ]);
+
+    await service.close(REQUESTER_ID, SOS_ID, 'OPEN');
+
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('연타: 이미 내가 마감했으면 오류 없이 지금 상세를 돌려주고 알림도 다시 보내지 않아요', async () => {
+    const { service } = setup(sosRow({ status: 'CLOSED', closeReason: 'OWNER_CLOSED' }));
+
+    const detail = await service.close(REQUESTER_ID, SOS_ID, 'OPEN');
+
+    expect(detail.status).toBe('CLOSED');
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('없는 SOS · 남의 SOS는 404', async () => {
+    const missing = setup(null);
+    await expectError(missing.service.close(REQUESTER_ID, SOS_ID, 'OPEN'), NotFoundException);
+
+    const others = setup(sosRow());
+    await expectError(others.service.close(NEIGHBOR_ID, SOS_ID, 'OPEN'), NotFoundException);
+  });
+
+  it.each([
+    ['화면은 OPEN인데 그새 수락됨', acceptedRow()],
+    ['만료됨', sosRow({ status: 'EXPIRED' })],
+    ['밥자리 삭제로 마감됨', sosRow({ status: 'CLOSED', closeReason: 'SPOT_DELETED' })],
+  ])('%s: 409 STATE_CHANGED', async (_label, sos) => {
+    const { service } = setup(sos);
+
+    await expectError(
+      service.close(REQUESTER_ID, SOS_ID, 'OPEN'),
+      ConflictException,
+      'STATE_CHANGED',
+    );
+  });
+});
+
+// ── accept ─────────────────────────────────────────────────────
+
+describe('SosService.accept', () => {
+  it('OPEN을 오늘 기준으로 수락하고 요청자에게 커밋 후 SOS_ACCEPTED를 보내요', async () => {
+    const { service, repository, notificationService } = setup();
+    repository.findSosById.mockResolvedValueOnce(sosRow()).mockResolvedValueOnce(acceptedRow());
+    repository.acceptOpen.mockResolvedValue([changed]);
+
+    const detail = await service.accept(acceptor, SOS_ID);
+
+    expect(repository.acceptOpen).toHaveBeenCalledWith(tx, SOS_ID, ACCEPTOR_ID, TODAY);
+    expect(detail.viewerRole).toBe('ACCEPTOR');
+    await runScheduled();
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      requesterNotice('SOS_ACCEPTED', '🍚 급식 SOS를 수락했어요'),
+    );
+  });
+
+  it('없는 SOS는 404', async () => {
+    const { service } = setup(null);
+
+    await expectError(service.accept(acceptor, SOS_ID), NotFoundException);
+  });
+
+  it('본인 SOS는 403이고 수락을 시도하지 않아요', async () => {
+    const { service, repository } = setup();
+
+    await expectError(service.accept(requester, SOS_ID), ForbiddenException);
+    expect(repository.acceptOpen).not.toHaveBeenCalled();
+  });
+
+  it('OPEN인데 canView를 통과하지 못하면 404이고 수락을 시도하지 않아요', async () => {
+    const { service, repository, spotCoreService } = setup();
+    spotCoreService.canView.mockResolvedValue(false);
+
+    await expectError(service.accept(acceptor, SOS_ID), NotFoundException);
+    expect(repository.acceptOpen).not.toHaveBeenCalled();
+  });
+
+  it('연타: 이미 내가 수락했으면 오류 없이 지금 상세, 알림은 다시 보내지 않아요', async () => {
+    const { service } = setup(acceptedRow());
+
+    const detail = await service.accept(acceptor, SOS_ID);
+
+    expect(detail.status).toBe('ACCEPTED');
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('다른 이웃이 먼저 수락: 409 ALREADY_ACCEPTED + 최신 sos { id, status }', async () => {
+    const { service, repository } = setup();
+    repository.findSosById
+      .mockResolvedValueOnce(sosRow())
+      .mockResolvedValueOnce(acceptedRow({ acceptedByUserId: NEIGHBOR_ID }));
+
+    const error = await service.accept(acceptor, SOS_ID).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toEqual({
+      code: ERROR_CODE.ALREADY_ACCEPTED,
+      sos: { id: SOS_ID, status: 'ACCEPTED' },
+    });
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      '밥자리 삭제로 마감',
+      sosRow({ status: 'CLOSED', closeReason: 'SPOT_DELETED' }),
+      'SOS_SPOT_DELETED',
+    ],
+    ['요청자 마감', sosRow({ status: 'CLOSED', closeReason: 'OWNER_CLOSED' }), 'SOS_ENDED'],
+    ['만료', sosRow({ status: 'EXPIRED' }), 'SOS_ENDED'],
+    ['완료', completedRow({ acceptedByUserId: NEIGHBOR_ID }), 'SOS_ENDED'],
+  ] as const)('%s된 SOS는 400 %s', async (_label, sos, code) => {
+    const { service } = setup(sos);
+
+    await expectError(service.accept(acceptor, SOS_ID), BadRequestException, code);
+  });
+});
+
+// ── giveUp ─────────────────────────────────────────────────────
+
+describe('SosService.giveUp', () => {
+  it('내 수락을 OPEN으로 되돌리고 요청자에게만 SOS_REOPENED를 보내요', async () => {
+    const { service, repository, notificationService } = setup(sosRow());
+    repository.giveUp.mockResolvedValue([changed]);
+
+    const detail = await service.giveUp(ACCEPTOR_ID, SOS_ID);
+
+    expect(repository.giveUp).toHaveBeenCalledWith(tx, SOS_ID, ACCEPTOR_ID, TODAY);
+    expect(detail.viewerRole).toBe('NEIGHBOR'); // 포기했으니 이제 수락자가 아니에요
+    await runScheduled();
+    expect(notificationService.notify).toHaveBeenCalledTimes(1);
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      requesterNotice('SOS_REOPENED', '🚨 급식 SOS가 다시 열렸어요'),
+    );
+  });
+
+  it('없는 SOS는 404', async () => {
+    const { service } = setup(null);
+
+    await expectError(service.giveUp(ACCEPTOR_ID, SOS_ID), NotFoundException);
+  });
+
+  it.each([
+    ['남이 수락한 SOS', acceptedRow({ acceptedByUserId: NEIGHBOR_ID })],
+    ['아직 OPEN(이미 포기함)', sosRow()],
+    ['이미 완료', completedRow()],
+  ])('%s: 409 STATE_CHANGED', async (_label, sos) => {
+    const { service } = setup(sos);
+
+    await expectError(service.giveUp(ACCEPTOR_ID, SOS_ID), ConflictException, 'STATE_CHANGED');
+  });
+
+  it.each([
+    [
+      '밥자리 삭제로 마감',
+      acceptedRow({ status: 'CLOSED', closeReason: 'SPOT_DELETED' }),
+      'SOS_SPOT_DELETED',
+    ],
+    ['요청자 마감', acceptedRow({ status: 'CLOSED', closeReason: 'OWNER_CLOSED' }), 'SOS_ENDED'],
+    ['대상일 지남', acceptedRow({ targetDate: YESTERDAY }), 'SOS_ENDED'],
+  ] as const)('%s: 400 %s', async (_label, sos, code) => {
+    const { service } = setup(sos);
+
+    await expectError(service.giveUp(ACCEPTOR_ID, SOS_ID), BadRequestException, code);
+  });
+});
+
+// ── complete ───────────────────────────────────────────────────
+
+describe('SosService.complete', () => {
+  it('밥자리를 먼저 잠그고 완료 → 이웃 급식 기록 + 누적 +1 → SOS_COMPLETED', async () => {
+    const { service, repository, spotCoreService, notificationService } = setup(acceptedRow());
+    repository.complete.mockResolvedValue([changed]);
+
+    const detail = await service.complete(ACCEPTOR_ID, SOS_ID);
+
+    expect(repository.lockSpot).toHaveBeenCalledWith(tx, SPOT_ID);
+    expect(repository.lockSpot.mock.invocationCallOrder[0]).toBeLessThan(
+      repository.complete.mock.invocationCallOrder[0]!,
+    );
+    expect(repository.complete).toHaveBeenCalledWith(tx, SOS_ID, ACCEPTOR_ID, TODAY);
+    expect(repository.createNeighborLogIfAbsent).toHaveBeenCalledWith(
+      tx,
+      SPOT_ID,
+      ACCEPTOR_ID,
+      TODAY,
+    );
+    expect(spotCoreService.changeFeedCount).toHaveBeenCalledWith(tx, SPOT_ID, 1);
+    expect(detail.viewerRole).toBe('ACCEPTOR');
+    await runScheduled();
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      requesterNotice('SOS_COMPLETED', '✅ 급식이 완료됐어요'),
+    );
+  });
+
+  it('그날 기록이 이미 있으면(작성자 기록 등) 누적 수는 그대로, 알림은 보내요', async () => {
+    const { service, repository, spotCoreService } = setup(acceptedRow());
+    repository.complete.mockResolvedValue([changed]);
+    repository.createNeighborLogIfAbsent.mockResolvedValue(0);
+
+    await service.complete(ACCEPTOR_ID, SOS_ID);
+
+    expect(spotCoreService.changeFeedCount).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(1);
+  });
+
+  it('없는 SOS는 404이고 잠그지 않아요', async () => {
+    const { service, repository } = setup(null);
+
+    await expectError(service.complete(ACCEPTOR_ID, SOS_ID), NotFoundException);
+    expect(repository.lockSpot).not.toHaveBeenCalled();
+  });
+
+  it('연타: 이미 내가 완료했으면 지금 상세, 기록 · 누적 · 알림은 다시 하지 않아요', async () => {
+    const { service, repository, spotCoreService } = setup(completedRow());
+
+    const detail = await service.complete(ACCEPTOR_ID, SOS_ID);
+
+    expect(detail.status).toBe('COMPLETED');
+    expect(repository.createNeighborLogIfAbsent).not.toHaveBeenCalled();
+    expect(spotCoreService.changeFeedCount).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('내 수락인데 대상일 전이면 400 SOS_NOT_TARGET_DATE', async () => {
+    const { service } = setup(acceptedRow({ targetDate: TOMORROW }));
+
+    await expectError(
+      service.complete(ACCEPTOR_ID, SOS_ID),
+      BadRequestException,
+      'SOS_NOT_TARGET_DATE',
+    );
+  });
+
+  it.each([
+    ['남이 수락한 SOS', acceptedRow({ acceptedByUserId: NEIGHBOR_ID })],
+    ['남이 수락한 내일 SOS', acceptedRow({ acceptedByUserId: NEIGHBOR_ID, targetDate: TOMORROW })],
+    ['OPEN(포기됨)', sosRow()],
+  ])('%s: 409 STATE_CHANGED', async (_label, sos) => {
+    const { service } = setup(sos);
+
+    await expectError(service.complete(ACCEPTOR_ID, SOS_ID), ConflictException, 'STATE_CHANGED');
+  });
+
+  it.each([
+    [
+      '밥자리 삭제로 마감',
+      acceptedRow({ status: 'CLOSED', closeReason: 'SPOT_DELETED' }),
+      'SOS_SPOT_DELETED',
+    ],
+    [
+      '운영자 조치로 마감',
+      acceptedRow({ status: 'CLOSED', closeReason: 'ADMIN_ACTION' }),
+      'SOS_ENDED',
+    ],
+    ['만료', acceptedRow({ status: 'EXPIRED' }), 'SOS_ENDED'],
+  ] as const)('%s: 400 %s', async (_label, sos, code) => {
+    const { service } = setup(sos);
+
+    await expectError(service.complete(ACCEPTOR_ID, SOS_ID), BadRequestException, code);
+  });
+});
+
+// ── cancelComplete ─────────────────────────────────────────────
+
+describe('SosService.cancelComplete', () => {
+  it('완료를 ACCEPTED로 되돌리고, 같은 날 다른 완료가 없으면 이웃 기록 삭제 + 누적 -1 → SOS_CORRECTED', async () => {
+    const { service, repository, spotCoreService, notificationService } = setup(completedRow());
+    repository.cancelComplete.mockResolvedValue([changed]);
+
+    await service.cancelComplete(ACCEPTOR_ID, SOS_ID);
+
+    expect(repository.lockSpot).toHaveBeenCalledWith(tx, SPOT_ID);
+    expect(repository.cancelComplete).toHaveBeenCalledWith(tx, SOS_ID, ACCEPTOR_ID, TODAY);
+    expect(repository.hasCompletedSosOn).toHaveBeenCalledWith(tx, SPOT_ID, TODAY);
+    expect(repository.deleteNeighborLog).toHaveBeenCalledWith(tx, SPOT_ID, TODAY);
+    expect(spotCoreService.changeFeedCount).toHaveBeenCalledWith(tx, SPOT_ID, -1);
+    await runScheduled();
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      requesterNotice('SOS_CORRECTED', '🔄 급식 완료 기록이 정정됐어요'),
+    );
+  });
+
+  it('같은 날 다른 완료 SOS가 남아 있으면 기록 · 누적은 그대로예요', async () => {
+    const { service, repository, spotCoreService } = setup(completedRow());
+    repository.cancelComplete.mockResolvedValue([changed]);
+    repository.hasCompletedSosOn.mockResolvedValue(true);
+
+    await service.cancelComplete(ACCEPTOR_ID, SOS_ID);
+
+    expect(repository.deleteNeighborLog).not.toHaveBeenCalled();
+    expect(spotCoreService.changeFeedCount).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(1);
+  });
+
+  it('지울 이웃 기록이 없으면(작성자 기록) 누적 수는 그대로예요', async () => {
+    const { service, repository, spotCoreService } = setup(completedRow());
+    repository.cancelComplete.mockResolvedValue([changed]);
+    repository.deleteNeighborLog.mockResolvedValue(0);
+
+    await service.cancelComplete(ACCEPTOR_ID, SOS_ID);
+
+    expect(spotCoreService.changeFeedCount).not.toHaveBeenCalled();
+  });
+
+  it('같은 밥자리에 새 활성 SOS가 있으면 409 NEW_SOS_EXISTS, 되돌리지 않아요', async () => {
+    const { service, repository } = setup(completedRow());
+    repository.hasActiveSos.mockResolvedValue(true);
+
+    await expectError(
+      service.cancelComplete(ACCEPTOR_ID, SOS_ID),
+      ConflictException,
+      'NEW_SOS_EXISTS',
+    );
+    expect(repository.cancelComplete).not.toHaveBeenCalled();
+  });
+
+  it('연타: 이미 내가 취소해 ACCEPTED면 지금 상세, 기록 · 알림은 다시 하지 않아요', async () => {
+    const { service, repository } = setup(acceptedRow());
+
+    const detail = await service.cancelComplete(ACCEPTOR_ID, SOS_ID);
+
+    expect(detail.status).toBe('ACCEPTED');
+    expect(repository.hasActiveSos).not.toHaveBeenCalled(); // 내 COMPLETED가 아니면 새 SOS 확인도 안 해요
+    expect(repository.deleteNeighborLog).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('남이 완료한 SOS: 409 STATE_CHANGED', async () => {
+    const { service } = setup(completedRow({ acceptedByUserId: NEIGHBOR_ID }));
+
+    await expectError(
+      service.cancelComplete(ACCEPTOR_ID, SOS_ID),
+      ConflictException,
+      'STATE_CHANGED',
+    );
+  });
+
+  it('대상일이 지난 완료는 400 SOS_ENDED', async () => {
+    const { service } = setup(completedRow({ targetDate: YESTERDAY }));
+
+    await expectError(
+      service.cancelComplete(ACCEPTOR_ID, SOS_ID),
+      BadRequestException,
+      'SOS_ENDED',
+    );
+  });
+
+  it('없는 SOS는 404', async () => {
+    const { service } = setup(null);
+
+    await expectError(service.cancelComplete(ACCEPTOR_ID, SOS_ID), NotFoundException);
+  });
+});
