@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/guardian/guardian.service.ts
-// 🔨 상태: reject·approve 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · 409 오류 문구(message) 추가(2026-12-21). approve의 setInitial·promote는 A·C 확정 후. API 함수는 미구현.
+// 🔨 상태: reject·approve 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · 409 오류 문구(message) 추가(2026-12-21) · approve에 A promote 연결(2026-12-21, 실패하면 409 APPLICATION_STATE_CHANGED). approve의 setInitial은 C 확정 후. API 함수는 미구현.
 // 🔗 협력 및 연결 — guardian.controller.ts, guardian.module.ts, guardian.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.17 승급 심사 처리 — `GuardianApplicationService.approve` · `reject` (✅ 2026.12.04)
@@ -26,12 +26,14 @@ import { GuardianRepository } from './guardian.repository.js';
 import { ERROR_CODE, ERROR_DEFINITIONS } from '@gilnyang/shared';
 import { NotificationService } from '../notifications/notifications.service.js';
 import { afterCommit } from '../common/transaction/after-commit.js';
+import { UsersService } from '../users/users.service.js';
 
 @Injectable()
 export class GuardianApplicationService {
   constructor(
     private readonly guardianRepository: GuardianRepository,
     private readonly notificationService: NotificationService,
+    private readonly usersService: UsersService,
   ) {}
 
   async approve(tx: Tx, applicationId: number, adminId: number): Promise<void> {
@@ -58,8 +60,14 @@ export class GuardianApplicationService {
 
     // TODO(C setInitial 확정 후): 신청 동네 1~2곳 + 14일 제한
     //   await this.neighborhoodService.setInitial(tx, application.userId, regions);
-    // TODO(A promote 확정 후): 수호집사로
-    //   await this.userService.promote(tx, application.userId, 'EVIDENCE');
+    // 수호집사로. 바뀐 행이 없으면(위 확인 뒤 승급 A로 먼저 수호집사가 됨) false → 409
+    const promoted = await this.usersService.promote(tx, application.userId, 'EVIDENCE');
+    if (!promoted) {
+      throw new ConflictException({
+        code: ERROR_CODE.APPLICATION_STATE_CHANGED,
+        message: ERROR_DEFINITIONS.APPLICATION_STATE_CHANGED.message,
+      });
+    }
 
     afterCommit(tx, () =>
       this.notificationService.notify({
