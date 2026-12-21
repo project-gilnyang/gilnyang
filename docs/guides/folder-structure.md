@@ -24,7 +24,7 @@ docs/        정책, ERD, 개발 가이드
 
 - `apps/web/src/app`의 두 Route Group은 URL에 포함되지 않는다. 위저드 단계·바텀시트·모달·카드 오버레이는 별도 URL을 만들지 않는다. 기존 세부 URL의 팀 확인 상태는 유지한다.
   - 루트 `layout.tsx`에서 테마·글꼴·메타데이터·AppProviders를 유지한다. `error.tsx`·`loading.tsx`·`not-found.tsx`는 하위 AppLayout 적용이 보장되지 않는다. `healthz/`·`manifest.ts`·`robots.ts`·`sitemap.ts`도 루트에 둔다.
-  - `(app)/layout.tsx`에서 일반 사용자 화면에 AppLayout을 한 번 적용한다(최대 430px, 최소 100dvh, 중앙 정렬).
+  - `(app)/layout.tsx`에서 일반 사용자 화면에 AppLayout을 한 번 적용한다(최대 440px, 최소 100dvh, 중앙 정렬).
   - `(app)/(tabs)/layout.tsx`는 홈·`cats/`·`care-logs/`·`me/`의 네 페이지에만 TabBarNavigation을 추가한다.
   - `(app)/` 바로 아래에 cats·me 하위 화면, feeding-sos·feeding-spots·guardian·login·maintenance·notices·notifications·privacy·suspended·terms를 둔다. B의 `cats/new/`는 page.tsx와 CatRegisterClient.tsx를 함께 둔다.
   - `ui-preview/`는 개발 전용이며 두 그룹 밖에 둔다(공통 미리보기 최대 960px).

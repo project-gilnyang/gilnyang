@@ -40,7 +40,7 @@ export const announcementRegion = style({
 export const message = style({
   display: 'flex',
   alignItems: 'center',
-  width: 'min(398px, calc(100vw - 32px), 100%)',
+  width: 'min(408px, calc(100vw - 32px), 100%)',
   minHeight: '44px',
   paddingBlock: vars.dimension.x3,
   paddingInline: vars.dimension.x4,
