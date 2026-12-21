@@ -3,7 +3,7 @@
 // 📍 이 파일: apps/web/src/features/cat-analyses/api.ts
 // 🔨 상태: Orval 생성 함수(`postCatAnalyses`·`getCatAnalysesAnalysisId`·`postCatAnalysesAnalysisIdCancel`) 사용.
 // 📚 근거 — 02 §6.2 · §6.3 · §8, 06 API.
-//   POST /api/v1/cat-analyses | 사진 1장(`file`) + 현장인증 여부 → { analysisId } (20MB 초과 413)
+//   POST /api/v1/cat-analyses | 사진 1장(`file`) + 현장인증 여부 + 촬영 월(있을 때만) → { analysisId } (20MB 초과 413)
 //   GET /api/v1/cat-analyses/:analysisId | 진행 상태 · 결과 (폴링)
 //   POST /api/v1/cat-analyses/:analysisId/cancel | `취소하고 돌아가기`
 // ══════════════════════════════════════════════════════════════
@@ -40,11 +40,15 @@ export interface CatAnalysis {
 
 /**
  * 분석을 시작하고 작업 id를 돌려준다.
- * `takenMonth`(촬영 월)는 아직 보내지 않는다. TODO(B): EXIF에서 촬영 월을 읽게 되면 함께 보낸다(02 §6.2).
- * 보내지 않으면 서버가 사진에서 본 계절 → 등록한 월 순서로 계절을 정한다.
+ * `takenMonth`(촬영 월)는 읽었을 때만 보낸다(02 §6.2).
+ * 서버는 사진에서 본 계절 → 촬영 월 → 등록한 월 순서로 AI 배경의 계절을 정한다(02 §6.4).
  */
-export async function startCatAnalysis(file: File, isFieldVerified: boolean): Promise<string> {
-  const { analysisId } = await postCatAnalyses({ file, isFieldVerified });
+export async function startCatAnalysis(
+  file: File,
+  isFieldVerified: boolean,
+  takenMonth?: number,
+): Promise<string> {
+  const { analysisId } = await postCatAnalyses({ file, isFieldVerified, takenMonth });
   return analysisId;
 }
 
