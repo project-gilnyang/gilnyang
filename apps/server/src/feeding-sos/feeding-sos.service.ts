@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.ts
-// 🔨 상태: closeActiveBySpot·closeActiveByRequester·reopenByAcceptor·getSpotSosView 구현(2026-12-17, 알림은 A 확정 후). API 함수는 미구현.
+// 🔨 상태: closeActiveBySpot·closeActiveByRequester·reopenByAcceptor·getSpotSosView 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20). API 함수는 미구현.
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.module.ts, feeding-sos.repository.ts, feeding-sos.scheduler.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -31,38 +31,70 @@ import { type ClosedSos, FeedingSosRepository } from './feeding-sos.repository.j
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { nowKst } from '@gilnyang/shared';
 import { decideSpotSosView } from './spot-sos-view.js';
+import { NotificationService } from '../notifications/notifications.service.js';
+import { afterCommit } from '../common/transaction/after-commit.js';
 
 @Injectable()
 export class SosService {
-  constructor(private readonly feedingSosRepository: FeedingSosRepository) {}
+  constructor(
+    private readonly feedingSosRepository: FeedingSosRepository,
+    private readonly notificationService: NotificationService,
+  ) {}
 
   async closeActiveBySpot(tx: Tx, spotId: number, reason: SosCloseReason): Promise<void> {
     const closed = await this.feedingSosRepository.closeActiveBySpot(tx, spotId, reason);
-    this.notifyClosedAcceptors(tx, closed);
+    await this.notifyClosedAcceptors(tx, closed);
   }
 
   async closeActiveByRequester(tx: Tx, userId: number, reason: SosCloseReason): Promise<void> {
     const closed = await this.feedingSosRepository.closeActiveByRequester(tx, userId, reason);
-    this.notifyClosedAcceptors(tx, closed);
+    await this.notifyClosedAcceptors(tx, closed);
   }
 
   /** 마감된 SOS 중 수락자가 있었던 것만 골라 SOS_CLOSED 알림을 예약해요. */
-  private notifyClosedAcceptors(tx: Tx, closed: ClosedSos[]): void {
+  private async notifyClosedAcceptors(tx: Tx, closed: ClosedSos[]): Promise<void> {
+    const spotIds = closed.map((sos) => sos.spotId);
+    if (spotIds.length === 0) return;
+
+    const spots = await this.feedingSosRepository.findSpotAliases(tx, spotIds);
+    const aliasBySpot = new Map(spots.map((spot) => [spot.id, spot.alias]));
+
     for (const sos of closed) {
-      if (sos.acceptedByUserId === null) continue;
-      // TODO(A afterCommit·notify 확정 후):
-      //   afterCommit(tx, () => this.notificationService.notify({
-      //     userId: sos.acceptedByUserId, type: 'SOS_CLOSED', targetType: 'SOS', targetId: sos.id, … }));
+      const userId = sos.acceptedByUserId;
+      if (userId === null) continue;
+      afterCommit(tx, () =>
+        this.notificationService.notify({
+          userId,
+          type: 'SOS_CLOSED',
+          title: '🍚 급식 SOS가 마감됐어요',
+          targetType: 'SOS',
+          targetId: sos.id,
+          targetName: aliasBySpot.get(sos.spotId) ?? '',
+        }),
+      );
     }
   }
 
   async reopenByAcceptor(tx: Tx, userId: number): Promise<void> {
     const reopened = await this.feedingSosRepository.reopenByAcceptor(tx, userId);
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- 알림 TODO에서 씀, A afterCommit·notify 확정 후 지우기
+
+    const spotIds = reopened.map((sos) => sos.spotId);
+    if (spotIds.length === 0) return;
+
+    const spots = await this.feedingSosRepository.findSpotAliases(tx, spotIds);
+    const aliasBySpot = new Map(spots.map((spot) => [spot.id, spot.alias]));
+
     for (const sos of reopened) {
-      // TODO(A afterCommit·notify 확정 후):
-      //   afterCommit(tx, () => this.notificationService.notify({
-      //     userId: sos.requesterId, type: 'SOS_REOPENED', targetType: 'SOS', targetId: sos.id, … }));
+      afterCommit(tx, () =>
+        this.notificationService.notify({
+          userId: sos.requesterId,
+          type: 'SOS_REOPENED',
+          title: '🚨 급식 SOS가 다시 열렸어요',
+          targetType: 'SOS',
+          targetId: sos.id,
+          targetName: aliasBySpot.get(sos.spotId) ?? '',
+        }),
+      );
     }
   }
 
@@ -80,7 +112,6 @@ export class SosService {
 
     // C가 밥자리 존재를 먼저 확인하고 부르므로, 없으면 잘못된 호출이에요 (결정 2026-12-17: 404).
     if (spot === null) {
-      // TODO(A 오류 필터 확정 후): 오류 code 붙이기
       throw new NotFoundException();
     }
 

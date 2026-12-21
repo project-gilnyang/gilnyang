@@ -4,7 +4,7 @@
 
 ## 기술 스택 및 개발 환경
 
-- Node.js `26.14.0` (`.nvmrc`, 허용 범위 `>=26 <27`)
+- Node.js `26.15.1` (`.nvmrc`, 허용 범위 `>=26 <27`)
 - pnpm `12.28.0` (`packageManager`, 허용 범위 `>=12 <13`)
 - Next.js `16.5.1`, React/React DOM `19.3.1` 예정 공통 기준
 - NestJS, TypeScript `6.0.3`, ESLint `10.16.0`, Prettier `3.10.2`, Turborepo `2.11.14`

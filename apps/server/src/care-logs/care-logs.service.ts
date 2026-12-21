@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.ts
-// 🔨 상태: 구현 — removeTodayBySpot(C 계약, 2026-12-17) · API 5개(2026-12-18). 순서는 C 계약 → 정책 04 §8.2 → 내부 함수.
+// 🔨 상태: 구현 — removeTodayBySpot(C 계약, 2026-12-17) · API 5개(2026-12-18) · 오류 문구(message) 추가(2026-12-20). 순서는 C 계약 → 정책 04 §8.2 → 내부 함수.
 // 🔗 협력 및 연결 — care-logs.controller.ts, care-logs.module.ts, care-logs.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -26,7 +26,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ERROR_CODE, nowKst, toKst, todayKst } from '@gilnyang/shared';
+import { ERROR_CODE, ERROR_DEFINITIONS, nowKst, toKst, todayKst } from '@gilnyang/shared';
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { SpotCoreService } from '../feeding-spots/spot-core.service.js';
@@ -167,7 +167,10 @@ export class CareLogService {
   ): Promise<CareLogResponseDto> {
     const today = todayKst();
     if (dto.targetDate !== today) {
-      throw new BadRequestException({ code: ERROR_CODE.DATE_CHANGED });
+      throw new BadRequestException({
+        code: ERROR_CODE.DATE_CHANGED,
+        message: ERROR_DEFINITIONS.DATE_CHANGED.message,
+      });
     }
     return this.prismaService.db.transaction(async (tx: Tx) => {
       if ((await this.careLogsRepository.findMySpot(tx, userId, spotId)) === null) {
@@ -197,7 +200,10 @@ export class CareLogService {
   ): Promise<CareLogResponseDto> {
     const today = todayKst();
     if (dto.targetDate !== today) {
-      throw new BadRequestException({ code: ERROR_CODE.DATE_CHANGED });
+      throw new BadRequestException({
+        code: ERROR_CODE.DATE_CHANGED,
+        message: ERROR_DEFINITIONS.DATE_CHANGED.message,
+      });
     }
     return this.prismaService.db.transaction(async (tx: Tx) => {
       if ((await this.careLogsRepository.findMySpot(tx, userId, spotId)) === null) {
@@ -208,7 +214,10 @@ export class CareLogService {
         return { careLog: null };
       }
       if (log.fedByType === 'SOS_NEIGHBOR') {
-        throw new ConflictException({ code: ERROR_CODE.STATE_CHANGED });
+        throw new ConflictException({
+          code: ERROR_CODE.STATE_CHANGED,
+          message: ERROR_DEFINITIONS.STATE_CHANGED.message,
+        });
       }
 
       const sos = await this.careLogsRepository.findFirstCompletedSos(tx, spotId, today);
@@ -244,7 +253,10 @@ export class CareLogService {
   ): Promise<PutFeedingSpotsSpotIdCareMemoResponseDto> {
     const today = todayKst();
     if (dto.targetDate !== today) {
-      throw new BadRequestException({ code: ERROR_CODE.DATE_CHANGED });
+      throw new BadRequestException({
+        code: ERROR_CODE.DATE_CHANGED,
+        message: ERROR_DEFINITIONS.DATE_CHANGED.message,
+      });
     }
     return this.prismaService.db.transaction(async (tx: Tx) => {
       if ((await this.careLogsRepository.findMySpot(tx, userId, spotId)) === null) {

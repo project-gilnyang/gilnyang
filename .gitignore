@@ -14,6 +14,9 @@
 **/*.tsbuildinfo
 **/next-env.d.ts
 
+# next dev가 앱 폴더에 만드는 AI 에이전트 안내 파일(next.config에서 생성을 꺼 둠, 루트 AGENTS.md는 해당 없음)
+apps/*/AGENTS.md
+
 # 실제 환경 파일은 제외하고 모든 워크스페이스의 예시 파일은 포함
 env/
 .env

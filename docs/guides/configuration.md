@@ -6,7 +6,15 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 
 ## 런타임 및 패키지 관리
 
-- `.nvmrc`: Node.js `26.14.0`; `package.json` engines 허용 범위는 Node `>=26 <27`, pnpm `>=12 <13`이다.
+- `.nvmrc`: Node.js `26.15.1`; `package.json` engines 허용 범위는 Node `>=26 <27`, pnpm `>=12 <13`이다.
+- **Node.js 보안 업데이트(2026-12-21 확인)** [2026-12-09 보안 릴리스 26.15.0](https://nodejs.org/en/blog/release/v26.15.0)까지의 모든 26.x 버전은 [CVE-2026-143945 공식 공지](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)에 명시된 `JSON.parse()` 메모리 손상 취약점(Critical)의 영향을 받는다. 이 취약점을 수정한 [2026-12-17 릴리스 26.15.1 LTS](https://nodejs.org/en/blog/release/v26.15.1)를 개발·CI·세 앱 Docker 이미지의 기준으로 정했다.
+- Node.js `26.15.1`은 아래 Prisma·NestJS의 Node 허용 범위를 충족한다. 2026-12-21 사용자가 Apple Silicon Mac의 일반 macOS 터미널에서 다음 결과를 확인했다.
+  - Node.js 다운로드 파일의 SHA-256 체크섬을 검증하고 `v26.15.1`을 설치·활성화했다. pnpm `12.28.0` 실행, `pnpm install --frozen-lockfile`, 공급망 보안 정책 검사, `pnpm peers check`가 모두 통과했다.
+  - Turbo 캐시를 사용하지 않고 `pnpm turbo run typecheck --force`(10/10), `pnpm turbo run lint lint:root --force`(10/10)를 통과했다.
+  - `pnpm turbo run test --force`는 2개 작업 모두 통과했다. shared 21개와 server 280개로 총 301개 테스트가 통과했고 실패는 없었다. server 통합 테스트 6개는 건너뛰어 미검증 상태다.
+  - `pnpm turbo run build --force`는 4개 작업 모두 통과했다. shared TypeScript 빌드, server의 Prisma 계약 생성과 빌드, web·admin 프로덕션 빌드를 확인했다.
+  - `git diff --check`를 통과했다. 승인된 9개 파일만 변경했으며 `pnpm-lock.yaml`과 각 `package.json`은 그대로다.
+  - Docker 이미지 빌드는 PR CI에서 확인할 예정이다. 컨테이너 실행과 헬스 체크도 아직 검증하지 않았다.
 - 루트 `packageManager`: `pnpm@12.28.0`; private workspace 루트이며 공통 도구 11개를 정확한 버전으로 기록한다.
 - `pnpm-workspace.yaml`은 `apps/*`, `packages/*`를 탐색한다. web·admin·server `package.json`은 이름(`@gilnyang/web`·`@gilnyang/admin`·`@gilnyang/server`), scripts, 의존성이 채워졌다. `packages/*`의 `package.json`은 2026-12-15에 초기화했다(아래 "공용 패키지 구성").
 - `allowBuilds`는 설치 스크립트 실행 허용 목록이다. pnpm 12의 "awaiting approval"에 `prisma`·`@prisma/orm-postgres`·`@tanstack/react-table`이 표시되는 것은 빌드 스크립트가 아니라 **skills**(패키지가 제공하는 AI 에이전트 문서) 승인 요청이며 빌드·설치 결과와 무관하다. 두 Prisma 패키지에는 설치 스크립트가 없어 `allowBuilds`에 넣지 않는다.
@@ -21,7 +29,7 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 - **결정:** 사용자 결정으로 Prisma 8을 사용한다. Prisma 8은 정식판이 없고 RC만 배포되므로(확인 시점 npm `latest` = `prisma 8.0.0-rc.42`, `@prisma/orm-postgres 8.0.0-rc.28`) 최신 RC를 정확한 버전으로 고정한다. 정식판 최신은 Prisma 7 `7.10.1`이다.
 - **호환 조합:** 두 패키지는 RC 번호가 독립적이다. `prisma` CLI가 의존하는 `@prisma/orm-toolchain` 버전과 `@prisma/orm-*` 버전을 일치시켜야 하며, `prisma 8.0.0-rc.39~42`의 짝은 `8.0.0-rc.28`이다(npm 레지스트리 의존성 선언으로 확인).
 - **선언 패키지(server, 모두 정확한 버전):** dependencies — `prisma 8.0.0-rc.42`, `@prisma/orm-postgres`·`@prisma/orm-framework`·`@prisma/orm-toolchain`·`@prisma/orm-family-sql`·`@prisma/orm-target-postgres` `8.0.0-rc.28`, `pg 8.23.1`, `temporal-polyfill 1.0.9`; devDependencies — `@types/pg 8.23.1`, `@types/node 26.6.11`. `@prisma/orm-postgres` README가 앱에 플랫폼 패키지 4개와 `pg`·`@types/pg`·`temporal-polyfill`을 함께 선언하도록 안내한다. `prisma`는 운영 이미지의 `migrate` 서비스가 실행하므로 dependencies에 둔다.
-- **호환성:** Prisma engines `^22.18.0 || ^24.11.0 || >=26.0.0`, NestJS 12.6.3 engines `>= 20`으로 Node 26.14.0과 맞는다. Prisma와 NestJS 사이 peer 요구는 없다. TypeScript `>=5.9` 요구를 6.0.3이 충족한다. `pnpm peers check` 결과 문제 없음.
+- **초기 설정 당시 호환성:** Prisma engines `^22.18.0 || ^24.11.0 || >=26.0.0`, NestJS 12.6.3 engines `>= 20`으로 Node 26.14.0과 맞는다. Prisma와 NestJS 사이 peer 요구는 없다. TypeScript `>=5.9` 요구를 6.0.3이 충족한다. `pnpm peers check` 결과 문제 없음.
 - **Prisma 7과 다른 점:** 쿼리 엔진 바이너리가 없고 `pg` 드라이버를 쓴다(`binaryTargets`·openssl 불필요). `prisma generate` 대신 `prisma contract emit`이 `contract.json`·`contract.d.ts`를 만든다. 운영 반영은 `prisma migrate deploy` 대신 `prisma db migrate`다. 설정은 `prisma.config.ts`의 `definePrismaConfig({ orm: ormConfig({...}) })` 형식만 허용된다.
 - **구조(Prisma 8 표준):** `apps/server/prisma.config.ts`, `apps/server/src/prisma/contract.prisma`(원본)와 생성물 `contract.json`·`contract.d.ts`, `apps/server/migrations/`(마이그레이션은 `migrations/app/`에 생성). capability는 정책 08의 PostgreSQL 15+에 맞춰 `postgres15`를 요구한다. 시드는 `apps/server/scripts/seed.ts`다.
 - **위험·미해결:** RC 사이에 호환되지 않는 변경이 있을 수 있어 일정 중 버전을 올리지 않는다. `pnpm audit --prod`에서 Prisma CLI 내부 경로(`@prisma/compute-sdk`·`@alchemy.run/prisma` → `@vercel/nft` → `tar` 7.x)의 high 취약점이 보고되며 Prisma 내부 의존성이라 직접 고치지 않았다. deprecated 경고 28건도 Prisma 내부 빌드 도구에서 나온다. PostGIS는 `@prisma/orm-extension-postgis` 설치·등록이 필요하며 아직 설치하지 않았다. `contract.json`·`contract.d.ts`는 Prisma 8 업그레이드 안내("rewrites `contract.json` and `contract.d.ts`; commit both")에 따라 Git에 커밋한다(2026-12-11 사용자 승인).
@@ -191,7 +199,7 @@ A 담당 사용자 요청이다(정책 01 §6.4·§8.3). 프론트가 로그인 
 - **승급 신청 읽기:** 심사 상태는 D 테이블(`GuardianApplication`)을 repository에서 직접 `SELECT`한다. D 서비스는 주입하지 않는다(정책 00 §6.5).
 - **null 처리:** 사용자가 없으면 404, DB에서 `nickname`·`provider`가 `null`(탈퇴 계정 등)이면 응답은 빈 문자열이다. 정상 가입 사용자에게는 값이 있어 쓰이지 않는 방어 처리다.
 - **지금의 한계:** `AuthGuard`가 개발용 헤더(`x-dev-user-id`, 없으면 `DEV_USER`) 방식이라 `login-as`가 내려준 쿠키만으로는 `/me`가 사용자를 알아보지 못한다. 쿠키를 읽는 실제 가드가 들어오면 쿠키로 동작한다.
-- **검증:** typecheck·lint·Prettier와 Vitest `users.service.test.ts` 8개(없는 사용자 404, 사진 없음 `null`·있음 서명 URL, 신청 없음 `null`·있음 `status`와 `+09:00` `createdAt`, 사용자 칸 그대로, `nickname`·`provider` `null` 처리)를 서울·UTC·LA·오클랜드에서 확인했다. 테스트는 repository·`ImageUrlService`를 가짜로 바꾼 것이라 실제 쿼리는 확인되지 않는다. 서버를 켜 `/api/v1/me`가 등록되고(404 아님) 정수가 아닌 `x-dev-user-id`가 401임을 확인했다. **실제 DB(SSM 터널)에서 200 본문·정지 사용자 403·없는 id 401, 실제 S3 서명 URL은 확인하지 않았다(미검증).**
+- **검증:** typecheck·lint·Prettier와 Vitest `users.service.test.ts` 8개(없는 사용자 404, 사진 없음 `null`·있음 서명 URL, 신청 없음 `null`·있음 `status`와 `+09:00` `createdAt`, 사용자 칸 그대로, `nickname`·`provider` `null` 처리)를 서울·UTC·LA·오클랜드에서 확인했다. 테스트는 repository·`ImageUrlService`를 가짜로 바꾼 것이라 실제 쿼리는 확인되지 않는다. 서버를 켜 `/api/v1/me`가 등록되고(404 아님) 정수가 아닌 `x-dev-user-id`가 401임을 확인했다. 2026-12-21 공용 개발 DB(SSM 터널)에 서버를 연결해 Postman으로 확인했다(사용자 실행·확인): 헤더 없음(`DEV_USER` id 1)·집사(`x-dev-user-id`)·수호집사 200과 본문(`profileImageUrl: null`·`latestApplication: null`), 정지 사용자 403, 없는 id 401, 정수가 아닌 값 401. **시드 사용자에 사진·승급 신청이 없어 실제 S3 서명 URL과 `latestApplication`에 값이 있을 때의 `createdAt`(+09:00)은 DB로 확인하지 못했다(미검증, Vitest로만 확인).** 응답 맨 위에는 `createdAt`이 없고 `latestApplication` 안에만 있다.
 
 ### 계약 함수 `UsersService` 5개 (2026-12-20)
 
@@ -211,6 +219,64 @@ A 담당 사용자 요청이다(정책 01 §9.1, 02 §5.6, 05 §6.8). 다른 담
 - **`suspend`·`unsuspend` 0행 처리:** UPDATE는 0행의 이유를 알려 주지 않으므로 `assertNotWithdrawn`이 같은 `tx`로 사용자를 다시 읽는다. 없으면 404, `WITHDRAWN`이면 409 `ALREADY_WITHDRAWN`(정책 01 §7.2), 이미 원하는 상태(정지를 또 정지, 해제를 또 해제)면 오류 없이 끝난다(정책에 명시가 없어 멱등으로 정했다). 정지 때 D의 SOS 마감·재오픈과 알림은 이 함수가 아니라 이후 `A3` API가 같은 트랜잭션에서 부른다.
 - **검증:** typecheck·lint·Prettier와 Vitest `users.service.test.ts` 27개(기존 `getMe` 8 + 계약 함수 19: `promote` 3, `nextCatalogNo` 3, `incrementInviteIssued` 3, `suspend`·`unsuspend` 각 5)를 서울·UTC·LA·오클랜드에서 확인했다. 서버 전체 테스트도 통과했다. 시험은 repository를 가짜로 바꾼 것이라 **실제 DB에서 `updateAndCount`·`updateAll` 실행, `CHECK` 위반 오류의 실제 모양, 호출하는 담당 코드와의 연결은 확인하지 않았다(미검증).**
 - **남은 연결:** B의 `cats.repository.ts`는 `TODO(A)` 주석의 임시 UPDATE를 `UsersService.nextCatalogNo` 호출로 바꿔야 한다(이번에 건드리지 않음). D·E도 이 함수를 호출하도록 연결한다.
+
+### 전역 오류 필터 `AllExceptionsFilter` (2026-12-20)
+
+- **파일:** `common/filters/http-exception.filter.ts`(`toErrorResponse` 순수 함수 + `AllExceptionsFilter` 클래스), `main.ts`의 `app.useGlobalFilters(new AllExceptionsFilter())`. 목적은 정책 01 §8.1·06의 오류 응답 `{ code, message }`를 모든 경로에서 같은 모양으로 내보내는 것이다.
+- **변환 규칙:**
+
+| 들어온 오류                                                | 응답                                                                                                             |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 응답 객체에 `code`(문자열)가 있는 `HttpException`          | 상태 그대로, `code`·`message`·추가 필드 통과, `statusCode`·`error`만 제거                                        |
+| `message`가 배열(`ValidationPipe` 실패)                    | 400 `VALIDATION_FAILED`, `message: "입력값을 확인해 주세요."`, `errors: [원문 배열]`                             |
+| 문자열 `HttpException`·Nest 기본 영어 문구·`code` 없는 4xx | 상태별 한국어 기본 문구 + 기본 code                                                                              |
+| 5xx(`code` 없음) · `HttpException`이 아닌 오류             | 500 `INTERNAL_SERVER_ERROR`, "일시적인 오류가 발생했어요. 잠시 후 다시 시도해 주세요." (원인은 응답에 넣지 않음) |
+
+- **기본 code:** `BAD_REQUEST`·`UNAUTHORIZED`·`FORBIDDEN`·`NOT_FOUND`·`CONFLICT`·`TOO_MANY_REQUESTS`·`SERVICE_UNAVAILABLE`. 정책은 401·404를 code 없이 상태코드만 쓴다고 했지만 프론트가 본문을 같은 모양으로 읽도록 항상 code를 채웠다(**사용자 결정, 정책 미개정**).
+- **로그:** 5xx만 `Logger.error`로 `METHOD 경로 → 상태`와 스택을 남긴다. 경로의 쿼리스트링(OAuth `code` 등)은 로그에도 넣지 않는다. 4xx는 로그를 남기지 않는다. 응답이 이미 나간 경우(`headersSent`)는 다시 쓰지 않는다.
+- **다른 담당이 쓰는 법:** 오류를 던질 때 `new ConflictException({ code: ERROR_CODE.STATE_CHANGED, message: '…' })`처럼 `code`를 넣으면 그대로 나간다. `code`가 없으면 위 기본값이 채워지므로, 프론트가 구분해야 하는 오류만 `ERROR_CODE`를 지정한다.
+- **검증:** Vitest 21개(변환 규칙 전부, 필터 클래스의 응답·로그·`headersSent`), typecheck·lint·Prettier. 로컬 서버(DB 없음)에서 curl로 없는 경로 404, `login-as`의 잘못된 `role`·정의에 없는 필드 400 `VALIDATION_FAILED`, 잘못된 `x-dev-user-id` 401, DB 연결 실패 500(응답에 `ECONNREFUSED`·`prisma`·`postgres` 문구 없음, 서버 로그에만 기록)을 확인했다.
+- **미검증:** 503 `MAINTENANCE`의 추가 필드와 403 `USER_SUSPENDED`의 실제 응답(DB 필요), 429(`Throttler` 미설정), 실제 DB가 연결된 상태의 오류 응답.
+
+### Swagger 문서와 JSON 생성 (2026-12-20)
+
+- **목적:** 컨트롤러·DTO(`@ApiProperty`)에서 API 설명서(OpenAPI)를 만들고, 이를 JSON 파일로 저장해 orval(다음 작업)이 프론트용 타입·훅을 만들 원본으로 쓴다(정책 06 §0, 07 §5).
+- **파일:**
+
+| 파일                                   | 역할                                                                                                                                                                         |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `common/swagger/swagger.ts`            | 사용자·어드민 문서를 따로 만들고(`include`), 개발용 화면을 연결한다.                                                                                                         |
+| `common/swagger/error-response.dto.ts` | 공통 오류 `ErrorResponseDto`, 점검 503 `MaintenanceErrorResponseDto`(문서용 클래스, 필터 `ErrorBody`와 같은 모양).                                                           |
+| `openapi/generate-openapi.ts`          | 서버를 켜지 않고 JSON 두 개를 저장한다.                                                                                                                                      |
+| `app.module.ts`                        | `SWAGGER_MODULES`(사용자·어드민 모듈 목록)를 내보낸다. 모듈을 API 목록에 추가하면 문서에도 자동으로 들어간다.                                                                |
+| `main.ts`                              | `setupSwaggerUi(app, SWAGGER_MODULES)` 한 줄만 부른다(공용 파일이라 최소로 둠). `NODE_ENV`(ConfigService)가 production이 아니면 화면을 연다는 판단은 `swagger.ts` 안에 있다. |
+
+- **JSON 만들기:** `pnpm --filter @gilnyang/server openapi`(내부에서 `pnpm build` 후 `dist/openapi/generate-openapi.js`). 결과는 `packages/api/openapi/user.json`·`admin.json`이다. `NODE_ENV=production`과 가짜 환경변수를 쓰고 `init()`을 부르지 않아 DB 접속 없이, 같은 코드면 같은 파일이 나온다. 개발용 `login-as`는 들어가지 않는다. API를 바꾼 담당은 이 명령을 다시 실행해 JSON 변경을 PR에 포함한다. 생성 JSON은 `.prettierignore`에 넣어 포맷하지 않는다.
+- **문서 규칙:** 모든 엔드포인트에 `default` 응답으로 `ErrorResponseDto`를 붙인다(엔드포인트마다 400·401·403을 적지 않아도 됨). 로그인이 필요한 엔드포인트에는 `@ApiCookieAuth(USER_COOKIE_AUTH)` 또는 `@ApiCookieAuth(ADMIN_COOKIE_AUTH)`를 단다(문서에는 운영 쿠키 이름 `__Host-gn_at`·`__Host-gn_admin_at`을 적고, 로컬에서 접두사를 끄면 이름이 다르다).
+- **주의:** Swagger의 `include`에 빈 배열을 주면 필터가 없는 것으로 읽혀 모든 API가 들어간다. 그래서 목록이 비면 컨트롤러 없는 빈 모듈을 넘긴다(어드민 문서는 아직 경로 0개).
+- **검증:** Vitest 5개(문서 분리·빈 목록·`default` 오류 응답·오류 스키마·쿠키 인증 방식), typecheck·lint·Prettier·서버 전체 테스트(267 통과·6 건너뜀). JSON을 두 번 만들어 같은 결과임을 확인했고, 빌드한 서버를 개발 모드로 띄워 `/docs/user`·`/docs/admin`(HTML)·`/docs/*-json` 200, `NODE_ENV=production`에서는 `/docs/*`와 `login-as`가 404임을 curl로 확인했다(DB 없이).
+- **미구현·미검증:** orval 설치·`orval.config.ts`·생성물(다음 작업), CI의 API 계약 검사(08 §8.2 #7), `default` 응답을 orval이 오류 타입으로 어떻게 만드는지, 각 엔드포인트의 `@ApiOperation`·`@ApiCookieAuth` 보강, 어드민 API(모듈이 아직 없음). 정책 06 §1.3 오류 문서와 실제 필드 이름이 다르면 Swagger를 따른다.
+
+### orval 기본형 `packages/api` (2026-12-20)
+
+- **목적:** Swagger JSON(`packages/api/openapi/user.json`·`admin.json`)에서 web·admin이 쓸 타입·TanStack Query 훅·zod 스키마를 자동으로 만든다(정책 06 §0, 07 §3.3·§5).
+- **설치(정책에 orval 버전 언급 없음 → A가 선정):** `orval 8.54.0`. 근거: 확인 시점(2026-12-20) 최신 안정판이고 2026-12-17 배포라 pnpm 공급망 규칙(`minimumReleaseAge`)을 통과했으며, Node 요구 `>=22.19`를 Node 26이 만족한다. `axios 1.22.0`·`@tanstack/react-query 5.105.1`·`zod 4.6.7`은 web·admin과 같은 버전을 devDependencies에 정확히 고정하고 `react 19.3.1`도 개발·typecheck용으로 넣었다. 생성 코드가 이 라이브러리를 import하므로 `peerDependencies`(`^` 범위)로도 선언해 앱이 같은 복사본을 쓰게 한다. 설치 중 orval의 하위 의존성 29개가 "deprecated"로 표시됐고(`@yuku-codegen/*`) 개발용 도구 안이라 앱 번들에는 들어가지 않는다. `pnpm peers check`·`--frozen-lockfile`은 통과했다.
+- **파일:**
+
+| 파일                                                                     | 역할                                                                                                                               |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `orval.config.ts`                                                        | 사용자·어드민 각각 `hooks`(타입+훅)·`zod` 두 묶음, 총 4개 설정. `tags-split`(컨트롤러 `@ApiTags` 단위로 파일 분리), `clean: true`. |
+| `src/client/axios-instance.ts`                                           | 훅이 요청을 보내는 `customInstance`(`mutator`), `ErrorType`·`BodyType`. 인터셉터는 아직 없음.                                      |
+| `src/index.ts` · `user.ts` · `user-zod.ts` · `admin.ts` · `admin-zod.ts` | 진입점. 사용자·어드민·훅·zod의 이름이 겹쳐 주소(`@gilnyang/api/user`·`/user/zod`·`/admin`·`/admin/zod`)로 나눴다.                  |
+| `src/generated/{user,admin}/`                                            | orval 생성물(커밋, 직접 수정 금지, Prettier 제외).                                                                                 |
+
+- **만드는 법:** API를 바꾼 담당이 ① `pnpm --filter @gilnyang/server openapi` ② `pnpm --filter @gilnyang/api generate` 후 바뀐 JSON·`generated`를 함께 커밋한다(정책 07 §5 #5).
+- **이름 규칙:** 훅·함수 이름은 서버 메서드 이름이 아니라 "요청 방식+주소"다(`GET /cats/cared` → `getCatsCared`·`useGetCatsCared`). 서버 메서드 이름을 쓰면 `useCatsControllerGetCaredCats`처럼 길고 컨트롤러 이름이 바뀌면 프론트가 깨진다. 요청 방식+주소는 API마다 유일하다.
+- **baseURL(정책과 다름):** 정책 07 §4.1 표는 baseURL을 `/api/v1`로 적었지만 Swagger 경로가 이미 `/api/v1/cats`처럼 앞부분을 포함해 또 붙이면 중복되므로 비워 뒀다(**사용자 결정 전 제안, 정책 미개정**). web·admin은 같은 도메인 rewrites라 쿠키는 자동 전송된다.
+- **오류 타입:** Swagger의 `default` 오류 응답(`ErrorResponseDto`) 덕에 모든 훅의 기본 오류 타입이 `ErrorType<ErrorResponseDto>`가 된다(`error.response?.data.code`로 분기). 이는 Swagger 작업의 미검증 항목이던 "orval이 `default`를 어떻게 다루는지"의 확인 결과다.
+- **검증:** 같은 입력으로 두 번 생성해 결과가 같음, `pnpm typecheck`(10개)·`pnpm lint`·Prettier·`pnpm install --frozen-lockfile`·`pnpm peers check`. web·admin에 임시 페이지(`/orval-check`, 이후 삭제)로 `@gilnyang/api`·`/user`·`/user/zod`·`/admin`·`/admin/zod`를 import해 `next build`가 생성 코드를 번들하는 것을 확인했다.
+- **발견한 것(서버 쪽 후속):** `POST /cats`의 `note`(`string | null`)가 Swagger에서 `type: object`로 나가 생성 타입이 `{ [key: string]: unknown } | null`이 된다. 서버 DTO의 `@ApiPropertyOptional`에 `type: String`을 넣어야 한다(B 담당 `post-cats.dto.ts`, 같은 패턴의 다른 `string | null` 필드도 확인 필요).
+- **미구현·미검증:** 401 갱신 대기열·503 `MAINTENANCE`·403 `USER_SUSPENDED` 전역 처리(refresh 이후), 서버용 `fetch` 함수(07 §7.7), 생성 zod의 글자 수 `.max()`를 `countGraphemes`로 덮어쓰는 방법(07 §4.4, "orval 출력 세부"는 A가 전원과 공유할 미정 항목), CI의 API 계약 검사(08 §8.2 #7), 어드민 훅(어드민 API가 0개라 `generated/admin/endpoints`가 없고 `admin.ts`에 TODO), 실제 화면에서의 호출·`useInfiniteQuery` 등 사용 방식 확인, B가 직접 쓰고 있는 axios 호출 코드를 생성 훅으로 바꾸는 일(각 담당).
 
 ## 명령 및 Turborepo
 
@@ -279,7 +345,7 @@ web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`wri
 
 **workspace lint 연결(2026-12-15 사용자 요청):** 7개 workspace에 `"lint": "eslint ."`를 넣었다. 각 workspace에서 실행해도 ESLint 10이 위 폴더의 루트 `eslint.config.mjs`를 찾는다. 설정은 타입 정보를 쓰지 않아 Turbo `lint`에 `^build`를 두지 않는다. Prisma 생성물(`src/prisma/contract.d.ts`·`contract.json`, `migrations/snapshots/**`)은 검사에서 뺐고, 손으로 고칠 수 있는 `migration.ts`는 검사한다. Next 규칙 `no-html-link-for-pages`의 `settings.next.rootDir`는 실행 위치 기준이라 workspace 실행용 `./`를 추가했다(없으면 "Pages directory cannot be found" 경고). workspace 밖 JS/TS 파일은 `eslint.config.mjs`뿐이며 `lint:root`가 검사한다. 검증: `pnpm lint` 8개 작업 통과·두 번째 실행 8개 캐시 hit, 검사 파일 수 루트 실행과 workspace 합계 모두 424개(생성물 4개 제외), web·server·ui에 일부러 넣은 오류(`<a>` 내부 링크, `any`, 미사용 변수)를 각각 잡음(되돌림), `--print-config`로 web에 Next·React·Hooks 규칙, server에 Node 전역만 적용됨을 확인했다. Hooks 패키지 출력 metadata의 버전 표기와 manifest 버전 차이는 기존 검증 기록에 남아 있으므로 업그레이드 때 재확인한다.
 
-**커밋 전 검사 husky·lint-staged(2026-12-15 사용자 요청):** 정책 07 §3의 "`husky` + `lint-staged`"를 루트 devDependencies에 정확한 버전으로 설치했다. `husky 9.1.7`(최신 안정판, 2024-11, Node 18+), `lint-staged 17.7.0`(최신 안정판, 2026-12-06, Node 22.22.1+이라 Node 26.14.0 충족). 둘 다 배포 하루가 지나 `minimumReleaseAge`에 걸리지 않았고 예외를 추가하지 않았다.
+**커밋 전 검사 husky·lint-staged(2026-12-15 사용자 요청):** 정책 07 §3의 "`husky` + `lint-staged`"를 루트 devDependencies에 정확한 버전으로 설치했다. `husky 9.1.7`(최신 안정판, 2024-11, Node 18+), `lint-staged 17.7.0`(최신 안정판, 2026-12-06, Node 22.22.1+ 요구를 당시 Node 26.14.0이 충족). 둘 다 배포 하루가 지나 `minimumReleaseAge`에 걸리지 않았고 예외를 추가하지 않았다.
 
 - 루트 `prepare`는 `husky || true`다. `pnpm install` 때 `core.hooksPath`를 `.husky/_`로 등록한다(`.husky/_`는 husky가 Git에서 제외). `.git`이 없는 Docker 빌드에서는 husky가 ".git can't be found"를 출력하고 등록을 건너뛴다(web·admin·server builder 단계 확인). server의 `--prod` 설치 단계는 pnpm 12가 루트 `prepare`를 실행하지 않아 husky가 없어도 문제없음을 확인했다. `|| true`는 husky가 설치되지 않은 환경에서 `prepare`가 실행될 때를 대비한 안전장치다.
 - `.husky/pre-commit`은 `pnpm exec lint-staged`만 실행한다. 설정은 루트 `package.json`의 `lint-staged`이며, 스테이징한 JS/TS 파일은 `eslint --fix --no-warn-ignored` 후 `prettier --write --ignore-unknown`, 나머지 파일은 Prettier만 실행한다. `.prettierignore`와 ESLint 검사 제외 목록을 그대로 따르므로 Prisma 생성물은 건드리지 않는다. typecheck·test는 느려서 넣지 않고 CI가 검사한다.

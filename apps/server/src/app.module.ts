@@ -89,6 +89,12 @@ const ADMIN_API_MODULES: Type[] = [
 const DEV_USER_MODULES: Type[] = process.env.NODE_ENV === 'production' ? [] : [DevModule];
 const DEV_ADMIN_MODULES: Type[] = process.env.NODE_ENV === 'production' ? [] : [AdminDevModule];
 
+// Swagger 문서에 넣을 모듈 묶음(common/swagger/swagger.ts). 위 목록에 모듈을 추가하면 자동 반영돼요.
+export const SWAGGER_MODULES = {
+  user: [...USER_API_MODULES, ...DEV_USER_MODULES],
+  admin: [...ADMIN_API_MODULES, ...DEV_ADMIN_MODULES],
+};
+
 @Module({
   imports: [
     // ── 앱 전체 공통 모듈 (주소 없음)

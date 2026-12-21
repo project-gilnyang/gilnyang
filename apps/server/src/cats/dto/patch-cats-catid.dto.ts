@@ -31,7 +31,7 @@ export class PatchCatsCatIdDto {
   earCut?: EarCutStatus;
 
   @GraphemeLength(TEXT_LENGTH.catGreeting.min, TEXT_LENGTH.catGreeting.max)
-  @ApiPropertyOptional({ maxLength: TEXT_LENGTH.catGreeting.max, nullable: true })
+  @ApiPropertyOptional({ type: String, maxLength: TEXT_LENGTH.catGreeting.max, nullable: true })
   @IsOptional()
   @IsString()
   note?: string | null;
