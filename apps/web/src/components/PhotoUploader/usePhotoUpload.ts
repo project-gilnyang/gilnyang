@@ -11,7 +11,7 @@
 // - 업로드 중에는 `onUploadingChange(true)`로 제출 버튼을 막게 한다.
 // - 업로드에 실패한 사진은 목록에서 빼고 `onError`로 알린다.
 // - `replace`로 고르면(프로필) 새 사진이 올라간 뒤에 기존 사진을 바꾼다. 실패하면 기존 사진이 남는다.
-// TODO(E): `Snackbar`가 `@gilnyang/ui`에서 export되면 화면이 `onError` 문구를 스낵바로 보여 준다.
+// - 화면은 `onError`로 받은 문구를 `@gilnyang/ui`의 `enqueueSnackbar`로 띄운다.
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
