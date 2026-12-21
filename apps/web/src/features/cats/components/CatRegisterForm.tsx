@@ -14,7 +14,6 @@ import {
   COAT_DISPLAYS,
   CatCardArt,
   type CatAttribute,
-  type CoatDisplay,
   type EarCutStatus,
 } from '@gilnyang/cat-card';
 import { LocationPicker, StaticMap, type LocationPickerResult } from '@gilnyang/map';
@@ -22,6 +21,13 @@ import { TEXT_LENGTH, countGraphemes, todayKst } from '@gilnyang/shared';
 
 import { createCat, extractApiErrorCode, type CreatedCat } from '../api';
 import * as styles from './CatRegisterForm.css';
+import {
+  ATTRIBUTE_LABELS,
+  COAT_GROUPS,
+  EAR_CUT_OPTIONS,
+  findCoatDisplay,
+  sliceGraphemes,
+} from './cat-form.constants';
 
 export interface CatRegisterInitialAnalysis {
   analysisId: string;
@@ -41,37 +47,6 @@ export interface CatRegisterFormProps {
   onBack: () => void;
   onExpired: () => void;
   onSuccess: (cat: CreatedCat) => void;
-}
-
-const COAT_GROUPS: ReadonlyArray<{ title: string; codes: readonly string[] }> = [
-  { title: '줄무늬 계열', codes: ['CHEESE', 'MACKEREL', 'GRAY_TABBY'] },
-  { title: '얼룩·삼색 계열', codes: ['TUXEDO', 'COW', 'CALICO', 'TORTOISE', 'PASTEL_CALICO'] },
-  { title: '단색·포인트 계열', codes: ['ALL_BLACK', 'ALL_WHITE', 'CREAM', 'GRAY', 'POINT'] },
-];
-
-const ATTRIBUTE_LABELS: Record<CatAttribute, string> = {
-  SUN: '☀️ 햇살 속성',
-  FOREST: '🌿 숲 속성',
-  WATER: '💧 물 속성',
-  MOON: '🌙 달 속성',
-};
-
-const EAR_CUT_OPTIONS: ReadonlyArray<{ value: EarCutStatus; label: string }> = [
-  { value: 'NONE', label: '😺 없음' },
-  { value: 'YES', label: '✂️ 있음' },
-  { value: 'UNKNOWN', label: '❓ 확인 불가' },
-];
-
-const graphemeSegmenter = new Intl.Segmenter('ko', { granularity: 'grapheme' });
-
-function sliceGraphemes(text: string, max: number): string {
-  const segments = Array.from(graphemeSegmenter.segment(text), (item) => item.segment);
-  return segments.length <= max ? text : segments.slice(0, max).join('');
-}
-
-function findCoatDisplay(code: string | null | undefined): CoatDisplay | undefined {
-  if (!code) return undefined;
-  return COAT_DISPLAYS.find((coat) => coat.code === code);
 }
 
 export function CatRegisterForm({ analysis, onBack, onExpired, onSuccess }: CatRegisterFormProps) {

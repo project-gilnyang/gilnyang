@@ -14,4 +14,5 @@ export {
 } from './components/CatRegisterForm';
 export { CareToggle, type CareToggleProps } from './components/CareToggle';
 export { CatDetailView, type CatDetailViewProps } from './components/CatDetailView';
+export { CatEditForm, type CatEditFormProps } from './components/CatEditForm';
 export { fetchPublicCat } from './server';
