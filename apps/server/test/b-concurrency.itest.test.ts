@@ -10,8 +10,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CatAnalysesRepository } from '../src/cat-analyses/cat-analyses.repository.js';
 import { CatAnalysesScheduler } from '../src/cat-analyses/cat-analyses.scheduler.js';
 import { CatsRepository } from '../src/cats/cats.repository.js';
+import type { Tx } from '../src/common/transaction/transaction.types.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import type { S3StorageService } from '../src/uploads/s3-storage.service.js';
+import { UsersRepository } from '../src/users/users.repository.js';
+import { UsersService } from '../src/users/users.service.js';
 
 const RUN = process.env.RUN_DB_ITEST === '1';
 const PROVIDER = 'itest';
@@ -31,6 +34,7 @@ describe.runIf(RUN)('B 동시성 · Cron ④ (공용 개발 DB)', () => {
   let prisma: PrismaService;
   let cats: CatsRepository;
   let analyses: CatAnalysesRepository;
+  let users: UsersService;
   const runId = randomUUID().slice(0, 8);
 
   async function cleanup() {
@@ -83,6 +87,7 @@ describe.runIf(RUN)('B 동시성 · Cron ④ (공용 개발 DB)', () => {
       lng: 126.92,
       regionName: '마포구 연남동',
       isEmergency: false,
+      issueCatalogNo: (tx: Tx) => users.nextCatalogNo(tx, userId),
       computeIsRare: () => false,
     };
   }
@@ -91,6 +96,7 @@ describe.runIf(RUN)('B 동시성 · Cron ④ (공용 개발 DB)', () => {
     prisma = new PrismaService({ get: () => readDatabaseUrl() } as never);
     cats = new CatsRepository(prisma);
     analyses = new CatAnalysesRepository(prisma);
+    users = new UsersService(new UsersRepository(prisma), {} as never);
     await cleanup();
   }, 60_000);
 

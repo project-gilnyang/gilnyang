@@ -118,6 +118,7 @@ export class CatsRepository {
     lng: number;
     regionName: string;
     isEmergency: boolean;
+    issueCatalogNo: (tx: Tx) => Promise<number>;
     computeIsRare: (ctx: { isFieldVerified: boolean; hasDuplicateImageHash: boolean }) => boolean;
     onCreated?: (tx: Tx, cat: CatRecord) => void;
   }): Promise<CatRecord> {
@@ -157,18 +158,8 @@ export class CatsRepository {
         });
       }
 
-      // 도감 번호 발급 (02 §5.6): 한 문장으로 +1 하고 이전 값을 받아 동시 등록에도 번호가 겹치지 않게 해요.
-      // TODO(A): UserService.nextCatalogNo(tx, userId)가 구현되면 아래 UPDATE를 그 함수 호출로 바꿔요.
-      //          users는 A의 테이블이라(00 §6.1) 그때까지만 B가 임시로 직접 UPDATE해요.
-      const [issued] = await tx.orm.public.User.where({ id: params.userId })
-        .select('nextCatalogNo')
-        .updateAll((u, { fns }) => ({
-          nextCatalogNo: fns.raw`${u.nextCatalogNo} + 1`.returns('pg/int4@1'),
-        }));
-      if (!issued) {
-        throw new NotFoundException('사용자 정보를 찾을 수 없어요.');
-      }
-      const catalogNo = issued.nextCatalogNo - 1;
+      // 도감 번호 발급 (02 §5.6): A 담당 UsersService.nextCatalogNo(tx, userId) 위임.
+      const catalogNo = await params.issueCatalogNo(tx);
 
       const existingSameHash = await tx.orm.public.Cat.where({
         imageHash: analysis.imageHash,

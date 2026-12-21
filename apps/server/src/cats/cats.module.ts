@@ -11,13 +11,14 @@ import { Module } from '@nestjs/common';
 import { CatAnalysesModule } from '../cat-analyses/cat-analyses.module.js';
 import { NeighborhoodsModule } from '../neighborhoods/neighborhoods.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
+import { UsersModule } from '../users/users.module.js';
 import { CareService } from './care.service.js';
 import { CatsController } from './cats.controller.js';
 import { CatsRepository } from './cats.repository.js';
 import { CatsService } from './cats.service.js';
 
 @Module({
-  imports: [CatAnalysesModule, NotificationsModule, NeighborhoodsModule],
+  imports: [CatAnalysesModule, NotificationsModule, NeighborhoodsModule, UsersModule],
   controllers: [CatsController],
   providers: [CatsService, CareService, CatsRepository],
   exports: [CatsService, CareService],
