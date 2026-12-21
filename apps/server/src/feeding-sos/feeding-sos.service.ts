@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.ts
-// 🔨 상태: closeActiveBySpot·closeActiveByRequester·reopenByAcceptor·getSpotSosView 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · API 7개 구현(2026-12-21). Cron ②는 미구현.
+// 🔨 상태: closeActiveBySpot·closeActiveByRequester·reopenByAcceptor·getSpotSosView 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · API 7개 구현(2026-12-21) · Cron ② 만료 · 알림 구현(2026-12-21).
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.module.ts, feeding-sos.repository.ts, feeding-sos.scheduler.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -528,5 +528,39 @@ export class SosService {
       completedAt: sos.completedAt === null ? null : toKst(sos.completedAt).format(),
       createdAt: toKst(sos.createdAt).format(),
     };
+  }
+
+  // ── Cron ②용 ──
+
+  /**
+   * Cron ②: 대상일(KST)이 지난 OPEN · ACCEPTED SOS를 EXPIRED로 (정책 04 §10.2)
+   * - 요청자에게만 SOS_EXPIRED, 누르면 밥자리 상세 ⑥이라 대상은 SPOT
+   * - 바뀐 행에만 보내므로 여러 번 돌아도 알림은 한 번씩만 가요.
+   */
+  async expireOverdue(): Promise<number> {
+    const today = todayKst();
+    return this.prismaService.db.transaction(async (tx: Tx) => {
+      const expired = await this.feedingSosRepository.expireOverdue(tx, today);
+      if (expired.length === 0) return 0;
+
+      const spots = await this.feedingSosRepository.findSpotAliases(
+        tx,
+        expired.map((sos) => sos.spotId),
+      );
+      const aliasBySpot = new Map(spots.map((spot) => [spot.id, spot.alias]));
+      for (const sos of expired) {
+        afterCommit(tx, () =>
+          this.notificationService.notify({
+            userId: sos.requesterId,
+            type: 'SOS_EXPIRED',
+            title: '⏰ 급식이 완료로 확인되지 않았어요',
+            targetType: 'SPOT',
+            targetId: sos.spotId,
+            targetName: aliasBySpot.get(sos.spotId) ?? '',
+          }),
+        );
+      }
+      return expired.length;
+    });
   }
 }
