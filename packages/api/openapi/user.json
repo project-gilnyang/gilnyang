@@ -1,0 +1,1878 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/notifications": {
+      "get": {
+        "operationId": "NotificationsController_getNotifications",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "커서: 직전 응답의 nextCursor(마지막 알림 ID). 처음에는 비워요",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetNotificationsResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "알림 조회",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v1/notifications/unread-count": {
+      "get": {
+        "operationId": "NotificationsController_getUnreadCount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetNotificationsUnreadCountResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "안 읽은 알림 개수",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v1/notifications/{id}/read": {
+      "patch": {
+        "operationId": "NotificationsController_markRead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatchNotificationsIdReadResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "알림 읽음 표시 전환",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
+    "/api/v1/uploads/images": {
+      "post": {
+        "operationId": "UploadsController_uploadImage",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "업로드할 이미지 파일 (최대 20MB)"
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "enum": [
+                      "PROFILE",
+                      "GUARDIAN_EVIDENCE",
+                      "FEEDING_SPOT"
+                    ],
+                    "description": "업로드 용도 (S3 비공개 버킷 경로 접두사 결정)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostUploadsImagesResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "공용 이미지 업로드 (비공개 버킷 S3 키 반환)",
+        "tags": [
+          "Uploads"
+        ]
+      }
+    },
+    "/api/v1/cat-analyses": {
+      "post": {
+        "operationId": "CatAnalysesController_startAnalysis",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "isFieldVerified"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "고양이 사진 파일 (최대 20MB)"
+                  },
+                  "isFieldVerified": {
+                    "type": "boolean",
+                    "description": "현장인증 여부 (카메라 직접 촬영이면 true)"
+                  },
+                  "takenMonth": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "EXIF에서 추출한 촬영 월(1~12). 미저장, AI 배경 계절 프롬프트에만 사용"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostCatAnalysesResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "도감 사진 AI 분석 시작 (1시간 유효, 파일 필드 file, 20MB 초과 413)",
+        "tags": [
+          "CatAnalyses"
+        ]
+      }
+    },
+    "/api/v1/cat-analyses/{analysisId}": {
+      "get": {
+        "operationId": "CatAnalysesController_getAnalysis",
+        "parameters": [
+          {
+            "name": "analysisId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetCatAnalysisResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "AI 분석 진행 상태 및 결과 폴링",
+        "tags": [
+          "CatAnalyses"
+        ]
+      }
+    },
+    "/api/v1/cat-analyses/{analysisId}/cancel": {
+      "post": {
+        "operationId": "CatAnalysesController_cancelAnalysis",
+        "parameters": [
+          {
+            "name": "analysisId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostCatAnalysisCancelResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "AI 분석 취소하고 돌아가기",
+        "tags": [
+          "CatAnalyses"
+        ]
+      }
+    },
+    "/api/v1/cats": {
+      "post": {
+        "operationId": "CatsController_createCat",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostCatsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostCatsResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "도감 카드 발급 (분석 작업 1회 소비)",
+        "tags": [
+          "Cats"
+        ]
+      }
+    },
+    "/api/v1/cats/cared": {
+      "get": {
+        "operationId": "CatsController_getCaredCats",
+        "parameters": [
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "latest",
+              "type": "string",
+              "enum": [
+                "latest",
+                "oldest"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "커서: 직전 응답의 nextCursor(마지막 고양이 ID). 고양이 등록 순서로 정렬",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetCatsCaredResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "안부 탭 목록 조회",
+        "tags": [
+          "Cats"
+        ]
+      }
+    },
+    "/api/v1/cats/{catId}": {
+      "get": {
+        "operationId": "CatsController_getCatDetail",
+        "parameters": [
+          {
+            "name": "catId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetCatsCatIdResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "고양이 상세 조회 (비로그인 허용)",
+        "tags": [
+          "Cats"
+        ]
+      },
+      "patch": {
+        "operationId": "CatsController_updateCat",
+        "parameters": [
+          {
+            "name": "catId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchCatsCatIdDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatchCatsCatIdResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "내 도감 카드 수정 (사진·응급·레어 제외)",
+        "tags": [
+          "Cats"
+        ]
+      },
+      "delete": {
+        "operationId": "CatsController_deleteCat",
+        "parameters": [
+          {
+            "name": "catId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteCatsCatIdResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "내 도감 카드 소프트 삭제",
+        "tags": [
+          "Cats"
+        ]
+      }
+    },
+    "/api/v1/cats/{catId}/care": {
+      "post": {
+        "operationId": "CatsController_addCare",
+        "parameters": [
+          {
+            "name": "catId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostCatsCatIdCareResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "안부 챙기기 등록 (+1)",
+        "tags": [
+          "Cats"
+        ]
+      },
+      "delete": {
+        "operationId": "CatsController_removeCare",
+        "parameters": [
+          {
+            "name": "catId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteCatsCatIdCareResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "안부 챙기기 해제 (-1)",
+        "tags": [
+          "Cats"
+        ]
+      }
+    },
+    "/api/v1/care-logs/calendar": {
+      "get": {
+        "operationId": "CareLogsController_getCalendar",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetCareLogsCalendarResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "돌봄 달력의 이동 범위 · 주황 점(급식 기록 있는 날) 날짜",
+        "tags": [
+          "CareLogs"
+        ]
+      }
+    },
+    "/api/v1/care-logs": {
+      "get": {
+        "operationId": "CareLogsController_getDayLogs",
+        "parameters": [
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-03",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetCareLogsResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "그날 내 밥자리 목록 · 급식 상태 · 메모 (과거 · 미래 날짜도 조회)",
+        "tags": [
+          "CareLogs"
+        ]
+      }
+    },
+    "/api/v1/feeding-spots/{spotId}/care-log": {
+      "post": {
+        "operationId": "CareLogsController_createLog",
+        "parameters": [
+          {
+            "name": "spotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostFeedingSpotsSpotIdCareLogDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareLogResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "오늘 급식 기록 (이미 있으면 그 기록을 그대로 돌려줌)",
+        "tags": [
+          "CareLogs"
+        ]
+      },
+      "delete": {
+        "operationId": "CareLogsController_deleteLog",
+        "parameters": [
+          {
+            "name": "spotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "targetDate",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-18",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareLogResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "오늘 급식 기록 해제 (이웃 기록은 불가, 같은 날 완료된 SOS가 있으면 이웃 기록으로 바뀜)",
+        "tags": [
+          "CareLogs"
+        ]
+      }
+    },
+    "/api/v1/feeding-spots/{spotId}/care-memo": {
+      "put": {
+        "operationId": "CareLogsController_saveMemo",
+        "parameters": [
+          {
+            "name": "spotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutFeedingSpotsSpotIdCareMemoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PutFeedingSpotsSpotIdCareMemoResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "오늘 돌봄 메모 저장 · 수정 (0자면 삭제)",
+        "tags": [
+          "CareLogs"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "길냥 사용자 API",
+    "description": "사용자 앱(web) API. 주소 앞부분은 `/api/v1`이에요.",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "user-cookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-gn_at"
+      }
+    },
+    "schemas": {
+      "NotificationItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SOS_ACCEPTED",
+              "SOS_REOPENED",
+              "SOS_TIME_PASSED",
+              "SOS_COMPLETED",
+              "SOS_CORRECTED",
+              "SOS_CLOSED",
+              "SOS_EXPIRED",
+              "EMERGENCY_CAT",
+              "PROMOTION_RESULT",
+              "INVITE_USED",
+              "CONTENT_HIDDEN",
+              "CONTENT_UNHIDDEN"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "example": "🍚 급식 SOS가 마감됐어요"
+          },
+          "targetName": {
+            "type": "string",
+            "example": "골목 밥자리"
+          },
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "SOS",
+              "SPOT",
+              "CAT",
+              "MY_HOME",
+              "INVITE_CODES"
+            ],
+            "nullable": true
+          },
+          "targetId": {
+            "type": "object",
+            "example": 1,
+            "nullable": true
+          },
+          "isRead": {
+            "type": "boolean",
+            "example": true
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-18T19:30:00+09:00"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "targetName",
+          "targetType",
+          "targetId",
+          "isRead",
+          "createdAt"
+        ]
+      },
+      "GetNotificationsResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": "object",
+            "example": 31,
+            "nullable": true,
+            "description": "다음 페이지가 있으면 마지막 알림 ID, 없으면 null"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "GetNotificationsUnreadCountResponseDto": {
+        "type": "object",
+        "properties": {
+          "activityCount": {
+            "type": "number",
+            "example": 1
+          },
+          "noticeCount": {
+            "type": "number",
+            "example": 1
+          },
+          "totalCount": {
+            "type": "number",
+            "example": 1
+          }
+        },
+        "required": [
+          "activityCount",
+          "noticeCount",
+          "totalCount"
+        ]
+      },
+      "PatchNotificationsIdReadResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 1
+          },
+          "isRead": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "id",
+          "isRead"
+        ]
+      },
+      "PostUploadsImagesResponseDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "비공개 S3 버킷에 저장된 객체 키 (WebP)",
+            "example": "private/spot/42/9f1c8a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b.webp"
+          }
+        },
+        "required": [
+          "key"
+        ]
+      },
+      "PostCatAnalysesResponseDto": {
+        "type": "object",
+        "properties": {
+          "analysisId": {
+            "type": "string",
+            "description": "생성된 분석 작업 UUID (1시간 유효)",
+            "example": "6d3f1a2b-4c5d-6e7f-8a9b-0c1d2e3f4a5b"
+          }
+        },
+        "required": [
+          "analysisId"
+        ]
+      },
+      "SuggestedCatInfoDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "치즈",
+            "nullable": true
+          },
+          "coatCode": {
+            "type": "string",
+            "example": "CHEESE",
+            "nullable": true
+          },
+          "attribute": {
+            "type": "string",
+            "example": "SUN",
+            "nullable": true
+          },
+          "earCut": {
+            "type": "string",
+            "example": "YES",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "example": "연남동 골목 대장",
+            "nullable": true
+          }
+        }
+      },
+      "GetCatAnalysisResponseDto": {
+        "type": "object",
+        "properties": {
+          "analysisId": {
+            "type": "string",
+            "example": "6d3f1a2b-4c5d-6e7f-8a9b-0c1d2e3f4a5b"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PROCESSING",
+              "SUCCEEDED",
+              "FAILED_RECOGNITION",
+              "FAILED_ERROR"
+            ],
+            "example": "SUCCEEDED"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "CHECKING",
+              "CUTOUT",
+              "COAT",
+              "NAMING"
+            ],
+            "nullable": true,
+            "example": null
+          },
+          "cutoutImageUrl": {
+            "type": "string",
+            "example": "https://img.gilnyang.com/cutout/6d3f.webp",
+            "nullable": true
+          },
+          "artBgUrl": {
+            "type": "string",
+            "example": null,
+            "nullable": true
+          },
+          "bodyBgUrl": {
+            "type": "string",
+            "example": null,
+            "nullable": true
+          },
+          "suggested": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestedCatInfoDto"
+              }
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "분석 결과 만료 시각 (ISO 8601)",
+            "example": "2026-12-03T15:12:00+09:00"
+          }
+        },
+        "required": [
+          "analysisId",
+          "status",
+          "expiresAt"
+        ]
+      },
+      "PostCatAnalysisCancelResponseDto": {
+        "type": "object",
+        "properties": {
+          "cancelled": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "cancelled"
+        ]
+      },
+      "PostCatsDto": {
+        "type": "object",
+        "properties": {
+          "analysisId": {
+            "type": "string",
+            "example": "6d3f1a2b-4c5d-6e7f-8a9b-0c1d2e3f4a5b"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 12,
+            "example": "치즈"
+          },
+          "coatCode": {
+            "type": "string",
+            "example": "CHEESE"
+          },
+          "earCut": {
+            "type": "string",
+            "enum": [
+              "YES",
+              "NONE",
+              "UNKNOWN"
+            ],
+            "example": "YES"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true,
+            "example": "연남동 골목 대장"
+          },
+          "lat": {
+            "type": "number",
+            "example": 37.5635
+          },
+          "lng": {
+            "type": "number",
+            "example": 126.9235
+          },
+          "regionName": {
+            "type": "string",
+            "example": "마포구 연남동"
+          },
+          "isEmergency": {
+            "type": "boolean",
+            "example": false
+          }
+        },
+        "required": [
+          "analysisId",
+          "name",
+          "coatCode",
+          "earCut",
+          "lat",
+          "lng",
+          "regionName",
+          "isEmergency"
+        ]
+      },
+      "PostCatsResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 101
+          },
+          "catalogNo": {
+            "type": "number",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "치즈"
+          },
+          "coatCode": {
+            "type": "string",
+            "example": "CHEESE"
+          },
+          "attribute": {
+            "type": "string",
+            "enum": [
+              "SUN",
+              "FOREST",
+              "WATER",
+              "MOON"
+            ],
+            "example": "SUN"
+          },
+          "earCut": {
+            "type": "string",
+            "enum": [
+              "YES",
+              "NONE",
+              "UNKNOWN"
+            ],
+            "example": "YES"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "example": "연남동 골목 대장"
+          },
+          "regionName": {
+            "type": "string",
+            "example": "마포구 연남동"
+          },
+          "isRare": {
+            "type": "boolean",
+            "example": false
+          },
+          "isFieldVerified": {
+            "type": "boolean",
+            "example": true
+          },
+          "cutoutImageUrl": {
+            "type": "string",
+            "example": "https://img.gilnyang.com/cutout/101.webp"
+          },
+          "artBgUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "bodyBgUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-01T09:12:00+09:00"
+          }
+        },
+        "required": [
+          "id",
+          "catalogNo",
+          "name",
+          "coatCode",
+          "attribute",
+          "earCut",
+          "regionName",
+          "isRare",
+          "isFieldVerified",
+          "cutoutImageUrl",
+          "createdAt"
+        ]
+      },
+      "CaredCatItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 101
+          },
+          "catalogNo": {
+            "type": "number",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "치즈"
+          },
+          "coatCode": {
+            "type": "string",
+            "example": "CHEESE"
+          },
+          "attribute": {
+            "type": "string",
+            "enum": [
+              "SUN",
+              "FOREST",
+              "WATER",
+              "MOON"
+            ],
+            "example": "SUN"
+          },
+          "earCut": {
+            "type": "string",
+            "enum": [
+              "YES",
+              "NONE",
+              "UNKNOWN"
+            ],
+            "example": "YES"
+          },
+          "regionName": {
+            "type": "string",
+            "example": "마포구 연남동"
+          },
+          "isRare": {
+            "type": "boolean",
+            "example": false
+          },
+          "isFieldVerified": {
+            "type": "boolean",
+            "example": true
+          },
+          "cutoutImageUrl": {
+            "type": "string",
+            "example": "https://img.gilnyang.com/cutout/101.webp"
+          },
+          "artBgUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "bodyBgUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "careCount": {
+            "type": "number",
+            "example": 6
+          },
+          "isHiddenByAdmin": {
+            "type": "boolean",
+            "example": false
+          }
+        },
+        "required": [
+          "id",
+          "catalogNo",
+          "name",
+          "coatCode",
+          "attribute",
+          "earCut",
+          "regionName",
+          "isRare",
+          "isFieldVerified",
+          "cutoutImageUrl",
+          "careCount",
+          "isHiddenByAdmin"
+        ]
+      },
+      "GetCatsCaredResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CaredCatItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": "number",
+            "nullable": true,
+            "example": null
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "GetCatsCatIdResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 101
+          },
+          "catalogNo": {
+            "type": "number",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "example": "치즈"
+          },
+          "coatCode": {
+            "type": "string",
+            "example": "CHEESE"
+          },
+          "attribute": {
+            "type": "string",
+            "enum": [
+              "SUN",
+              "FOREST",
+              "WATER",
+              "MOON"
+            ],
+            "example": "SUN"
+          },
+          "earCut": {
+            "type": "string",
+            "enum": [
+              "YES",
+              "NONE",
+              "UNKNOWN"
+            ],
+            "example": "YES"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "example": "연남동 골목 대장"
+          },
+          "regionName": {
+            "type": "string",
+            "example": "마포구 연남동"
+          },
+          "isRare": {
+            "type": "boolean",
+            "example": false
+          },
+          "isFieldVerified": {
+            "type": "boolean",
+            "example": true
+          },
+          "cutoutImageUrl": {
+            "type": "string",
+            "example": "https://img.gilnyang.com/cutout/101.webp"
+          },
+          "artBgUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "bodyBgUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "careCount": {
+            "type": "number",
+            "example": 6
+          },
+          "authorNickname": {
+            "type": "string",
+            "nullable": true,
+            "example": "졸린고등어"
+          },
+          "isMine": {
+            "type": "boolean",
+            "example": true
+          },
+          "isCared": {
+            "type": "boolean",
+            "example": true
+          },
+          "isHiddenByAdmin": {
+            "type": "boolean",
+            "example": false
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-01T09:12:00+09:00"
+          }
+        },
+        "required": [
+          "id",
+          "catalogNo",
+          "name",
+          "coatCode",
+          "attribute",
+          "earCut",
+          "regionName",
+          "isRare",
+          "isFieldVerified",
+          "cutoutImageUrl",
+          "careCount",
+          "isMine",
+          "isCared",
+          "isHiddenByAdmin",
+          "createdAt"
+        ]
+      },
+      "PatchCatsCatIdDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 12
+          },
+          "coatCode": {
+            "type": "string",
+            "example": "CHEESE"
+          },
+          "earCut": {
+            "type": "string",
+            "enum": [
+              "YES",
+              "NONE",
+              "UNKNOWN"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 100,
+            "nullable": true
+          },
+          "lat": {
+            "type": "number",
+            "example": 37.5635
+          },
+          "lng": {
+            "type": "number",
+            "example": 126.9235
+          },
+          "regionName": {
+            "type": "string",
+            "example": "마포구 연남동"
+          }
+        }
+      },
+      "PatchCatsCatIdResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 101
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2026-12-01T10:00:00+09:00"
+          }
+        },
+        "required": [
+          "id",
+          "updatedAt"
+        ]
+      },
+      "DeleteCatsCatIdResponseDto": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "deleted"
+        ]
+      },
+      "PostCatsCatIdCareResponseDto": {
+        "type": "object",
+        "properties": {
+          "careCount": {
+            "type": "number",
+            "example": 7
+          },
+          "isCared": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "careCount",
+          "isCared"
+        ]
+      },
+      "DeleteCatsCatIdCareResponseDto": {
+        "type": "object",
+        "properties": {
+          "careCount": {
+            "type": "number",
+            "example": 6
+          },
+          "isCared": {
+            "type": "boolean",
+            "example": false
+          }
+        },
+        "required": [
+          "careCount",
+          "isCared"
+        ]
+      },
+      "GetCareLogsCalendarRangeDto": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "example": "2026-11-30"
+          },
+          "end": {
+            "type": "string",
+            "example": "2026-12-27"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ]
+      },
+      "GetCareLogsCalendarResponseDto": {
+        "type": "object",
+        "properties": {
+          "range": {
+            "$ref": "#/components/schemas/GetCareLogsCalendarRangeDto"
+          },
+          "fedDates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "range",
+          "fedDates"
+        ]
+      },
+      "CareLogDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "SOS_NEIGHBOR"
+            ]
+          },
+          "fedAt": {
+            "type": "string",
+            "example": "2026-12-18T18:40:00+09:00"
+          }
+        },
+        "required": [
+          "type",
+          "fedAt"
+        ]
+      },
+      "CareMemoDto": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ]
+      },
+      "CareLogsDaySpotDto": {
+        "type": "object",
+        "properties": {
+          "spotId": {
+            "type": "number",
+            "example": 12
+          },
+          "alias": {
+            "type": "string",
+            "example": "연남동 놀이터 뒤"
+          },
+          "isDeleted": {
+            "type": "boolean",
+            "description": "지금 삭제된 밥자리인가요? (과거 날짜의 삭제 배지)"
+          },
+          "careLog": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CareLogDto"
+              }
+            ]
+          },
+          "memo": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CareMemoDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "spotId",
+          "alias",
+          "isDeleted",
+          "careLog",
+          "memo"
+        ]
+      },
+      "GetCareLogsResponseDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-12-03"
+          },
+          "hasEverCreatedSpot": {
+            "type": "boolean",
+            "description": "삭제된 것까지 포함해 밥자리를 한 번이라도 만들었나요? (false면 ㊶)"
+          },
+          "spots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CareLogsDaySpotDto"
+            }
+          }
+        },
+        "required": [
+          "date",
+          "hasEverCreatedSpot",
+          "spots"
+        ]
+      },
+      "PostFeedingSpotsSpotIdCareLogDto": {
+        "type": "object",
+        "properties": {
+          "targetDate": {
+            "type": "string",
+            "example": "2026-12-18"
+          }
+        },
+        "required": [
+          "targetDate"
+        ]
+      },
+      "CareLogResponseDto": {
+        "type": "object",
+        "properties": {
+          "careLog": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CareLogDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "careLog"
+        ]
+      },
+      "PutFeedingSpotsSpotIdCareMemoDto": {
+        "type": "object",
+        "properties": {
+          "targetDate": {
+            "type": "string",
+            "example": "2026-12-18"
+          },
+          "content": {
+            "type": "string",
+            "example": "오늘은 두 마리만 왔어요",
+            "minLength": 0,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "targetDate",
+          "content"
+        ]
+      },
+      "PutFeedingSpotsSpotIdCareMemoResponseDto": {
+        "type": "object",
+        "properties": {
+          "memo": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CareMemoDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "memo"
+        ]
+      },
+      "ErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "STATE_CHANGED",
+            "description": "오류 종류. 프론트는 문구 대신 이 값으로 분기해요."
+          },
+          "message": {
+            "type": "string",
+            "example": "상태가 바뀌었어요. 다시 확인해 주세요.",
+            "description": "사용자에게 보여 줄 문구"
+          },
+          "errors": {
+            "description": "입력값 검증 실패(400 `VALIDATION_FAILED`)일 때만 있어요. 어떤 값이 틀렸는지 적혀 있어요.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "MaintenanceErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "MAINTENANCE"
+          },
+          "message": {
+            "type": "string",
+            "example": "서비스 점검 중이에요."
+          },
+          "startAt": {
+            "type": "string",
+            "example": "2026-12-10T02:00:00+09:00",
+            "description": "점검 시작 시각"
+          },
+          "endAt": {
+            "type": "string",
+            "example": "2026-12-10T04:00:00+09:00",
+            "description": "점검 종료 시각"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "startAt",
+          "endAt"
+        ]
+      }
+    }
+  }
+}

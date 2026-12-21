@@ -1,26 +1,53 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — SosService 단위 테스트
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.test.ts
-// 🔨 상태: closeActiveBySpot · closeActiveByRequester · reopenByAcceptor · getSpotSosView 단위 테스트 (2026-12-17) — 정책 04 기준.
+// 🔨 상태: closeActiveBySpot · closeActiveByRequester · reopenByAcceptor · getSpotSosView 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) — 정책 04 · 01 §6.5 기준.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요. 리포지토리는 가짜(vi.fn)로 바꿔 끼워요.
-// 알림(afterCommit·notify)은 A 확정 전이라 아직 시험하지 않아요.
-// TODO(A afterCommit·notify 확정 후): 수락자 있는 SOS만 SOS_CLOSED 알림을 예약하는지,
-//   다시 열린 SOS마다 요청자에게 SOS_REOPENED 알림을 예약하는지 테스트 추가
+// 알림은 afterCommit을 가짜로 바꿔, 누구에게 어떤 알림이 예약되는지 확인해요.
 
 import { NotFoundException } from '@nestjs/common';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { NotificationService } from '../notifications/notifications.service.js';
 import type { ClosedSos, FeedingSosRepository, ReopenedSos } from './feeding-sos.repository.js';
 import { SosService } from './feeding-sos.service.js';
 import type { SosForView, SpotForSosView } from './spot-sos-view.js';
+
+// afterCommit은 진짜 트랜잭션의 tx가 아니면 오류를 던져요. 테스트에서는 예약된 일을 모아 두고,
+// 테스트가 runScheduled()로 직접 실행해요(= 커밋된 셈). 실행 전에는 알림이 저장되지 않아야 해요.
+const { scheduled } = vi.hoisted(() => ({
+  scheduled: [] as { tx: unknown; fn: () => unknown }[],
+}));
+vi.mock('../common/transaction/after-commit.js', () => ({
+  afterCommit: (tx: unknown, fn: () => unknown) => {
+    scheduled.push({ tx, fn });
+  },
+}));
+
+/** 예약된 알림을 커밋 후처럼 실행해요. */
+async function runScheduled() {
+  for (const job of scheduled) await job.fn();
+}
 
 // 서비스가 받는 tx 타입을 그대로 꺼내 써요. DB에 닿지 않으니 빈 객체면 충분해요.
 type Tx = Parameters<SosService['closeActiveBySpot']>[0];
 const tx = {} as Tx;
 const SPOT_ID = 12;
+const OTHER_SPOT_ID = 34;
 const USER_ID = 7;
+
+/** 가짜 DB의 밥자리 별칭. SOS id(1·2·…)와 밥자리 id(12·34)를 일부러 다르게 둬요. */
+const ALIASES: Record<number, string> = {
+  [SPOT_ID]: '연남동 골목 밥자리',
+  [OTHER_SPOT_ID]: '합정동 놀이터 밥자리',
+};
+
+/** 알림 저장(notify)을 기록만 하는 가짜 알림 서비스 */
+function fakeNotificationService() {
+  return { notify: vi.fn().mockResolvedValue(undefined) };
+}
 
 /** 마감·다시 열기 결과를 정해 둔 가짜 리포지토리와, 그걸 넣은 서비스를 만들어요. */
 function setup(closed: ClosedSos[] = [], reopened: ReopenedSos[] = []) {
@@ -28,9 +55,55 @@ function setup(closed: ClosedSos[] = [], reopened: ReopenedSos[] = []) {
     closeActiveBySpot: vi.fn().mockResolvedValue(closed),
     closeActiveByRequester: vi.fn().mockResolvedValue(closed),
     reopenByAcceptor: vi.fn().mockResolvedValue(reopened),
+    findSpotAliases: vi.fn((_tx: unknown, spotIds: number[]) =>
+      Promise.resolve(
+        spotIds.filter((id) => id in ALIASES).map((id) => ({ id, alias: ALIASES[id] })),
+      ),
+    ),
   };
-  const service = new SosService(repository as unknown as FeedingSosRepository);
-  return { service, repository };
+  const notificationService = fakeNotificationService();
+  const service = new SosService(
+    repository as unknown as FeedingSosRepository,
+    notificationService as unknown as NotificationService,
+  );
+  return { service, repository, notificationService };
+}
+
+beforeEach(() => {
+  scheduled.length = 0;
+});
+
+/** 다음 타이머 차례에 답하는 느린 별칭 읽기. 부르는 쪽이 await하지 않으면 그 전에 함수가 끝나요. */
+function slowAliases(_tx: unknown, spotIds: number[]) {
+  return new Promise<{ id: number; alias: string }[]>((resolve) => {
+    setTimeout(() => {
+      resolve(spotIds.filter((id) => id in ALIASES).map((id) => ({ id, alias: ALIASES[id] })));
+    }, 0);
+  });
+}
+
+/** SOS_CLOSED 알림 한 건의 모양 (정책 01 §6.5) */
+function closedNotice(userId: number, sosId: number, targetName: string) {
+  return {
+    userId,
+    type: 'SOS_CLOSED',
+    title: '🍚 급식 SOS가 마감됐어요',
+    targetName,
+    targetType: 'SOS',
+    targetId: sosId,
+  };
+}
+
+/** SOS_REOPENED 알림 한 건의 모양 (정책 01 §6.5) */
+function reopenedNotice(userId: number, sosId: number, targetName: string) {
+  return {
+    userId,
+    type: 'SOS_REOPENED',
+    title: '🚨 급식 SOS가 다시 열렸어요',
+    targetName,
+    targetType: 'SOS',
+    targetId: sosId,
+  };
 }
 
 describe('SosService.closeActiveBySpot', () => {
@@ -52,11 +125,64 @@ describe('SosService.closeActiveBySpot', () => {
 
   it('수락자가 있는 SOS와 없는 SOS가 섞여 있어도 오류 없이 끝나요', async () => {
     const { service } = setup([
-      { id: 1, acceptedByUserId: null },
-      { id: 2, acceptedByUserId: 99 },
+      { id: 1, spotId: SPOT_ID, acceptedByUserId: null },
+      { id: 2, spotId: SPOT_ID, acceptedByUserId: 99 },
     ]);
 
     await expect(service.closeActiveBySpot(tx, SPOT_ID, 'SPOT_DELETED')).resolves.toBeUndefined();
+  });
+
+  // ── 알림 ──
+  it('수락자가 있는 SOS만 수락자에게 SOS_CLOSED를 예약하고, 별칭은 밥자리 id로 찾아요', async () => {
+    const { service, repository, notificationService } = setup([
+      { id: 1, spotId: SPOT_ID, acceptedByUserId: null },
+      { id: 2, spotId: SPOT_ID, acceptedByUserId: 99 },
+    ]);
+
+    await service.closeActiveBySpot(tx, SPOT_ID, 'SPOT_DELETED');
+
+    expect(repository.findSpotAliases).toHaveBeenCalledWith(tx, [SPOT_ID, SPOT_ID]);
+    expect(scheduled).toHaveLength(1);
+    expect(scheduled[0]?.tx).toBe(tx);
+    // 커밋 전에는 저장하지 않아요
+    expect(notificationService.notify).not.toHaveBeenCalled();
+
+    await runScheduled();
+    expect(notificationService.notify).toHaveBeenCalledTimes(1);
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      closedNotice(99, 2, '연남동 골목 밥자리'),
+    );
+  });
+
+  it('별칭 읽기가 늦게 끝나도, 함수가 끝나기 전에 알림 예약까지 마쳐요 (await 빠짐 방지)', async () => {
+    const { service, repository } = setup([{ id: 2, spotId: SPOT_ID, acceptedByUserId: 99 }]);
+    // DB가 조금 늦게 답하는 상황: 부르는 쪽이 기다리지 않으면 트랜잭션이 먼저 끝나 알림이 사라져요.
+    repository.findSpotAliases.mockImplementation(slowAliases);
+
+    await service.closeActiveBySpot(tx, SPOT_ID, 'SPOT_DELETED');
+    expect(scheduled).toHaveLength(1);
+
+    scheduled.length = 0;
+    await service.closeActiveByRequester(tx, USER_ID, 'ADMIN_ACTION');
+    expect(scheduled).toHaveLength(1);
+  });
+
+  it('마감된 SOS가 없으면 별칭을 읽지 않고 알림도 예약하지 않아요', async () => {
+    const { service, repository } = setup([]);
+
+    await service.closeActiveBySpot(tx, SPOT_ID, 'SPOT_DELETED');
+
+    expect(repository.findSpotAliases).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('별칭을 못 찾으면 targetName은 빈 문자열이에요', async () => {
+    const { service, notificationService } = setup([{ id: 3, spotId: 999, acceptedByUserId: 99 }]);
+
+    await service.closeActiveBySpot(tx, 999, 'SPOT_DELETED');
+    await runScheduled();
+
+    expect(notificationService.notify).toHaveBeenCalledWith(closedNotice(99, 3, ''));
   });
 
   it('리포지토리 오류는 그대로 던져요 (호출한 쪽 트랜잭션이 되돌아가도록)', async () => {
@@ -80,13 +206,31 @@ describe('SosService.closeActiveByRequester', () => {
 
   it('수락자가 있는 SOS가 여러 건이어도 오류 없이 끝나요', async () => {
     const { service } = setup([
-      { id: 1, acceptedByUserId: 10 },
-      { id: 2, acceptedByUserId: 11 },
+      { id: 1, spotId: SPOT_ID, acceptedByUserId: 10 },
+      { id: 2, spotId: SPOT_ID, acceptedByUserId: 11 },
     ]);
 
     await expect(
       service.closeActiveByRequester(tx, USER_ID, 'ADMIN_ACTION'),
     ).resolves.toBeUndefined();
+  });
+
+  it('여러 밥자리의 SOS면 수락자마다 그 밥자리 별칭으로 SOS_CLOSED를 예약해요', async () => {
+    const { service, notificationService } = setup([
+      { id: 1, spotId: SPOT_ID, acceptedByUserId: 10 },
+      { id: 2, spotId: OTHER_SPOT_ID, acceptedByUserId: 11 },
+    ]);
+
+    await service.closeActiveByRequester(tx, USER_ID, 'ADMIN_ACTION');
+    await runScheduled();
+
+    expect(notificationService.notify).toHaveBeenCalledTimes(2);
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      closedNotice(10, 1, '연남동 골목 밥자리'),
+    );
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      closedNotice(11, 2, '합정동 놀이터 밥자리'),
+    );
   });
 
   it('리포지토리 오류는 그대로 던져요', async () => {
@@ -121,12 +265,55 @@ describe('SosService.reopenByAcceptor', () => {
     const { service } = setup(
       [],
       [
-        { id: 1, requesterId: 20 },
-        { id: 2, requesterId: 21 },
+        { id: 1, spotId: SPOT_ID, requesterId: 20 },
+        { id: 2, spotId: SPOT_ID, requesterId: 21 },
       ],
     );
 
     await expect(service.reopenByAcceptor(tx, USER_ID)).resolves.toBeUndefined();
+  });
+
+  // ── 알림 ──
+  it('다시 열린 SOS마다 요청자에게 SOS_REOPENED를 예약하고, 별칭은 SOS id가 아니라 밥자리 id로 찾아요', async () => {
+    const { service, repository, notificationService } = setup(
+      [],
+      [
+        { id: 1, spotId: SPOT_ID, requesterId: 20 },
+        { id: 2, spotId: OTHER_SPOT_ID, requesterId: 21 },
+      ],
+    );
+
+    await service.reopenByAcceptor(tx, USER_ID);
+
+    expect(repository.findSpotAliases).toHaveBeenCalledWith(tx, [SPOT_ID, OTHER_SPOT_ID]);
+    expect(scheduled).toHaveLength(2);
+    expect(notificationService.notify).not.toHaveBeenCalled();
+
+    await runScheduled();
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      reopenedNotice(20, 1, '연남동 골목 밥자리'),
+    );
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      reopenedNotice(21, 2, '합정동 놀이터 밥자리'),
+    );
+  });
+
+  it('별칭 읽기가 늦게 끝나도, 함수가 끝나기 전에 알림 예약까지 마쳐요 (await 빠짐 방지)', async () => {
+    const { service, repository } = setup([], [{ id: 1, spotId: SPOT_ID, requesterId: 20 }]);
+    repository.findSpotAliases.mockImplementation(slowAliases);
+
+    await service.reopenByAcceptor(tx, USER_ID);
+
+    expect(scheduled).toHaveLength(1);
+  });
+
+  it('다시 열린 SOS가 없으면 별칭을 읽지 않고 알림도 예약하지 않아요', async () => {
+    const { service, repository } = setup([], []);
+
+    await service.reopenByAcceptor(tx, USER_ID);
+
+    expect(repository.findSpotAliases).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(0);
   });
 
   it('리포지토리 오류는 그대로 던져요 (호출한 쪽 트랜잭션이 되돌아가도록)', async () => {
@@ -159,7 +346,10 @@ function setupView({
     findActiveSosBySpot: vi.fn().mockResolvedValue(activeSos),
     findCompletedSosBySpot: vi.fn().mockResolvedValue(completedToday),
   };
-  const service = new SosService(repository as unknown as FeedingSosRepository);
+  const service = new SosService(
+    repository as unknown as FeedingSosRepository,
+    fakeNotificationService() as unknown as NotificationService,
+  );
   return { service, repository };
 }
 

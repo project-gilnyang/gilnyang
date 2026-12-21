@@ -193,6 +193,64 @@ A 담당 사용자 요청이다(정책 01 §6.4·§8.3). 프론트가 로그인 
 - **지금의 한계:** `AuthGuard`가 개발용 헤더(`x-dev-user-id`, 없으면 `DEV_USER`) 방식이라 `login-as`가 내려준 쿠키만으로는 `/me`가 사용자를 알아보지 못한다. 쿠키를 읽는 실제 가드가 들어오면 쿠키로 동작한다.
 - **검증:** typecheck·lint·Prettier와 Vitest `users.service.test.ts` 8개(없는 사용자 404, 사진 없음 `null`·있음 서명 URL, 신청 없음 `null`·있음 `status`와 `+09:00` `createdAt`, 사용자 칸 그대로, `nickname`·`provider` `null` 처리)를 서울·UTC·LA·오클랜드에서 확인했다. 테스트는 repository·`ImageUrlService`를 가짜로 바꾼 것이라 실제 쿼리는 확인되지 않는다. 서버를 켜 `/api/v1/me`가 등록되고(404 아님) 정수가 아닌 `x-dev-user-id`가 401임을 확인했다. **실제 DB(SSM 터널)에서 200 본문·정지 사용자 403·없는 id 401, 실제 S3 서명 URL은 확인하지 않았다(미검증).**
 
+### 전역 오류 필터 `AllExceptionsFilter` (2026-12-20)
+
+- **파일:** `common/filters/http-exception.filter.ts`(`toErrorResponse` 순수 함수 + `AllExceptionsFilter` 클래스), `main.ts`의 `app.useGlobalFilters(new AllExceptionsFilter())`. 목적은 정책 01 §8.1·06의 오류 응답 `{ code, message }`를 모든 경로에서 같은 모양으로 내보내는 것이다.
+- **변환 규칙:**
+
+| 들어온 오류                                                | 응답                                                                                                             |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 응답 객체에 `code`(문자열)가 있는 `HttpException`          | 상태 그대로, `code`·`message`·추가 필드 통과, `statusCode`·`error`만 제거                                        |
+| `message`가 배열(`ValidationPipe` 실패)                    | 400 `VALIDATION_FAILED`, `message: "입력값을 확인해 주세요."`, `errors: [원문 배열]`                             |
+| 문자열 `HttpException`·Nest 기본 영어 문구·`code` 없는 4xx | 상태별 한국어 기본 문구 + 기본 code                                                                              |
+| 5xx(`code` 없음) · `HttpException`이 아닌 오류             | 500 `INTERNAL_SERVER_ERROR`, "일시적인 오류가 발생했어요. 잠시 후 다시 시도해 주세요." (원인은 응답에 넣지 않음) |
+
+- **기본 code:** `BAD_REQUEST`·`UNAUTHORIZED`·`FORBIDDEN`·`NOT_FOUND`·`CONFLICT`·`TOO_MANY_REQUESTS`·`SERVICE_UNAVAILABLE`. 정책은 401·404를 code 없이 상태코드만 쓴다고 했지만 프론트가 본문을 같은 모양으로 읽도록 항상 code를 채웠다(**사용자 결정, 정책 미개정**).
+- **로그:** 5xx만 `Logger.error`로 `METHOD 경로 → 상태`와 스택을 남긴다. 경로의 쿼리스트링(OAuth `code` 등)은 로그에도 넣지 않는다. 4xx는 로그를 남기지 않는다. 응답이 이미 나간 경우(`headersSent`)는 다시 쓰지 않는다.
+- **다른 담당이 쓰는 법:** 오류를 던질 때 `new ConflictException({ code: ERROR_CODE.STATE_CHANGED, message: '…' })`처럼 `code`를 넣으면 그대로 나간다. `code`가 없으면 위 기본값이 채워지므로, 프론트가 구분해야 하는 오류만 `ERROR_CODE`를 지정한다.
+- **검증:** Vitest 21개(변환 규칙 전부, 필터 클래스의 응답·로그·`headersSent`), typecheck·lint·Prettier. 로컬 서버(DB 없음)에서 curl로 없는 경로 404, `login-as`의 잘못된 `role`·정의에 없는 필드 400 `VALIDATION_FAILED`, 잘못된 `x-dev-user-id` 401, DB 연결 실패 500(응답에 `ECONNREFUSED`·`prisma`·`postgres` 문구 없음, 서버 로그에만 기록)을 확인했다.
+- **미검증:** 503 `MAINTENANCE`의 추가 필드와 403 `USER_SUSPENDED`의 실제 응답(DB 필요), 429(`Throttler` 미설정), 실제 DB가 연결된 상태의 오류 응답.
+
+### Swagger 문서와 JSON 생성 (2026-12-20)
+
+- **목적:** 컨트롤러·DTO(`@ApiProperty`)에서 API 설명서(OpenAPI)를 만들고, 이를 JSON 파일로 저장해 orval(다음 작업)이 프론트용 타입·훅을 만들 원본으로 쓴다(정책 06 §0, 07 §5).
+- **파일:**
+
+| 파일                                   | 역할                                                                                                                                                                         |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `common/swagger/swagger.ts`            | 사용자·어드민 문서를 따로 만들고(`include`), 개발용 화면을 연결한다.                                                                                                         |
+| `common/swagger/error-response.dto.ts` | 공통 오류 `ErrorResponseDto`, 점검 503 `MaintenanceErrorResponseDto`(문서용 클래스, 필터 `ErrorBody`와 같은 모양).                                                           |
+| `openapi/generate-openapi.ts`          | 서버를 켜지 않고 JSON 두 개를 저장한다.                                                                                                                                      |
+| `app.module.ts`                        | `SWAGGER_MODULES`(사용자·어드민 모듈 목록)를 내보낸다. 모듈을 API 목록에 추가하면 문서에도 자동으로 들어간다.                                                                |
+| `main.ts`                              | `setupSwaggerUi(app, SWAGGER_MODULES)` 한 줄만 부른다(공용 파일이라 최소로 둠). `NODE_ENV`(ConfigService)가 production이 아니면 화면을 연다는 판단은 `swagger.ts` 안에 있다. |
+
+- **JSON 만들기:** `pnpm --filter @gilnyang/server openapi`(내부에서 `pnpm build` 후 `dist/openapi/generate-openapi.js`). 결과는 `packages/api/openapi/user.json`·`admin.json`이다. `NODE_ENV=production`과 가짜 환경변수를 쓰고 `init()`을 부르지 않아 DB 접속 없이, 같은 코드면 같은 파일이 나온다. 개발용 `login-as`는 들어가지 않는다. API를 바꾼 담당은 이 명령을 다시 실행해 JSON 변경을 PR에 포함한다. 생성 JSON은 `.prettierignore`에 넣어 포맷하지 않는다.
+- **문서 규칙:** 모든 엔드포인트에 `default` 응답으로 `ErrorResponseDto`를 붙인다(엔드포인트마다 400·401·403을 적지 않아도 됨). 로그인이 필요한 엔드포인트에는 `@ApiCookieAuth(USER_COOKIE_AUTH)` 또는 `@ApiCookieAuth(ADMIN_COOKIE_AUTH)`를 단다(문서에는 운영 쿠키 이름 `__Host-gn_at`·`__Host-gn_admin_at`을 적고, 로컬에서 접두사를 끄면 이름이 다르다).
+- **주의:** Swagger의 `include`에 빈 배열을 주면 필터가 없는 것으로 읽혀 모든 API가 들어간다. 그래서 목록이 비면 컨트롤러 없는 빈 모듈을 넘긴다(어드민 문서는 아직 경로 0개).
+- **검증:** Vitest 5개(문서 분리·빈 목록·`default` 오류 응답·오류 스키마·쿠키 인증 방식), typecheck·lint·Prettier·서버 전체 테스트(267 통과·6 건너뜀). JSON을 두 번 만들어 같은 결과임을 확인했고, 빌드한 서버를 개발 모드로 띄워 `/docs/user`·`/docs/admin`(HTML)·`/docs/*-json` 200, `NODE_ENV=production`에서는 `/docs/*`와 `login-as`가 404임을 curl로 확인했다(DB 없이).
+- **미구현·미검증:** orval 설치·`orval.config.ts`·생성물(다음 작업), CI의 API 계약 검사(08 §8.2 #7), `default` 응답을 orval이 오류 타입으로 어떻게 만드는지, 각 엔드포인트의 `@ApiOperation`·`@ApiCookieAuth` 보강, 어드민 API(모듈이 아직 없음). 정책 06 §1.3 오류 문서와 실제 필드 이름이 다르면 Swagger를 따른다.
+
+### orval 기본형 `packages/api` (2026-12-20)
+
+- **목적:** Swagger JSON(`packages/api/openapi/user.json`·`admin.json`)에서 web·admin이 쓸 타입·TanStack Query 훅·zod 스키마를 자동으로 만든다(정책 06 §0, 07 §3.3·§5).
+- **설치(정책에 orval 버전 언급 없음 → A가 선정):** `orval 8.54.0`. 근거: 확인 시점(2026-12-20) 최신 안정판이고 2026-12-17 배포라 pnpm 공급망 규칙(`minimumReleaseAge`)을 통과했으며, Node 요구 `>=22.19`를 Node 26이 만족한다. `axios 1.22.0`·`@tanstack/react-query 5.105.1`·`zod 4.6.7`은 web·admin과 같은 버전을 devDependencies에 정확히 고정하고 `react 19.3.1`도 개발·typecheck용으로 넣었다. 생성 코드가 이 라이브러리를 import하므로 `peerDependencies`(`^` 범위)로도 선언해 앱이 같은 복사본을 쓰게 한다. 설치 중 orval의 하위 의존성 29개가 "deprecated"로 표시됐고(`@yuku-codegen/*`) 개발용 도구 안이라 앱 번들에는 들어가지 않는다. `pnpm peers check`·`--frozen-lockfile`은 통과했다.
+- **파일:**
+
+| 파일                                                                     | 역할                                                                                                                               |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `orval.config.ts`                                                        | 사용자·어드민 각각 `hooks`(타입+훅)·`zod` 두 묶음, 총 4개 설정. `tags-split`(컨트롤러 `@ApiTags` 단위로 파일 분리), `clean: true`. |
+| `src/client/axios-instance.ts`                                           | 훅이 요청을 보내는 `customInstance`(`mutator`), `ErrorType`·`BodyType`. 인터셉터는 아직 없음.                                      |
+| `src/index.ts` · `user.ts` · `user-zod.ts` · `admin.ts` · `admin-zod.ts` | 진입점. 사용자·어드민·훅·zod의 이름이 겹쳐 주소(`@gilnyang/api/user`·`/user/zod`·`/admin`·`/admin/zod`)로 나눴다.                  |
+| `src/generated/{user,admin}/`                                            | orval 생성물(커밋, 직접 수정 금지, Prettier 제외).                                                                                 |
+
+- **만드는 법:** API를 바꾼 담당이 ① `pnpm --filter @gilnyang/server openapi` ② `pnpm --filter @gilnyang/api generate` 후 바뀐 JSON·`generated`를 함께 커밋한다(정책 07 §5 #5).
+- **이름 규칙:** 훅·함수 이름은 서버 메서드 이름이 아니라 "요청 방식+주소"다(`GET /cats/cared` → `getCatsCared`·`useGetCatsCared`). 서버 메서드 이름을 쓰면 `useCatsControllerGetCaredCats`처럼 길고 컨트롤러 이름이 바뀌면 프론트가 깨진다. 요청 방식+주소는 API마다 유일하다.
+- **baseURL(정책과 다름):** 정책 07 §4.1 표는 baseURL을 `/api/v1`로 적었지만 Swagger 경로가 이미 `/api/v1/cats`처럼 앞부분을 포함해 또 붙이면 중복되므로 비워 뒀다(**사용자 결정 전 제안, 정책 미개정**). web·admin은 같은 도메인 rewrites라 쿠키는 자동 전송된다.
+- **오류 타입:** Swagger의 `default` 오류 응답(`ErrorResponseDto`) 덕에 모든 훅의 기본 오류 타입이 `ErrorType<ErrorResponseDto>`가 된다(`error.response?.data.code`로 분기). 이는 Swagger 작업의 미검증 항목이던 "orval이 `default`를 어떻게 다루는지"의 확인 결과다.
+- **검증:** 같은 입력으로 두 번 생성해 결과가 같음, `pnpm typecheck`(10개)·`pnpm lint`·Prettier·`pnpm install --frozen-lockfile`·`pnpm peers check`. web·admin에 임시 페이지(`/orval-check`, 이후 삭제)로 `@gilnyang/api`·`/user`·`/user/zod`·`/admin`·`/admin/zod`를 import해 `next build`가 생성 코드를 번들하는 것을 확인했다.
+- **발견한 것(서버 쪽 후속):** `POST /cats`의 `note`(`string | null`)가 Swagger에서 `type: object`로 나가 생성 타입이 `{ [key: string]: unknown } | null`이 된다. 서버 DTO의 `@ApiPropertyOptional`에 `type: String`을 넣어야 한다(B 담당 `post-cats.dto.ts`, 같은 패턴의 다른 `string | null` 필드도 확인 필요).
+- **미구현·미검증:** 401 갱신 대기열·503 `MAINTENANCE`·403 `USER_SUSPENDED` 전역 처리(refresh 이후), 서버용 `fetch` 함수(07 §7.7), 생성 zod의 글자 수 `.max()`를 `countGraphemes`로 덮어쓰는 방법(07 §4.4, "orval 출력 세부"는 A가 전원과 공유할 미정 항목), CI의 API 계약 검사(08 §8.2 #7), 어드민 훅(어드민 API가 0개라 `generated/admin/endpoints`가 없고 `admin.ts`에 TODO), 실제 화면에서의 호출·`useInfiniteQuery` 등 사용 방식 확인, B가 직접 쓰고 있는 axios 호출 코드를 생성 훅으로 바꾸는 일(각 담당).
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.

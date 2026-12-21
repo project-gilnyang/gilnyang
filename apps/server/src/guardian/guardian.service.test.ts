@@ -1,19 +1,17 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — GuardianApplicationService 단위 테스트
 // 📍 이 파일: apps/server/src/guardian/guardian.service.test.ts
-// 🔨 상태: reject · approve 단위 테스트 (2026-12-17) — 정책 04 §6.17 기준.
+// 🔨 상태: reject · approve 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · 409 문구 확인(2026-12-21) — 정책 04 §6.17 · 01 §6.5 기준.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요. 리포지토리는 가짜(vi.fn)로 바꿔 끼워요.
-// 알림(afterCommit·notify)은 A 확정 전이라 아직 시험하지 않아요.
-// TODO(A afterCommit·notify 확정 후): 승인·반려 성공 시 신청자에게 PROMOTION_RESULT를 1번 예약하는지,
-//   409일 때는 알림을 예약하지 않는지 테스트 추가
+// 알림은 afterCommit을 가짜로 바꿔, 누구에게 어떤 알림이 예약되는지 확인해요.
 // TODO(C setInitial·A promote 확정 후): 승인 시 신청 동네로 setInitial, 'EVIDENCE'로 promote를 부르는지,
 //   409일 때는 부르지 않는지 테스트 추가
 
 import { ConflictException } from '@nestjs/common';
 import { ERROR_CODE } from '@gilnyang/shared';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   ApplicantForReview,
@@ -22,7 +20,24 @@ import type {
   GuardianRepository,
   RejectedApplication,
 } from './guardian.repository.js';
+import type { NotificationService } from '../notifications/notifications.service.js';
 import { GuardianApplicationService } from './guardian.service.js';
+
+// afterCommit은 진짜 트랜잭션의 tx가 아니면 오류를 던져요. 테스트에서는 예약된 일을 모아 두고,
+// 테스트가 runScheduled()로 직접 실행해요(= 커밋된 셈). 실행 전에는 알림이 저장되지 않아야 해요.
+const { scheduled } = vi.hoisted(() => ({
+  scheduled: [] as { tx: unknown; fn: () => unknown }[],
+}));
+vi.mock('../common/transaction/after-commit.js', () => ({
+  afterCommit: (tx: unknown, fn: () => unknown) => {
+    scheduled.push({ tx, fn });
+  },
+}));
+
+/** 예약된 알림을 커밋 후처럼 실행해요. */
+async function runScheduled() {
+  for (const job of scheduled) await job.fn();
+}
 
 // 서비스가 받는 tx 타입을 그대로 꺼내 써요. DB에 닿지 않으니 빈 객체면 충분해요.
 type Tx = Parameters<GuardianApplicationService['reject']>[0];
@@ -31,13 +46,36 @@ const APPLICATION_ID = 5;
 const ADMIN_ID = 9;
 const USER_ID = 42; // 신청자. 신청 id(5)와 일부러 다르게 둬요.
 
+/** PROMOTION_RESULT 알림 한 건의 모양 (정책 01 §6.5, Figma MY9) */
+const PROMOTION_NOTICE = {
+  userId: USER_ID,
+  type: 'PROMOTION_RESULT',
+  title: '🌿 수호집사 승급 심사가 끝났어요',
+  targetName: '승급 신청',
+  targetType: 'MY_HOME',
+  targetId: null,
+};
+
+/** 알림 저장(notify)을 기록만 하는 가짜 알림 서비스 */
+function fakeNotificationService() {
+  return { notify: vi.fn().mockResolvedValue(undefined) };
+}
+
+beforeEach(() => {
+  scheduled.length = 0;
+});
+
 /** 반려 결과를 정해 둔 가짜 리포지토리와, 그걸 넣은 서비스를 만들어요. */
 function setup(rejected: RejectedApplication[]) {
   const repository = {
     rejectPending: vi.fn().mockResolvedValue(rejected),
   };
-  const service = new GuardianApplicationService(repository as unknown as GuardianRepository);
-  return { service, repository };
+  const notificationService = fakeNotificationService();
+  const service = new GuardianApplicationService(
+    repository as unknown as GuardianRepository,
+    notificationService as unknown as NotificationService,
+  );
+  return { service, repository, notificationService };
 }
 
 describe('GuardianApplicationService.reject', () => {
@@ -73,6 +111,7 @@ describe('GuardianApplicationService.reject', () => {
     expect((error as ConflictException).getStatus()).toBe(409);
     expect((error as ConflictException).getResponse()).toEqual({
       code: ERROR_CODE.APPLICATION_STATE_CHANGED,
+      message: '이미 처리되었거나 상태가 바뀐 신청이에요.',
     });
   });
 
@@ -81,6 +120,29 @@ describe('GuardianApplicationService.reject', () => {
     repository.rejectPending.mockRejectedValue(new Error('DB 오류'));
 
     await expect(service.reject(tx, APPLICATION_ID, ADMIN_ID)).rejects.toThrow('DB 오류');
+  });
+
+  // ── 알림 ──
+  it('반려하면 신청자에게 PROMOTION_RESULT를 1번 예약하고, 커밋 전에는 저장하지 않아요', async () => {
+    const { service, notificationService } = setup([{ id: APPLICATION_ID, userId: USER_ID }]);
+
+    await service.reject(tx, APPLICATION_ID, ADMIN_ID);
+
+    expect(scheduled).toHaveLength(1);
+    expect(scheduled[0]?.tx).toBe(tx);
+    expect(notificationService.notify).not.toHaveBeenCalled();
+
+    await runScheduled();
+    expect(notificationService.notify).toHaveBeenCalledTimes(1);
+    expect(notificationService.notify).toHaveBeenCalledWith(PROMOTION_NOTICE);
+  });
+
+  it('409면 알림을 예약하지 않아요', async () => {
+    const { service } = setup([]);
+
+    await service.reject(tx, APPLICATION_ID, ADMIN_ID).catch(() => undefined);
+
+    expect(scheduled).toHaveLength(0);
   });
 });
 
@@ -104,8 +166,12 @@ function setupApprove({
     findApplicantForReview: vi.fn().mockResolvedValue(applicant),
     findApplicationRegions: vi.fn().mockResolvedValue(regions),
   };
-  const service = new GuardianApplicationService(repository as unknown as GuardianRepository);
-  return { service, repository };
+  const notificationService = fakeNotificationService();
+  const service = new GuardianApplicationService(
+    repository as unknown as GuardianRepository,
+    notificationService as unknown as NotificationService,
+  );
+  return { service, repository, notificationService };
 }
 
 /** approve가 409 APPLICATION_STATE_CHANGED로 거절되는지 확인해요. */
@@ -114,6 +180,7 @@ async function expectConflict(promise: Promise<unknown>) {
   expect(error).toBeInstanceOf(ConflictException);
   expect((error as ConflictException).getResponse()).toEqual({
     code: ERROR_CODE.APPLICATION_STATE_CHANGED,
+    message: '이미 처리되었거나 상태가 바뀐 신청이에요.',
   });
 }
 
@@ -195,5 +262,36 @@ describe('GuardianApplicationService.approve', () => {
     repository.approvePending.mockRejectedValue(new Error('DB 오류'));
 
     await expect(service.approve(tx, APPLICATION_ID, ADMIN_ID)).rejects.toThrow('DB 오류');
+  });
+
+  // ── 알림 ──
+  it('승인하면 신청 id가 아니라 신청자(userId)에게 PROMOTION_RESULT를 1번 예약해요', async () => {
+    const { service, notificationService } = setupApprove();
+
+    await service.approve(tx, APPLICATION_ID, ADMIN_ID);
+
+    expect(scheduled).toHaveLength(1);
+    expect(scheduled[0]?.tx).toBe(tx);
+    expect(notificationService.notify).not.toHaveBeenCalled();
+
+    await runScheduled();
+    expect(notificationService.notify).toHaveBeenCalledTimes(1);
+    expect(notificationService.notify).toHaveBeenCalledWith(PROMOTION_NOTICE);
+  });
+
+  it('이미 처리된 신청(409)이면 알림을 예약하지 않아요', async () => {
+    const { service } = setupApprove({ approved: [] });
+
+    await service.approve(tx, APPLICATION_ID, ADMIN_ID).catch(() => undefined);
+
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('신청자 확인에서 409(정지 등)가 나도 알림을 예약하지 않아요', async () => {
+    const { service } = setupApprove({ applicant: { status: 'SUSPENDED', role: 'BUTLER' } });
+
+    await service.approve(tx, APPLICATION_ID, ADMIN_ID).catch(() => undefined);
+
+    expect(scheduled).toHaveLength(0);
   });
 });

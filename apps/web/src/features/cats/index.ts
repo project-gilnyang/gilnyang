@@ -4,6 +4,10 @@
 // ══════════════════════════════════════════════════════════════
 export { createCat, extractApiErrorCode, type CreateCatPayload, type CreatedCat } from './api';
 export {
+  CatCardRevealOverlay,
+  type CatCardRevealOverlayProps,
+} from './components/CatCardRevealOverlay';
+export {
   CatRegisterForm,
   type CatRegisterFormProps,
   type CatRegisterInitialAnalysis,
