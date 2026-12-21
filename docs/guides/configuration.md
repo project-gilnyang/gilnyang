@@ -6,7 +6,15 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 
 ## 런타임 및 패키지 관리
 
-- `.nvmrc`: Node.js `26.14.0`; `package.json` engines 허용 범위는 Node `>=26 <27`, pnpm `>=12 <13`이다.
+- `.nvmrc`: Node.js `26.15.1`; `package.json` engines 허용 범위는 Node `>=26 <27`, pnpm `>=12 <13`이다.
+- **Node.js 보안 업데이트(2026-12-21 확인)** [2026-12-09 보안 릴리스 26.15.0](https://nodejs.org/en/blog/release/v26.15.0)까지의 모든 26.x 버전은 [CVE-2026-143945 공식 공지](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability)에 명시된 `JSON.parse()` 메모리 손상 취약점(Critical)의 영향을 받는다. 이 취약점을 수정한 [2026-12-17 릴리스 26.15.1 LTS](https://nodejs.org/en/blog/release/v26.15.1)를 개발·CI·세 앱 Docker 이미지의 기준으로 정했다.
+- Node.js `26.15.1`은 아래 Prisma·NestJS의 Node 허용 범위를 충족한다. 2026-12-21 사용자가 Apple Silicon Mac의 일반 macOS 터미널에서 다음 결과를 확인했다.
+  - Node.js 다운로드 파일의 SHA-256 체크섬을 검증하고 `v26.15.1`을 설치·활성화했다. pnpm `12.28.0` 실행, `pnpm install --frozen-lockfile`, 공급망 보안 정책 검사, `pnpm peers check`가 모두 통과했다.
+  - Turbo 캐시를 사용하지 않고 `pnpm turbo run typecheck --force`(10/10), `pnpm turbo run lint lint:root --force`(10/10)를 통과했다.
+  - `pnpm turbo run test --force`는 2개 작업 모두 통과했다. shared 21개와 server 280개로 총 301개 테스트가 통과했고 실패는 없었다. server 통합 테스트 6개는 건너뛰어 미검증 상태다.
+  - `pnpm turbo run build --force`는 4개 작업 모두 통과했다. shared TypeScript 빌드, server의 Prisma 계약 생성과 빌드, web·admin 프로덕션 빌드를 확인했다.
+  - `git diff --check`를 통과했다. 승인된 9개 파일만 변경했으며 `pnpm-lock.yaml`과 각 `package.json`은 그대로다.
+  - Docker 이미지 빌드는 PR CI에서 확인할 예정이다. 컨테이너 실행과 헬스 체크도 아직 검증하지 않았다.
 - 루트 `packageManager`: `pnpm@12.28.0`; private workspace 루트이며 공통 도구 11개를 정확한 버전으로 기록한다.
 - `pnpm-workspace.yaml`은 `apps/*`, `packages/*`를 탐색한다. web·admin·server `package.json`은 이름(`@gilnyang/web`·`@gilnyang/admin`·`@gilnyang/server`), scripts, 의존성이 채워졌다. `packages/*`의 `package.json`은 2026-12-15에 초기화했다(아래 "공용 패키지 구성").
 - `allowBuilds`는 설치 스크립트 실행 허용 목록이다. pnpm 12의 "awaiting approval"에 `prisma`·`@prisma/orm-postgres`·`@tanstack/react-table`이 표시되는 것은 빌드 스크립트가 아니라 **skills**(패키지가 제공하는 AI 에이전트 문서) 승인 요청이며 빌드·설치 결과와 무관하다. 두 Prisma 패키지에는 설치 스크립트가 없어 `allowBuilds`에 넣지 않는다.
@@ -21,7 +29,7 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 - **결정:** 사용자 결정으로 Prisma 8을 사용한다. Prisma 8은 정식판이 없고 RC만 배포되므로(확인 시점 npm `latest` = `prisma 8.0.0-rc.42`, `@prisma/orm-postgres 8.0.0-rc.28`) 최신 RC를 정확한 버전으로 고정한다. 정식판 최신은 Prisma 7 `7.10.1`이다.
 - **호환 조합:** 두 패키지는 RC 번호가 독립적이다. `prisma` CLI가 의존하는 `@prisma/orm-toolchain` 버전과 `@prisma/orm-*` 버전을 일치시켜야 하며, `prisma 8.0.0-rc.39~42`의 짝은 `8.0.0-rc.28`이다(npm 레지스트리 의존성 선언으로 확인).
 - **선언 패키지(server, 모두 정확한 버전):** dependencies — `prisma 8.0.0-rc.42`, `@prisma/orm-postgres`·`@prisma/orm-framework`·`@prisma/orm-toolchain`·`@prisma/orm-family-sql`·`@prisma/orm-target-postgres` `8.0.0-rc.28`, `pg 8.23.1`, `temporal-polyfill 1.0.9`; devDependencies — `@types/pg 8.23.1`, `@types/node 26.6.11`. `@prisma/orm-postgres` README가 앱에 플랫폼 패키지 4개와 `pg`·`@types/pg`·`temporal-polyfill`을 함께 선언하도록 안내한다. `prisma`는 운영 이미지의 `migrate` 서비스가 실행하므로 dependencies에 둔다.
-- **호환성:** Prisma engines `^22.18.0 || ^24.11.0 || >=26.0.0`, NestJS 12.6.3 engines `>= 20`으로 Node 26.14.0과 맞는다. Prisma와 NestJS 사이 peer 요구는 없다. TypeScript `>=5.9` 요구를 6.0.3이 충족한다. `pnpm peers check` 결과 문제 없음.
+- **초기 설정 당시 호환성:** Prisma engines `^22.18.0 || ^24.11.0 || >=26.0.0`, NestJS 12.6.3 engines `>= 20`으로 Node 26.14.0과 맞는다. Prisma와 NestJS 사이 peer 요구는 없다. TypeScript `>=5.9` 요구를 6.0.3이 충족한다. `pnpm peers check` 결과 문제 없음.
 - **Prisma 7과 다른 점:** 쿼리 엔진 바이너리가 없고 `pg` 드라이버를 쓴다(`binaryTargets`·openssl 불필요). `prisma generate` 대신 `prisma contract emit`이 `contract.json`·`contract.d.ts`를 만든다. 운영 반영은 `prisma migrate deploy` 대신 `prisma db migrate`다. 설정은 `prisma.config.ts`의 `definePrismaConfig({ orm: ormConfig({...}) })` 형식만 허용된다.
 - **구조(Prisma 8 표준):** `apps/server/prisma.config.ts`, `apps/server/src/prisma/contract.prisma`(원본)와 생성물 `contract.json`·`contract.d.ts`, `apps/server/migrations/`(마이그레이션은 `migrations/app/`에 생성). capability는 정책 08의 PostgreSQL 15+에 맞춰 `postgres15`를 요구한다. 시드는 `apps/server/scripts/seed.ts`다.
 - **위험·미해결:** RC 사이에 호환되지 않는 변경이 있을 수 있어 일정 중 버전을 올리지 않는다. `pnpm audit --prod`에서 Prisma CLI 내부 경로(`@prisma/compute-sdk`·`@alchemy.run/prisma` → `@vercel/nft` → `tar` 7.x)의 high 취약점이 보고되며 Prisma 내부 의존성이라 직접 고치지 않았다. deprecated 경고 28건도 Prisma 내부 빌드 도구에서 나온다. PostGIS는 `@prisma/orm-extension-postgis` 설치·등록이 필요하며 아직 설치하지 않았다. `contract.json`·`contract.d.ts`는 Prisma 8 업그레이드 안내("rewrites `contract.json` and `contract.d.ts`; commit both")에 따라 Git에 커밋한다(2026-12-11 사용자 승인).
@@ -307,7 +315,7 @@ web·admin tsconfig는 설치된 Next.js 16.5.1이 요구·권장하는 값(`wri
 
 **workspace lint 연결(2026-12-15 사용자 요청):** 7개 workspace에 `"lint": "eslint ."`를 넣었다. 각 workspace에서 실행해도 ESLint 10이 위 폴더의 루트 `eslint.config.mjs`를 찾는다. 설정은 타입 정보를 쓰지 않아 Turbo `lint`에 `^build`를 두지 않는다. Prisma 생성물(`src/prisma/contract.d.ts`·`contract.json`, `migrations/snapshots/**`)은 검사에서 뺐고, 손으로 고칠 수 있는 `migration.ts`는 검사한다. Next 규칙 `no-html-link-for-pages`의 `settings.next.rootDir`는 실행 위치 기준이라 workspace 실행용 `./`를 추가했다(없으면 "Pages directory cannot be found" 경고). workspace 밖 JS/TS 파일은 `eslint.config.mjs`뿐이며 `lint:root`가 검사한다. 검증: `pnpm lint` 8개 작업 통과·두 번째 실행 8개 캐시 hit, 검사 파일 수 루트 실행과 workspace 합계 모두 424개(생성물 4개 제외), web·server·ui에 일부러 넣은 오류(`<a>` 내부 링크, `any`, 미사용 변수)를 각각 잡음(되돌림), `--print-config`로 web에 Next·React·Hooks 규칙, server에 Node 전역만 적용됨을 확인했다. Hooks 패키지 출력 metadata의 버전 표기와 manifest 버전 차이는 기존 검증 기록에 남아 있으므로 업그레이드 때 재확인한다.
 
-**커밋 전 검사 husky·lint-staged(2026-12-15 사용자 요청):** 정책 07 §3의 "`husky` + `lint-staged`"를 루트 devDependencies에 정확한 버전으로 설치했다. `husky 9.1.7`(최신 안정판, 2024-11, Node 18+), `lint-staged 17.7.0`(최신 안정판, 2026-12-06, Node 22.22.1+이라 Node 26.14.0 충족). 둘 다 배포 하루가 지나 `minimumReleaseAge`에 걸리지 않았고 예외를 추가하지 않았다.
+**커밋 전 검사 husky·lint-staged(2026-12-15 사용자 요청):** 정책 07 §3의 "`husky` + `lint-staged`"를 루트 devDependencies에 정확한 버전으로 설치했다. `husky 9.1.7`(최신 안정판, 2024-11, Node 18+), `lint-staged 17.7.0`(최신 안정판, 2026-12-06, Node 22.22.1+ 요구를 당시 Node 26.14.0이 충족). 둘 다 배포 하루가 지나 `minimumReleaseAge`에 걸리지 않았고 예외를 추가하지 않았다.
 
 - 루트 `prepare`는 `husky || true`다. `pnpm install` 때 `core.hooksPath`를 `.husky/_`로 등록한다(`.husky/_`는 husky가 Git에서 제외). `.git`이 없는 Docker 빌드에서는 husky가 ".git can't be found"를 출력하고 등록을 건너뛴다(web·admin·server builder 단계 확인). server의 `--prod` 설치 단계는 pnpm 12가 루트 `prepare`를 실행하지 않아 husky가 없어도 문제없음을 확인했다. `|| true`는 husky가 설치되지 않은 환경에서 `prepare`가 실행될 때를 대비한 안전장치다.
 - `.husky/pre-commit`은 `pnpm exec lint-staged`만 실행한다. 설정은 루트 `package.json`의 `lint-staged`이며, 스테이징한 JS/TS 파일은 `eslint --fix --no-warn-ignored` 후 `prettier --write --ignore-unknown`, 나머지 파일은 Prettier만 실행한다. `.prettierignore`와 ESLint 검사 제외 목록을 그대로 따르므로 Prisma 생성물은 건드리지 않는다. typecheck·test는 느려서 넣지 않고 CI가 검사한다.

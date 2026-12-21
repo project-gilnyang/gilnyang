@@ -35,7 +35,8 @@
 
 ## 현재 진행 상태
 
-- STEP 01-1~01-9 설정 및 공통 도구 설치·실행 버전·`pnpm install --frozen-lockfile` 검증이 완료되었다. Node 기준은 `26.14.0`, pnpm 기준은 `12.28.0`이다.
+- STEP 01-1~01-9 설정 및 공통 도구 설치·실행 버전·`pnpm install --frozen-lockfile` 검증은 Node `26.14.0`, pnpm `12.28.0`에서 완료했다.
+- **Node.js 보안 업데이트(2026-12-21)** CVE-2026-143945 수정에 따라 `.nvmrc`와 세 앱 Dockerfile의 기본값을 Node.js `26.15.1` LTS로 변경했다. pnpm은 `12.28.0`을 유지한다. 사용자가 Apple Silicon Mac의 일반 터미널에서 설치·공급망 보안·peer 검사와 Turbo 캐시 없이 타입 검사(10/10)·lint(10/10)·테스트(2/2)·빌드(4/4)를 확인했다. 테스트 301개가 통과했고 실패는 없었다. server 통합 테스트 6개는 건너뛰었다. Docker 이미지 빌드는 PR CI에서 확인할 예정이며 컨테이너 실행과 헬스 체크도 미검증이다. 상세 결과는 [통합 설정 가이드](docs/guides/configuration.md)에 기록했다.
 - STEP 02-1~02-8 공통 설정 작성이 완료되었다. ESLint 10 React 검사는 `@eslint-react/eslint-plugin` 대체 설정을 사용한다. 설정 검증은 상세 통합 가이드의 검증 결과·한계를 따른다.
 - web·admin·server manifest는 이름·scripts·의존성이 채워졌다(admin 개발 포트 3001). server tsconfig(`tsconfig.json`·`tsconfig.build.json`)는 `nest new` 기본값 기반으로 작성되어 typecheck와 build(`dist/main.js`)를 확인했다. web·admin tsconfig는 Next.js 16 기본값 기반으로 작성되고 `@types/node`·`@types/react`·`@types/react-dom`이 설치되어 typecheck를 확인했다. 2026-12-14 사용자 요청으로 web·admin의 layout·page·error·loading·not-found·proxy(web은 robots·sitemap·manifest 포함)를 배포 확인용 임시 최소 코드(홈에 "준비중" 표시, proxy는 인증 없이 통과)로 채워 `next build`와 `linux/amd64` 이미지 빌드·`/healthz` 응답을 확인했다. 각 담당자의 실제 구현으로 교체해야 한다. 실제 앱 기능 검증은 완료되지 않았다. Turbo 로컬 캐시 hit/miss는 2026-12-15 검증했다(아래 항목).
 - **packages 초기화(2026-12-15 사용자 요청):** `packages/*` 4개(`@gilnyang/shared`·`theme`·`ui`·`api`)의 manifest·tsconfig를 작성하고 web·admin에 4개, server에 shared를 `workspace:*`로 연결했다. shared만 `tsc`로 `dist`를 빌드해 내보내고(server가 Node로 실행하므로), theme·ui·api는 TypeScript 소스를 내보내 Next `transpilePackages`가 변환한다. api는 틀만 있고 orval 설치·설정은 A가 한다. 패키지 내용은 모두 스텁이다. Turbo `dev`·`typecheck`·앱별 `build`가 `^build`로 shared를 먼저 빌드하고, server Dockerfile이 `packages/shared/dist`를 복사한다. typecheck 8개 작업, 세 앱 build, 임시 코드로 server 실행·web·admin 렌더링과 세 Docker 이미지 안의 패키지 import를 확인했다(임시 코드는 되돌림).

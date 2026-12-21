@@ -31,8 +31,8 @@
 # 빌드할 때 Docker에 넘기는 폴더는 레포 루트예요 (docker build -f apps/server/Dockerfile .)
 
 # ── 공통 바탕 ──────────────────────────────────────────────
-# ARG: 빌드할 때만 쓰는 변수. 기본값은 Node 26.14.0 (.nvmrc와 같게)
-ARG NODE_VERSION=26.14.0
+# ARG: 빌드할 때만 쓰는 변수. 기본값은 Node 26.15.1 (.nvmrc와 같게)
+ARG NODE_VERSION=26.15.1
 # Node가 설치된 가벼운 Debian 이미지에서 시작하고, 이 단계에 "base"라는 이름을 붙여요
 FROM node:${NODE_VERSION}-slim AS base
 # 설치할 pnpm 버전 (루트 package.json의 packageManager와 같게)
