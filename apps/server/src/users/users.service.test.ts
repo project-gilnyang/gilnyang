@@ -176,21 +176,16 @@ describe('UsersService.promote', () => {
     expect(repository.promote).toHaveBeenCalledWith(tx, USER_ID, 'INVITE_CODE');
   });
 
-  it('1행이 바뀌면 오류 없이 끝나요', async () => {
+  it('1행이 바뀌면 true를 돌려줘요', async () => {
     const { service } = setupContract({ promote: vi.fn().mockResolvedValue(1) });
 
-    await expect(service.promote(tx, USER_ID, 'EVIDENCE')).resolves.toBeUndefined();
+    await expect(service.promote(tx, USER_ID, 'EVIDENCE')).resolves.toBe(true);
   });
 
-  it('0행이면(이미 수호집사거나 없는 사용자) 409 STATE_CHANGED를 던져요', async () => {
+  it('0행이면(이미 수호집사거나 없는 사용자) 오류 없이 false를 돌려줘요', async () => {
     const { service } = setupContract({ promote: vi.fn().mockResolvedValue(0) });
 
-    const promise = service.promote(tx, USER_ID, 'INVITE_CODE');
-
-    await expect(promise).rejects.toBeInstanceOf(ConflictException);
-    await expect(promise).rejects.toMatchObject({
-      response: { code: ERROR_CODE.STATE_CHANGED },
-    });
+    await expect(service.promote(tx, USER_ID, 'INVITE_CODE')).resolves.toBe(false);
   });
 });
 
