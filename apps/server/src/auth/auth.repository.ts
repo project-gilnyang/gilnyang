@@ -19,4 +19,15 @@
 // `UserService.nextCatalogNo(tx, userId)` | 도감 번호 원자 +1 | 없음 | B
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
-export {};
+
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../database/prisma.service.js';
+
+@Injectable()
+export class AuthRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  findUserById(userId: number) {
+    return this.prisma.db.orm.public.User.first({ id: userId });
+  }
+}

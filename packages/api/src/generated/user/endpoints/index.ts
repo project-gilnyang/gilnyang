@@ -1,3 +1,4 @@
+export * from './auth/auth';
 export * from './care-logs/care-logs';
 export * from './cat-analyses/cat-analyses';
 export * from './cats/cats';
