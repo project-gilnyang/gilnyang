@@ -98,6 +98,8 @@ export const GetCatsCatIdResponse = zod.object({
   "attribute": zod.enum(['SUN', 'FOREST', 'WATER', 'MOON']),
   "earCut": zod.enum(['YES', 'NONE', 'UNKNOWN']),
   "note": zod.string().nullish(),
+  "lat": zod.number(),
+  "lng": zod.number(),
   "regionName": zod.string(),
   "isRare": zod.boolean(),
   "isFieldVerified": zod.boolean(),

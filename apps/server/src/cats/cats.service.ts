@@ -228,6 +228,8 @@ export class CatsService {
       attribute: detail.cat.attribute,
       earCut: detail.cat.earCut,
       note: detail.cat.note,
+      lat: detail.cat.lat,
+      lng: detail.cat.lng,
       regionName: detail.cat.regionName,
       isRare: detail.cat.isRare,
       isFieldVerified: detail.cat.isFieldVerified,
