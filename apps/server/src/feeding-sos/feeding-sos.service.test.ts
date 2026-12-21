@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — SosService 단위 테스트
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.test.ts
-// 🔨 상태: closeActiveBySpot · closeActiveByRequester · reopenByAcceptor · getSpotSosView 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) — 정책 04 · 01 §6.5 기준.
+// 🔨 상태: closeActiveBySpot · closeActiveByRequester · reopenByAcceptor · getSpotSosView 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · Cron ② expireOverdue 테스트(2026-12-21) — 정책 04 · 01 §6.5 기준.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요. 리포지토리는 가짜(vi.fn)로 바꿔 끼워요.
@@ -461,5 +461,123 @@ describe('SosService.getSpotSosView', () => {
     repository.findActiveSosBySpot.mockRejectedValue(new Error('DB 오류'));
 
     await expect(service.getSpotSosView({ id: NEIGHBOR_ID }, SPOT_ID)).rejects.toThrow('DB 오류');
+  });
+});
+
+// ── expireOverdue (Cron ②) ─────────────────────────────────────
+// 만료 UPDATE 자체(조건)는 리포지토리 SQL이라 여기서는 ① KST 오늘을 넘기는지
+// ② 바뀐 행마다 요청자에게 SOS_EXPIRED가 커밋 후 예약되는지 ③ 0건이면 아무것도 안 하는지 봐요.
+
+const REQUESTER_A = 101;
+const REQUESTER_B = 102;
+
+/** 만료 결과를 정해 둔 가짜 리포지토리 · 트랜잭션과 서비스를 만들어요. */
+function setupExpire(expired: { id: number; spotId: number; requesterId: number }[] = []) {
+  const repository = {
+    expireOverdue: vi.fn().mockResolvedValue(expired),
+    findSpotAliases: vi.fn((_tx: unknown, spotIds: number[]) =>
+      Promise.resolve(
+        [...new Set(spotIds)]
+          .filter((id) => id in ALIASES)
+          .map((id) => ({ id, alias: ALIASES[id] })),
+      ),
+    ),
+  };
+  const notificationService = fakeNotificationService();
+  const prismaService = {
+    db: { transaction: vi.fn((fn: (t: Tx) => Promise<unknown>) => fn(tx)) },
+  };
+  const service = new SosService(
+    repository as unknown as FeedingSosRepository,
+    notificationService as unknown as NotificationService,
+    prismaService as unknown as PrismaService,
+    {} as SpotCoreService,
+  );
+  return { service, repository, notificationService, prismaService };
+}
+
+/** SOS_EXPIRED 알림 한 건의 모양 (정책 04 §10.2 · 01 §6.5) */
+function expiredNotice(userId: number, spotId: number, targetName: string) {
+  return {
+    userId,
+    type: 'SOS_EXPIRED',
+    title: '⏰ 급식이 완료로 확인되지 않았어요',
+    targetName,
+    targetType: 'SPOT',
+    targetId: spotId,
+  };
+}
+
+describe('SosService.expireOverdue', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('트랜잭션 하나에서 KST 오늘을 넘겨 만료해요 (자정 직전 · 직후)', async () => {
+    freezeNow('2026-12-17T14:59:59Z'); // KST 12-17 23:59:59
+    const before = setupExpire();
+    await before.service.expireOverdue();
+    expect(before.prismaService.db.transaction).toHaveBeenCalledTimes(1);
+    expect(before.repository.expireOverdue).toHaveBeenCalledWith(tx, '2026-12-17');
+
+    freezeNow('2026-12-17T15:00:01Z'); // KST 12-18 00:00:01 → 12-17 SOS가 대상이 돼요
+    const after = setupExpire();
+    await after.service.expireOverdue();
+    expect(after.repository.expireOverdue).toHaveBeenCalledWith(tx, '2026-12-18');
+  });
+
+  it('바뀐 행마다 요청자에게만 SOS_EXPIRED를 커밋 후로 예약하고, 건수를 돌려줘요', async () => {
+    freezeNow('2026-12-17T15:05:00Z');
+    const { service, repository, notificationService } = setupExpire([
+      { id: 1, spotId: SPOT_ID, requesterId: REQUESTER_A },
+      { id: 2, spotId: OTHER_SPOT_ID, requesterId: REQUESTER_B },
+    ]);
+
+    await expect(service.expireOverdue()).resolves.toBe(2);
+
+    expect(repository.findSpotAliases).toHaveBeenCalledTimes(1); // 별칭은 한 번에 읽어요
+    expect(repository.findSpotAliases).toHaveBeenCalledWith(tx, [SPOT_ID, OTHER_SPOT_ID]);
+    expect(scheduled).toHaveLength(2);
+    expect(scheduled.every((job) => job.tx === tx)).toBe(true);
+    expect(notificationService.notify).not.toHaveBeenCalled(); // 커밋 전
+
+    await runScheduled();
+    expect(notificationService.notify).toHaveBeenCalledTimes(2);
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      expiredNotice(REQUESTER_A, SPOT_ID, ALIASES[SPOT_ID]!),
+    );
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      expiredNotice(REQUESTER_B, OTHER_SPOT_ID, ALIASES[OTHER_SPOT_ID]!),
+    );
+  });
+
+  it('밥자리 별칭을 찾지 못하면 빈 문자열로 보내요', async () => {
+    freezeNow('2026-12-17T15:05:00Z');
+    const { service, notificationService } = setupExpire([
+      { id: 1, spotId: 999, requesterId: REQUESTER_A },
+    ]);
+
+    await service.expireOverdue();
+    await runScheduled();
+
+    expect(notificationService.notify).toHaveBeenCalledWith(expiredNotice(REQUESTER_A, 999, ''));
+  });
+
+  it('만료할 게 없으면 0을 돌려주고 별칭 읽기 · 알림은 하지 않아요 (5분마다 반복 실행)', async () => {
+    freezeNow('2026-12-17T15:05:00Z');
+    const { service, repository } = setupExpire([]);
+
+    await expect(service.expireOverdue()).resolves.toBe(0);
+    expect(repository.findSpotAliases).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('리포지토리 오류는 그대로 던지고 알림을 예약하지 않아요', async () => {
+    freezeNow('2026-12-17T15:05:00Z');
+    const { service, repository } = setupExpire();
+    repository.expireOverdue.mockRejectedValue(new Error('DB 오류'));
+
+    await expect(service.expireOverdue()).rejects.toThrow('DB 오류');
+    expect(scheduled).toHaveLength(0);
   });
 });
