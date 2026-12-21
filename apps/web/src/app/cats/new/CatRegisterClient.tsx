@@ -11,6 +11,8 @@
 import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+import { useGetMe } from '@gilnyang/api/user';
+
 import { CatAnalysisFlow, type CatAnalysis } from '@/features/cat-analyses';
 import { CatCardRevealOverlay, CatRegisterForm, type CreatedCat } from '@/features/cats';
 
@@ -18,6 +20,8 @@ export function CatRegisterClient() {
   const router = useRouter();
   const [analysis, setAnalysis] = useState<CatAnalysis | null>(null);
   const [createdCat, setCreatedCat] = useState<CreatedCat | null>(null);
+  // ㊺ 카드의 `Found by 닉네임`. 카드가 나올 때 바로 보이도록 등록 화면에 들어올 때 미리 받는다.
+  const { data: me } = useGetMe();
 
   const handleClose = useCallback(() => {
     // 들어온 곳(안부 탭 등)으로 돌아간다. 바로 이 주소로 들어왔으면 안부 탭으로 간다.
@@ -30,7 +34,13 @@ export function CatRegisterClient() {
   }, []);
 
   if (createdCat) {
-    return <CatCardRevealOverlay cat={createdCat} onClose={() => router.replace('/cats')} />;
+    return (
+      <CatCardRevealOverlay
+        cat={createdCat}
+        authorNickname={me?.nickname}
+        onClose={() => router.replace('/cats')}
+      />
+    );
   }
 
   if (!analysis) {
