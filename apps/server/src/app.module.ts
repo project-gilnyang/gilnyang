@@ -44,6 +44,7 @@ import { CareLogsModule } from './care-logs/care-logs.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { UsersModule } from './users/users.module.js';
 import { MapModule } from './map/map.module.js';
+import { FeedingSosModule } from './feeding-sos/feeding-sos.module.js';
 
 /**
  * 사용자 앱 API 모듈 (`gilnyang.com/api/v1/*`, 06 §2).
@@ -64,6 +65,7 @@ const USER_API_MODULES: Type[] = [
   // FeedingSpotsModule, NeighborhoodsModule,
   // ── D: 급식 SOS · 돌봄 일지 · 승급
   CareLogsModule,
+  FeedingSosModule,
   // ── E: 공지 · 초대 코드
   // NoticesModule, InviteCodesModule,
 ];
