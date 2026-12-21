@@ -67,16 +67,22 @@ export class S3StorageService {
     return input.key;
   }
 
-  async deleteObjects(visibility: BucketVisibility, keys: string[]): Promise<void> {
+  /**
+   * 파일을 지우고 **지우지 못한 키**를 돌려준다(모두 지웠으면 빈 배열).
+   * S3는 일부 파일만 실패해도 요청 자체는 성공으로 응답하므로 응답의 Errors를 확인해야 한다.
+   * 이미 없는 파일은 지운 것으로 본다(S3 동작).
+   */
+  async deleteObjects(visibility: BucketVisibility, keys: string[]): Promise<string[]> {
     if (keys.length === 0) {
-      return;
+      return [];
     }
 
     const bucket = this.getBucketName(visibility);
+    const failedKeys: string[] = [];
 
     for (let i = 0; i < keys.length; i += S3_DELETE_BATCH_SIZE) {
       const chunk = keys.slice(i, i + S3_DELETE_BATCH_SIZE);
-      await this.client.send(
+      const response = await this.client.send(
         new DeleteObjectsCommand({
           Bucket: bucket,
           Delete: {
@@ -85,7 +91,17 @@ export class S3StorageService {
           },
         }),
       );
+
+      const errors = response.Errors ?? [];
+      if (errors.some((error) => !error.Key)) {
+        // 어떤 파일이 실패했는지 모르면 묶음 전체를 실패로 본다.
+        failedKeys.push(...chunk);
+      } else {
+        failedKeys.push(...errors.flatMap((error) => (error.Key ? [error.Key] : [])));
+      }
     }
+
+    return failedKeys;
   }
 
   async getPresignedGetUrl(key: string, expiresInSeconds: number): Promise<string> {
