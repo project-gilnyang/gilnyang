@@ -110,7 +110,7 @@ export function CatCard({ card, popularBadge = false, onPressCard, className }: 
         {/* 아트 창 */}
         <div className={clsx(styles.artBezel, metal)}>
           <div className={clsx(styles.artWindow, rare && styles.artInRare)}>
-            <CatCardArt card={card}>
+            <CatCardArt card={card} cutoutArea="card">
               {SPARKLES.map((s) => (
                 <span
                   key={`${s.left}-${s.top}`}
