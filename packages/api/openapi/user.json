@@ -408,9 +408,9 @@
         ]
       }
     },
-    "/api/v1/cats/cared": {
+    "/api/v1/cats/mine": {
       "get": {
-        "operationId": "CatsController_getCaredCats",
+        "operationId": "CatsController_getMyCats",
         "parameters": [
           {
             "name": "sort",
@@ -452,7 +452,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GetCatsCaredResponseDto"
+                  "$ref": "#/components/schemas/GetCatsMineResponseDto"
                 }
               }
             }
@@ -468,7 +468,7 @@
             }
           }
         },
-        "summary": "안부 탭 목록 조회",
+        "summary": "안부 탭 목록 조회 (내가 등록한 고양이)",
         "tags": [
           "Cats"
         ]
@@ -1412,7 +1412,7 @@
           "createdAt"
         ]
       },
-      "CaredCatItemDto": {
+      "MyCatItemDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -1481,6 +1481,11 @@
           "isHiddenByAdmin": {
             "type": "boolean",
             "example": false
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "고양이 등록 시각",
+            "example": "2026-12-17T10:00:00.000Z"
           }
         },
         "required": [
@@ -1495,26 +1500,33 @@
           "isFieldVerified",
           "cutoutImageUrl",
           "careCount",
-          "isHiddenByAdmin"
+          "isHiddenByAdmin",
+          "createdAt"
         ]
       },
-      "GetCatsCaredResponseDto": {
+      "GetCatsMineResponseDto": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/CaredCatItemDto"
+              "$ref": "#/components/schemas/MyCatItemDto"
             }
           },
           "nextCursor": {
             "type": "number",
             "nullable": true,
             "example": null
+          },
+          "totalCount": {
+            "type": "number",
+            "description": "내가 등록한 고양이 전체 수 (삭제 제외, 운영자 숨김 포함). 커서와 상관없음",
+            "example": 8
           }
         },
         "required": [
-          "items"
+          "items",
+          "totalCount"
         ]
       },
       "GetCatsCatIdResponseDto": {

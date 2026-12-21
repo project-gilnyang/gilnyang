@@ -1,14 +1,24 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: B — 라우팅 페이지 (제안 경로)
+// 👤 담당: B — 냥이 정보 수정 페이지 (㉝-1)
 // 📍 이 파일: apps/web/src/app/cats/[catId]/edit/page.tsx
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — 호출하는 모듈 및 담당 정책의 협업 계약 확인. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 02 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// GET /api/v1/cats/:catId | 가드 M, oA | 상세. SEO 서버 렌더링(비로그인) + 브라우저 재조회(개인화). 숨김은 작성자만
-// PATCH /api/v1/cats/:catId | 가드 M, A, S | 내 카드 수정 (사진 · 응급 · 레어 제외)
-// 화면: ㉝-1 냥이 정보 수정
-// 실제 URL은 Figma 및 팀 확인 후 확정. 페이지에서 기능 컴포넌트 조합.
-export default function Page() {
-  return null;
+// 📚 근거 — 02 §6.9.
+// ══════════════════════════════════════════════════════════════
+import { notFound } from 'next/navigation';
+
+import { CatEditForm, fetchPublicCat } from '@/features/cats';
+
+interface PageProps {
+  params: Promise<{ catId: string }>;
+}
+
+export default async function Page({ params }: PageProps) {
+  const { catId } = await params;
+  const id = Number(catId);
+  if (!Number.isInteger(id) || id < 1) {
+    notFound();
+  }
+
+  const initialCat = await fetchPublicCat(id);
+
+  return <CatEditForm catId={id} initialCat={initialCat} />;
 }

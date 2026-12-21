@@ -15,53 +15,13 @@ export const page = style({
   background: vars.color.bg.layerDefault,
 });
 
-export const hero = recipe({
-  base: {
-    position: 'relative',
-    width: '100%',
-    height: 340,
-    overflow: 'hidden',
-    flexShrink: 0,
-  },
-  variants: {
-    attribute: {
-      SUN: {
-        background: `linear-gradient(155deg, ${vars.color.card.sun.from} 0%, ${vars.color.card.sun.to} 100%)`,
-      },
-      FOREST: {
-        background: `linear-gradient(155deg, ${vars.color.card.forest.from} 0%, ${vars.color.card.forest.to} 100%)`,
-      },
-      WATER: {
-        background: `linear-gradient(155deg, ${vars.color.card.water.from} 0%, ${vars.color.card.water.to} 100%)`,
-      },
-      MOON: {
-        background: `linear-gradient(155deg, ${vars.color.card.moon.from} 0%, ${vars.color.card.moon.to} 100%)`,
-      },
-    },
-  },
-  defaultVariants: {
-    attribute: 'SUN',
-  },
-});
-
-export const heroBg = style({
-  position: 'absolute',
-  inset: 0,
+export const hero = style({
+  position: 'relative',
   width: '100%',
-  height: '100%',
-  objectFit: 'cover',
-});
-
-export const heroCutout = style({
-  position: 'absolute',
-  left: '50%',
-  bottom: 0,
-  transform: 'translateX(-50%)',
-  width: '88%',
-  height: '92%',
-  objectFit: 'contain',
-  objectPosition: 'center bottom',
-  pointerEvents: 'none',
+  height: 360,
+  overflow: 'hidden',
+  flexShrink: 0,
+  background: vars.color.bg.neutralWeak,
 });
 
 export const topBar = style({

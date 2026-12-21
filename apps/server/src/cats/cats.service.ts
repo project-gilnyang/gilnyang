@@ -24,6 +24,7 @@ import {
   NOTIFICATION_TYPE,
 } from '../notifications/notification.types.js';
 import { NotificationService } from '../notifications/notifications.service.js';
+import { UsersService } from '../users/users.service.js';
 import {
   CatsRepository,
   PUBLIC_CAT_FILTER,
@@ -33,11 +34,11 @@ import {
 } from './cats.repository.js';
 import type { DeleteCatsCatIdResponseDto } from './dto/delete-cats-catid.dto.js';
 import {
-  CARED_SORT,
-  type CaredCatItemDto,
-  type GetCatsCaredQueryDto,
-  type GetCatsCaredResponseDto,
-} from './dto/get-cats-cared.dto.js';
+  MY_CATS_SORT,
+  type MyCatItemDto,
+  type GetCatsMineQueryDto,
+  type GetCatsMineResponseDto,
+} from './dto/get-cats-mine.dto.js';
 import type { GetCatsCatIdResponseDto } from './dto/get-cats-catid.dto.js';
 import type { PatchCatsCatIdDto, PatchCatsCatIdResponseDto } from './dto/patch-cats-catid.dto.js';
 import type { PostCatsDto, PostCatsResponseDto } from './dto/post-cats.dto.js';
@@ -67,6 +68,7 @@ export class CatsService {
     private readonly repository: CatsRepository,
     private readonly neighborhoodService: NeighborhoodService,
     private readonly notificationService: NotificationService,
+    private readonly usersService: UsersService,
   ) {}
 
   /**
@@ -105,6 +107,7 @@ export class CatsService {
       lng: dto.lng,
       regionName: dto.regionName.trim(),
       isEmergency: dto.isEmergency,
+      issueCatalogNo: (tx) => this.usersService.nextCatalogNo(tx, userId),
       computeIsRare: ({ isFieldVerified, hasDuplicateImageHash }) => {
         if (hasDuplicateImageHash) {
           return false;
@@ -201,20 +204,17 @@ export class CatsService {
     };
   }
 
-  async getCaredCats(
-    userId: number,
-    query: GetCatsCaredQueryDto,
-  ): Promise<GetCatsCaredResponseDto> {
-    const sort = query.sort ?? CARED_SORT.LATEST;
+  async getMyCats(userId: number, query: GetCatsMineQueryDto): Promise<GetCatsMineResponseDto> {
+    const sort = query.sort ?? MY_CATS_SORT.LATEST;
     const limit = query.limit ?? 20;
 
-    const { items, nextCursor } = await this.repository.findCaredCats(userId, {
+    const { items, nextCursor, totalCount } = await this.repository.findMyCats(userId, {
       sort,
       cursor: query.cursor,
       limit,
     });
 
-    const mappedItems: CaredCatItemDto[] = items.map((cat) => ({
+    const mappedItems: MyCatItemDto[] = items.map((cat) => ({
       id: cat.id,
       catalogNo: cat.catalogNo,
       name: cat.name,
@@ -229,11 +229,13 @@ export class CatsService {
       bodyBgUrl: cat.bodyBgUrl,
       careCount: cat.careCount,
       isHiddenByAdmin: cat.isHiddenByAdmin,
+      createdAt: cat.createdAt.toISOString(),
     }));
 
     return {
       items: mappedItems,
       nextCursor,
+      totalCount,
     };
   }
 

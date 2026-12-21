@@ -31,8 +31,8 @@ import { defineConfig } from 'orval';
 const MUTATOR = { path: './src/client/axios-instance.ts', name: 'customInstance' };
 
 /**
- * 훅·함수 이름을 "요청 방식 + 주소"로 정해요: `GET /cats/cared` → `getCatsCared`(훅은 `useGetCatsCared`).
- * 기본값은 서버 메서드 이름(`catsControllerGetCaredCats`)을 따라가서 길고, 컨트롤러 이름이 바뀌면 프론트 코드도 깨져요.
+ * 훅·함수 이름을 "요청 방식 + 주소"로 정해요: `GET /cats/mine` → `getCatsMine`(훅은 `useGetCatsMine`).
+ * 기본값은 서버 메서드 이름(`catsControllerGetMyCats`)을 따라가서 길고, 컨트롤러 이름이 바뀌면 프론트 코드도 깨져요.
  * 주소 앞부분(`/api/v1`, `/api/admin/v1`)은 빼고, 주소 조각은 대문자로 이어 붙여요(정책 07의 `useGetMe` 방식).
  * 요청 방식+주소 조합은 API마다 유일해서 이름이 겹치지 않아요.
  */

@@ -8,9 +8,10 @@ import {
   NOTIFICATION_TYPE,
 } from '../notifications/notification.types.js';
 import type { NotificationService } from '../notifications/notifications.service.js';
+import type { UsersService } from '../users/users.service.js';
 import type { CatRecord, CatsRepository } from './cats.repository.js';
 import { CatsService } from './cats.service.js';
-import { CARED_SORT } from './dto/get-cats-cared.dto.js';
+import { MY_CATS_SORT } from './dto/get-cats-mine.dto.js';
 import { CAT_ATTRIBUTE, EAR_CUT_STATUS } from './dto/post-cats.dto.js';
 
 const { afterCommitMock } = vi.hoisted(() => ({
@@ -26,6 +27,7 @@ function createCatsService(
   deps: {
     neighborhoodService?: NeighborhoodService;
     notificationService?: NotificationService;
+    usersService?: UsersService;
   } = {},
 ) {
   const neighborhoodService =
@@ -34,7 +36,10 @@ function createCatsService(
   const notificationService =
     deps.notificationService ??
     ({ notify: vi.fn().mockResolvedValue(undefined) } as unknown as NotificationService);
-  return new CatsService(repository, neighborhoodService, notificationService);
+  const usersService =
+    deps.usersService ??
+    ({ nextCatalogNo: vi.fn().mockResolvedValue(1) } as unknown as UsersService);
+  return new CatsService(repository, neighborhoodService, notificationService, usersService);
 }
 
 function createSampleCat(overrides: Partial<CatRecord> = {}): CatRecord {
@@ -223,19 +228,22 @@ describe('CatsService', () => {
     }
   });
 
-  it('getCaredCats는 정렬/커서 목록과 nextCursor를 반환한다', async () => {
+  it('getMyCats는 숨김 카드를 포함한 목록과 nextCursor · 전체 수 · 등록일을 반환한다', async () => {
     const repository = {
-      findCaredCats: vi.fn().mockResolvedValue({
+      findMyCats: vi.fn().mockResolvedValue({
         items: [createSampleCat({ isHiddenByAdmin: true })],
         nextCursor: 55,
+        totalCount: 8,
       }),
     } as unknown as CatsRepository;
     const service = createCatsService(repository);
 
-    const res = await service.getCaredCats(7, { sort: CARED_SORT.LATEST, limit: 20 });
+    const res = await service.getMyCats(7, { sort: MY_CATS_SORT.LATEST, limit: 20 });
     expect(res.nextCursor).toBe(55);
     expect(res.items).toHaveLength(1);
     expect(res.items[0]?.isHiddenByAdmin).toBe(true);
+    expect(res.items[0]?.createdAt).toBe('2026-12-17T10:00:00.000Z');
+    expect(res.totalCount).toBe(8);
   });
 
   it('createCat은 응급 제보(isEmergency=true)일 때 afterCommit에 3km 수호집사 알림을 등록한다', async () => {
@@ -324,5 +332,34 @@ describe('CatsService', () => {
     });
 
     expect(afterCommitMock).not.toHaveBeenCalled();
+  });
+
+  it('createCat은 트랜잭션 안에서 UsersService.nextCatalogNo(tx, userId)로 도감 번호를 발급한다', async () => {
+    const fakeTx = { id: 'tx-catalog' } as unknown as Tx;
+    const nextCatalogNo = vi.fn().mockResolvedValue(42);
+    const repository = {
+      createCatFromAnalysis: vi.fn(async (params) => {
+        const catalogNo = await params.issueCatalogNo(fakeTx);
+        return createSampleCat({ catalogNo });
+      }),
+    } as unknown as CatsRepository;
+    const service = createCatsService(repository, {
+      usersService: { nextCatalogNo } as unknown as UsersService,
+    });
+
+    const res = await service.createCat(7, {
+      analysisId: '6d3f1a2b-4c5d-6e7f-8a9b-0c1d2e3f4a5b',
+      name: '치즈',
+      coatCode: 'CHEESE',
+      earCut: EAR_CUT_STATUS.YES,
+      note: null,
+      lat: 37.5635,
+      lng: 126.9235,
+      regionName: '마포구 연남동',
+      isEmergency: false,
+    });
+
+    expect(nextCatalogNo).toHaveBeenCalledWith(fakeTx, 7);
+    expect(res.catalogNo).toBe(42);
   });
 });

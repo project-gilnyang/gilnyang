@@ -15,7 +15,7 @@ import {
 } from '@heroicons/react/24/outline';
 
 import type { GetCatsCatIdResponseDto } from '@gilnyang/api/user';
-import { COAT_DISPLAYS } from '@gilnyang/cat-card';
+import { COAT_DISPLAYS, CatCardArt } from '@gilnyang/cat-card';
 import { StaticMap } from '@gilnyang/map';
 import { toKst } from '@gilnyang/shared';
 import { AppLayout, BottomSheet, Modal, enqueueSnackbar } from '@gilnyang/ui';
@@ -99,13 +99,15 @@ export function CatDetailView({ catId, initialCat }: CatDetailViewProps) {
   return (
     <AppLayout>
       <div className={styles.page}>
-        <div className={styles.hero({ attribute: cat.attribute })}>
-          {cat.artBgUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img className={styles.heroBg} src={cat.artBgUrl} alt="" />
-          )}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className={styles.heroCutout} src={cat.cutoutImageUrl} alt={cat.name} />
+        <div className={styles.hero}>
+          <CatCardArt
+            card={{
+              name: cat.name,
+              attribute: cat.attribute,
+              cutoutImageUrl: cat.cutoutImageUrl,
+              artBgUrl: cat.artBgUrl ?? null,
+            }}
+          />
 
           <div className={styles.topBar}>
             <button

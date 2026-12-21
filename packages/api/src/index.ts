@@ -11,7 +11,7 @@
 //
 //    | 가져올 것                        | import 경로                | 예                                      |
 //    | -------------------------------- | -------------------------- | --------------------------------------- |
-//    | 사용자 훅·타입 (web)             | `@gilnyang/api/user`       | `useGetCatsCared`, `PostCatsDto`        |
+//    | 사용자 훅·타입 (web)             | `@gilnyang/api/user`       | `useGetCatsMine`, `PostCatsDto`        |
 //    | 사용자 zod 스키마 (web 폼)       | `@gilnyang/api/user/zod`   | `PostCatsBody`                          |
 //    | 어드민 훅·타입 (admin)           | `@gilnyang/api/admin`      |                                         |
 //    | 어드민 zod 스키마 (admin 폼)     | `@gilnyang/api/admin/zod`  |                                         |
