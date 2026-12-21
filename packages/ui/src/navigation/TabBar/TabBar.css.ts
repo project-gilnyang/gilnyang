@@ -13,7 +13,7 @@ export const root = style({
   gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
   alignItems: 'stretch',
   width: '100%',
-  maxWidth: '398px',
+  maxWidth: '408px',
   height: '64px',
   border: `1px solid color-mix(in srgb, ${vars.color.fg.onNeutralSolid} 70%, transparent)`,
   borderRadius: vars.radius.full,

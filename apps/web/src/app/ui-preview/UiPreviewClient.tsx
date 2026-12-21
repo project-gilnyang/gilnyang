@@ -83,7 +83,7 @@ const bottomSheetScenarios: { id: BottomSheetScenario; label: string }[] = [
   { id: 'long', label: '긴 콘텐츠형' },
 ];
 
-const appLayoutWidths = [320, 375, 390, 430, 768] as const;
+const appLayoutWidths = [320, 375, 390, 430, 440, 768] as const;
 type AppLayoutContent = 'short' | 'long' | 'full-width';
 
 const tabBarPaths: Record<TabBarItemId, string> = {
@@ -112,10 +112,10 @@ export function UiPreviewClient() {
   const [sheetStatus, setSheetStatus] = useState('아직 시트 동작이 실행되지 않았습니다.');
   const [appLayoutWidth, setAppLayoutWidth] = useState<(typeof appLayoutWidths)[number]>(375);
   const [appLayoutContent, setAppLayoutContent] = useState<AppLayoutContent>('short');
-  const [tabBarWidth, setTabBarWidth] = useState<(typeof appLayoutWidths)[number]>(430);
+  const [tabBarWidth, setTabBarWidth] = useState<(typeof appLayoutWidths)[number]>(440);
   const [activeTabItem, setActiveTabItem] = useState<TabBarItemId>('home');
   const [hasUnreadTabNotification, setHasUnreadTabNotification] = useState(true);
-  const [snackbarWidth, setSnackbarWidth] = useState<(typeof appLayoutWidths)[number]>(430);
+  const [snackbarWidth, setSnackbarWidth] = useState<(typeof appLayoutWidths)[number]>(440);
   const [snackbarHasTabBar, setSnackbarHasTabBar] = useState(true);
   const [snackbarPlacement, setSnackbarPlacement] = useState<'sample' | 'viewport'>('sample');
   const [showStaticSnackbar, setShowStaticSnackbar] = useState(false);
@@ -180,7 +180,7 @@ export function UiPreviewClient() {
         <h2 id="app-layout-title">공통 AppLayout 미리보기</h2>
         <p>
           한 번에 하나의 부모 너비와 콘텐츠만 렌더링합니다. 768px 부모에서도 AppLayout은 최대
-          430px로 가운데 배치됩니다. 프레임 자체의 최소 높이 100dvh를 그대로 확인합니다.
+          440px로 가운데 배치됩니다. 프레임 자체의 최소 높이 100dvh를 그대로 확인합니다.
         </p>
         <div className={styles.controls} aria-label="부모 컨테이너 너비 선택">
           {appLayoutWidths.map((width) => (
@@ -216,7 +216,7 @@ export function UiPreviewClient() {
         </div>
         <output className={styles.status} aria-live="polite">
           부모 너비: {appLayoutWidth}px · 선택 콘텐츠: {appLayoutContent} · 실제 AppLayout 최대
-          너비: 430px
+          너비: 440px
         </output>
         <div
           className={styles.appLayoutViewport}
@@ -284,7 +284,7 @@ export function UiPreviewClient() {
           /cats, MY /me이며 실제 페이지 이동이나 라우팅 변경은 없습니다.
         </p>
         <p className={styles.modalNote}>
-          430px 프레임에서 좌우 16px · TabBar 최대 너비 398px · 높이 64px · 하단 12px입니다.
+          440px 프레임에서 좌우 16px · TabBar 최대 너비 408px · 높이 64px · 하단 12px입니다.
           아이콘은 Heroicons 24/solid의 HomeIcon, SparklesIcon, UserIcon을 사용합니다. Figma 원본은
           비활성 상태도 채워진 실루엣이며, 아이콘 선·면 형상은 원본 벡터와 완전히 같지는 않을 수
           있습니다.
@@ -307,7 +307,7 @@ export function UiPreviewClient() {
           ))}
         </div>
         <output className={styles.status} aria-live="polite">
-          부모 너비 {tabBarWidth}px · AppLayout 실제 너비 최대 430px · 활성 메뉴 {activeTabItem} ·
+          부모 너비 {tabBarWidth}px · AppLayout 실제 너비 최대 440px · 활성 메뉴 {activeTabItem} ·
           가상 경로 {tabBarPaths[activeTabItem]}
         </output>
         <div
@@ -395,7 +395,7 @@ export function UiPreviewClient() {
         </p>
         <p className={styles.modalNote}>
           표본 배치는 선택한 AppLayout 폭 안에서 확인합니다. 브라우저 viewport 배치는 화면 전체를
-          기준으로 고정됩니다. 768px 선택 시 AppLayout은 430px로 제한됩니다.
+          기준으로 고정됩니다. 768px 선택 시 AppLayout은 440px로 제한됩니다.
         </p>
 
         <div className={styles.controls} role="group" aria-label="Snackbar 부모 화면 너비 선택">
@@ -440,7 +440,7 @@ export function UiPreviewClient() {
         </div>
 
         <output className={styles.status} aria-live="polite">
-          선택 너비 {snackbarWidth}px · AppLayout 최대 430px · 배치{' '}
+          선택 너비 {snackbarWidth}px · AppLayout 최대 440px · 배치{' '}
           {snackbarPlacement === 'sample' ? '표본 내부' : '브라우저 viewport'} · TabBar{' '}
           {snackbarHasTabBar ? '있음: 하단 92px + safe area' : '없음: 하단 16px + safe area'}
         </output>
@@ -795,7 +795,7 @@ export function UiPreviewClient() {
           권한은 연결하지 않습니다.
         </p>
         <p className={styles.modalNote}>
-          확인 기준: 최대 너비 430px · 상단 radius 24px · 좌우 여백 16px · handle 40×4px · 제목
+          확인 기준: 최대 너비 440px · 상단 radius 24px · 좌우 여백 16px · handle 40×4px · 제목
           18/25px · 본문 15/22px · 긴 본문 내부 스크롤 · footer 고정 영역.
         </p>
         <div className={styles.row}>

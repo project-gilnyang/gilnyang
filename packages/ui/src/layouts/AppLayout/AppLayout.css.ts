@@ -10,7 +10,7 @@ import { vars } from '@gilnyang/theme';
 
 export const root = style({
   width: '100%',
-  maxWidth: '430px',
+  maxWidth: '440px',
   minHeight: '100dvh',
   marginInline: 'auto',
   background: vars.color.bg.layerDefault,

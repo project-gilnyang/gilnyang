@@ -10,7 +10,7 @@ const hostBase = {
   zIndex: 1100,
   left: '50%',
   width: 'calc(100vw - 32px)',
-  maxWidth: '398px',
+  maxWidth: '408px',
   transform: 'translateX(-50%)',
   pointerEvents: 'none' as const,
 };
