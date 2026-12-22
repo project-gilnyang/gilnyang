@@ -57,10 +57,10 @@ export class MapPinDto {
   @ApiProperty({ example: 101 })
   catId: number;
 
-  @ApiProperty({ example: 37.561, description: '위도. 약 270m 칸 안의 흐린 값' })
+  @ApiProperty({ example: 37.561, description: '위도. 약 500m 칸 안의 흐린 값' })
   lat: number;
 
-  @ApiProperty({ example: 126.924, description: '경도. 약 270m 칸 안의 흐린 값' })
+  @ApiProperty({ example: 126.924, description: '경도. 약 500m 칸 안의 흐린 값' })
   lng: number;
 
   @ApiProperty({ description: '내가 안부 챙기는 고양이인가요? (비로그인은 항상 false)' })
