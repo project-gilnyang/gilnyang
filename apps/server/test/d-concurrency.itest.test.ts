@@ -1,4 +1,4 @@
-// 👤 담당: D — SOS · 돌봄 일지 동시성 · Cron ② 통합 테스트 (공용 개발 DB, SSM 터널 필요)
+// 👤 담당: D — SOS · 돌봄 일지 동시성 · 완료 취소(⑳-2) · Cron ② 통합 테스트 (공용 개발 DB, SSM 터널 필요)
 // 실행: apps/server에서 RUN_DB_ITEST=1 pnpm exec vitest run test/d-concurrency.itest.test.ts
 // RUN_DB_ITEST가 없으면 건너뛰어요(CI에서는 실행하지 않음).
 // 테스트 데이터는 provider='itest-d' 사용자에 묶어서 넣고, 시작 · 끝에 그 데이터만 지워요.
@@ -225,6 +225,90 @@ describe.runIf(RUN)('D SOS · 돌봄 일지 동시성 · Cron ② (공용 개발
     }
     const rows = await prisma.db.orm.public.FeedingSos.where({ spotId: spot.id }).all();
     expect(rows).toHaveLength(1);
+  }, 60_000);
+
+  /** 요청자 · 밥자리 · 수락자를 만들고 오늘 SOS를 완료까지 진행해요. */
+  async function createCompletedSos() {
+    const opened = await createOpenSos();
+    const acceptor = await createUser();
+    await sos.accept(acceptor, opened.sosId);
+    await sos.complete(acceptor.id, opened.sosId);
+    spotCore.changeFeedCount.mockClear(); // 완료 때의 +1은 세지 않고 이후만 봐요
+    return { ...opened, acceptor };
+  }
+
+  it('완료 취소(새 SOS 없음): ACCEPTED로 돌아가고 이웃 기록 삭제 · 누적 -1 · 정정 알림 1개', async () => {
+    const { requester, spot, sosId, acceptor } = await createCompletedSos();
+
+    const detail = await sos.cancelComplete(acceptor.id, sosId);
+
+    expect(detail.status).toBe('ACCEPTED');
+    const logs = await prisma.db.orm.public.CareLog.where({ spotId: spot.id }).all();
+    expect(logs).toHaveLength(0);
+    expect(spotCore.changeFeedCount).toHaveBeenCalledTimes(1);
+    expect(spotCore.changeFeedCount).toHaveBeenCalledWith(expect.anything(), spot.id, -1);
+    expect(await notificationsOf(requester.id, 'SOS_CORRECTED')).toHaveLength(1);
+  }, 60_000);
+
+  it('완료 → 새 SOS → 완료 취소: 409 NEW_SOS_EXISTS, 완료 SOS · 이웃 기록 · 누적 수는 그대로 (⑳-2)', async () => {
+    const { requester, spot, sosId, acceptor } = await createCompletedSos();
+    const newSos = await sos.create(requester.id, spot.id, {
+      targetDate: todayKst(),
+      timeSlot: 'ANY',
+      memo: MEMO,
+    });
+
+    const result = await sos.cancelComplete(acceptor.id, sosId).catch((e: unknown) => e);
+
+    expect(result).toBeInstanceOf(ConflictException);
+    expect((result as ConflictException).getResponse()).toMatchObject({
+      code: ERROR_CODE.NEW_SOS_EXISTS,
+    });
+    const statusOf = async (id: number) =>
+      (await prisma.db.orm.public.FeedingSos.where({ id }).first())?.status;
+    expect(await statusOf(sosId)).toBe('COMPLETED');
+    expect(await statusOf(newSos.id)).toBe('OPEN');
+    const logs = await prisma.db.orm.public.CareLog.where({ spotId: spot.id }).all();
+    expect(logs).toHaveLength(1);
+    expect(logs[0]?.fedByType).toBe('SOS_NEIGHBOR');
+    expect(spotCore.changeFeedCount).not.toHaveBeenCalled();
+    expect(await notificationsOf(requester.id, 'SOS_CORRECTED')).toHaveLength(0);
+  }, 60_000);
+
+  it('완료 취소와 새 SOS 작성이 동시에 와도 활성 SOS는 1개뿐 (한쪽만 성공)', async () => {
+    const { requester, spot, sosId, acceptor } = await createCompletedSos();
+
+    const [cancelResult, createResult] = await Promise.allSettled([
+      sos.cancelComplete(acceptor.id, sosId),
+      sos.create(requester.id, spot.id, { targetDate: todayKst(), timeSlot: 'ANY', memo: MEMO }),
+    ]);
+
+    // 둘 중 정확히 하나만 성공해요. 먼저 잠금을 잡은 쪽이 이겨요.
+    const okCount = [cancelResult, createResult].filter((r) => r.status === 'fulfilled').length;
+    expect(okCount).toBe(1);
+    const active = await prisma.db.orm.public.FeedingSos.where({ spotId: spot.id })
+      .where((s) => s.status.in(['OPEN', 'ACCEPTED']))
+      .all();
+    expect(active).toHaveLength(1);
+
+    if (cancelResult.status === 'fulfilled') {
+      // 완료 취소가 먼저: 옛 SOS가 ACCEPTED(활성)라 새 작성은 409 SOS_ALREADY_ACTIVE
+      expect(active[0]?.id).toBe(sosId);
+      expect(
+        ((createResult as PromiseRejectedResult).reason as ConflictException).getResponse(),
+      ).toMatchObject({ code: ERROR_CODE.SOS_ALREADY_ACTIVE });
+      expect(spotCore.changeFeedCount).toHaveBeenCalledWith(expect.anything(), spot.id, -1);
+    } else {
+      // 새 작성이 먼저: 완료 취소는 409 NEW_SOS_EXISTS, 이웃 기록 · 누적 수 그대로
+      expect(active[0]?.id).not.toBe(sosId);
+      expect((cancelResult.reason as ConflictException).getResponse()).toMatchObject({
+        code: ERROR_CODE.NEW_SOS_EXISTS,
+      });
+      expect(spotCore.changeFeedCount).not.toHaveBeenCalled();
+    }
+    console.log(
+      `[완료 취소 vs 새 SOS] 이긴 쪽: ${cancelResult.status === 'fulfilled' ? '완료 취소' : '새 SOS'}`,
+    );
   }, 60_000);
 
   it('Cron ② 만료 UPDATE: 어제 OPEN만 EXPIRED, 어제 COMPLETED · 오늘 OPEN은 그대로 (롤백)', async () => {
