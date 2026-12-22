@@ -30,7 +30,7 @@ export interface CatDetailViewProps {
   initialCat: GetCatsCatIdResponseDto | null;
 }
 
-/** 남의 글은 약 270m 칸 안의 흐린 좌표라서, 칸 전체가 보이게 더 넓게 본다(02 §5.8). */
+/** 남의 글은 약 500m 칸 안의 흐린 좌표라서, 칸 전체가 보이게 더 넓게 본다(02 §5.8). */
 const BLURRED_MAP_LEVEL = 5;
 
 const EAR_CUT_LABEL: Record<GetCatsCatIdResponseDto['earCut'], string> = {
