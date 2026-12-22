@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { GetCatsMineSort, type MyCatItemDto } from '@gilnyang/api/user';
 import { CatCardArt } from '@gilnyang/cat-card';
 import { toKst } from '@gilnyang/shared';
-import { Button } from '@gilnyang/ui';
+import { Button, EmptyState, ErrorState } from '@gilnyang/ui';
 
 import { useMyCats } from '../hooks/useCats';
 import * as styles from './CatsPage.css';
@@ -60,14 +60,7 @@ export function CatsPage() {
     return (
       <div className={styles.centerState}>
         {isError ? (
-          <>
-            <p className={styles.stateText} role="alert">
-              고양이 목록을 불러오지 못했어요.
-            </p>
-            <Button size="md" loading={isFetching} onClick={() => void refetch()}>
-              다시 시도
-            </Button>
-          </>
+          <ErrorState onRetry={() => void refetch()} retrying={isFetching} />
         ) : (
           <p className={styles.stateText} role="status">
             고양이 목록을 불러오는 중이에요...
@@ -83,16 +76,15 @@ export function CatsPage() {
   if (cats.length === 0) {
     return (
       <div className={styles.centerState}>
-        <span className={styles.emptyIcon} aria-hidden>
-          🐱
-        </span>
-        <p className={styles.stateText}>
-          아직 안부를 전한 골목친구가 없어요.
-          <br />첫 만남을 기록해보세요!
-        </p>
-        <Link href="/cats/new" className={styles.emptyLink}>
-          첫 만남 기록하기
-        </Link>
+        <EmptyState
+          title="🐱 아직 안부를 전한 골목친구가 없어요"
+          description="첫 만남을 기록해보세요!"
+          action={
+            <Link href="/cats/new" className={styles.emptyLink}>
+              첫 만남 기록하기
+            </Link>
+          }
+        />
       </div>
     );
   }

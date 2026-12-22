@@ -18,8 +18,8 @@ import {
 } from '@gilnyang/api/user';
 import { COAT_DISPLAYS, CatCardArt, type EarCutStatus } from '@gilnyang/cat-card';
 import { LocationPicker, StaticMap, type LocationPickerResult } from '@gilnyang/map';
-import { TEXT_LENGTH, countGraphemes, toKst } from '@gilnyang/shared';
-import { enqueueSnackbar } from '@gilnyang/ui';
+import { TEXT_LENGTH, toKst } from '@gilnyang/shared';
+import { enqueueSnackbar, useCharLimit } from '@gilnyang/ui';
 
 import { useCatDetail } from '../hooks/useCatDetail';
 import * as styles from './CatRegisterForm.css';
@@ -90,9 +90,17 @@ function CatEditInnerForm({ cat, onBack }: { cat: GetCatsCatIdResponseDto; onBac
   const [isPickerOpen, setIsPickerOpen] = useState(false);
 
   const selectedCoat = findCoatDisplay(coatCode) ?? COAT_DISPLAYS[0];
-  const nameCount = countGraphemes(name);
-  const noteCount = countGraphemes(note);
-  const isNameValid = name.trim().length > 0 && nameCount <= TEXT_LENGTH.catName.max;
+  const nameLimit = useCharLimit<HTMLInputElement>({
+    max: TEXT_LENGTH.catName.max,
+    value: name,
+    onChange: setName,
+  });
+  const noteLimit = useCharLimit<HTMLTextAreaElement>({
+    max: TEXT_LENGTH.catGreeting.max,
+    value: note,
+    onChange: setNote,
+  });
+  const isNameValid = name.trim().length > 0 && nameLimit.count <= TEXT_LENGTH.catName.max;
   const canSubmit = Boolean(isNameValid && selectedCoat && !patchMutation.isPending);
   const createdLabel = toKst(cat.createdAt).format('YYYY.MM.DD');
 
@@ -160,14 +168,11 @@ function CatEditInnerForm({ cat, onBack }: { cat: GetCatsCatIdResponseDto; onBac
             id="cat-edit-name-input"
             type="text"
             className={styles.textInput}
-            value={name}
             placeholder="고양이 이름을 입력해 주세요"
-            onChange={(event) =>
-              setName(sliceGraphemes(event.target.value, TEXT_LENGTH.catName.max))
-            }
+            {...nameLimit.inputProps}
           />
           <p className={styles.counter}>
-            {nameCount} / {TEXT_LENGTH.catName.max}
+            {nameLimit.count} / {nameLimit.max}
           </p>
         </div>
 
@@ -243,14 +248,11 @@ function CatEditInnerForm({ cat, onBack }: { cat: GetCatsCatIdResponseDto; onBac
           <textarea
             id="cat-edit-note-input"
             className={styles.textarea}
-            value={note}
             placeholder="오늘 아이의 모습이나 특징을 남겨 주세요"
-            onChange={(event) =>
-              setNote(sliceGraphemes(event.target.value, TEXT_LENGTH.catGreeting.max))
-            }
+            {...noteLimit.inputProps}
           />
           <p className={styles.counter}>
-            {noteCount} / {TEXT_LENGTH.catGreeting.max}
+            {noteLimit.count} / {noteLimit.max}
           </p>
         </div>
 
