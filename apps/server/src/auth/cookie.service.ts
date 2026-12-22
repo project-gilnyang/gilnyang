@@ -3,7 +3,13 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { CookieOptions, Response, Request } from 'express';
 import { SECOND_IN_MS } from '../common/constants/time.js';
-import { COOKIE_BASE_NAMES, USER_REFRESH_COOKIE_PATH } from '../common/constants/auth-constant.js';
+import {
+  COOKIE_BASE_NAMES,
+  USER_REFRESH_COOKIE_PATH,
+  OAUTH_COOKIE_BASE_NAMES,
+  OAUTH_COOKIE_PATH,
+  OAUTH_COOKIE_TTL_SECONDS,
+} from '../common/constants/auth-constant.js';
 
 @Injectable()
 export class CookieService {
@@ -14,6 +20,8 @@ export class CookieService {
   readonly #userAccessTtl: number;
   readonly #userRefreshTtl: number;
   readonly #adminAccessTtl: number;
+  readonly #oauthVerifierName: string;
+  readonly #oauthNonceName: string;
 
   constructor(config: ConfigService<Env, true>) {
     const prefixEnabled = config.get('AUTH_COOKIE_PREFIX_ENABLED', { infer: true });
@@ -29,6 +37,14 @@ export class CookieService {
     this.#adminAccessName = prefixEnabled
       ? `__Host-${COOKIE_BASE_NAMES.adminAccess}`
       : COOKIE_BASE_NAMES.adminAccess;
+
+    this.#oauthVerifierName = prefixEnabled
+      ? `__Secure-${OAUTH_COOKIE_BASE_NAMES.codeVerifier}`
+      : OAUTH_COOKIE_BASE_NAMES.codeVerifier;
+
+    this.#oauthNonceName = prefixEnabled
+      ? `__Secure-${OAUTH_COOKIE_BASE_NAMES.transactionNonce}`
+      : OAUTH_COOKIE_BASE_NAMES.transactionNonce;
 
     // 공통으로 들어갈 쿠키 옵션
     this.#baseCookieOptions = {
@@ -94,6 +110,41 @@ export class CookieService {
       ...this.#baseCookieOptions,
       path: '/',
     });
+  }
+
+  setOAuthCookies(
+    res: Response,
+    cookies: { codeVerifier: string; transactionNonce: string },
+  ): void {
+    res.cookie(this.#oauthVerifierName, cookies.codeVerifier, {
+      ...this.#baseCookieOptions,
+      path: OAUTH_COOKIE_PATH,
+      maxAge: OAUTH_COOKIE_TTL_SECONDS * SECOND_IN_MS,
+    });
+
+    res.cookie(this.#oauthNonceName, cookies.transactionNonce, {
+      ...this.#baseCookieOptions,
+      path: OAUTH_COOKIE_PATH,
+      maxAge: OAUTH_COOKIE_TTL_SECONDS * SECOND_IN_MS,
+    });
+  }
+
+  getOAuthCookies(req: Request): {
+    codeVerifier: string | null;
+    transactionNonce: string | null;
+  } {
+    return {
+      codeVerifier: req.cookies?.[this.#oauthVerifierName] ?? null,
+      transactionNonce: req.cookies?.[this.#oauthNonceName] ?? null,
+    };
+  }
+
+  clearOAuthCookies(res: Response): void {
+    res.clearCookie(this.#oauthVerifierName, {
+      ...this.#baseCookieOptions,
+      path: OAUTH_COOKIE_PATH,
+    });
+    res.clearCookie(this.#oauthNonceName, { ...this.#baseCookieOptions, path: OAUTH_COOKIE_PATH });
   }
 
   // ── 요청에서 토큰 읽기 (가드가 사용). 없으면 null

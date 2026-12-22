@@ -29,7 +29,7 @@
 //    - 저장에 실패하면(없는 userId·글자 수 초과 등) 오류를 그대로 던져요. afterCommit이 로그만 남기고
 //      이미 커밋된 데이터는 건드리지 않아요. title(100자)·targetName(60자)은 자르지 않아요.
 
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 import { toKst } from '@gilnyang/shared';
 
@@ -52,12 +52,25 @@ const DEFAULT_LIMIT = 20;
 
 @Injectable()
 export class NotificationService {
+  readonly #logger = new Logger(NotificationService.name);
+
   constructor(private readonly notificationsRepository: NotificationsRepository) {}
 
-  /** 알림함(notifications)에 저장해요. 웹 푸시는 보내지 않아요. */
+  /**
+   * 알림함(notifications)에 저장해요. 웹 푸시는 보내지 않아요.
+   * 받는 사람이 탈퇴했으면 조용히 건너뛰어요(정책 01 §6.7, PR #125 동시성 검토). 호출하는 쪽에는 알리지 않아요.
+   * 호출하는 곳은 모두 afterCommit 안이라 건너뛰든 실패하든 이미 커밋된 작업은 되돌리지 않아요.
+   */
   async notify(input: NotifyInput): Promise<void> {
-    await this.notificationsRepository.create(input);
-    // TODO(A 폴리싱 단계): 여기서 웹 푸시를 이어서 보냄(01 §6.5) 푸시 실패가 저장을 막지 않게 해요.
+    const saved = await this.notificationsRepository.create(input);
+    if (!saved) {
+      // 탈퇴자 건너뛰기는 정상 동작이라 디버그 수준으로만 남겨요.
+      this.#logger.debug(
+        `탈퇴한 사용자라 알림을 저장하지 않았어요 (userId=${input.userId}, type=${input.type})`,
+      );
+      return;
+    }
+    // TODO(A 폴리싱 단계): 여기서 웹 푸시를 이어서 보냄(01 §6.5). 저장했을 때(saved === true)만 보내요. 푸시 실패가 저장을 막지 않게 해요.
   }
 
   /** 내 활동 알림 목록 (최신순, 커서). 리포지토리가 limit+1개를 주면 1개는 "다음 페이지가 있다"는 신호로만 써요. */
