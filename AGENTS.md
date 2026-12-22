@@ -35,7 +35,7 @@
 
 ## 현재 진행 상태
 
-- **약관 작업 공간(2026-12-22, E, 브랜치 `docs/legal-workspace`):** `docs/legal/`에 README·데이터 목록(`data-inventory.md`, 정책·ERD 근거로 수집 항목·보관·파기·외부 업체 정리)·결정 사항(`decisions.md`, D1~D12: 비공개 가입 범위·베타 데이터·운영 주체·위치기반서비스 약관 분리·사업 신고·만 14세 등)·빈 초안 3개(`drafts/`)·법률 검토 기록(`review-log.md`)을 만들었다. 작업 문서이며 확정 문구는 web `features/legal/content/`에만 둔다. 위치기반서비스 약관 분리(D4)는 정책 05 §6.6("이용약관 본문에 포함")과 달라질 수 있어 팀 결정 전이다. 법적 판단은 모두 법률 검토 전이다.
+- **약관 작업 공간(2026-12-22, E, 브랜치 `docs/legal-workspace`):** `docs/legal/`에 README·데이터 목록(`data-inventory.md`, 정책·ERD 근거로 수집 항목·보관·파기·외부 업체 정리)·결정 사항(`decisions.md`, D1~D12: 비공개 가입 범위·베타 데이터·운영 주체·위치기반서비스 약관 분리·사업 신고·만 14세 등)·빈 초안 2개(`drafts/terms.md`·`privacy.md`)·법률 검토 기록(`review-log.md`)을 만들었다. 위치기반서비스 내용은 별도 문서 없이 이용약관 안의 장으로 합치기로 했다(D4, 2026-12-22 사용자 결정, 정책 05 §6.6과 같음). 작업 문서이며 확정 문구는 web `features/legal/content/`에만 둔다. 위치정보법 적용 여부(지도에서 직접 고른 점은 측위가 아닐 수 있음)와 사업 신고(D5)를 포함해 법적 판단은 모두 법률 검토 전이다.
 
 - **사용자 앱 최대 너비 440px(2026-12-21, E, 브랜치 `fix/app-max-width`):** iPhone Pro Max(가로 440px)에서 좌우가 비지 않도록 AppLayout·BottomSheet 최대 너비를 430px에서 440px로, TabBar·Snackbar와 web의 배치 스타일을 398px에서 408px로 올렸다. 어드민 SnackbarHost(398px)와 Modal(382px)은 그대로 둔다. 사용자 결정, 정책 미개정(정책 00·05·07은 430px).
 
