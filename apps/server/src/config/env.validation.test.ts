@@ -12,6 +12,7 @@ const validEnv = {
   NAVER_CLIENT_SECRET: 'naver-test-client-secret',
   NAVER_REDIRECT_URI: 'http://localhost:3000/api/v1/auth/oauth/naver/callback',
   OAUTH_STATE_SECRET: 'd'.repeat(32),
+  WITHDRAWAL_HASH_SALT: 'w'.repeat(32),
 };
 
 // validEnv에서 이름 하나만 뺀 값이에요.
@@ -140,5 +141,30 @@ describe('envSchema 네이버 소셜 로그인 설정', () => {
 
     expect(result.success).toBe(false);
     expect(JSON.stringify(result.error?.issues)).not.toContain(validEnv.JWT_USER_ACCESS_SECRET_KEY);
+  });
+});
+
+describe('envSchema 재가입 차단 해시 salt', () => {
+  it('WITHDRAWAL_HASH_SALT가 있으면 문자열 그대로 읽어요(숫자로 바꾸지 않아요)', () => {
+    const result = envSchema.parse({ ...validEnv, WITHDRAWAL_HASH_SALT: '1234567890123456' });
+
+    expect(result.WITHDRAWAL_HASH_SALT).toBe('1234567890123456');
+  });
+
+  it('WITHDRAWAL_HASH_SALT가 없으면 거절해요', () => {
+    expect(envSchema.safeParse(withoutKey('WITHDRAWAL_HASH_SALT')).success).toBe(false);
+  });
+
+  it('WITHDRAWAL_HASH_SALT가 16자보다 짧으면 거절하고 16자면 통과해요', () => {
+    expect(envSchema.safeParse({ ...validEnv, WITHDRAWAL_HASH_SALT: 'w'.repeat(15) }).success).toBe(
+      false,
+    );
+    expect(envSchema.safeParse({ ...validEnv, WITHDRAWAL_HASH_SALT: 'w'.repeat(16) }).success).toBe(
+      true,
+    );
+  });
+
+  it('WITHDRAWAL_HASH_SALT가 비어 있으면 거절해요', () => {
+    expect(envSchema.safeParse({ ...validEnv, WITHDRAWAL_HASH_SALT: '' }).success).toBe(false);
   });
 });

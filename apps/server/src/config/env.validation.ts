@@ -43,6 +43,7 @@ export const envSchema = z
     OAUTH_STATE_SECRET: z.string().min(32),
     // KAKAO_REDIRECT_URI: z.url(),
     NAVER_REDIRECT_URI: z.url(),
+    WITHDRAWAL_HASH_SALT: z.string().min(16),
     // FRONTEND_URL: z.url(),
     // CORS_ORIGINS: z.string().optional().default(''),
   })
