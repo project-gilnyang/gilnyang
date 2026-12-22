@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — Orval 훅 조합 및 화면 로직
 // 📍 이 파일: apps/web/src/features/map/hooks/useMap.ts
-// 🔨 상태: 1단계 구현 (지도 범위 → 핀 조회 · 재검색 · ♡ 필터 · 내 위치). 브라우저 동작 미검증.
+// 🔨 상태: 1단계 구현 (지도 범위 → 핀 조회 · 재검색 · ♡ 필터 · 내 위치). 브라우저 확인(2026-12-22), 내 위치 허용은 미검증.
 // 🔗 협력 및 연결 — MapPage.tsx가 사용. @gilnyang/api/user의 useGetMapPins·useGetMe(자동 생성, 직접 수정 금지).
 // 📚 근거 — 03 §6.2 홈 지도, 06 API.
 
@@ -64,15 +64,20 @@ export function useMap() {
     { query: { enabled: searchBounds !== null, placeholderData: keepPreviousData } },
   );
 
-  const handleCreate = useCallback((map: kakao.maps.Map) => {
-    mapRef.current = map;
-  }, []);
-
   const handleIdle = useCallback((map: kakao.maps.Map) => {
     const next = readBounds(map);
     setViewBounds(next);
     setSearchBounds((prev) => prev ?? next); // 처음 한 번은 자동 조회
   }, []);
+
+  // 💡 첫 idle은 react-kakao-maps-sdk가 이벤트를 연결하기 전에 지나갈 수 있어, 생성 때도 범위를 읽는다.
+  const handleCreate = useCallback(
+    (map: kakao.maps.Map) => {
+      mapRef.current = map;
+      handleIdle(map);
+    },
+    [handleIdle],
+  );
 
   const research = useCallback(() => {
     if (viewBounds) setSearchBounds(viewBounds);
