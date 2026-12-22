@@ -390,6 +390,31 @@ A 담당 사용자가 코드를 작성하고(TODO 틀 방식) Claude가 검토·
 - **실제 DB 확인(사용자가 DBeaver·브라우저로 확인, 공용 개발 DB):** 행이 없는 상태에서 `GET /api/v1/maintenance`가 `isActive: false`와 나머지 `null`을 내리는 것을 확인했고, `maintenance_settings`에 `id = 1` 행을 넣고 `GET /api/v1/maintenance`가 `isActive: true`·시각 `+09:00`·문구를 내리는 것, 같은 점검 중에 `GET /api/v1/me`가 503 `MAINTENANCE`인 것을 확인한 뒤 행을 지워 원상복구했다(점검 중에는 팀원의 사용자 API도 503이 되므로 짧게만 확인한다). 처음에는 `start_at`·`end_at`·`message`가 비어 있어 `null`로 나왔고(값이 없을 때의 정상 동작), `UPDATE`로 값을 채운 뒤 시각이 `+09:00`으로 나왔다.
 - **미검증:** 앱 화면 `㊽-1`과의 연결(프론트 없음), 운영 환경.
 
+### web 로그인 화면 `⓪` (2026-12-22)
+
+브랜치 `feat/fe-login-page`. Figma `⓪` `73:2` · `⓪-1` `222:322` · `⓪-2` `384:607`(같은 화면 + 스낵바)을 구현했다.
+
+| 파일                                                                                                  | 역할                                                                                                                                                                                                                         |
+| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/src/app/(app)/login/page.tsx`                                                               | `/login` 라우트. `useSearchParams`가 들어 있는 `AuthPage`를 `Suspense`로 감싸고 title `로그인`을 둔다.                                                                                                                       |
+| `features/auth/components/AuthPage.tsx`·`.css.ts`                                                     | 화면 조합과 스타일(Figma 절대 좌표를 flex·margin으로 옮김, 간격 옆 주석에 Figma 위치 계산). 글자 크기·굵기는 토큰이 없어 숫자로 적었다.                                                                                      |
+| `features/auth/components/SocialLoginButton.tsx`·`.css.ts`                                            | 카카오(`vars.color.external.kakao`)·네이버(`external.naver`) 버튼. 일반 `<a>`로 서버 로그인 시작 주소에 이동한다(`Link`는 미리 호출해 임시 쿠키가 생길 수 있어 쓰지 않음). 이동 중에는 `aria-disabled`로 중복 클릭을 막는다. |
+| `features/auth/constants.ts`                                                                          | 홈·로그인 주소, 수호집사 위저드 시작 주소(임시 `/guardian/verify`), `getSocialLoginPath`, `?error=` 문구(`LOGIN_FAILED`·`REJOIN_BLOCKED`).                                                                                   |
+| `features/auth/hooks/useLoginErrorNotice.ts`                                                          | `?error=` 값을 읽어 스낵바를 한 번만 띄우고 `router.replace('/login')`로 주소를 정리(StrictMode 중복 방지). 모르는 값은 스낵바 없이 주소만 정리.                                                                             |
+| `features/auth/hooks/useRedirectIfLoggedIn.ts`                                                        | `useGetMe()`가 성공하면 홈으로 이동. 비로그인 401은 콘솔에 보이지만 정상이다.                                                                                                                                                |
+| `features/auth/hooks/useSocialLoginStart.ts`                                                          | 이동 중 상태. 뒤로 가기로 돌아올 때(`pageshow` `persisted`) 다시 풀어 준다. 두 번 누르면 임시 쿠키가 덮어써져 `LOGIN_FAILED`가 날 수 있어 필요하다.                                                                          |
+| `packages/theme/src/tokens/typography.ts`                                                             | `brandFont` 추가(`vars.typography.brandFont`).                                                                                                                                                                               |
+| `packages/theme/src/fonts/Jalnan2.otf`, `apps/web/src/styles/fonts.ts`, `apps/web/src/app/layout.tsx` | 브랜드 글꼴 파일, `next/font/local` 설정(`--font-jalnan2`, `preload: false`), `<html>`에 변수 클래스 연결.                                                                                                                   |
+| `apps/web/public/images/login-logo.png`                                                               | Figma `405:1135` 로고(1024px → 492px 축소).                                                                                                                                                                                  |
+| `apps/web/src/providers/WebSnackbarHost.tsx`·`.css.ts` (E)                                            | `/login`일 때만 스낵바를 화면 아래 58px에 둔다(Figma 기준). E 확인 필요.                                                                                                                                                     |
+
+- **글꼴:** Jalnan 2는 `길냥` 워드마크에만 쓴다(본문 금지). OTF 2.7MB 그대로이며 서브셋·woff2 변환 도구가 없어 하지 않았다(후속 최적화 후보). `preload: false`라 첫 화면에서 글꼴이 늦게 바뀔 수 있다. **글꼴 라이선스(웹 임베딩·상업 사용)는 확인하지 않았다 — 사용자 확인 필요.**
+- **동작 결정(사용자, 2026-12-22):** 성공 후 항상 홈(`returnTo` 미사용), 이미 로그인한 사용자는 `/login`에서 홈으로 이동(정책 01 §6.2 표 반영), `수호집사 인증 시작하기` 주소는 임시(D 확인), 약관 안내 문구는 Figma 그대로의 임시 문구(법률 검토 전, 초안은 `docs/legal/`).
+- **뒤로 가기 `<`(2026-12-22 수정):** 처음에는 `history.length > 1`로 판단했더니 주소를 바로 연 탭에서 누르면 사이트 밖(이전 브라우저 화면)으로 나갔다(사용자 확인). 브라우저 Navigation API의 `navigation.canGoBack`(같은 사이트 기록만 셈)으로 바꿨고, 지원하지 않는 브라우저는 `history.length`로 대신한다. 이 사이트 안에 이전 화면이 없으면 홈으로 간다.
+- **로그인 화면 깜빡임 방지(2026-12-22 수정):** 이미 로그인한 사용자에게 로그인 화면이 잠깐 보였다 홈으로 가는 문제(사용자 확인)를 막으려고, `GET /me` 응답을 기다리는 동안과 홈으로 이동하는 동안 화면을 `visibility: hidden`으로 숨긴다. 비로그인 사용자는 `/me`의 401 응답까지(보통 짧음) 빈 화면이 보이며, 서버 응답이 2초 넘게 없으면 숨김을 풀어 로그인을 막지 않는다.
+- **알려진 한계:** `<` 뒤로 가기는 `router.back()`이라, 소셜 취소·실패로 `/login`에 돌아온 뒤 누르면 소셜 페이지 기록으로 갈 수 있다.
+- **검증:** web typecheck·lint·Prettier·`next build`(`/login` 정적 생성, 폰트 `Jalnan2-s.*.otf`·`--typography-brand-font` 변수 확인)를 마쳤다. 사용자가 Figma 비교·카카오·네이버 로그인·`?error=` 스낵바·스낵바 위치·Safari 글꼴과 로그인을 확인했다(위 두 가지 수정 전). 수정 뒤 바로 연 탭에서 `<`가 홈으로 가는 것도 사용자가 확인했다. 로그인한 사용자의 홈 이동에서 로그인 화면 깜빡임이 사라지고 빈 화면 뒤 바로 홈으로 가는 것도 사용자가 확인했다. 앱 안에서 온 뒤 `<`가 직전 화면으로 돌아가는 것도 사용자가 확인했다. **미검증:** iPhone 실기기(배포 전이라 소셜 로그인 왕복은 확인할 수 없음, Mac Safari는 확인). web에는 테스트 도구가 없다.
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
