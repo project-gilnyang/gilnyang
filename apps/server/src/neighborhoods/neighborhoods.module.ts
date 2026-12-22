@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — NestJS DI 연결
 // 📍 이 파일: apps/server/src/neighborhoods/neighborhoods.module.ts
-// 🔨 상태: 공유 함수 스텁 provider 등록·export. 컨트롤러는 미구현.
+// 🔨 상태: 서비스·저장소 등록, 서비스 export. 컨트롤러는 미구현.
 // 🔗 협력 및 연결 — neighborhoods.controller.ts, neighborhoods.repository.ts, neighborhoods.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.12 동네 검색 `NeighborhoodSearch` (1~3주차에 먼저 — D가 기다림)
@@ -23,12 +23,13 @@
 // `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
 import { Module } from '@nestjs/common';
 
+import { NeighborhoodRepository } from './neighborhoods.repository.js';
 import { NeighborhoodService } from './neighborhoods.service.js';
 
 // 컨트롤러·리포지토리는 아직 없다(API 구현 때 추가). app.module.ts 등록도 한다.
 // 다른 담당 모듈은 imports에 NeighborhoodsModule을 넣으면 NeighborhoodService를 주입받을 수 있다.
 @Module({
-  providers: [NeighborhoodService],
+  providers: [NeighborhoodService, NeighborhoodRepository],
   exports: [NeighborhoodService],
 })
 export class NeighborhoodsModule {}
