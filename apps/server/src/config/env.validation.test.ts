@@ -8,6 +8,9 @@ const validEnv = {
   JWT_USER_ACCESS_SECRET_KEY: 'a'.repeat(32),
   JWT_USER_REFRESH_SECRET_KEY: 'b'.repeat(32),
   JWT_ADMIN_ACCESS_SECRET_KEY: 'c'.repeat(32),
+  KAKAO_CLIENT_ID: 'kakao-test-client-id',
+  KAKAO_CLIENT_SECRET: 'kakao-test-client-secret',
+  KAKAO_REDIRECT_URI: 'http://localhost:3000/api/v1/auth/oauth/kakao/callback',
   NAVER_CLIENT_ID: 'naver-test-client-id',
   NAVER_CLIENT_SECRET: 'naver-test-client-secret',
   NAVER_REDIRECT_URI: 'http://localhost:3000/api/v1/auth/oauth/naver/callback',
@@ -93,21 +96,40 @@ describe('envSchema 네이버 소셜 로그인 설정', () => {
   it('네이버 값과 OAUTH_STATE_SECRET이 있으면 통과해요', () => {
     const result = envSchema.parse(validEnv);
 
+    expect(result.KAKAO_CLIENT_ID).toBe(validEnv.KAKAO_CLIENT_ID);
+    expect(result.KAKAO_REDIRECT_URI).toBe(validEnv.KAKAO_REDIRECT_URI);
     expect(result.NAVER_CLIENT_ID).toBe(validEnv.NAVER_CLIENT_ID);
     expect(result.NAVER_REDIRECT_URI).toBe(validEnv.NAVER_REDIRECT_URI);
     expect(result.OAUTH_STATE_SECRET).toBe(validEnv.OAUTH_STATE_SECRET);
   });
 
-  it.each(['NAVER_CLIENT_ID', 'NAVER_CLIENT_SECRET', 'NAVER_REDIRECT_URI', 'OAUTH_STATE_SECRET'])(
-    '%s가 없으면 거절해요',
-    (name) => {
-      expect(envSchema.safeParse(withoutKey(name)).success).toBe(false);
-    },
-  );
+  it.each([
+    'KAKAO_CLIENT_ID',
+    'KAKAO_CLIENT_SECRET',
+    'KAKAO_REDIRECT_URI',
+    'NAVER_CLIENT_ID',
+    'NAVER_CLIENT_SECRET',
+    'NAVER_REDIRECT_URI',
+    'OAUTH_STATE_SECRET',
+  ])('%s가 없으면 거절해요', (name) => {
+    expect(envSchema.safeParse(withoutKey(name)).success).toBe(false);
+  });
 
   it('NAVER_CLIENT_ID·NAVER_CLIENT_SECRET이 비어 있거나 공백뿐이면 거절해요', () => {
     expect(envSchema.safeParse({ ...validEnv, NAVER_CLIENT_ID: '' }).success).toBe(false);
     expect(envSchema.safeParse({ ...validEnv, NAVER_CLIENT_SECRET: '   ' }).success).toBe(false);
+  });
+
+  it('KAKAO_CLIENT_ID·KAKAO_CLIENT_SECRET이 비어 있거나 공백뿐이면 거절해요', () => {
+    expect(envSchema.safeParse({ ...validEnv, KAKAO_CLIENT_ID: '' }).success).toBe(false);
+    expect(envSchema.safeParse({ ...validEnv, KAKAO_CLIENT_SECRET: '   ' }).success).toBe(false);
+  });
+
+  it('KAKAO_REDIRECT_URI가 주소 형식이 아니면 거절해요', () => {
+    expect(
+      envSchema.safeParse({ ...validEnv, KAKAO_REDIRECT_URI: '/api/v1/auth/oauth/kakao/callback' })
+        .success,
+    ).toBe(false);
   });
 
   it('NAVER_REDIRECT_URI가 주소 형식이 아니면 거절해요', () => {

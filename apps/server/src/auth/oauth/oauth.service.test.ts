@@ -1,6 +1,6 @@
 // 👤 담당: A — OAuthService(소셜 로그인 시작·콜백) 시험
 // 진짜: OAuthStateService(state·PKCE), CookieService(임시 쿠키 이름·옵션)
-// 가짜: 네이버 호출(NaverClient), 로그인 서비스(OAuthLoginService), 응답(res)/요청(req)
+// 가짜: 네이버·카카오 호출(NaverClient · KakaoClient), 로그인 서비스(OAuthLoginService), 응답(res)/요청(req)
 // "시작 → 콜백"을 이어서 돌려서, 시작이 만든 쿠키·state가 콜백 검증을 통과하는지까지 확인해요.
 
 import 'reflect-metadata';
@@ -12,6 +12,7 @@ import type { Request, Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from '../../config/env.validation.js';
 import { CookieService } from '../cookie.service.js';
+import { KakaoClient } from './kakao.client.js';
 import { NaverClient } from './naver.client.js';
 import { OAuthLoginService } from './oauth-login.service.js';
 import { OAuthStateService } from './oauth-state.service.js';
@@ -43,11 +44,21 @@ function setup() {
       async (_input: { code: string; state: string; codeVerifier: string }) => 'naver-social-1',
     ),
   };
+  const kakaoClient = {
+    buildAuthorizeUrl: vi.fn(
+      ({ state, codeChallenge }: { state: string; codeChallenge: string }) =>
+        `https://kakao.example/authorize?state=${state}&challenge=${codeChallenge}`,
+    ),
+    fetchSocialId: vi.fn(
+      async (_input: { code: string; state: string; codeVerifier: string }) => '1234567890',
+    ),
+  };
   const loginService = {
     login: vi.fn(async (_input: unknown): Promise<string> => '/'),
   };
   const service = new OAuthService(
     naverClient as unknown as NaverClient,
+    kakaoClient as unknown as KakaoClient,
     stateService,
     cookieService,
     loginService as unknown as OAuthLoginService,
@@ -61,13 +72,14 @@ function setup() {
   const makeReq = (cookies: Record<string, string>) => ({ cookies }) as unknown as Request;
 
   // "로그인 시작"을 실행하고, 브라우저가 가지고 돌아올 값(쿠키·state·challenge)을 모아 줘요
-  const begin = (returnTo: unknown = '/') => {
+  const begin = (returnTo: unknown = '/', provider = 'naver') => {
     const { res, cookie } = makeRes();
-    const authorizeUrl = service.startLogin({ provider: 'naver', returnTo, res });
+    const authorizeUrl = service.startLogin({ provider, returnTo, res });
     const cookies = Object.fromEntries(
       cookie.mock.calls.map(([name, value]) => [name, value]),
     ) as Record<string, string>;
-    const { state, codeChallenge } = naverClient.buildAuthorizeUrl.mock.calls.at(-1)![0];
+    const client = provider === 'kakao' ? kakaoClient : naverClient;
+    const { state, codeChallenge } = client.buildAuthorizeUrl.mock.calls.at(-1)![0];
     return { authorizeUrl, cookies, state, codeChallenge, startCookieCalls: cookie.mock.calls };
   };
 
@@ -86,7 +98,7 @@ function setup() {
     return { redirectTo, ...out };
   };
 
-  return { service, naverClient, loginService, begin, callback, makeRes };
+  return { service, naverClient, kakaoClient, loginService, begin, callback, makeRes };
 }
 
 describe('OAuthService', () => {
@@ -140,8 +152,8 @@ describe('OAuthService', () => {
       expect(first.cookies[NONCE_COOKIE]).not.toBe(second.cookies[NONCE_COOKIE]);
     });
 
-    it('naver가 아닌 provider(kakao 등)는 404이고 쿠키를 심지 않아요', () => {
-      for (const provider of ['kakao', 'google', '', 'NAVER']) {
+    it('naver·kakao가 아닌 provider는 404이고 쿠키를 심지 않아요', () => {
+      for (const provider of ['google', '', 'NAVER', 'KAKAO']) {
         const { res, cookie } = ctx.makeRes();
 
         expect(() => ctx.service.startLogin({ provider, returnTo: '/', res })).toThrow(
@@ -150,6 +162,68 @@ describe('OAuthService', () => {
         expect(cookie).not.toHaveBeenCalled();
       }
       expect(ctx.naverClient.buildAuthorizeUrl).not.toHaveBeenCalled();
+      expect(ctx.kakaoClient.buildAuthorizeUrl).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('카카오 (provider = kakao)', () => {
+    it('시작: 카카오 로그인 주소를 돌려주고 네이버 클라이언트는 쓰지 않아요', () => {
+      const { authorizeUrl, state, codeChallenge, startCookieCalls } = ctx.begin('/', 'kakao');
+
+      expect(authorizeUrl).toBe(
+        `https://kakao.example/authorize?state=${state}&challenge=${codeChallenge}`,
+      );
+      expect(startCookieCalls).toHaveLength(2);
+      expect(ctx.naverClient.buildAuthorizeUrl).not.toHaveBeenCalled();
+    });
+
+    it('콜백: 카카오에 code·verifier를 보내 회원번호를 받고, 로그인 서비스에는 provider를 kakao로 넘겨요', async () => {
+      const { cookies, state } = ctx.begin('/cats/new', 'kakao');
+
+      const { redirectTo, res } = ctx.callback({ code: 'code-k', state }, cookies, 'kakao');
+
+      expect(await redirectTo).toBe('/');
+      expect(ctx.kakaoClient.fetchSocialId).toHaveBeenCalledWith({
+        code: 'code-k',
+        state,
+        codeVerifier: cookies[VERIFIER_COOKIE],
+      });
+      expect(ctx.naverClient.fetchSocialId).not.toHaveBeenCalled();
+      expect(ctx.loginService.login).toHaveBeenCalledWith({
+        provider: 'kakao',
+        socialId: '1234567890',
+        returnTo: '/cats/new',
+        res,
+      });
+    });
+
+    it('네이버로 시작한 state를 카카오 콜백에 쓰면 거절하고 카카오에 code를 보내지 않아요', async () => {
+      const { cookies, state } = ctx.begin('/', 'naver');
+
+      const { redirectTo } = ctx.callback({ code: 'c', state }, cookies, 'kakao');
+
+      expect(await redirectTo).toBe(LOGIN_FAILED);
+      expect(ctx.kakaoClient.fetchSocialId).not.toHaveBeenCalled();
+      expect(ctx.loginService.login).not.toHaveBeenCalled();
+    });
+
+    it('카카오 화면에서 취소하면(error=access_denied) 안내 없이 /login으로 보내요', async () => {
+      const { cookies } = ctx.begin('/', 'kakao');
+
+      const { redirectTo } = ctx.callback({ error: 'access_denied' }, cookies, 'kakao');
+
+      expect(await redirectTo).toBe('/login');
+      expect(ctx.kakaoClient.fetchSocialId).not.toHaveBeenCalled();
+    });
+
+    it('카카오 호출이 실패하면 /login?error=LOGIN_FAILED로 보내요', async () => {
+      const { cookies, state } = ctx.begin('/', 'kakao');
+      ctx.kakaoClient.fetchSocialId.mockRejectedValue(new Error('kakao down'));
+
+      const { redirectTo } = ctx.callback({ code: 'c', state }, cookies, 'kakao');
+
+      expect(await redirectTo).toBe(LOGIN_FAILED);
+      expect(ctx.loginService.login).not.toHaveBeenCalled();
     });
   });
 
@@ -365,14 +439,15 @@ describe('OAuthService', () => {
       expect(ctx.naverClient.fetchSocialId).not.toHaveBeenCalled();
     });
 
-    it('naver가 아닌 provider는 404이고 로그인 서비스는 부르지 않아요', async () => {
+    it('naver·kakao가 아닌 provider는 404이고 로그인 서비스는 부르지 않아요', async () => {
       const { cookies, state } = ctx.begin();
 
-      await expect(ctx.callback({ code: 'c', state }, cookies, 'kakao').redirectTo).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        ctx.callback({ code: 'c', state }, cookies, 'google').redirectTo,
+      ).rejects.toThrow(NotFoundException);
       expect(ctx.loginService.login).not.toHaveBeenCalled();
       expect(ctx.naverClient.fetchSocialId).not.toHaveBeenCalled();
+      expect(ctx.kakaoClient.fetchSocialId).not.toHaveBeenCalled();
     });
   });
 
