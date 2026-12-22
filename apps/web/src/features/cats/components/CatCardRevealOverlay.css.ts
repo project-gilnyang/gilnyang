@@ -25,17 +25,27 @@ export const overlay = style({
   flexDirection: 'column',
   alignItems: 'center',
   justifyContent: 'center',
-  gap: 16,
-  padding: '64px 16px 32px',
+  padding: '24px 16px 32px',
   background: 'rgba(0, 0, 0, 0.46)',
   overflowY: 'auto',
 });
 
+export const frame = style({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: 12,
+  width: '100%',
+  maxWidth: 408,
+});
+
+export const closeRow = style({
+  display: 'flex',
+  justifyContent: 'flex-end',
+  width: '100%',
+});
+
 export const closeButton = style({
-  position: 'fixed',
-  top: 48,
-  right: 16,
-  zIndex: 61,
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',

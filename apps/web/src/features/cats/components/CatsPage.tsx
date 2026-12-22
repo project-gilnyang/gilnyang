@@ -16,6 +16,8 @@ import { toKst } from '@gilnyang/shared';
 import { Button, EmptyState, ErrorState } from '@gilnyang/ui';
 
 import { useMyCats } from '../hooks/useCats';
+import { clearPendingRevealCat, usePendingRevealCat } from '../stores/cat-reveal.store';
+import { CatCardRevealOverlay } from './CatCardRevealOverlay';
 import * as styles from './CatsPage.css';
 
 const SORT_OPTIONS = [
@@ -26,6 +28,27 @@ const SORT_OPTIONS = [
 export function CatsPage() {
   // 정렬은 기억하지 않는다. 들어올 때마다 최신순 (02 §6.15)
   const [sort, setSort] = useState<GetCatsMineSort>(GetCatsMineSort.latest);
+  const pendingReveal = usePendingRevealCat();
+
+  useEffect(
+    () => () => {
+      // React StrictMode의 마운트 검증용 가상 언마운트에서는 경로가 '/cats' 그대로이므로 비우지 않는다.
+      queueMicrotask(() => {
+        if (typeof window !== 'undefined' && window.location.pathname !== '/cats') {
+          clearPendingRevealCat();
+        }
+      });
+    },
+    [],
+  );
+
+  const revealOverlay = pendingReveal ? (
+    <CatCardRevealOverlay
+      cat={pendingReveal.cat}
+      authorNickname={pendingReveal.authorNickname}
+      onClose={clearPendingRevealCat}
+    />
+  ) : null;
   const {
     data,
     isError,
@@ -58,15 +81,18 @@ export function CatsPage() {
 
   if (!data) {
     return (
-      <div className={styles.centerState}>
-        {isError ? (
-          <ErrorState onRetry={() => void refetch()} retrying={isFetching} />
-        ) : (
-          <p className={styles.stateText} role="status">
-            고양이 목록을 불러오는 중이에요...
-          </p>
-        )}
-      </div>
+      <>
+        <div className={styles.centerState}>
+          {isError ? (
+            <ErrorState onRetry={() => void refetch()} retrying={isFetching} />
+          ) : (
+            <p className={styles.stateText} role="status">
+              고양이 목록을 불러오는 중이에요...
+            </p>
+          )}
+        </div>
+        {revealOverlay}
+      </>
     );
   }
 
@@ -75,77 +101,83 @@ export function CatsPage() {
 
   if (cats.length === 0) {
     return (
-      <div className={styles.centerState}>
-        <EmptyState
-          title="🐱 아직 안부를 전한 골목친구가 없어요"
-          description="첫 만남을 기록해보세요!"
-          action={
-            <Link href="/cats/new" className={styles.emptyLink}>
-              첫 만남 기록하기
-            </Link>
-          }
-        />
-      </div>
+      <>
+        <div className={styles.centerState}>
+          <EmptyState
+            title="🐱 아직 안부를 전한 골목친구가 없어요"
+            description="첫 만남을 기록해보세요!"
+            action={
+              <Link href="/cats/new" className={styles.emptyLink}>
+                첫 만남 기록하기
+              </Link>
+            }
+          />
+        </div>
+        {revealOverlay}
+      </>
     );
   }
 
   return (
-    <div className={styles.content}>
-      <p className={styles.summary}>
-        지금까지 <span className={styles.summaryCount}>{totalCount}마리</span>의 친구에게
-        <br />
-        안부를 전했어요.
-      </p>
+    <>
+      <div className={styles.content}>
+        <p className={styles.summary}>
+          지금까지 <span className={styles.summaryCount}>{totalCount}마리</span>의 친구에게
+          <br />
+          안부를 전했어요.
+        </p>
 
-      <div className={styles.toolbar}>
-        <p className={styles.total}>전체 {totalCount}마리</p>
-        <div className={styles.sortGroup} role="group" aria-label="정렬">
-          {SORT_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              className={styles.sortChip({ selected: sort === option.value })}
-              aria-pressed={sort === option.value}
-              onClick={() => setSort(option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <ul className={styles.grid} aria-busy={isPlaceholderData}>
-        {cats.map((cat) => (
-          <li key={cat.id} className={styles.gridItem}>
-            <CatTile cat={cat} />
-          </li>
-        ))}
-      </ul>
-
-      {isFetchNextPageError ? (
-        <div className={styles.more}>
-          <p className={styles.moreText} role="alert">
-            고양이를 더 불러오지 못했어요.
-          </p>
-          <Button
-            size="md"
-            variant="secondary"
-            loading={isFetchingNextPage}
-            onClick={() => void fetchNextPage()}
-          >
-            다시 시도
-          </Button>
-        </div>
-      ) : (
-        hasNextPage && (
-          <div ref={sentinelRef} className={styles.more}>
-            <p className={styles.moreText} role="status">
-              {isFetchingNextPage ? '더 불러오는 중이에요...' : ''}
-            </p>
+        <div className={styles.toolbar}>
+          <p className={styles.total}>전체 {totalCount}마리</p>
+          <div className={styles.sortGroup} role="group" aria-label="정렬">
+            {SORT_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={styles.sortChip({ selected: sort === option.value })}
+                aria-pressed={sort === option.value}
+                onClick={() => setSort(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
           </div>
-        )
-      )}
-    </div>
+        </div>
+
+        <ul className={styles.grid} aria-busy={isPlaceholderData}>
+          {cats.map((cat) => (
+            <li key={cat.id} className={styles.gridItem}>
+              <CatTile cat={cat} />
+            </li>
+          ))}
+        </ul>
+
+        {isFetchNextPageError ? (
+          <div className={styles.more}>
+            <p className={styles.moreText} role="alert">
+              고양이를 더 불러오지 못했어요.
+            </p>
+            <Button
+              size="md"
+              variant="secondary"
+              loading={isFetchingNextPage}
+              onClick={() => void fetchNextPage()}
+            >
+              다시 시도
+            </Button>
+          </div>
+        ) : (
+          hasNextPage && (
+            <div ref={sentinelRef} className={styles.more}>
+              <p className={styles.moreText} role="status">
+                {isFetchingNextPage ? '더 불러오는 중이에요...' : ''}
+              </p>
+            </div>
+          )
+        )}
+      </div>
+      {revealOverlay}
+    </>
   );
 }
 
