@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NotificationService } from '../notifications/notifications.service.js';
 import type { PrismaService } from '../database/prisma.service.js';
 import type { SpotCoreService } from '../feeding-spots/spot-core.service.js';
+import type { NeighborhoodService } from '../neighborhoods/neighborhoods.service.js';
 import type { ClosedSos, FeedingSosRepository, ReopenedSos } from './feeding-sos.repository.js';
 import { SosService } from './feeding-sos.service.js';
 import type { SosForView, SpotForSosView } from './spot-sos-view.js';
@@ -69,6 +70,7 @@ function setup(closed: ClosedSos[] = [], reopened: ReopenedSos[] = []) {
     notificationService as unknown as NotificationService,
     {} as PrismaService, // 공유 함수는 넘겨받은 tx만 써요
     {} as SpotCoreService,
+    {} as NeighborhoodService,
   );
   return { service, repository, notificationService };
 }
@@ -355,6 +357,7 @@ function setupView({
     fakeNotificationService() as unknown as NotificationService,
     {} as PrismaService, // getSpotSosView는 트랜잭션 없이 읽어요
     {} as SpotCoreService,
+    {} as NeighborhoodService,
   );
   return { service, repository };
 }
@@ -492,6 +495,7 @@ function setupExpire(expired: { id: number; spotId: number; requesterId: number 
     notificationService as unknown as NotificationService,
     prismaService as unknown as PrismaService,
     {} as SpotCoreService,
+    {} as NeighborhoodService,
   );
   return { service, repository, notificationService, prismaService };
 }
