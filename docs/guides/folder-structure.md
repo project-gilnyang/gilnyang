@@ -15,8 +15,10 @@ packages/
   api/       OpenAPI 원본과 Orval 생성 클라이언트
   shared/    앱·서버가 합의해 공유하는 범용 코드
 infra/       배포 및 클라우드 구성의 작업 영역
-docs/        정책, ERD, 개발 가이드
+docs/        정책, ERD, 개발 가이드, 약관 작업 공간
 ```
+
+`docs/` 안에는 정책 원문(`policies/`), ERD(`gilnyang_erd.md`), 개발 가이드(`guides/`)와 약관 작업 공간(`legal/`, E)이 있다. `legal/`은 이용약관·개인정보 처리방침의 데이터 목록·결정 사항·초안·법률 검토 기록을 두는 작업 문서이며 정책 원문을 대신하지 않는다. 사용자에게 보이는 확정 문구는 web `features/legal/content/`에만 둔다(2026-12-22).
 
 현재 pnpm Workspace glob은 `apps/*`, `packages/*`다. `infra`와 `docs`는 별도 Workspace가 아니다. 폴더가 존재한다는 사실은 앱이나 인프라 구현이 완료되었음을 뜻하지 않는다.
 

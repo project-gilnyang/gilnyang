@@ -35,6 +35,8 @@
 
 ## 현재 진행 상태
 
+- **약관 작업 공간(2026-12-22, E, 브랜치 `docs/legal-workspace`):** `docs/legal/`에 README·데이터 목록(`data-inventory.md`, 정책·ERD 근거로 수집 항목·보관·파기·외부 업체 정리)·결정 사항(`decisions.md`, D1~D12: 비공개 가입 범위·베타 데이터·운영 주체·위치기반서비스 약관 분리·사업 신고·만 14세 등)·빈 초안 3개(`drafts/`)·법률 검토 기록(`review-log.md`)을 만들었다. 작업 문서이며 확정 문구는 web `features/legal/content/`에만 둔다. 위치기반서비스 약관 분리(D4)는 정책 05 §6.6("이용약관 본문에 포함")과 달라질 수 있어 팀 결정 전이다. 법적 판단은 모두 법률 검토 전이다.
+
 - **사용자 앱 최대 너비 440px(2026-12-21, E, 브랜치 `fix/app-max-width`):** iPhone Pro Max(가로 440px)에서 좌우가 비지 않도록 AppLayout·BottomSheet 최대 너비를 430px에서 440px로, TabBar·Snackbar와 web의 배치 스타일을 398px에서 408px로 올렸다. 어드민 SnackbarHost(398px)와 Modal(382px)은 그대로 둔다. 사용자 결정, 정책 미개정(정책 00·05·07은 430px).
 
 - **약관 페이지 틀·TermsNotice(2026-12-21, E, 브랜치 `feat/terms-and-privacy`):** web `features/legal`에 제목·시행일·조항 배열을 그리는 `LegalPage`와 빈 문서 데이터(`content/terms.ts`·`privacy.ts`)를 만들어 `/terms`·`/privacy`에 연결했다(title·canonical 적용, 루트 `noindex` 유지, AppLayout은 `(app)/layout.tsx` 것만 사용). `packages/ui`에 `TermsNotice`(문구는 모두 Props로 받고 기본 문구 없음, 링크 2개 고정·같은 탭·밑줄, Next `Link`는 `renderLink`로 주입)를 추가해 export했다. ui·web typecheck, lint, Prettier, web build(`/terms`·`/privacy` 정적 생성, 빌드 HTML의 title·canonical·noindex)를 확인했고 화면 렌더링은 미검증이다. 남은 일: 본문·시행일(법률 검토와 팀 확인), Figma 값(글자 크기·간격·헤더·링크 스타일), `index` 전환, sitemap·robots 1단계, A(로그인 `⓪`)·D(위저드 Step 0) 화면 연결.
