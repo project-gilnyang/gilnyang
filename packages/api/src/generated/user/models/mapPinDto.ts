@@ -8,9 +8,9 @@
 
 export interface MapPinDto {
   catId: number;
-  /** 위도. 약 270m 칸 안의 흐린 값 */
+  /** 위도. 약 500m 칸 안의 흐린 값 */
   lat: number;
-  /** 경도. 약 270m 칸 안의 흐린 값 */
+  /** 경도. 약 500m 칸 안의 흐린 값 */
   lng: number;
   /** 내가 안부 챙기는 고양이인가요? (비로그인은 항상 false) */
   isCared: boolean;
