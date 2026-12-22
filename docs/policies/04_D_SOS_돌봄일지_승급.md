@@ -909,7 +909,7 @@ D는 어드민 화면이 없어요. 승급 심사 `A2`는 E의 화면이 D의 `a
 
 - `viewerRole`: 보는 사람이 이 SOS에서 누구인지 (`REQUESTER` · `ACCEPTOR` · `NEIGHBOR`) — 화면 분기용
 - `requesterNickname`: 닉네임이 없으면 빈 문자열
-- `spot` 카드 (2026-12-22, Figma `⑦-1` · `⑰` · `㊱` · `㊱-1`): `state`는 `VISIBLE` · `DELETED`(`삭제된 밥자리`) · `HIDDEN`(운영자 숨김, `볼 수 없는 밥자리`, 작성자 본인은 `VISIBLE`). `VISIBLE`이 아니면 `regionName` · `address` · `lat` · `lng` · `imageUrl`은 `null`. `address`는 요청자(작성자)에게만 (03 §6.4 — 이웃에게는 상세 주소를 주지 않음)
+- `spot` 카드 (2026-12-22, Figma `⑦-1` · `⑰` · `㊱` · `㊱-1`): `state`는 `VISIBLE` · `DELETED`(`삭제된 밥자리`) · `HIDDEN`(운영자 숨김, `볼 수 없는 밥자리`, 작성자 본인은 `VISIBLE`). `VISIBLE`이 아니면 `regionName` · `address` · `lat` · `lng` · `imageUrl`은 `null`. `address`는 상세를 볼 수 있는 모든 사람에게 (요청자 · 수락자 · `canView` 통과 이웃). 급식하러 가야 해서 03 §6.4의 예외예요 (✅ 2026-12-22, Figma `⑰`)
 - `acceptorNickname` (2026-12-22, Figma `⑧-2` · `⑱` · `⑲`): 수락자가 있으면 볼 수 있는 사람 모두에게. 수락자가 없으면 `null`, 닉네임이 없으면 빈 문자열
 
 **`GET /api/v1/care-logs?date=2026-12-03`**

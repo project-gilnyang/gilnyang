@@ -34,7 +34,8 @@ export class SosSpotDto {
     type: String,
     nullable: true,
     example: '서울 마포구 연남동 224-12',
-    description: '상세 주소. 요청자(밥자리 작성자)에게만, 그 밖은 null (정책 03 §6.4)',
+    description:
+      '상세 주소. 볼 수 있는 사람 모두에게(급식하러 가야 해서 정책 03 §6.4의 예외). VISIBLE이 아니면 null',
   })
   address: string | null;
   @ApiProperty({
