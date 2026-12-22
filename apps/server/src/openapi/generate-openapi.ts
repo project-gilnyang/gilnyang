@@ -31,6 +31,9 @@ const PLACEHOLDER_ENV = {
   JWT_USER_REFRESH_SECRET_KEY: 'openapi-placeholder-user-refresh-key-0000',
   JWT_ADMIN_ACCESS_SECRET_KEY: 'openapi-placeholder-admin-access-key-000',
   // 소셜 로그인(네이버). OAUTH_STATE_SECRET은 위 서명 키 3개와 달라야 해요.
+  KAKAO_CLIENT_ID: 'openapi-placeholder',
+  KAKAO_CLIENT_SECRET: 'openapi-placeholder',
+  KAKAO_REDIRECT_URI: 'http://localhost:3000/openapi-placeholder',
   NAVER_CLIENT_ID: 'openapi-placeholder',
   NAVER_CLIENT_SECRET: 'openapi-placeholder',
   NAVER_REDIRECT_URI: 'http://localhost:3000/openapi-placeholder',

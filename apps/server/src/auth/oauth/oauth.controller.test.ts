@@ -1,7 +1,7 @@
 // 👤 담당: A — GET /auth/oauth/:provider/login · /callback 을 "실제 서버처럼" 연결해서 시험
 // 진짜: Nest 라우팅(/api/v1 앞부분) · cookie-parser · 전역 검증 파이프 · 오류 필터(main.ts와 같은 설정) ·
 //       OAuthController · OAuthService · OAuthStateService · CookieService
-// 가짜: 네이버 호출(NaverClient), 로그인 서비스(OAuthLoginService, DB가 필요해서)
+// 가짜: 네이버·카카오 호출(NaverClient · KakaoClient), 로그인 서비스(OAuthLoginService, DB가 필요해서)
 // 확인하는 것: 302 이동 주소(Location) · 쿠키 헤더(Set-Cookie) · 네이버가 붙이는 추가 쿼리가 400으로 막히지 않는지
 
 import 'reflect-metadata';
@@ -14,6 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { AllExceptionsFilter } from '../../common/filters/http-exception.filter.js';
 import { createValidationPipe } from '../../common/pipes/validation.pipe.js';
 import { CookieService } from '../cookie.service.js';
+import { KakaoClient } from './kakao.client.js';
 import { NaverClient } from './naver.client.js';
 import { OAuthController } from './oauth.controller.js';
 import { OAuthLoginService } from './oauth-login.service.js';
@@ -26,6 +27,13 @@ const naverClient = {
       `https://nid.naver.example/authorize?state=${encodeURIComponent(state)}&code_challenge=${codeChallenge}`,
   ),
   fetchSocialId: vi.fn(async (_input: unknown) => 'naver-social-1'),
+};
+const kakaoClient = {
+  buildAuthorizeUrl: vi.fn(
+    ({ state, codeChallenge }: { state: string; codeChallenge: string }) =>
+      `https://kauth.kakao.example/authorize?state=${encodeURIComponent(state)}&code_challenge=${codeChallenge}`,
+  ),
+  fetchSocialId: vi.fn(async (_input: unknown) => '1234567890'),
 };
 const loginService = { login: vi.fn(async (_input: unknown): Promise<string> => '/') };
 
@@ -52,6 +60,7 @@ const loginService = { login: vi.fn(async (_input: unknown): Promise<string> => 
     OAuthStateService,
     CookieService,
     { provide: NaverClient, useValue: naverClient },
+    { provide: KakaoClient, useValue: kakaoClient },
     { provide: OAuthLoginService, useValue: loginService },
   ],
 })
@@ -84,6 +93,7 @@ describe('GET /api/v1/auth/oauth/:provider/login · /callback', () => {
 
   beforeEach(() => {
     naverClient.fetchSocialId.mockClear();
+    kakaoClient.fetchSocialId.mockClear();
     loginService.login.mockClear();
     loginService.login.mockResolvedValue('/');
   });
@@ -157,8 +167,18 @@ describe('GET /api/v1/auth/oauth/:provider/login · /callback', () => {
       expect(response.headers.getSetCookie().some((h) => /gn_at|gn_rt/.test(h))).toBe(false);
     });
 
-    it('naver가 아닌 provider는 JSON 404 { code, message }예요', async () => {
-      const response = await get('/api/v1/auth/oauth/kakao/login');
+    it('kakao: 302로 카카오 로그인 주소에 이동시키고 임시 쿠키 2개를 심어요', async () => {
+      const response = await get('/api/v1/auth/oauth/kakao/login?returnTo=/cats/new');
+      const location = new URL(response.headers.get('location')!);
+
+      expect(response.status).toBe(302);
+      expect(location.origin + location.pathname).toBe('https://kauth.kakao.example/authorize');
+      expect(location.searchParams.get('state')).toMatch(/^[\w-]+\.[\w-]+$/);
+      expect(response.headers.getSetCookie()).toHaveLength(2);
+    });
+
+    it('naver·kakao가 아닌 provider는 JSON 404 { code, message }예요', async () => {
+      const response = await get('/api/v1/auth/oauth/google/login');
 
       expect(response.status).toBe(404);
       expect(await response.json()).toMatchObject({ code: 'NOT_FOUND' });
@@ -274,8 +294,26 @@ describe('GET /api/v1/auth/oauth/:provider/login · /callback', () => {
       expect(second.headers.get('location')).toBe('/login?error=LOGIN_FAILED');
     });
 
-    it('naver가 아닌 provider는 JSON 404예요', async () => {
-      const response = await get('/api/v1/auth/oauth/kakao/callback?code=a&state=b');
+    it('kakao: 카카오에서 돌아와 성공하면 로그인 서비스에 provider kakao로 넘기고 302 이동해요', async () => {
+      const start = await get('/api/v1/auth/oauth/kakao/login?returnTo=/cats/new');
+      const state = new URL(start.headers.get('location')!).searchParams.get('state')!;
+      loginService.login.mockResolvedValue('/cats/new');
+
+      const response = await get(
+        `/api/v1/auth/oauth/kakao/callback?code=abc&state=${encodeURIComponent(state)}`,
+        toCookieHeader(start),
+      );
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe('/cats/new');
+      expect(loginService.login).toHaveBeenCalledWith(
+        expect.objectContaining({ provider: 'kakao', socialId: '1234567890' }),
+      );
+      expect(naverClient.fetchSocialId).not.toHaveBeenCalled();
+    });
+
+    it('naver·kakao가 아닌 provider는 JSON 404예요', async () => {
+      const response = await get('/api/v1/auth/oauth/google/callback?code=a&state=b');
 
       expect(response.status).toBe(404);
       expect(await response.json()).toMatchObject({ code: 'NOT_FOUND' });

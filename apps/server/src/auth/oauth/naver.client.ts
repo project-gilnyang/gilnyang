@@ -16,18 +16,16 @@
 // ⚠️ 네이버 API 주소와 파라미터 이름은 공식 문서를 직접 읽지 못해 아는 값으로 적었어요.
 //    구현하기 전에 네이버 개발자센터 문서와 꼭 대조해 주세요. (PKCE는 개발자센터 가이드 3.5.8로 확인됨)
 
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../../config/env.validation.js';
 import { z } from 'zod';
+import { requestSocialJson, socialLoginFailedError } from './social-request.js';
 
 // 네이버 주소 (문서와 대조해서 확인)
 const NAVER_AUTHORIZE_URL = 'https://nid.naver.com/oauth2.0/authorize';
 const NAVER_TOKEN_URL = 'https://nid.naver.com/oauth2.0/token';
 const NAVER_PROFILE_URL = 'https://openapi.naver.com/v1/nid/me';
-
-// 네이버가 10초 안에 대답하지 않으면 요청을 끊어요(무한 대기 방지)
-const NAVER_REQUEST_TIMEOUT_MS = 10_000;
 
 //네이버가 보내는 응답을 검사할 zod 스키마 두 개
 //   - 토큰 응답:  { access_token: 비어 있지 않은 문자열 }
@@ -46,10 +44,9 @@ const naverProfileSchema = z.object({
 //   ※ 필요한 값만 꺼내요. 이름·이메일 같은 다른 필드는 스키마에 넣지 않아요(받지 않는다는 뜻).
 //   ※ 서버의 zod는 "외부 응답 검증" 용도로 쓸 수 있어요(정책 00 §9).
 
-function errorResponse() {
-  return new UnauthorizedException('로그인에 실패했어요. 다시 시도해 주세요.');
-}
 // 이 파일에서 나가는 오류 — 어떤 실패든 하나로 통일해요(원인을 사용자에게 알려 주지 않아요).
+// 오류 모양과 요청 보내기(10초 제한·JSON 읽기)는 카카오와 같이 쓰려고 social-request.ts로 뺐어요.
+const errorResponse = socialLoginFailedError;
 
 @Injectable()
 export class NaverClient {
@@ -94,7 +91,7 @@ export class NaverClient {
     codeVerifier: string;
   }): Promise<string> {
     // ① 토큰 요청: 돌아온 code를 네이버의 access_token으로 바꿔요
-    const tokenJson = await this.#requestJson(NAVER_TOKEN_URL, {
+    const tokenJson = await requestSocialJson(NAVER_TOKEN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -110,7 +107,7 @@ export class NaverClient {
     if (!token.success) throw errorResponse();
 
     // ② 프로필 요청: access_token으로 이 사람의 고유 ID를 물어요 (GET은 method를 안 적어도 돼요)
-    const profileJson = await this.#requestJson(NAVER_PROFILE_URL, {
+    const profileJson = await requestSocialJson(NAVER_PROFILE_URL, {
       headers: { Authorization: `Bearer ${token.data.access_token}` },
     });
     const profile = naverProfileSchema.safeParse(profileJson);
@@ -118,32 +115,5 @@ export class NaverClient {
 
     // ③ 고유 ID만 돌려줘요(이 값이 users.social_id가 돼요)
     return profile.data.response.id;
-  }
-
-  // 네이버에 요청을 보내고 JSON 본문을 돌려주는 공통 함수예요. ①②가 똑같이 쓰려고 하나로 뺐어요.
-  // 어떤 이유로 실패하든 오류는 errorResponse() 하나로 통일해요(원인은 사용자에게 알리지 않아요).
-  // 토큰·Secret·code_verifier는 로그와 오류 메시지에 넣지 않아요.
-  async #requestJson(url: string, options: RequestInit): Promise<unknown> {
-    let response: Response;
-    try {
-      response = await fetch(url, {
-        ...options,
-        // 네이버가 대답이 없을 때 무한정 기다리지 않도록 10초 뒤 요청을 끊어요
-        signal: AbortSignal.timeout(NAVER_REQUEST_TIMEOUT_MS),
-      });
-    } catch {
-      // 네트워크 오류 · 시간 초과
-      throw errorResponse();
-    }
-
-    // 네이버가 4xx · 5xx로 응답한 경우
-    if (!response.ok) throw errorResponse();
-
-    try {
-      return (await response.json()) as unknown;
-    } catch {
-      // JSON이 아닌 응답
-      throw errorResponse();
-    }
   }
 }

@@ -27,6 +27,7 @@ import { CookieService } from './cookie.service.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { AuthRepository } from './auth.repository.js';
+import { KakaoClient } from './oauth/kakao.client.js';
 import { NaverClient } from './oauth/naver.client.js';
 import { OAuthStateService } from './oauth/oauth-state.service.js';
 import { OAuthLoginService } from './oauth/oauth-login.service.js';
@@ -45,6 +46,7 @@ import { OAuthController } from './oauth/oauth.controller.js';
     AuthService,
     AuthRepository,
     NaverClient,
+    KakaoClient,
     OAuthStateService,
     OAuthLoginService,
     OAuthService,
