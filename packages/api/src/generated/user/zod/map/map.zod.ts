@@ -22,8 +22,8 @@ export const GetMapPinsQueryParams = zod.object({
 export const GetMapPinsResponse = zod.object({
   "pins": zod.array(zod.object({
   "catId": zod.number(),
-  "lat": zod.number().describe('위도. 약 270m 칸 안의 흐린 값'),
-  "lng": zod.number().describe('경도. 약 270m 칸 안의 흐린 값'),
+  "lat": zod.number().describe('위도. 약 500m 칸 안의 흐린 값'),
+  "lng": zod.number().describe('경도. 약 500m 칸 안의 흐린 값'),
   "isCared": zod.boolean().describe('내가 안부 챙기는 고양이인가요? (비로그인은 항상 false)')
 })),
   "truncated": zod.boolean().describe('화면 안에 300개보다 많아서 잘렸나요?')

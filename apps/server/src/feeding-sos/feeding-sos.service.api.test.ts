@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — SosService SOS API 7개 단위 테스트
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.api.test.ts
-// 🔨 상태: API 7개 일반 테스트 · 자정 경계 테스트(2026-12-21) — 권한 · 404/403/409/400 · 연타 · 알림 예약 · KST 자정 · 시간대 · 주 경계.
+// 🔨 상태: API 7개 일반 테스트 · 자정 경계 테스트(2026-12-21) · 밥자리 삭제 · 운영 조치 마감 SOS의 3km 이웃 열람(2026-12-22) — 권한 · 404/403/409/400 · 연타 · 알림 예약 · KST 자정 · 시간대 · 주 경계.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요. 리포지토리 · C SpotCoreService는 가짜(vi.fn)로 바꿔 끼워요.
@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RequestUser } from '../common/decorators/req-user.decorator.js';
 import type { PrismaService } from '../database/prisma.service.js';
 import type { SpotCoreService } from '../feeding-spots/spot-core.service.js';
+import type { NeighborhoodService } from '../neighborhoods/neighborhoods.service.js';
 import type { NotificationService } from '../notifications/notifications.service.js';
 import type { FeedingSosRepository, SosRow, SpotForSos } from './feeding-sos.repository.js';
 import { SosService } from './feeding-sos.service.js';
@@ -135,13 +136,25 @@ function setup(sos: SosRow | null = sosRow()) {
     canView: vi.fn().mockResolvedValue(true),
     changeFeedCount: vi.fn().mockResolvedValue(undefined),
   };
+  // 밥자리 3km 안 수호집사 ID (C). 기본은 아무도 없음
+  const neighborhoodService = {
+    findGuardianIdsWithin: vi.fn().mockResolvedValue([]),
+  };
   const service = new SosService(
     repository as unknown as FeedingSosRepository,
     notificationService as unknown as NotificationService,
     prismaService as unknown as PrismaService,
     spotCoreService as unknown as SpotCoreService,
+    neighborhoodService as unknown as NeighborhoodService,
   );
-  return { service, repository, notificationService, prismaService, spotCoreService };
+  return {
+    service,
+    repository,
+    notificationService,
+    prismaService,
+    spotCoreService,
+    neighborhoodService,
+  };
 }
 
 /** SOS API가 { code, message }로 던지는 오류 code */
@@ -353,27 +366,58 @@ describe('SosService.getDetail', () => {
   it.each([
     ['요청자 마감', acceptedRow({ status: 'CLOSED', closeReason: 'OWNER_CLOSED' })],
     ['만료', acceptedRow({ status: 'EXPIRED' })],
-  ])('%s는 수락자 · 이웃 모두 404 (canView도 부르지 않음)', async (_label, sos) => {
+  ])('%s는 수락자 · 이웃 모두 404 (canView · 3km 조회도 부르지 않음)', async (_label, sos) => {
     for (const user of [acceptor, neighbor]) {
-      const { service, spotCoreService } = setup(sos);
+      const { service, spotCoreService, neighborhoodService } = setup(sos);
       await expectError(service.getDetail(user, SOS_ID), NotFoundException);
       expect(spotCoreService.canView).not.toHaveBeenCalled();
+      expect(neighborhoodService.findGuardianIdsWithin).not.toHaveBeenCalled();
     }
   });
 
-  it.each(['SPOT_DELETED', 'ADMIN_ACTION'] as const)(
-    '%s 마감은 수락자만 보고 다른 이웃은 404',
-    async (closeReason) => {
-      const sos = acceptedRow({ status: 'CLOSED', closeReason });
+  describe.each(['SPOT_DELETED', 'ADMIN_ACTION'] as const)('%s 마감 (㊱ · ㊱-1)', (closeReason) => {
+    const closed = () => acceptedRow({ status: 'CLOSED', closeReason });
 
-      const forAcceptor = setup(sos);
-      const detail = await forAcceptor.service.getDetail(acceptor, SOS_ID);
+    it('수락자는 3km 조회 없이 봐요', async () => {
+      const { service, neighborhoodService } = setup(closed());
+
+      const detail = await service.getDetail(acceptor, SOS_ID);
+
       expect(detail.viewerRole).toBe('ACCEPTOR');
+      expect(detail.closeReason).toBe(closeReason);
+      expect(neighborhoodService.findGuardianIdsWithin).not.toHaveBeenCalled();
+    });
 
-      const forNeighbor = setup(sos);
-      await expectError(forNeighbor.service.getDetail(neighbor, SOS_ID), NotFoundException);
-    },
-  );
+    it('밥자리 3km 안 수호집사는 봐요 (삭제 · 숨김이라 canView 대신 C 3km 함수)', async () => {
+      const { service, repository, spotCoreService, neighborhoodService } = setup(closed());
+      repository.findSpot.mockResolvedValue(
+        spotRow({ deletedAt: new Date('2026-12-17T05:00:00Z'), isHiddenByAdmin: true }),
+      );
+      neighborhoodService.findGuardianIdsWithin.mockResolvedValue([99, NEIGHBOR_ID]);
+
+      const detail = await service.getDetail(neighbor, SOS_ID);
+
+      expect(detail.viewerRole).toBe('NEIGHBOR');
+      expect(detail.closeReason).toBe(closeReason);
+      expect(neighborhoodService.findGuardianIdsWithin).toHaveBeenCalledWith(37.5635, 126.9235, 3);
+      expect(spotCoreService.canView).not.toHaveBeenCalled();
+    });
+
+    it('3km 밖 사람(주소로 직접 들어옴)은 404 (㉟)', async () => {
+      const { service, neighborhoodService } = setup(closed());
+      neighborhoodService.findGuardianIdsWithin.mockResolvedValue([99]);
+
+      await expectError(service.getDetail(neighbor, SOS_ID), NotFoundException);
+    });
+
+    it('밥자리 행이 없으면 404', async () => {
+      const { service, repository, neighborhoodService } = setup(closed());
+      repository.findSpot.mockResolvedValue(null);
+
+      await expectError(service.getDetail(neighbor, SOS_ID), NotFoundException);
+      expect(neighborhoodService.findGuardianIdsWithin).not.toHaveBeenCalled();
+    });
+  });
 
   it('수락자는 대상일 자정 전이면 canView 없이 봐요 (3km 밖 예외)', async () => {
     const { service, spotCoreService } = setup(acceptedRow());

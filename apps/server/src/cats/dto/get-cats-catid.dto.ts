@@ -39,13 +39,13 @@ export class GetCatsCatIdResponseDto {
 
   @ApiProperty({
     example: 37.5635,
-    description: '위도. 작성자 본인만 정확한 값, 그 밖에는 약 270m 칸 안의 흐린 값',
+    description: '위도. 작성자 본인만 정확한 값, 그 밖에는 약 500m 칸 안의 흐린 값',
   })
   lat: number;
 
   @ApiProperty({
     example: 126.9235,
-    description: '경도. 작성자 본인만 정확한 값, 그 밖에는 약 270m 칸 안의 흐린 값',
+    description: '경도. 작성자 본인만 정확한 값, 그 밖에는 약 500m 칸 안의 흐린 값',
   })
   lng: number;
 

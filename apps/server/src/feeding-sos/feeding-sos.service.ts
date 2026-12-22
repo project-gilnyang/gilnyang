@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.ts
-// 🔨 상태: closeActiveBySpot·closeActiveByRequester·reopenByAcceptor·getSpotSosView 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · API 7개 구현(2026-12-21) · Cron ② 만료 · 알림 구현(2026-12-21).
+// 🔨 상태: closeActiveBySpot·closeActiveByRequester·reopenByAcceptor·getSpotSosView 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · API 7개 구현(2026-12-21) · Cron ② 만료 · 알림 구현(2026-12-21) · 밥자리 삭제 · 운영 조치 마감 SOS를 3km 안 이웃에게도 공개(2026-12-22, Figma).
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.module.ts, feeding-sos.repository.ts, feeding-sos.scheduler.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -32,6 +32,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  DISTANCE,
   ERROR_CODE,
   ERROR_DEFINITIONS,
   SOS_TIME_SLOT_HOURS,
@@ -60,6 +61,7 @@ import type { NotificationType } from '../notifications/notification.types.js';
 import { afterCommit } from '../common/transaction/after-commit.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { SpotCoreService } from '../feeding-spots/spot-core.service.js';
+import { NeighborhoodService } from '../neighborhoods/neighborhoods.service.js';
 
 /** 수락자 동작(포기 · 완료 · 완료 취소)이 0행이었을 때 이유를 가릴 때 써요. */
 type AcceptorAction = 'GIVE_UP' | 'COMPLETE' | 'CANCEL_COMPLETE';
@@ -71,6 +73,7 @@ export class SosService {
     private readonly notificationService: NotificationService,
     private readonly prismaService: PrismaService,
     private readonly spotCoreService: SpotCoreService,
+    private readonly neighborhoodService: NeighborhoodService,
   ) {}
 
   async closeActiveBySpot(tx: Tx, spotId: number, reason: SosCloseReason): Promise<void> {
@@ -214,7 +217,7 @@ export class SosService {
   /**
    * SOS 상세. (GET /feeding-sos/:sosId, 정책 04 §6.11)
    * - 요청자: 항상
-   * - 밥자리 삭제 · 운영자 조치로 마감: 요청자 · 수락자만 (㊱ · ㊱-1, 2026-12-21 D 결정)
+   * - 밥자리 삭제 · 운영자 조치로 마감: 수락자 · 밥자리 3km 안 수호집사 (㊱ · ㊱-1, Figma, 2026-12-22)
    * - 만료 · 요청자 마감: 요청자만, 그 밖은 404 (㉟)
    * - 수락자: 대상일 자정 전이면 3km 밖이어도 (D의 예외)
    * - 그 밖: C canView를 통과해야 해요. 아니면 404
@@ -420,7 +423,9 @@ export class SosService {
     if (sos.status === 'CLOSED') {
       const byDeleteOrAdmin =
         sos.closeReason === 'SPOT_DELETED' || sos.closeReason === 'ADMIN_ACTION';
-      return byDeleteOrAdmin && isAcceptor;
+      if (!byDeleteOrAdmin) return false;
+      if (isAcceptor) return true;
+      return this.isNearbyGuardian(tx, user, sos.spotId);
     }
     if (sos.status === 'EXPIRED') return false;
 
@@ -428,6 +433,22 @@ export class SosService {
 
     const spot = await this.feedingSosRepository.findSpot(tx, sos.spotId);
     return spot !== null && this.spotCoreService.canView(user, spot);
+  }
+
+  /**
+   * 이 사람이 밥자리 좌표 3km 안에 활동 동네가 있는 수호집사인지 봐요.
+   * 밥자리가 삭제 · 숨김이면 C canView는 거절하므로, 마감 안내(㊱ · ㊱-1)용으로 C의 3km 함수를 써요.
+   * 주소를 직접 넣어 들어온 사람(3km 밖)은 그대로 404(㉟)예요.
+   */
+  private async isNearbyGuardian(tx: Tx, user: RequestUser, spotId: number): Promise<boolean> {
+    const spot = await this.feedingSosRepository.findSpot(tx, spotId);
+    if (spot === null) return false;
+    const guardianIds = await this.neighborhoodService.findGuardianIdsWithin(
+      spot.lat,
+      spot.lng,
+      DISTANCE.activityRadiusKm,
+    );
+    return guardianIds.includes(user.id);
   }
 
   /** SOS를 읽어요. 없으면 404. */
