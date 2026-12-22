@@ -10,6 +10,6 @@ import type { FeedingSpotPinDto } from './feedingSpotPinDto';
 export interface GetFeedingSpotsNearbyResponseDto {
   /** 최근 등록순, 최대 300개 */
   pins: FeedingSpotPinDto[];
-  /** 화면 안에 300개보다 많아서 잘렸나요? */
+  /** 화면 안에 300개보다 많아서 잘렸다면 true */
   truncated: boolean;
 }

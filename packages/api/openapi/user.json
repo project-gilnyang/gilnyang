@@ -2517,7 +2517,7 @@
           },
           "truncated": {
             "type": "boolean",
-            "description": "화면 안에 300개보다 많아서 잘렸나요?"
+            "description": "화면 안에 300개보다 많아서 잘렸다면 true"
           }
         },
         "required": [
@@ -2606,6 +2606,16 @@
             "type": "boolean",
             "description": "지금 삭제된 밥자리인가요? (과거 날짜의 삭제 배지)"
           },
+          "isHiddenByAdmin": {
+            "type": "boolean",
+            "description": "운영자가 숨긴 밥자리인가요? (숨김 배지 ㊲-10, 기록 · 메모는 계속 가능)"
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "첫 번째 사진의 5분 서명 URL (사진이 없으면 null)",
+            "example": "https://..."
+          },
           "careLog": {
             "nullable": true,
             "type": "object",
@@ -2629,6 +2639,8 @@
           "spotId",
           "alias",
           "isDeleted",
+          "isHiddenByAdmin",
+          "imageUrl",
           "careLog",
           "memo"
         ]

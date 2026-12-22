@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — CareLogService 단위 테스트
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.test.ts
-// 🔨 상태: 단위 테스트 — removeTodayBySpot(2026-12-17) · API 5개(2026-12-18), 함수마다 KST 자정 경계 포함 · 오류 문구 확인(2026-12-20). · 급식 기록 · 해제에 밥자리 잠금(2026-12-21, SOS 완료와 경합 방지).
+// 🔨 상태: 단위 테스트 — removeTodayBySpot(2026-12-17) · API 5개(2026-12-18), 함수마다 KST 자정 경계 포함 · 오류 문구 확인(2026-12-20). · 급식 기록 · 해제에 밥자리 잠금(2026-12-21, SOS 완료와 경합 방지). · ?date 카드에 첫 사진 서명 URL · 숨김 여부 추가(2026-12-22).
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요.
@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PrismaService } from '../database/prisma.service.js';
 import type { SpotCoreService } from '../feeding-spots/spot-core.service.js';
+import type { ImageUrlService } from '../uploads/image-url.service.js';
 import type { CareLogsRepository } from './care-logs.repository.js';
 import { CareLogService } from './care-logs.service.js';
 
@@ -72,19 +73,23 @@ function setup({
     findLogsBySpotsAndDate: vi.fn().mockResolvedValue([]),
     findMemosBySpotsAndDate: vi.fn().mockResolvedValue([]),
     findLogDatesBySpotsBetween: vi.fn().mockResolvedValue([]),
+    findImagesBySpots: vi.fn().mockResolvedValue([]),
   };
   // C의 누적 급식 수 함수(가짜): 불렸는지 · 몇으로 불렸는지만 봐요.
   const spotCore = { changeFeedCount: vi.fn().mockResolvedValue(undefined) };
   // 가짜 트랜잭션: 콜백에 tx를 넣어 실행하고, 콜백 결과(또는 오류)를 그대로 돌려줘요.
   const transaction = vi.fn((fn: (t: Tx) => Promise<unknown>) => fn(tx));
   const prisma = { db: { transaction } };
+  // B의 서명 함수(가짜): 키 앞에 표시만 붙여 돌려줘요.
+  const imageUrl = { sign: vi.fn((key: string) => Promise.resolve(`signed:${key}`)) };
   // NestJS 주입 대신 생성자에 직접 넣어요. 필요한 함수만 있는 가짜라 타입을 맞춰 줘요.
   const service = new CareLogService(
     repository as unknown as CareLogsRepository,
     prisma as unknown as PrismaService,
     spotCore as unknown as SpotCoreService,
+    imageUrl as unknown as ImageUrlService,
   );
-  return { service, repository, transaction, spotCore };
+  return { service, repository, transaction, spotCore, imageUrl };
 }
 
 /** 던진 오류의 응답 본문({ code } 등)을 꺼내요. */
@@ -518,12 +523,18 @@ describe('CareLogService.getDayLogs (GET /care-logs?date=)', () => {
   });
 
   /** 밥자리 한 개. 시각은 UTC로 적어요(KST = +9시간). */
-  function spot(id: number, createdAt: string, deletedAt: string | null = null) {
+  function spot(
+    id: number,
+    createdAt: string,
+    deletedAt: string | null = null,
+    isHiddenByAdmin = false,
+  ) {
     return {
       id,
       alias: `밥자리${id}`,
       createdAt: new Date(createdAt),
       deletedAt: deletedAt === null ? null : new Date(deletedAt),
+      isHiddenByAdmin,
     };
   }
 
@@ -574,10 +585,20 @@ describe('CareLogService.getDayLogs (GET /care-logs?date=)', () => {
           spotId: 12,
           alias: '밥자리12',
           isDeleted: false,
+          isHiddenByAdmin: false,
+          imageUrl: null,
           careLog: { type: 'SOS_NEIGHBOR', fedAt: '2026-12-03T18:40:00+09:00' },
           memo: { content: '오늘은 두 마리만 왔어요' },
         },
-        { spotId: 13, alias: '밥자리13', isDeleted: true, careLog: null, memo: null },
+        {
+          spotId: 13,
+          alias: '밥자리13',
+          isDeleted: true,
+          isHiddenByAdmin: false,
+          imageUrl: null,
+          careLog: null,
+          memo: null,
+        },
       ],
     });
     // 그날 있었던 밥자리 id로만 기록 · 메모를 찾아요.
@@ -618,8 +639,45 @@ describe('CareLogService.getDayLogs (GET /care-logs?date=)', () => {
     await expect(service.getDayLogs(USER_ID, { date: '2026-12-25' })).resolves.toEqual({
       date: '2026-12-25',
       hasEverCreatedSpot: true,
-      spots: [{ spotId: 1, alias: '밥자리1', isDeleted: false, careLog: null, memo: null }],
+      spots: [
+        {
+          spotId: 1,
+          alias: '밥자리1',
+          isDeleted: false,
+          isHiddenByAdmin: false,
+          imageUrl: null,
+          careLog: null,
+          memo: null,
+        },
+      ],
     });
+  });
+
+  it('밥자리마다 첫 사진만 서명하고, 사진이 없으면 imageUrl: null · 숨김은 그대로 알려준다', async () => {
+    const { service, repository, imageUrl, transaction } = setup();
+    repository.findAllMySpots.mockResolvedValue([
+      spot(1, '2026-12-01T03:00:00Z'),
+      spot(2, '2026-12-01T03:00:00Z', '2026-12-05T03:00:00Z'), // 그 뒤 삭제: 작성자라 사진도 보여요
+      spot(3, '2026-12-01T03:00:00Z', null, true), // 운영자 숨김
+    ]);
+    // sortOrder 순으로 읽었다고 가정: 밥자리 1은 두 장, 3은 사진 없음
+    repository.findImagesBySpots.mockResolvedValue([
+      { spotId: 1, imageUrl: 'spots/1-a.webp' },
+      { spotId: 2, imageUrl: 'spots/2-a.webp' },
+      { spotId: 1, imageUrl: 'spots/1-b.webp' },
+    ]);
+
+    const result = await service.getDayLogs(USER_ID, { date: '2026-12-03' });
+
+    expect(result.spots.map((s) => [s.spotId, s.imageUrl, s.isHiddenByAdmin])).toEqual([
+      [1, 'signed:spots/1-a.webp', false],
+      [2, 'signed:spots/2-a.webp', false],
+      [3, null, true],
+    ]);
+    expect(imageUrl.sign).toHaveBeenCalledTimes(2);
+    expect(repository.findImagesBySpots).toHaveBeenCalledWith(tx, [1, 2, 3]);
+    // 서명은 트랜잭션이 끝난 뒤에 해요(트랜잭션 한 번만 열림).
+    expect(transaction).toHaveBeenCalledTimes(1);
   });
 });
 

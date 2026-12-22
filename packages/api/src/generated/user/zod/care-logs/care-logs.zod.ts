@@ -33,6 +33,8 @@ export const GetCareLogsResponse = zod.object({
   "spotId": zod.number(),
   "alias": zod.string(),
   "isDeleted": zod.boolean().describe('지금 삭제된 밥자리인가요? (과거 날짜의 삭제 배지)'),
+  "isHiddenByAdmin": zod.boolean().describe('운영자가 숨긴 밥자리인가요? (숨김 배지 ㊲-10, 기록 · 메모는 계속 가능)'),
+  "imageUrl": zod.string().nullable().describe('첫 번째 사진의 5분 서명 URL (사진이 없으면 null)'),
   "careLog": zod.object({
   "type": zod.enum(['OWNER', 'SOS_NEIGHBOR']),
   "fedAt": zod.string()

@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/care-logs/care-logs.service.ts
-// 🔨 상태: 구현 — removeTodayBySpot(C 계약, 2026-12-17) · API 5개(2026-12-18) · 오류 문구(message) 추가(2026-12-20). 순서는 C 계약 → 정책 04 §8.2 → 내부 함수. · 급식 기록 · 해제에 밥자리 잠금(2026-12-21, SOS 완료와 경합 방지).
+// 🔨 상태: 구현 — removeTodayBySpot(C 계약, 2026-12-17) · API 5개(2026-12-18) · 오류 문구(message) 추가(2026-12-20). 순서는 C 계약 → 정책 04 §8.2 → 내부 함수. · 급식 기록 · 해제에 밥자리 잠금(2026-12-21, SOS 완료와 경합 방지). · ?date 카드에 첫 사진 서명 URL · 숨김 여부 추가(2026-12-22).
 // 🔗 협력 및 연결 — care-logs.controller.ts, care-logs.module.ts, care-logs.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -30,6 +30,7 @@ import { ERROR_CODE, ERROR_DEFINITIONS, nowKst, toKst, todayKst } from '@gilnyan
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { SpotCoreService } from '../feeding-spots/spot-core.service.js';
+import { ImageUrlService } from '../uploads/image-url.service.js';
 import { CareLogsRepository } from './care-logs.repository.js';
 import { GetCareLogsCalendarResponseDto } from './dto/get-care-logs-calendar.dto.js';
 import { GetCareLogsQueryDto, GetCareLogsResponseDto } from './dto/get-care-logs-date.dto.js';
@@ -56,6 +57,7 @@ export class CareLogService {
     private readonly careLogsRepository: CareLogsRepository,
     private readonly prismaService: PrismaService,
     private readonly spotCoreService: SpotCoreService,
+    private readonly imageUrlService: ImageUrlService,
   ) {}
 
   /**
@@ -110,47 +112,77 @@ export class CareLogService {
   async getDayLogs(userId: number, dto: GetCareLogsQueryDto): Promise<GetCareLogsResponseDto> {
     const date = dto.date;
 
-    return this.prismaService.db.transaction(async (tx: Tx) => {
-      const spots = await this.careLogsRepository.findAllMySpots(tx, userId);
-      const hasEverCreatedSpot = spots.length > 0;
+    // DB에서 필요한 것만 읽고, 사진 서명(S3)은 트랜잭션이 끝난 뒤에 해요(DB 연결을 오래 잡지 않게).
+    const { hasEverCreatedSpot, daySpots, logs, memos, images } =
+      await this.prismaService.db.transaction(async (tx: Tx) => {
+        const spots = await this.careLogsRepository.findAllMySpots(tx, userId);
 
-      const daySpots = spots.filter((spot) => {
-        const created = toKst(spot.createdAt).format('YYYY-MM-DD');
-        // toKst(null)은 'Invalid Date'가 되니까 null인지 먼저 확인해요.
-        const deleted = spot.deletedAt === null ? null : toKst(spot.deletedAt).format('YYYY-MM-DD');
-        // 'YYYY-MM-DD' 문자열은 그대로 비교해도 날짜 순서와 같아요.
-        return created <= date && (deleted === null || deleted > date);
+        const daySpots = spots.filter((spot) => {
+          const created = toKst(spot.createdAt).format('YYYY-MM-DD');
+          // toKst(null)은 'Invalid Date'가 되니까 null인지 먼저 확인해요.
+          const deleted =
+            spot.deletedAt === null ? null : toKst(spot.deletedAt).format('YYYY-MM-DD');
+          // 'YYYY-MM-DD' 문자열은 그대로 비교해도 날짜 순서와 같아요.
+          return created <= date && (deleted === null || deleted > date);
+        });
+
+        // 빈 목록으로 .in([])을 부르지 않게 바로 끝내요.
+        if (daySpots.length === 0) {
+          return {
+            hasEverCreatedSpot: spots.length > 0,
+            daySpots,
+            logs: [],
+            memos: [],
+            images: [],
+          };
+        }
+
+        const spotIds = daySpots.map((spot) => spot.id);
+        return {
+          hasEverCreatedSpot: true,
+          daySpots,
+          logs: await this.careLogsRepository.findLogsBySpotsAndDate(tx, spotIds, date),
+          memos: await this.careLogsRepository.findMemosBySpotsAndDate(tx, spotIds, date),
+          images: await this.careLogsRepository.findImagesBySpots(tx, spotIds),
+        };
       });
 
-      // 빈 목록으로 .in([])을 부르지 않게 바로 끝내요.
-      if (daySpots.length === 0) {
-        return { date, hasEverCreatedSpot, spots: [] };
+    // spotId → 그날 기록 / 메모 (하루 · 밥자리당 1개)
+    const logBySpot = new Map(logs.map((log) => [log.spotId, log]));
+    const memoBySpot = new Map(memos.map((memo) => [memo.spotId, memo]));
+    // spotId → 첫 사진 키 (sortOrder 순으로 읽었으니 처음 나온 것만 남겨요)
+    const firstImageKeyBySpot = new Map<number, string>();
+    for (const image of images) {
+      if (!firstImageKeyBySpot.has(image.spotId)) {
+        firstImageKeyBySpot.set(image.spotId, image.imageUrl);
       }
+    }
 
-      const spotIds = daySpots.map((spot) => spot.id);
-      const logs = await this.careLogsRepository.findLogsBySpotsAndDate(tx, spotIds, date);
-      const memos = await this.careLogsRepository.findMemosBySpotsAndDate(tx, spotIds, date);
+    // 작성자 본인 목록이라 삭제 · 숨김 밥자리 사진도 서명해요(정책 03 §3.5).
+    const spotsWithImage = await Promise.all(
+      daySpots.map(async (spot) => {
+        const key = firstImageKeyBySpot.get(spot.id);
+        return { spot, imageUrl: key ? await this.imageUrlService.sign(key) : null };
+      }),
+    );
 
-      // spotId → 그날 기록 / 메모 (하루 · 밥자리당 1개)
-      const logBySpot = new Map(logs.map((log) => [log.spotId, log]));
-      const memoBySpot = new Map(memos.map((memo) => [memo.spotId, memo]));
-
-      return {
-        date,
-        hasEverCreatedSpot,
-        spots: daySpots.map((spot) => {
-          const log = logBySpot.get(spot.id);
-          const memo = memoBySpot.get(spot.id);
-          return {
-            spotId: spot.id,
-            alias: spot.alias,
-            isDeleted: spot.deletedAt !== null,
-            careLog: log ? { type: log.fedByType, fedAt: toKst(log.fedAt).format() } : null,
-            memo: memo ? { content: memo.content } : null,
-          };
-        }),
-      };
-    });
+    return {
+      date,
+      hasEverCreatedSpot,
+      spots: spotsWithImage.map(({ spot, imageUrl }) => {
+        const log = logBySpot.get(spot.id);
+        const memo = memoBySpot.get(spot.id);
+        return {
+          spotId: spot.id,
+          alias: spot.alias,
+          isDeleted: spot.deletedAt !== null,
+          isHiddenByAdmin: spot.isHiddenByAdmin,
+          imageUrl,
+          careLog: log ? { type: log.fedByType, fedAt: toKst(log.fedAt).format() } : null,
+          memo: memo ? { content: memo.content } : null,
+        };
+      }),
+    };
   }
 
   /**
