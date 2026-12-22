@@ -8,7 +8,7 @@
 // 늘 떠 있는 목록이라 딤 · 닫기가 있는 공통 BottomSheet는 쓰지 않고, vaul(07)을 딤 · 닫기 없이 직접 쓴다.
 // 단계: 접힘(TabBar 위 손잡이 30px) · 기본(261px, 처음) · 펼침(화면 전체). 끌거나 손잡이를 눌러 바꾼다.
 // 3단계 동작은 정책 · Figma에 없어 C가 정함 (팀 공유 필요).
-// 행 탭 → ④ 카드 오버레이는 다음 작업이라 아직 누를 수 없다.
+// 줄을 누르면 onSelect로 알려 MapPage가 ④ 카드 오버레이를 연다. 끌다가 놓은 것은 누르기로 보지 않는다.
 
 import { useRef } from 'react';
 
@@ -38,16 +38,26 @@ interface CatListSheetProps {
   cats: MapCatSummaryDto[];
   stage: SheetStage;
   onStageChange: (stage: SheetStage) => void;
+  onSelect: (catId: number) => void;
 }
 
-export function CatListSheet({ cats, stage, onStageChange }: CatListSheetProps) {
-  // 💡 손잡이를 끌고 놓으면 click도 나므로, 움직였으면 누르기로 보지 않는다.
+export function CatListSheet({ cats, stage, onStageChange, onSelect }: CatListSheetProps) {
+  // 💡 손잡이 · 줄을 끌고 놓으면 click도 나므로, 움직였으면 누르기로 보지 않는다.
   const pressedYRef = useRef<number | null>(null);
 
-  const handleClick = (event: React.MouseEvent) => {
+  const rememberPress = (event: React.PointerEvent) => {
+    pressedYRef.current = event.clientY;
+  };
+
+  // 키보드로 누르면 detail이 0이라 끌기로 보지 않는다.
+  const wasDragged = (event: React.MouseEvent) => {
     const moved = pressedYRef.current !== null && Math.abs(event.clientY - pressedYRef.current) > 5;
     pressedYRef.current = null;
-    if (event.detail !== 0 && moved) return;
+    return event.detail !== 0 && moved;
+  };
+
+  const handleClick = (event: React.MouseEvent) => {
+    if (wasDragged(event)) return;
     onStageChange(STAGES[(STAGES.indexOf(stage) + 1) % STAGES.length]!);
   };
 
@@ -70,9 +80,7 @@ export function CatListSheet({ cats, stage, onStageChange }: CatListSheetProps) 
             type="button"
             className={styles.handle}
             aria-label={STAGE_LABEL[stage]}
-            onPointerDown={(event) => {
-              pressedYRef.current = event.clientY;
-            }}
+            onPointerDown={rememberPress}
             onClick={handleClick}
           >
             <span className={styles.handleBar} aria-hidden="true" />
@@ -100,6 +108,15 @@ export function CatListSheet({ cats, stage, onStageChange }: CatListSheetProps) 
                     <p className={styles.name}>{cat.name}</p>
                     {cat.note && <p className={styles.note}>{cat.note}</p>}
                   </div>
+                  <button
+                    type="button"
+                    className={styles.rowButton}
+                    aria-label={`${cat.name} 카드 보기`}
+                    onPointerDown={rememberPress}
+                    onClick={(event) => {
+                      if (!wasDragged(event)) onSelect(cat.catId);
+                    }}
+                  />
                 </li>
               );
             })}
