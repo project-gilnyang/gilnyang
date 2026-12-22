@@ -59,24 +59,28 @@ export function CatCardRevealOverlay({ cat, authorNickname, onClose }: CatCardRe
       aria-modal="true"
       aria-labelledby="cat-reveal-title"
     >
-      <button
-        type="button"
-        className={styles.closeButton}
-        aria-label="닫고 안부 탭으로 이동"
-        onClick={onClose}
-      >
-        <XMarkIcon width={20} height={20} />
-      </button>
+      <div className={styles.frame}>
+        <div className={styles.closeRow}>
+          <button
+            type="button"
+            className={styles.closeButton}
+            aria-label="닫고 안부 탭으로 이동"
+            onClick={onClose}
+          >
+            <XMarkIcon width={20} height={20} />
+          </button>
+        </div>
 
-      <div className={styles.banner}>
-        <h2 id="cat-reveal-title" className={styles.bannerTitle}>
-          🎉 새로운 냥이 카드 획득!
-        </h2>
-        <p className={styles.bannerSubtitle}>내 도감에 안전하게 보관했어요.</p>
-      </div>
+        <div className={styles.banner}>
+          <h2 id="cat-reveal-title" className={styles.bannerTitle}>
+            🎉 새로운 냥이 카드 획득!
+          </h2>
+          <p className={styles.bannerSubtitle}>내 도감에 안전하게 보관했어요.</p>
+        </div>
 
-      <div className={styles.cardStage}>
-        <CatCard card={cardData} popularBadge={false} />
+        <div className={styles.cardStage}>
+          <CatCard card={cardData} popularBadge={false} />
+        </div>
       </div>
     </div>
   );

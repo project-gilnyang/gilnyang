@@ -10,16 +10,17 @@
 // ══════════════════════════════════════════════════════════════
 import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 
-import { useGetMe } from '@gilnyang/api/user';
+import { getGetCatsMineQueryKey, useGetMe } from '@gilnyang/api/user';
 
 import { CatAnalysisFlow, type CatAnalysis } from '@/features/cat-analyses';
-import { CatCardRevealOverlay, CatRegisterForm, type CreatedCat } from '@/features/cats';
+import { CatRegisterForm, setPendingRevealCat, type CreatedCat } from '@/features/cats';
 
 export function CatRegisterClient() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [analysis, setAnalysis] = useState<CatAnalysis | null>(null);
-  const [createdCat, setCreatedCat] = useState<CreatedCat | null>(null);
   // ㊺ 카드의 `Found by 닉네임`. 카드가 나올 때 바로 보이도록 등록 화면에 들어올 때 미리 받는다.
   const { data: me } = useGetMe();
 
@@ -33,15 +34,14 @@ export function CatRegisterClient() {
     setAnalysis(null);
   }, []);
 
-  if (createdCat) {
-    return (
-      <CatCardRevealOverlay
-        cat={createdCat}
-        authorNickname={me?.nickname}
-        onClose={() => router.replace('/cats')}
-      />
-    );
-  }
+  const handleCreated = useCallback(
+    (cat: CreatedCat) => {
+      void queryClient.invalidateQueries({ queryKey: getGetCatsMineQueryKey() });
+      setPendingRevealCat({ cat, authorNickname: me?.nickname });
+      router.replace('/cats');
+    },
+    [me?.nickname, queryClient, router],
+  );
 
   if (!analysis) {
     return <CatAnalysisFlow onSucceeded={setAnalysis} onClose={handleClose} />;
@@ -57,7 +57,7 @@ export function CatRegisterClient() {
       }}
       onBack={handleResetToSelect}
       onExpired={handleResetToSelect}
-      onSuccess={setCreatedCat}
+      onSuccess={handleCreated}
     />
   );
 }

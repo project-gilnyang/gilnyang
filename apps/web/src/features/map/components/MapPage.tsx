@@ -1,12 +1,12 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — 화면 조합
 // 📍 이 파일: apps/web/src/features/map/components/MapPage.tsx
-// 🔨 상태: 1단계 구현 (지도 · 고양이 핀 · 칩 · 재검색 · ♡/내 위치/＋ 버튼 · 0마리 시트 ①-1). 브라우저 동작 미검증.
-// 🔗 협력 및 연결 — hooks/useMap.ts, MapPage.css.ts, @gilnyang/map(KakaoMap·LocationPermissionSheet), @gilnyang/ui(Button).
+// 🔨 상태: 1단계 구현 (지도 · 고양이 핀 · 수호집사 밥자리 핀과 칩 · 재검색 · ♡/내 위치/＋ 버튼 · 0마리 시트 ①-1 · 하단 고양이 목록).
+// 🔗 협력 및 연결 — hooks/useMap.ts, CatListSheet.tsx, MapPage.css.ts, @gilnyang/map(KakaoMap·LocationPermissionSheet), @gilnyang/ui(Button).
 // 📚 근거 — 03 §4 화면 ①~③·①-1, §6.2 홈 지도.
 //
-// 이 파일에 아직 없는 것: 하단 주변 고양이 목록 시트(데이터·동작 B와 협의 중), 핀 · 행 탭 → ④ 카드 오버레이,
-// 밥자리 · SOS 핀과 `🍚 밥자리` 칩(GET /feeding-spots/nearby 미구현).
+// 이 파일에 아직 없는 것: 핀 · 행 탭 → ④ 카드 오버레이,
+// 밥자리 핀 탭 → 상세(3주차), 🚨 핀(핀 API에 구분 값 없음, 팀 확인 필요).
 // 핀은 🐱 이모지 (02 §6.x: 지도 핀에는 실사 사진을 쓰지 않는다).
 // 비로그인이 ♡ · ＋를 누르면 /login으로 보낸다 (♡ 동작은 정책에 없어 C가 정함, 팀 확인 필요).
 // 아이콘은 heroicons로 대체 (Figma 에셋과 모양이 다르면 교체).
@@ -30,25 +30,31 @@ import { Button } from '@gilnyang/ui';
 
 import { DEFAULT_CENTER, useMap } from '../hooks/useMap';
 
+import { CatListSheet, type SheetStage } from './CatListSheet';
+
 import * as styles from './MapPage.css';
 
 export function MapPage() {
   const router = useRouter();
   const [permissionOpen, setPermissionOpen] = useState(false);
   const map = useMap();
+  // 수호집사만 🐱 칩으로 고양이를 끌 수 있다.
+  const catsVisible = map.showCats || !map.isGuardian;
+  const [sheetStage, setSheetStage] = useState<SheetStage>('default');
+  const listShown = catsVisible && !map.isEmpty && map.cats.length > 0;
 
   // 비로그인은 로그인(⓪)으로 보낸다. (정책 03 §6.2 0마리 시트: "비로그인이면 ⓪")
   const goOrLogin = (href: string) => router.push(map.isLoggedIn ? href : '/login');
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-sheet={listShown ? sheetStage : 'default'}>
       <KakaoMap
         center={DEFAULT_CENTER}
         onCreate={map.handleCreate}
         onIdle={map.handleIdle}
         className={styles.map}
       >
-        {map.pins.map((pin) => (
+        {(catsVisible ? map.pins : []).map((pin) => (
           <CustomOverlayMap
             key={pin.catId}
             position={{ lat: pin.lat, lng: pin.lng }}
@@ -61,9 +67,44 @@ export function MapPage() {
             </button>
           </CustomOverlayMap>
         ))}
+        {(map.showSpots ? map.spotPins : []).map((pin) => (
+          <CustomOverlayMap
+            key={`spot-${pin.id}`}
+            position={{ lat: pin.lat, lng: pin.lng }}
+            xAnchor={0.5}
+            yAnchor={0.5}
+          >
+            <button type="button" className={styles.spotPin} aria-label="밥자리 핀">
+              🍚
+            </button>
+          </CustomOverlayMap>
+        ))}
       </KakaoMap>
 
-      <div className={styles.chip}>🐱 고양이</div>
+      <div className={styles.chips}>
+        {map.isGuardian ? (
+          <>
+            <button
+              type="button"
+              className={styles.chip({ active: map.showCats })}
+              aria-pressed={map.showCats}
+              onClick={map.toggleCats}
+            >
+              🐱 고양이
+            </button>
+            <button
+              type="button"
+              className={styles.chip({ active: map.showSpots })}
+              aria-pressed={map.showSpots}
+              onClick={map.toggleSpots}
+            >
+              🍚 밥자리
+            </button>
+          </>
+        ) : (
+          <div className={styles.chip({ active: true })}>🐱 고양이</div>
+        )}
+      </div>
 
       {map.canResearch && (
         <button type="button" className={styles.research} onClick={map.research}>
@@ -98,7 +139,11 @@ export function MapPage() {
         <PlusIcon className={styles.plusIcon} aria-hidden="true" />
       </button>
 
-      {map.isEmpty && (
+      {listShown && (
+        <CatListSheet cats={map.cats} stage={sheetStage} onStageChange={setSheetStage} />
+      )}
+
+      {catsVisible && map.isEmpty && (
         <section className={styles.emptySheet} aria-label="주변 고양이 없음">
           <div className={styles.emptyHandle} aria-hidden="true" />
           <p className={styles.emptyEmoji} aria-hidden="true">

@@ -27,14 +27,30 @@ import { CookieService } from './cookie.service.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { AuthRepository } from './auth.repository.js';
+import { KakaoClient } from './oauth/kakao.client.js';
+import { NaverClient } from './oauth/naver.client.js';
+import { OAuthStateService } from './oauth/oauth-state.service.js';
+import { OAuthLoginService } from './oauth/oauth-login.service.js';
+import { OAuthService } from './oauth/oauth.service.js';
+import { OAuthController } from './oauth/oauth.controller.js';
 
 // @Global: 가드(AuthGuard 등)가 TokenService·CookieService를 쓰기 때문이에요. 가드는 "가드를 붙인 컨트롤러의 모듈" 안에서
 // 만들어져서, 전역이 아니면 cats·uploads 같은 모든 모듈이 `imports: [AuthModule]`을 넣어야 해요(PrismaModule과 같은 이유).
 @Global()
 @Module({
   imports: [JwtModule.register({})],
-  controllers: [AuthController],
-  providers: [TokenService, CookieService, AuthService, AuthRepository],
+  controllers: [AuthController, OAuthController],
+  providers: [
+    TokenService,
+    CookieService,
+    AuthService,
+    AuthRepository,
+    NaverClient,
+    KakaoClient,
+    OAuthStateService,
+    OAuthLoginService,
+    OAuthService,
+  ],
   exports: [TokenService, CookieService],
 })
 export class AuthModule {}
