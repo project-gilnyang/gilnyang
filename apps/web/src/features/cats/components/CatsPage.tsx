@@ -29,7 +29,7 @@ const SORT_OPTIONS = [
 export function CatsPage() {
   // 정렬은 기억하지 않는다. 들어올 때마다 최신순 (02 §6.15)
   const [sort, setSort] = useState<GetCatsMineSort>(GetCatsMineSort.latest);
-  const [selectedCatId, setSelectedCatId] = useState<number | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const pendingReveal = usePendingRevealCat();
 
   useEffect(
@@ -147,9 +147,9 @@ export function CatsPage() {
         </div>
 
         <ul className={styles.grid} aria-busy={isPlaceholderData}>
-          {cats.map((cat) => (
+          {cats.map((cat, index) => (
             <li key={cat.id} className={styles.gridItem}>
-              <CatTile cat={cat} onSelect={setSelectedCatId} />
+              <CatTile cat={cat} onSelect={() => setSelectedIndex(index)} />
             </li>
           ))}
         </ul>
@@ -178,17 +178,26 @@ export function CatsPage() {
           )
         )}
       </div>
-      {selectedCatId !== null && (
-        <CatTileOverlay catId={selectedCatId} onClose={() => setSelectedCatId(null)} />
+      {selectedIndex !== null && (
+        <CatTileOverlay
+          catIds={cats.map((cat) => cat.id)}
+          initialIndex={selectedIndex}
+          totalCount={totalCount}
+          hasNextPage={hasNextPage}
+          onLoadMore={() => {
+            if (!isFetchingNextPage) void fetchNextPage();
+          }}
+          onClose={() => setSelectedIndex(null)}
+        />
       )}
       {revealOverlay}
     </>
   );
 }
 
-function CatTile({ cat, onSelect }: { cat: MyCatItemDto; onSelect: (catId: number) => void }) {
+function CatTile({ cat, onSelect }: { cat: MyCatItemDto; onSelect: () => void }) {
   return (
-    <button type="button" className={styles.tile} onClick={() => onSelect(cat.id)}>
+    <button type="button" className={styles.tile} onClick={onSelect}>
       <div className={styles.art}>
         <CatCardArt
           card={{
