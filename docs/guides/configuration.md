@@ -378,6 +378,18 @@ A 담당 사용자가 코드를 작성하고(TODO 틀 방식) Claude가 검토·
 - **실제 확인(2026-12-22, 사용자가 브라우저·개발자도구·DBeaver로 확인, 공용 개발 DB):** 로그인 주소 → 카카오 로그인 화면 이동, 로그인 뒤 홈 복귀, `gn_at` 발급(임시 쿠키 `gn_oauth_*`는 콜백 뒤 없음), 콘솔의 `POST /auth/refresh` 204, `GET /me`의 `provider: 'kakao'`·자동 닉네임, `users`에 `provider='kakao'` 행(`social_id`는 회원번호 문자열·`BUTLER`·`ACTIVE`), 길냥 쿠키만 지우고 재로그인하면 새 행 없이 같은 사용자(카카오 쪽 로그인 세션이 남아 있어 로그인·동의 화면 없이 바로 들어옴, 정상), 시크릿 창에서도 동의 화면이 없음(동의 항목을 켜지 않아 정상), 취소 주소 `callback?error=access_denied` → `/login`, 잘못된 `callback?code=abc&state=xyz` → `/login?error=LOGIN_FAILED`, 카카오 화면에서 뒤로가기 뒤 로그인 주소를 새로 열어 끝까지 로그인하면 성공. **이전에 시작한 오래된 카카오 화면으로 로그인하면 `/login?error=LOGIN_FAILED`가 나오는 것은 임시 쿠키(nonce)가 가장 최근 시작한 로그인만 인정하기 때문이라고 판단했다(깨끗한 순서가 성공해 간접 확인, 서버 로그로 원인을 구분하지는 않았다).** 지금은 state·쿠키 검증 실패 때 로그를 남기지 않아 원인 구분이 어렵다(개선 후보, 미적용).
 - **미검증:** 카카오 화면에서 직접 취소하는 경로(동의 화면이 없어 `access_denied` 주소로만 시험함), 정지 계정·재가입 차단의 실제 카카오 로그인, 운영 환경(도메인·쿠키 접두사 `__Secure-`·`__Host-`), Safari. 새 환경변수 3개가 필수라 **각자 `.env.development`에 값을 넣어야 서버가 시작된다**(팀 공지 필요, 값은 비공개 공유). **`main` 병합 전에 SSM에 `KAKAO_CLIENT_ID`·`KAKAO_CLIENT_SECRET`·`KAKAO_REDIRECT_URI` 운영 값을 등록해야 한다**(`DEPLOY_ENABLED=true`라 값이 없으면 병합 뒤 서버가 시작하지 못한다).
 
+### 점검 여부 조회 `GET /maintenance` (2026-12-22)
+
+앱을 다시 열 때 프론트가 "점검이 끝났나?"를 확인하는 API다(정책 01 §8 #13, §6.8 `㊽-1`). 브랜치 `feat/maintenance`.
+
+- **파일(`apps/server/src/maintenance/`):** `dto/get-maintenance.dto.ts`(응답 모양, Swagger `@ApiProperty`), `maintenance.repository.ts`(`findSetting()` — `maintenance_settings`의 `id = 1` 행 하나를 읽음, 없으면 `null`), `maintenance.service.ts`(`getMaintenance()` — DB 행을 응답으로 바꿈), `maintenance.controller.ts`(`@Get()` 하나, 가드 없음), `maintenance.module.ts`. `app.module.ts`의 `USER_API_MODULES`에 `MaintenanceModule`을 등록했다.
+- **응답:** `{ isActive, startAt, endAt, message }`. 시각은 `toKst(...).format()`으로 KST `+09:00` 문자열이며 비어 있으면 `null`(`null`에 `toKst`를 부르면 `"Invalid Date"` 문자열이 나와서 값이 있을 때만 변환한다). `message`는 비어 있으면 `null` 그대로 내리고 기본 문구는 프론트가 채운다. 행이 아직 없으면 `{ isActive: false, startAt: null, endAt: null, message: null }`이다(마이그레이션·시드가 행을 만들지 않아 가드와 같이 "행 없음"을 점검 아님으로 본다).
+- **가드를 붙이지 않는 이유:** 점검 중에 이 질문이 막히면 점검이 끝났는지 알 수 없다. `MaintenanceGuard`에도 이 주소는 예외로 통과시키는 코드가 이미 있어(`GET /api/v1/maintenance`) 전역으로 걸려도 막히지 않는다. 가드와 서비스가 KST 변환을 따로 갖는 중복은 남겼다(가드를 건드리지 않기 위해, `A5` 구현 때 합치는 것을 권장).
+- **하지 않은 것:** 점검 설정 저장 `PUT /maintenance`와 어드민 `GET /maintenance`(`A5`, 5주차), 프론트 `MaintenancePage`(`㊽-1`)와 앱 재진입 시 호출.
+- **검증:** Vitest 14개 — 서비스 8(행 없음·점검 중 KST 변환·시각 `null`·시작/종료 중 하나만·점검 꺼짐·문구 `null`·응답 필드 4개만·1회 조회)과 컨트롤러 6(실제 Nest 라우팅·오류 필터에 점검 가드를 전역으로 걸고 가짜 DB 연결: 로그인 없이 200·행 없음 응답·**점검 중에도 200**·같은 점검 중 다른 API는 503·주소 겹침 404·`id = 1` 조회). 서울·UTC·LA·오클랜드 4개 시간대에서 통과하고, 변이 시험(시각 `null` 변환·행 없음 처리 제거·`@Get` 경로 겹침·`id` 변경)에서 시험이 실패함을 확인했다. 서버 전체 802개·typecheck(server·api)·lint·Prettier 통과. `openapi`·`generate`로 `packages/api`에 `useGetMaintenance`·`GetMaintenanceResponseDto`·zod 스키마를 만들었고(경로 29개), 생성물에 다른 담당이 고친 `truncated` 설명 문구 갱신이 함께 반영됐다.
+- **실제 DB 확인(사용자가 DBeaver·브라우저로 확인, 공용 개발 DB):** 행이 없는 상태에서 `GET /api/v1/maintenance`가 `isActive: false`와 나머지 `null`을 내리는 것을 확인했고, `maintenance_settings`에 `id = 1` 행을 넣고 `GET /api/v1/maintenance`가 `isActive: true`·시각 `+09:00`·문구를 내리는 것, 같은 점검 중에 `GET /api/v1/me`가 503 `MAINTENANCE`인 것을 확인한 뒤 행을 지워 원상복구했다(점검 중에는 팀원의 사용자 API도 503이 되므로 짧게만 확인한다). 처음에는 `start_at`·`end_at`·`message`가 비어 있어 `null`로 나왔고(값이 없을 때의 정상 동작), `UPDATE`로 값을 채운 뒤 시각이 `+09:00`으로 나왔다.
+- **미검증:** 앱 화면 `㊽-1`과의 연결(프론트 없음), 운영 환경.
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.

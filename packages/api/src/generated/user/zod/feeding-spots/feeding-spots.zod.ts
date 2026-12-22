@@ -24,6 +24,6 @@ export const GetFeedingSpotsNearbyResponse = zod.object({
   "lat": zod.number(),
   "lng": zod.number()
 })).describe('최근 등록순, 최대 300개'),
-  "truncated": zod.boolean().describe('화면 안에 300개보다 많아서 잘렸나요?')
+  "truncated": zod.boolean().describe('화면 안에 300개보다 많아서 잘렸다면 true')
 })
 

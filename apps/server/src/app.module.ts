@@ -46,6 +46,7 @@ import { UsersModule } from './users/users.module.js';
 import { MapModule } from './map/map.module.js';
 import { FeedingSpotsModule } from './feeding-spots/feeding-spots.module.js';
 import { FeedingSosModule } from './feeding-sos/feeding-sos.module.js';
+import { MaintenanceModule } from './maintenance/maintenance.module.js';
 
 /**
  * 사용자 앱 API 모듈 (`gilnyang.com/api/v1/*`, 06 §2).
@@ -53,10 +54,11 @@ import { FeedingSosModule } from './feeding-sos/feeding-sos.module.js';
  */
 const USER_API_MODULES: Type[] = [
   // ── A: 인증 · 회원 · 알림 · 웹 푸시 · 점검
-  // WebPushModule, MaintenanceModule,
+  // WebPushModule,
   UsersModule,
   AuthModule,
   NotificationsModule,
+  MaintenanceModule,
   // ── B: 공용 업로드 · 도감 · AI · 고양이 상세 · 안부
   UploadsModule,
   CatAnalysesModule,
