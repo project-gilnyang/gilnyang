@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 요청·응답 DTO
 // 📍 이 파일: apps/server/src/care-logs/dto/get-care-logs-date.dto.ts
-// 🔨 상태: 구현(2026-12-18) — 요청 쿼리 DTO · 응답 DTO(정책 04 §8.4 예시 모양).
+// 🔨 상태: 구현(2026-12-18) — 요청 쿼리 DTO · 응답 DTO(정책 04 §8.4 예시 모양). · 카드 isHiddenByAdmin · imageUrl 추가(2026-12-22).
 // 🔗 협력 및 연결 — delete-feeding-spots-spotid-care-log.dto.ts, get-care-logs-calendar.dto.ts, post-feeding-spots-spotid-care-log.dto.ts, put-feeding-spots-spotid-care-memo.dto.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -33,6 +33,19 @@ export class CareLogsDaySpotDto {
 
   @ApiProperty({ description: '지금 삭제된 밥자리인가요? (과거 날짜의 삭제 배지)' })
   isDeleted: boolean;
+
+  @ApiProperty({
+    description: '운영자가 숨긴 밥자리인가요? (숨김 배지 ㊲-10, 기록 · 메모는 계속 가능)',
+  })
+  isHiddenByAdmin: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '첫 번째 사진의 5분 서명 URL (사진이 없으면 null)',
+    example: 'https://...',
+  })
+  imageUrl: string | null;
 
   @ApiProperty({ type: CareLogDto, nullable: true })
   careLog: CareLogDto | null;

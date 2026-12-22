@@ -18,6 +18,7 @@ import { PrismaService } from '../src/database/prisma.service.js';
 import { FeedingSosRepository } from '../src/feeding-sos/feeding-sos.repository.js';
 import { SosService } from '../src/feeding-sos/feeding-sos.service.js';
 import type { SpotCoreService } from '../src/feeding-spots/spot-core.service.js';
+import type { ImageUrlService } from '../src/uploads/image-url.service.js';
 import type { NeighborhoodService } from '../src/neighborhoods/neighborhoods.service.js';
 import { NotificationsRepository } from '../src/notifications/notifications.repository.js';
 import { NotificationService } from '../src/notifications/notifications.service.js';
@@ -124,6 +125,7 @@ describe.runIf(RUN)('D SOS · 돌봄 일지 동시성 · Cron ② (공용 개발
       new CareLogsRepository(),
       prisma,
       spotCore as unknown as SpotCoreService,
+      { sign: async (key: string) => key } as unknown as ImageUrlService,
     );
     await cleanup();
   }, 60_000);

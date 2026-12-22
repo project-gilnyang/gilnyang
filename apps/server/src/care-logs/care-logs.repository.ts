@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/care-logs/care-logs.repository.ts
-// 🔨 상태: 구현(2026-12-17~18) — C 계약(removeTodayBySpot)용 · API 5개용 함수. 서비스와 같은 순서로 묶었어요. · 급식 기록 · 해제에 밥자리 잠금(2026-12-21, SOS 완료와 경합 방지).
+// 🔨 상태: 구현(2026-12-17~18) — C 계약(removeTodayBySpot)용 · API 5개용 함수. 서비스와 같은 순서로 묶었어요. · 급식 기록 · 해제에 밥자리 잠금(2026-12-21, SOS 완료와 경합 방지). · ?date 카드에 첫 사진 서명 URL · 숨김 여부 추가(2026-12-22).
 // 🔗 협력 및 연결 — care-logs.controller.ts, care-logs.module.ts, care-logs.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -45,10 +45,33 @@ export class CareLogsRepository {
   async findAllMySpots(
     tx: Tx,
     userId: number,
-  ): Promise<{ id: number; alias: string; createdAt: Date; deletedAt: Date | null }[]> {
+  ): Promise<
+    {
+      id: number;
+      alias: string;
+      createdAt: Date;
+      deletedAt: Date | null;
+      isHiddenByAdmin: boolean;
+    }[]
+  > {
     return tx.orm.public.FeedingSpot.where({ authorId: userId })
       .orderBy((s) => s.createdAt.asc())
-      .select('id', 'alias', 'createdAt', 'deletedAt')
+      .select('id', 'alias', 'createdAt', 'deletedAt', 'isHiddenByAdmin')
+      .all();
+  }
+
+  /**
+   * 밥자리들의 살아 있는 사진(S3 키)을 순서대로 읽어요. ?date 카드의 대표 사진용.
+   * C의 feeding_spot_images를 읽기만 해요(정책 04 §4: 다른 담당 테이블 SELECT 허용).
+   */
+  async findImagesBySpots(
+    tx: Tx,
+    spotIds: number[],
+  ): Promise<{ spotId: number; imageUrl: string }[]> {
+    return tx.orm.public.FeedingSpotImage.where((i) => i.spotId.in(spotIds))
+      .where({ deletedAt: null })
+      .orderBy((i) => i.sortOrder.asc())
+      .select('spotId', 'imageUrl')
       .all();
   }
 

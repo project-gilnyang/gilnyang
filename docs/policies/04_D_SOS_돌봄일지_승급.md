@@ -911,6 +911,8 @@ D는 어드민 화면이 없어요. 승급 심사 `A2`는 E의 화면이 D의 `a
       "spotId": 12,
       "alias": "연남동 놀이터 뒤",
       "isDeleted": false,
+      "isHiddenByAdmin": false,
+      "imageUrl": "https://…(첫 번째 사진, 5분 서명 URL · 사진이 없으면 null)",
       "careLog": { "type": "SOS_NEIGHBOR", "fedAt": "2026-12-03T18:40:00+09:00" },
       "memo": { "content": "오늘은 두 마리만 왔어요" }
     }
