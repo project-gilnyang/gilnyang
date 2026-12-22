@@ -9,6 +9,9 @@ import { style, styleVariants } from '@vanilla-extract/css';
 
 import { vars } from '@gilnyang/theme';
 
+// 눌렀을 때 내려가는 거리예요.
+const PRESS_OFFSET = '2px';
+
 // 공통 모양: 높이 52 · 모서리 12 · 글자 16 Bold(줄 높이 22), 가운데 정렬
 export const base = style({
   display: 'flex',
@@ -24,13 +27,26 @@ export const base = style({
   fontWeight: 700,
   lineHeight: '22px',
   cursor: 'pointer',
+  // 누를 때 iOS의 회색 깜빡임이 눌림 효과와 겹쳐 보이지 않게 해요.
+  WebkitTapHighlightColor: 'transparent',
+  transition: 'transform 150ms ease, filter 150ms ease',
   selectors: {
     '&:focus-visible': {
       outline: `2px solid ${vars.color.stroke.focusRing}`,
       outlineOffset: 2,
     },
-    // 눌렀을 때만 살짝 어둡게(새 색을 만들지 않으려고 밝기 필터를 써요)
-    '&:active': { filter: 'brightness(0.95)' },
+    // 눌렀을 때: 색이 어두워지고 2px 내려가요(모바일 전용 웹이라 hover 효과는 없어요).
+    '&:active': {
+      filter: 'brightness(0.85)',
+      transform: `translateY(${PRESS_OFFSET})`,
+    },
+  },
+  '@media': {
+    // 움직임 줄이기 설정이면 내려가는 움직임 없이 색만 바뀌어요.
+    '(prefers-reduced-motion: reduce)': {
+      transition: 'filter 150ms ease',
+      selectors: { '&:active': { transform: 'none' } },
+    },
   },
 });
 

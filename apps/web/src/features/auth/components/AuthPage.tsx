@@ -15,6 +15,8 @@
 // ⚠️ 약관 안내 문구는 Figma 그대로의 임시 문구예요(법률 검토 전).
 'use client';
 
+import { useState, type PointerEvent } from 'react';
+import clsx from 'clsx';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -29,9 +31,29 @@ import { useSocialLoginStart } from '../hooks/useSocialLoginStart';
 import * as styles from './AuthPage.css';
 import { SocialLoginButton } from './SocialLoginButton';
 
+// 수호집사 버튼을 누른 위치를 CSS 변수로 넘겨요. CSS가 그 지점에서부터 브랜드 색을 번지게 그려요.
+const FILL_VAR_X = fillVarName(styles.fillOriginX);
+const FILL_VAR_Y = fillVarName(styles.fillOriginY);
+
+function fillVarName(cssVar: string): string {
+  // createVar가 주는 값은 `var(--이름)` 모양이라 안의 `--이름`만 꺼내요.
+  return cssVar.slice(4, -1);
+}
+
+function setFillOrigin(event: PointerEvent<HTMLElement>) {
+  const target = event.currentTarget;
+  const rect = target.getBoundingClientRect();
+  target.style.setProperty(FILL_VAR_X, `${event.clientX - rect.left}px`);
+  target.style.setProperty(FILL_VAR_Y, `${event.clientY - rect.top}px`);
+}
+
 export function AuthPage() {
   const router = useRouter();
   const { isRedirecting, startRedirect } = useSocialLoginStart();
+  // 로고를 누르면 true로 바꿔 튀는 애니메이션을 재생하고, 끝나면 false로 돌려 다시 누를 수 있게 해요.
+  const [isLogoBouncing, setIsLogoBouncing] = useState(false);
+  // 수호집사 버튼을 누르고 있는 동안 true. 손가락을 떼거나 벗어나면 바로 false로 돌려요.
+  const [isGuardianPressed, setIsGuardianPressed] = useState(false);
 
   useLoginErrorNotice();
   const { isChecking } = useRedirectIfLoggedIn();
@@ -70,7 +92,9 @@ export function AuthPage() {
           width={164}
           height={164}
           priority
-          className={styles.logo}
+          className={clsx(styles.logo, isLogoBouncing && styles.logoBouncing)}
+          onClick={() => setIsLogoBouncing(true)}
+          onAnimationEnd={() => setIsLogoBouncing(false)}
         />
         {/* 브랜드 글꼴(Jalnan 2)은 이 워드마크에만 써요 */}
         <p className={styles.wordmark}>길냥</p>
@@ -93,8 +117,19 @@ export function AuthPage() {
       </div>
 
       <p className={styles.guardianQuestion}>초대 코드가 있으신가요?</p>
-      <Link href={GUARDIAN_WIZARD_START_PATH} className={styles.guardianButton}>
-        수호집사 인증 시작하기
+      <Link
+        href={GUARDIAN_WIZARD_START_PATH}
+        className={clsx(styles.guardianButton, isGuardianPressed && styles.guardianFilling)}
+        onPointerDown={(event) => {
+          // 마우스 오른쪽 버튼 등은 제외하고, 주 버튼(왼쪽 클릭·터치)만
+          if (event.button !== 0) return;
+          setFillOrigin(event);
+          setIsGuardianPressed(true);
+        }}
+        onPointerLeave={() => setIsGuardianPressed(false)}
+        onPointerCancel={() => setIsGuardianPressed(false)}
+      >
+        <span className={styles.guardianLabel}>수호집사 인증 시작하기</span>
       </Link>
 
       <TermsNotice
