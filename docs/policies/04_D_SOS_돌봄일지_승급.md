@@ -883,8 +883,18 @@ D는 어드민 화면이 없어요. 승급 심사 `A2`는 E의 화면이 D의 `a
 ```json
 {
   "id": 77,
-  "spot": { "id": 12, "alias": "연남동 놀이터 뒤" },
+  "spot": {
+    "id": 12,
+    "alias": "연남동 놀이터 뒤",
+    "state": "VISIBLE",
+    "regionName": "마포구 연남동",
+    "address": null,
+    "lat": 37.5635,
+    "lng": 126.9235,
+    "imageUrl": "https://…(첫 번째 사진, 5분 서명 URL · 사진이 없으면 null)"
+  },
   "requesterNickname": "길냥이",
+  "acceptorNickname": "연남_대장집사",
   "targetDate": "2026-12-04",
   "timeSlot": "EVENING",
   "memo": "사료는 문 옆 통에 있어요. 물도 갈아 주세요.",
@@ -899,6 +909,8 @@ D는 어드민 화면이 없어요. 승급 심사 `A2`는 E의 화면이 D의 `a
 
 - `viewerRole`: 보는 사람이 이 SOS에서 누구인지 (`REQUESTER` · `ACCEPTOR` · `NEIGHBOR`) — 화면 분기용
 - `requesterNickname`: 닉네임이 없으면 빈 문자열
+- `spot` 카드 (2026-12-22, Figma `⑦-1` · `⑰` · `㊱` · `㊱-1`): `state`는 `VISIBLE` · `DELETED`(`삭제된 밥자리`) · `HIDDEN`(운영자 숨김, `볼 수 없는 밥자리`, 작성자 본인은 `VISIBLE`). `VISIBLE`이 아니면 `regionName` · `address` · `lat` · `lng` · `imageUrl`은 `null`. `address`는 상세를 볼 수 있는 모든 사람에게 (요청자 · 수락자 · `canView` 통과 이웃). 급식하러 가야 해서 03 §6.4의 예외예요 (✅ 2026-12-22, Figma `⑰`)
+- `acceptorNickname` (2026-12-22, Figma `⑧-2` · `⑱` · `⑲`): 수락자가 있으면 볼 수 있는 사람 모두에게. 수락자가 없으면 `null`, 닉네임이 없으면 빈 문자열
 
 **`GET /api/v1/care-logs?date=2026-12-03`**
 

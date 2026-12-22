@@ -5,8 +5,36 @@
  * 사용자 앱(web) API. 주소 앞부분은 `/api/v1`이에요.
  * OpenAPI spec version: 1.0
  */
+import type { SosSpotDtoState } from './sosSpotDtoState';
 
 export interface SosSpotDto {
   id: number;
   alias: string;
+  /** 카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE) */
+  state: SosSpotDtoState;
+  /**
+     * 구+동. VISIBLE이 아니면 null
+     * @nullable
+     */
+  regionName: string | null;
+  /**
+     * 상세 주소. 볼 수 있는 사람 모두에게(급식하러 가야 해서 정책 03 §6.4의 예외). VISIBLE이 아니면 null
+     * @nullable
+     */
+  address: string | null;
+  /**
+     * VISIBLE이 아니면 null
+     * @nullable
+     */
+  lat: number | null;
+  /**
+     * VISIBLE이 아니면 null
+     * @nullable
+     */
+  lng: number | null;
+  /**
+     * 첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null
+     * @nullable
+     */
+  imageUrl: string | null;
 }

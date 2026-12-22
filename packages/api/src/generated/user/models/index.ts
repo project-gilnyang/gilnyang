@@ -86,4 +86,5 @@ export * from './sosDetailResponseDtoStatus';
 export * from './sosDetailResponseDtoTimeSlot';
 export * from './sosDetailResponseDtoViewerRole';
 export * from './sosSpotDto';
+export * from './sosSpotDtoState';
 export * from './suggestedCatInfoDto';

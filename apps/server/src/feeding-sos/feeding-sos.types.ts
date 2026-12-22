@@ -31,11 +31,46 @@ export interface SpotSosViewResult {
 export type SosViewerRole = 'REQUESTER' | 'ACCEPTOR' | 'NEIGHBOR';
 
 /** SOS API 7개가 공통으로 돌려주는 SOS 상세. 시각은 KST(+09:00). */
+/** SOS 상세의 밥자리 카드에 쓰는 DB 값 (삭제된 밥자리도 읽음) */
+export interface SpotForSosDetail {
+  alias: string;
+  authorId: number;
+  regionName: string;
+  address: string;
+  lat: number;
+  lng: number;
+  isHiddenByAdmin: boolean;
+  deletedAt: Date | null;
+}
+
+/**
+ * 밥자리 카드 상태 (Figma ⑦-1 · ⑰ 카드 / ㊱ `삭제된 밥자리` / ㊱-1 `볼 수 없는 밥자리`)
+ * - DELETED: 삭제됨 / HIDDEN: 운영자 숨김(작성자 본인은 VISIBLE로 봐요)
+ */
+export type SosSpotState = 'VISIBLE' | 'DELETED' | 'HIDDEN';
+
+export interface SosDetailSpot {
+  id: number;
+  alias: string;
+  state: SosSpotState;
+  /** 구+동. VISIBLE일 때만, 아니면 null */
+  regionName: string | null;
+  /** 상세 주소. 정책 03 §6.4: 작성자(요청자)에게만, 이웃 · 수락자는 null */
+  address: string | null;
+  /** 정확한 좌표. 정책 03 §6.4: canView 통과한 이웃에게도 줌. VISIBLE일 때만 */
+  lat: number | null;
+  lng: number | null;
+  /** 첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null */
+  imageUrl: string | null;
+}
+
 export interface SosDetail {
   id: number;
-  spot: { id: number; alias: string };
+  spot: SosDetailSpot;
   /** 제목 줄 `닉네임 님의 급식 SOS 요청`. 닉네임이 없으면 빈 문자열 */
   requesterNickname: string;
+  /** 수락자 닉네임 (⑧-2 · ⑱ · ⑲). 수락자가 없으면 null, 닉네임이 없으면 빈 문자열 */
+  acceptorNickname: string | null;
   /** 대상일, KST 날짜 'YYYY-MM-DD' */
   targetDate: string;
   timeSlot: SosTimeSlot;

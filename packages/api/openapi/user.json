@@ -2835,11 +2835,55 @@
           "alias": {
             "type": "string",
             "example": "연남동 놀이터 뒤"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "VISIBLE",
+              "DELETED",
+              "HIDDEN"
+            ],
+            "description": "카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)"
+          },
+          "regionName": {
+            "type": "string",
+            "nullable": true,
+            "example": "마포구 연남동",
+            "description": "구+동. VISIBLE이 아니면 null"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "example": "서울 마포구 연남동 224-12",
+            "description": "상세 주소. 볼 수 있는 사람 모두에게(급식하러 가야 해서 정책 03 §6.4의 예외). VISIBLE이 아니면 null"
+          },
+          "lat": {
+            "type": "number",
+            "nullable": true,
+            "example": 37.5635,
+            "description": "VISIBLE이 아니면 null"
+          },
+          "lng": {
+            "type": "number",
+            "nullable": true,
+            "example": 126.9235,
+            "description": "VISIBLE이 아니면 null"
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null"
           }
         },
         "required": [
           "id",
-          "alias"
+          "alias",
+          "state",
+          "regionName",
+          "address",
+          "lat",
+          "lng",
+          "imageUrl"
         ]
       },
       "SosDetailResponseDto": {
@@ -2856,6 +2900,12 @@
             "type": "string",
             "example": "길냥이",
             "description": "닉네임이 없으면 빈 문자열"
+          },
+          "acceptorNickname": {
+            "type": "string",
+            "nullable": true,
+            "example": "연남_대장집사",
+            "description": "수락자 닉네임(⑧-2 · ⑱ · ⑲). 수락자가 없으면 null, 닉네임이 없으면 빈 문자열"
           },
           "targetDate": {
             "type": "string",
@@ -2922,6 +2972,7 @@
           "id",
           "spot",
           "requesterNickname",
+          "acceptorNickname",
           "targetDate",
           "timeSlot",
           "memo",

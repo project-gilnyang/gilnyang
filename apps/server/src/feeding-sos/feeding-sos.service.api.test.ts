@@ -22,7 +22,9 @@ import type { PrismaService } from '../database/prisma.service.js';
 import type { SpotCoreService } from '../feeding-spots/spot-core.service.js';
 import type { NeighborhoodService } from '../neighborhoods/neighborhoods.service.js';
 import type { NotificationService } from '../notifications/notifications.service.js';
+import type { ImageUrlService } from '../uploads/image-url.service.js';
 import type { FeedingSosRepository, SosRow, SpotForSos } from './feeding-sos.repository.js';
+import type { SpotForSosDetail } from './feeding-sos.types.js';
 import { SosService } from './feeding-sos.service.js';
 
 const { scheduled } = vi.hoisted(() => ({
@@ -109,6 +111,24 @@ function spotRow(over: Partial<SpotForSos> = {}): SpotForSos {
   };
 }
 
+const ADDRESS = '서울 마포구 연남동 224-12';
+const IMAGE_KEY = 'feeding-spots/12/first.jpg';
+
+/** 상세 카드용 밥자리(Figma ⑦-1 · ⑰). 기본은 요청자의 정상 밥자리 */
+function detailSpotRow(over: Partial<SpotForSosDetail> = {}): SpotForSosDetail {
+  return {
+    alias: ALIAS,
+    authorId: REQUESTER_ID,
+    regionName: '마포구 연남동',
+    address: ADDRESS,
+    lat: 37.5635,
+    lng: 126.9235,
+    isHiddenByAdmin: false,
+    deletedAt: null,
+    ...over,
+  };
+}
+
 /** 기본값을 넣은 가짜 리포지토리 · 트랜잭션 · C 서비스와, 그걸 넣은 SosService를 만들어요. */
 function setup(sos: SosRow | null = sosRow()) {
   const repository = {
@@ -119,6 +139,8 @@ function setup(sos: SosRow | null = sosRow()) {
     findSosById: vi.fn().mockResolvedValue(sos),
     findNickname: vi.fn().mockResolvedValue('길냥이'),
     findSpotAliases: vi.fn().mockResolvedValue([{ id: SPOT_ID, alias: ALIAS }]),
+    findSpotForDetail: vi.fn().mockResolvedValue(detailSpotRow()),
+    findFirstSpotImageKey: vi.fn().mockResolvedValue(IMAGE_KEY),
     closeByRequester: vi.fn().mockResolvedValue([]),
     acceptOpen: vi.fn().mockResolvedValue([]),
     giveUp: vi.fn().mockResolvedValue([]),
@@ -140,12 +162,15 @@ function setup(sos: SosRow | null = sosRow()) {
   const neighborhoodService = {
     findGuardianIdsWithin: vi.fn().mockResolvedValue([]),
   };
+  // 사진 서명(B). 키를 그대로 넣은 가짜 URL
+  const imageUrlService = { sign: vi.fn((key: string) => Promise.resolve(`signed:${key}`)) };
   const service = new SosService(
     repository as unknown as FeedingSosRepository,
     notificationService as unknown as NotificationService,
     prismaService as unknown as PrismaService,
     spotCoreService as unknown as SpotCoreService,
     neighborhoodService as unknown as NeighborhoodService,
+    imageUrlService as unknown as ImageUrlService,
   );
   return {
     service,
@@ -154,6 +179,7 @@ function setup(sos: SosRow | null = sosRow()) {
     prismaService,
     spotCoreService,
     neighborhoodService,
+    imageUrlService,
   };
 }
 
@@ -233,8 +259,18 @@ describe('SosService.create', () => {
     );
     expect(detail).toEqual({
       id: SOS_ID,
-      spot: { id: SPOT_ID, alias: ALIAS },
+      spot: {
+        id: SPOT_ID,
+        alias: ALIAS,
+        state: 'VISIBLE',
+        regionName: '마포구 연남동',
+        address: ADDRESS,
+        lat: 37.5635,
+        lng: 126.9235,
+        imageUrl: `signed:${IMAGE_KEY}`,
+      },
       requesterNickname: '길냥이',
+      acceptorNickname: null,
       targetDate: TODAY,
       timeSlot: 'EVENING',
       memo: '사료는 문 옆 통에 있어요.',
@@ -248,15 +284,24 @@ describe('SosService.create', () => {
     expect(scheduled).toHaveLength(0); // SOS_CREATED는 팀 확인 전(TODO)
   });
 
-  it('닉네임 · 별칭이 없으면 빈 문자열로 내려요', async () => {
+  it('닉네임이 없으면 빈 문자열, 밥자리를 못 읽으면 DELETED · 빈 별칭으로 내려요', async () => {
     const { service, repository } = setup();
     repository.findNickname.mockResolvedValue(null);
-    repository.findSpotAliases.mockResolvedValue([]);
+    repository.findSpotForDetail.mockResolvedValue(null);
 
     const detail = await service.create(REQUESTER_ID, SPOT_ID, input);
 
     expect(detail.requesterNickname).toBe('');
-    expect(detail.spot).toEqual({ id: SPOT_ID, alias: '' });
+    expect(detail.spot).toEqual({
+      id: SPOT_ID,
+      alias: '',
+      state: 'DELETED',
+      regionName: null,
+      address: null,
+      lat: null,
+      lng: null,
+      imageUrl: null,
+    });
   });
 
   it.each([
@@ -459,6 +504,134 @@ describe('SosService.getDetail', () => {
 });
 
 // ── close ──────────────────────────────────────────────────────
+
+describe('상세 응답 — 밥자리 카드 · 수락자 닉네임 (Figma ⑦-1 · ⑧-2 · ⑰ · ⑱ · ㊱)', () => {
+  it('요청자(작성자)는 상세 주소 · 좌표 · 첫 사진을 받고, 수락자가 생기면 그 닉네임도 받아요', async () => {
+    const { service, repository, imageUrlService } = setup(acceptedRow());
+    repository.findNickname.mockImplementation((_tx: Tx, userId: number) =>
+      Promise.resolve(userId === ACCEPTOR_ID ? '연남_대장집사' : '길냥이'),
+    );
+
+    const detail = await service.getDetail(requester, SOS_ID);
+
+    expect(detail.spot).toMatchObject({
+      state: 'VISIBLE',
+      address: ADDRESS,
+      lat: 37.5635,
+      lng: 126.9235,
+      imageUrl: `signed:${IMAGE_KEY}`,
+    });
+    expect(detail.requesterNickname).toBe('길냥이');
+    expect(detail.acceptorNickname).toBe('연남_대장집사');
+    expect(repository.findFirstSpotImageKey).toHaveBeenCalledWith(tx, SPOT_ID);
+    expect(imageUrlService.sign).toHaveBeenCalledWith(IMAGE_KEY);
+  });
+
+  it('이웃도 상세 주소 · 좌표 · 구+동 · 사진을 받아요(급식하러 가야 해서 03 §6.4의 예외)', async () => {
+    const { service } = setup();
+
+    const detail = await service.getDetail(neighbor, SOS_ID);
+
+    expect(detail.spot).toMatchObject({
+      state: 'VISIBLE',
+      regionName: '마포구 연남동',
+      address: ADDRESS,
+      lat: 37.5635,
+      lng: 126.9235,
+      imageUrl: `signed:${IMAGE_KEY}`,
+    });
+    expect(detail.acceptorNickname).toBeNull();
+  });
+
+  it('수락자도 상세 주소를 받고, 수락자 닉네임은 자기 닉네임이에요', async () => {
+    const { service, repository } = setup(acceptedRow());
+    repository.findNickname.mockImplementation((_tx: Tx, userId: number) =>
+      Promise.resolve(userId === ACCEPTOR_ID ? '연남_대장집사' : '길냥이'),
+    );
+
+    const detail = await service.getDetail(acceptor, SOS_ID);
+
+    expect(detail.spot.address).toBe(ADDRESS);
+    expect(detail.acceptorNickname).toBe('연남_대장집사');
+  });
+
+  it('남이 수락한 SOS를 보는 이웃(⑱)도 수락자 닉네임을 받아요', async () => {
+    const { service, repository } = setup(acceptedRow());
+    repository.findNickname.mockImplementation((_tx: Tx, userId: number) =>
+      Promise.resolve(userId === ACCEPTOR_ID ? '연남_대장집사' : '길냥이'),
+    );
+
+    const detail = await service.getDetail(neighbor, SOS_ID);
+
+    expect(detail.acceptorNickname).toBe('연남_대장집사');
+    expect(detail.spot.address).toBe(ADDRESS);
+  });
+
+  it('수락자 닉네임이 없으면 빈 문자열이에요', async () => {
+    const { service, repository } = setup(acceptedRow());
+    repository.findNickname.mockResolvedValue(null);
+
+    const detail = await service.getDetail(requester, SOS_ID);
+
+    expect(detail.acceptorNickname).toBe('');
+  });
+
+  it('사진이 없으면 imageUrl은 null이고 서명하지 않아요', async () => {
+    const { service, repository, imageUrlService } = setup();
+    repository.findFirstSpotImageKey.mockResolvedValue(null);
+
+    const detail = await service.getDetail(requester, SOS_ID);
+
+    expect(detail.spot.imageUrl).toBeNull();
+    expect(imageUrlService.sign).not.toHaveBeenCalled();
+  });
+
+  it('삭제된 밥자리(㊱)는 DELETED, 이름 말고는 모두 null이고 사진도 읽지 않아요', async () => {
+    const { service, repository, imageUrlService } = setup(
+      acceptedRow({ status: 'CLOSED', closeReason: 'SPOT_DELETED' }),
+    );
+    repository.findSpotForDetail.mockResolvedValue(
+      detailSpotRow({ deletedAt: new Date('2026-12-17T05:00:00Z') }),
+    );
+
+    const detail = await service.getDetail(acceptor, SOS_ID);
+
+    expect(detail.spot).toEqual({
+      id: SPOT_ID,
+      alias: ALIAS,
+      state: 'DELETED',
+      regionName: null,
+      address: null,
+      lat: null,
+      lng: null,
+      imageUrl: null,
+    });
+    expect(repository.findFirstSpotImageKey).not.toHaveBeenCalled();
+    expect(imageUrlService.sign).not.toHaveBeenCalled();
+  });
+
+  it('운영자 숨김 밥자리(㊱-1)는 수락자에게 HIDDEN(모두 null), 작성자 본인에게는 VISIBLE이에요', async () => {
+    const sos = () => acceptedRow({ status: 'CLOSED', closeReason: 'ADMIN_ACTION' });
+    const hidden = detailSpotRow({ isHiddenByAdmin: true });
+
+    const asAcceptor = setup(sos());
+    asAcceptor.repository.findSpotForDetail.mockResolvedValue(hidden);
+    const forAcceptor = await asAcceptor.service.getDetail(acceptor, SOS_ID);
+    expect(forAcceptor.spot).toMatchObject({
+      state: 'HIDDEN',
+      regionName: null,
+      address: null,
+      lat: null,
+      lng: null,
+      imageUrl: null,
+    });
+
+    const asRequester = setup(sos());
+    asRequester.repository.findSpotForDetail.mockResolvedValue(hidden);
+    const forRequester = await asRequester.service.getDetail(requester, SOS_ID);
+    expect(forRequester.spot).toMatchObject({ state: 'VISIBLE', address: ADDRESS });
+  });
+});
 
 describe('SosService.close', () => {
   it('화면이 알던 상태로 마감하고, 수락자가 있으면 커밋 후 SOS_CLOSED를 보내요', async () => {

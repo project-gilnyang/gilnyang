@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.ts
-// 🔨 상태: closeActiveBySpot·closeActiveByRequester·reopenByAcceptor·getSpotSosView 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · API 7개 구현(2026-12-21) · Cron ② 만료 · 알림 구현(2026-12-21) · 밥자리 삭제 · 운영 조치 마감 SOS를 3km 안 이웃에게도 공개(2026-12-22, Figma).
+// 🔨 상태: closeActiveBySpot·closeActiveByRequester·reopenByAcceptor·getSpotSosView 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · API 7개 구현(2026-12-21) · Cron ② 만료 · 알림 구현(2026-12-21) · 밥자리 삭제 · 운영 조치 마감 SOS를 3km 안 이웃에게도 공개(2026-12-22, Figma). · 상세 응답에 밥자리 카드(state · 구+동 · 요청자만 주소 · 좌표 · 첫 사진) · 수락자 닉네임 추가(2026-12-22, Figma) · 상세 주소를 이웃 · 수락자에게도 공개(2026-12-22, Figma ⑰).
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.module.ts, feeding-sos.repository.ts, feeding-sos.scheduler.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -44,6 +44,7 @@ import {
 import type {
   SosCloseReason,
   SosDetail,
+  SosSpotState,
   SosTimeSlot,
   SpotSosViewResult,
 } from './feeding-sos.types.js';
@@ -62,6 +63,7 @@ import { afterCommit } from '../common/transaction/after-commit.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { SpotCoreService } from '../feeding-spots/spot-core.service.js';
 import { NeighborhoodService } from '../neighborhoods/neighborhoods.service.js';
+import { ImageUrlService } from '../uploads/image-url.service.js';
 
 /** 수락자 동작(포기 · 완료 · 완료 취소)이 0행이었을 때 이유를 가릴 때 써요. */
 type AcceptorAction = 'GIVE_UP' | 'COMPLETE' | 'CANCEL_COMPLETE';
@@ -74,6 +76,7 @@ export class SosService {
     private readonly prismaService: PrismaService,
     private readonly spotCoreService: SpotCoreService,
     private readonly neighborhoodService: NeighborhoodService,
+    private readonly imageUrlService: ImageUrlService,
   ) {}
 
   async closeActiveBySpot(tx: Tx, spotId: number, reason: SosCloseReason): Promise<void> {
@@ -525,9 +528,15 @@ export class SosService {
     return this.toDetail(tx, await this.readSosOrThrow(tx, sosId), viewerId);
   }
 
-  /** SOS 한 건 → 상세 응답. 밥자리 별칭 · 요청자 닉네임을 붙이고 시각은 KST(+09:00)로. */
+  /**
+   * SOS 한 건 → 상세 응답. 시각은 KST(+09:00)로.
+   * - 밥자리 카드(Figma ⑦-1 · ⑰): 삭제됐거나(㊱) 운영자 숨김(㊱-1, 작성자 본인 제외)이면 이름 외 값은 null
+   * - 상세 주소는 볼 수 있는 사람 모두에게. 급식하러 가야 해서 정책 03 §6.4의 예외예요(Figma ⑰, 2026-12-22)
+   * - 수락자 닉네임: 수락자가 있으면 볼 수 있는 사람 모두에게 (⑧-2 · ⑱ · ⑲)
+   * - 사진 서명(presign)은 S3에 요청을 보내지 않는 계산이라 트랜잭션 안에서 해요.
+   */
   private async toDetail(tx: Tx, sos: SosRow, viewerId: number): Promise<SosDetail> {
-    const [spot] = await this.feedingSosRepository.findSpotAliases(tx, [sos.spotId]);
+    const spot = await this.feedingSosRepository.findSpotForDetail(tx, sos.spotId);
     const nickname = await this.feedingSosRepository.findNickname(tx, sos.requesterId);
     const viewerRole =
       sos.requesterId === viewerId
@@ -535,10 +544,39 @@ export class SosService {
         : sos.acceptedByUserId === viewerId
           ? 'ACCEPTOR'
           : 'NEIGHBOR';
+
+    const isAuthor = spot !== null && spot.authorId === viewerId;
+    const state: SosSpotState =
+      spot === null || spot.deletedAt !== null
+        ? 'DELETED'
+        : spot.isHiddenByAdmin && !isAuthor
+          ? 'HIDDEN'
+          : 'VISIBLE';
+    const visible = spot !== null && state === 'VISIBLE';
+    const imageKey = visible
+      ? await this.feedingSosRepository.findFirstSpotImageKey(tx, sos.spotId)
+      : null;
+
+    // 수락자 닉네임: ⑧-2(요청자) · ⑱(남이 수락한 걸 보는 이웃) · ⑲(수락자 본인) 모두 보여 줘요(Figma).
+    const acceptorNickname =
+      sos.acceptedByUserId === null
+        ? null
+        : ((await this.feedingSosRepository.findNickname(tx, sos.acceptedByUserId)) ?? '');
+
     return {
       id: sos.id,
-      spot: { id: sos.spotId, alias: spot?.alias ?? '' },
+      spot: {
+        id: sos.spotId,
+        alias: spot?.alias ?? '',
+        state,
+        regionName: visible ? spot.regionName : null,
+        address: visible ? spot.address : null,
+        lat: visible ? spot.lat : null,
+        lng: visible ? spot.lng : null,
+        imageUrl: imageKey === null ? null : await this.imageUrlService.sign(imageKey),
+      },
       requesterNickname: nickname ?? '',
+      acceptorNickname,
       targetDate: sos.targetDate,
       timeSlot: sos.timeSlot,
       memo: sos.memo,
