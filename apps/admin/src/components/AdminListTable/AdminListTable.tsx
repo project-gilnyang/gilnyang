@@ -31,7 +31,7 @@ export interface AdminColumn<T> {
 export type AdminListState<T> =
   | { status: 'loading' }
   | { status: 'error'; onRetry: () => void; retrying?: boolean }
-  | { status: 'success'; rows: readonly T[]; totalCount: number };
+  | { status: 'success'; rows: readonly T[]; totalCount: number; fetching?: boolean };
 
 export interface AdminListTableProps<T> {
   caption: string;
@@ -53,11 +53,11 @@ const features = tableFeatures({
 export function AdminListTable<T extends RowData>(props: AdminListTableProps<T>) {
   const { state, columns, page, onPageChange, emptyMessage } = props;
   const lastPage =
-    state.status === 'success'
+    state.status === 'success' && !state.fetching
       ? Math.max(1, Math.ceil(state.totalCount / ADMIN_PAGE_SIZE))
       : undefined;
 
-  // 마지막 행이 삭제되어 현재 페이지가 사라지면 유효한 페이지를 다시 요청한다.
+  // keepPreviousData의 이전 전체 건수로는 이동하지 않는다. 최신 응답에서만 범위를 보정한다.
   useEffect(() => {
     if (lastPage !== undefined && page > lastPage) onPageChange(lastPage);
   }, [lastPage, page, onPageChange]);
@@ -65,12 +65,8 @@ export function AdminListTable<T extends RowData>(props: AdminListTableProps<T>)
   if (state.status === 'error') {
     return <ErrorState onRetry={state.onRetry} retrying={state.retrying} />;
   }
-  if (state.status === 'success' && state.totalCount === 0) {
-    return <AdminTableEmpty message={emptyMessage} />;
-  }
-  if (state.status === 'loading' || (lastPage !== undefined && page > lastPage)) {
-    return <AdminTableSkeleton columnCount={columns.length} />;
-  }
+  if (state.status === 'loading') return <AdminTableSkeleton columnCount={columns.length} />;
+  if (!state.fetching && state.totalCount === 0) return <AdminTableEmpty message={emptyMessage} />;
 
   return <TablePage {...props} state={state} />;
 }
@@ -78,7 +74,7 @@ export function AdminListTable<T extends RowData>(props: AdminListTableProps<T>)
 function TablePage<T extends RowData>({
   caption,
   columns,
-  state: { rows, totalCount },
+  state: { rows, totalCount, fetching = false },
   getRowId,
   page,
   onPageChange,
@@ -109,6 +105,7 @@ function TablePage<T extends RowData>({
   return (
     <AdminTable
       caption={caption}
+      busy={fetching}
       head={table.getHeaderGroups().map((group) => (
         <tr key={group.id}>
           {group.headers.map((header) => (
@@ -120,15 +117,21 @@ function TablePage<T extends RowData>({
       ))}
       footer={
         <>
-          <span>
+          <span role="status">
             {formatTotal ? formatTotal(totalCount) : `전체 ${totalCount.toLocaleString('ko-KR')}건`}
+            {fetching && ' · 목록을 갱신하고 있어요'}
           </span>
-          <Pagination totalCount={totalCount} page={page} onPageChange={onPageChange} />
+          <Pagination
+            totalCount={totalCount}
+            page={page}
+            onPageChange={onPageChange}
+            disabled={fetching}
+          />
         </>
       }
     >
       {table.getRowModel().rows.map((row) => (
-        <tr key={row.id}>
+        <tr key={row.id} inert={fetching}>
           {row.getAllCells().map((cell) => (
             <td key={cell.id} style={cell.column.columnDef.meta}>
               <FlexRender cell={cell} />

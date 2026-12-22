@@ -48,7 +48,106 @@ docs/        정책, ERD, 개발 가이드
 - `AdminAccountContainer`는 개발 모드에서만 화면 확인용 ID 1을 표시한다. 로그인 요청을 보내지 않는다. A의 어드민 `GET /auth/me`와 로그아웃 API가 준비되면 이곳에서 연결한다. 그전까지 운영 빌드의 계정 영역은 대기 상태를 유지한다. 미인증 상태를 전달받으면 `/login`으로 이동하며 `onLogout`이 없으면 버튼을 숨긴다.
 - A·C·E의 클라이언트 목록 화면은 `@/components/AdminListTable`에서 `AdminListTable`, `AdminColumn<T>`, `AdminListState<T>`를 가져온다. 화면이 검색 조건·페이지·API 요청을 관리한다. 검색·필터 적용 시 페이지를 1로 바꾸고 조회 키에 조건과 페이지를 함께 넣는다.
 - 성공 시 `rows`에는 서버가 보낸 한 페이지, `totalCount`에는 조건에 맞는 전체 건수를 전달한다. `@gilnyang/ui`의 `ADMIN_PAGE_SIZE`는 20이다. 브라우저에서 행을 다시 자르지 않는다. 기본 표기는 `전체 N건`이며 `formatTotal`을 생략할 수 있다.
-- 로딩은 표 스켈레톤 10행, 성공 0건은 `emptyMessage`, 실패는 `ErrorState`와 `onRetry`를 사용한다. 재시도 중에는 `retrying`을 전달한다. 페이지 계산은 루트에서 `node --test packages/ui/test/pagination.test.mjs`로 검사한다.
+- 최초 로딩에만 표 스켈레톤 10행을 표시한다. 성공 0건은 `emptyMessage`, 실패는 `ErrorState`와 `onRetry`를 사용한다. 재시도 중에는 `retrying`을 전달한다.
+- 페이지 번호가 두 개 이상 빠지는 구간에만 생략 부호를 표시한다. 루트에서 `pnpm --filter @gilnyang/ui test`로 검사한다.
+
+### A·C 목록 조회 예시
+
+`@tanstack/react-query`의 `keepPreviousData`로 다음 응답이 올 때까지 기존 행을 유지한다. 아래 타입과 조회 함수는 화면별 API에 맞게 연결하는 예시다. 조회 조건을 변경할 때는 검색어·필터와 페이지 1을 함께 적용하고, 사용 중인 모든 조건을 `queryKey`에 넣는다.
+
+```tsx
+'use client';
+
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
+
+import { AdminListTable, type AdminColumn, type AdminListState } from '@/components/AdminListTable';
+
+type ListProps<T> = {
+  page: number;
+  search: string;
+  onPageChange: (page: number) => void;
+  loadPage: (page: number, search: string) => Promise<{ rows: T[]; totalCount: number }>;
+};
+
+function useListState<T>(
+  resource: 'users' | 'cats',
+  { page, search, loadPage }: ListProps<T>,
+): AdminListState<T> {
+  const query = useQuery({
+    queryKey: ['admin', resource, search, page],
+    queryFn: () => loadPage(page, search),
+    placeholderData: keepPreviousData,
+  });
+
+  if (query.isPending) return { status: 'loading' };
+  if (query.isError) {
+    return {
+      status: 'error',
+      onRetry: () => void query.refetch(),
+      retrying: query.isFetching,
+    };
+  }
+  return {
+    status: 'success',
+    rows: query.data.rows,
+    totalCount: query.data.totalCount,
+    fetching: query.isPlaceholderData || query.isFetching,
+  };
+}
+
+// A · 사용자
+type User = { id: number; nickname: string };
+const userColumns: AdminColumn<User>[] = [
+  {
+    id: 'nickname',
+    header: '닉네임',
+    cell: (user) => <Link href={`/users/${user.id}`}>{user.nickname}</Link>,
+  },
+];
+
+export function UserList(props: ListProps<User>) {
+  const state = useListState('users', props);
+  return (
+    <AdminListTable
+      caption="사용자 목록"
+      columns={userColumns}
+      state={state}
+      page={props.page}
+      onPageChange={props.onPageChange}
+      getRowId={(user) => String(user.id)}
+      emptyMessage="조건에 맞는 사용자가 없어요."
+    />
+  );
+}
+
+// C · 콘텐츠
+type Cat = { id: number; name: string };
+const catColumns: AdminColumn<Cat>[] = [
+  {
+    id: 'name',
+    header: '냥이 이름',
+    cell: (cat) => <Link href={`/contents/cats/${cat.id}`}>{cat.name}</Link>,
+  },
+];
+
+export function CatList(props: ListProps<Cat>) {
+  const state = useListState('cats', props);
+  return (
+    <AdminListTable
+      caption="냥이 카드 목록"
+      columns={catColumns}
+      state={state}
+      page={props.page}
+      onPageChange={props.onPageChange}
+      getRowId={(cat) => String(cat.id)}
+      emptyMessage="조건에 맞는 냥이 카드가 없어요."
+    />
+  );
+}
+```
+
+`fetching`은 선택 속성이다. 이전 응답을 표시하거나 다시 조회하는 동안에는 페이지 번호와 행이 다를 수 있어 표에 갱신 중임을 알리고 행 조작과 페이지 이동을 잠근다. 현재 버튼의 초점은 유지한다. 전체 건수로 페이지를 보정하는 시점은 최신 응답이 확정된 뒤다.
 
 ## 담당 영역
 

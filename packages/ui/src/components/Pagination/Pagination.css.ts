@@ -27,9 +27,9 @@ export const page = style([
     borderRadius: vars.radius.r2,
     font: 'inherit',
     color: vars.color.fg.neutralMuted,
-    ':disabled': { color: vars.color.fg.placeholder, opacity: 1 },
     selectors: {
-      '&:hover:enabled:not([aria-current])': { background: vars.color.bg.neutralWeak },
+      '&[aria-disabled="true"]': { color: vars.color.fg.placeholder, cursor: 'not-allowed' },
+      '&:hover:not([aria-disabled]):not([aria-current])': { background: vars.color.bg.neutralWeak },
       '&[aria-current]': {
         background: vars.color.bg.brandSolid,
         color: vars.color.fg.onBrandSolid,

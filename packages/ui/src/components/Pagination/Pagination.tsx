@@ -24,14 +24,25 @@ export function Pagination({
   const { pageCount, current, items } = getPagination(totalCount, page);
   if (pageCount === 0) return null;
 
+  // native disabled 전환으로 현재 초점이 빠지지 않도록 탭 순서와 실행을 함께 제어한다.
+  function buttonProps(target: number) {
+    const blocked = disabled || target < 1 || target > pageCount;
+    return {
+      'aria-disabled': blocked || undefined,
+      tabIndex: blocked ? -1 : undefined,
+      onClick: () => {
+        if (!blocked && target !== current) onPageChange(target);
+      },
+    };
+  }
+
   return (
     <nav aria-label={ariaLabel} className={clsx(styles.root, className)}>
       <button
         type="button"
         className={styles.page}
         aria-label="이전 페이지"
-        disabled={disabled || current === 1}
-        onClick={() => onPageChange(current - 1)}
+        {...buttonProps(current - 1)}
       >
         <span aria-hidden="true" className={styles.arrow}>
           ‹
@@ -45,10 +56,7 @@ export function Pagination({
             className={styles.page}
             aria-label={`${item}페이지`}
             aria-current={item === current ? 'page' : undefined}
-            disabled={disabled}
-            onClick={() => {
-              if (item !== current) onPageChange(item);
-            }}
+            {...buttonProps(item)}
           >
             {item}
           </button>
@@ -62,8 +70,7 @@ export function Pagination({
         type="button"
         className={styles.page}
         aria-label="다음 페이지"
-        disabled={disabled || current === pageCount}
-        onClick={() => onPageChange(current + 1)}
+        {...buttonProps(current + 1)}
       >
         <span aria-hidden="true" className={styles.arrow}>
           ›
