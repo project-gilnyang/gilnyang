@@ -1,9 +1,21 @@
 // 👤 담당: E — 초대 코드 consume · 공지 읽음 삭제 DB 통합 테스트
-// 실행(apps/server): RUN_DB_ITEST=1 ITEST_DATABASE_URL=postgresql://<사용자>@localhost:5432/<임시DB> pnpm exec vitest run test/e-invite-consume.itest.test.ts
-// - RUN_DB_ITEST가 없으면 건너뛰어요(CI · 평소 pnpm test에서는 실행하지 않음).
-// - ⚠️ 공용 개발 DB를 쓰지 않아요. .env.development의 DATABASE_URL을 읽지 않고, ITEST_DATABASE_URL이
-//   localhost · 127.0.0.1을 가리킬 때만 실행해요. 임시 DB에는 마이그레이션을 먼저 적용해 둬요
-//   (`prisma db migrate --db <url> --no-advance-ref`).
+// ⚠️ 공용 개발 DB · 운영 DB에서는 실행하지 않아요. 로컬 임시 DB에서만 실행해요.
+//
+// 실행 방법(apps/server, 로컬 PostgreSQL 예: Postgres.app):
+//   1) 이름이 `_itest`로 끝나는 임시 DB를 만들어요.
+//      createdb -h localhost gilnyang_e_$(date +%s)_itest
+//   2) 그 DB에만 마이그레이션을 적용해요(--no-advance-ref: 저장소의 ref 파일을 바꾸지 않음).
+//      DATABASE_URL=<url> pnpm exec prisma db migrate --db <url> --no-advance-ref
+//   3) E 전용 플래그로 실행해요.
+//      RUN_E_DB_ITEST=1 ITEST_DATABASE_URL=postgresql://<사용자>@localhost:5432/<이름>_itest \
+//        pnpm exec vitest run test/e-invite-consume.itest.test.ts
+//   4) 끝나면 임시 DB를 지워요. dropdb -h localhost <이름>_itest
+//
+// 안전장치(하나라도 어기면 아무것도 쓰기 전에 중단해요):
+// - 플래그는 E 전용 RUN_E_DB_ITEST예요. B · D가 RUN_DB_ITEST=1로 자기 테스트를 돌려도 이 파일은 건너뛰어요.
+// - .env.development의 DATABASE_URL을 읽지 않고 ITEST_DATABASE_URL만 받아요.
+// - 호스트가 localhost · 127.0.0.1이어야 해요. SSM 포트포워딩한 공용 DB도 localhost로 보이므로
+//   연결 직후 current_database()가 `_itest`로 끝나는지 한 번 더 확인해요.
 // - 테스트 데이터는 provider='itest-e' 사용자 · 'itest-e-' 운영자에 묶어서 넣고, 시작 · 끝에 그 데이터만 지워요.
 import { randomInt, randomUUID } from 'node:crypto';
 
@@ -17,7 +29,8 @@ import { NoticeService } from '../src/notices/notices.service.js';
 import { NotificationsRepository } from '../src/notifications/notifications.repository.js';
 import { NotificationService } from '../src/notifications/notifications.service.js';
 
-const RUN = process.env.RUN_DB_ITEST === '1';
+const RUN = process.env.RUN_E_DB_ITEST === '1';
+const DB_NAME_SUFFIX = '_itest';
 const PROVIDER = 'itest-e';
 const ADMIN_EMAIL_PREFIX = 'itest-e-';
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -37,6 +50,21 @@ function randomCode(): string {
   const pick = () =>
     Array.from({ length: 4 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');
   return `GN-${pick()}-${pick()}`;
+}
+
+/** 연결된 DB 이름이 `_itest`로 끝나지 않으면 던져요. 쓰기 전에 불러요. */
+async function assertItestDatabase(prisma: PrismaService): Promise<string> {
+  const plan = prisma.db.raw.sql`SELECT current_database() AS name`
+    .returnsRow({ name: 'pg/text@1' })
+    .build();
+  const rows = await prisma.db.query(plan).toArray();
+  const name = rows[0]?.name;
+  if (typeof name !== 'string' || !name.endsWith(DB_NAME_SUFFIX)) {
+    throw new Error(
+      `DB 이름이 '${DB_NAME_SUFFIX}'로 끝나지 않아 중단해요(받은 이름: ${String(name)}). 공용 · 운영 DB일 수 있어요.`,
+    );
+  }
+  return name;
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -111,6 +139,13 @@ describe.runIf(RUN)('E 초대 코드 consume · 공지 읽음 삭제 (로컬 임
 
   beforeAll(async () => {
     prisma = new PrismaService({ get: () => readLocalDatabaseUrl() } as never);
+    try {
+      // 첫 쓰기(cleanup의 삭제)보다 먼저 확인해요.
+      await assertItestDatabase(prisma);
+    } catch (error) {
+      await prisma.db.close();
+      throw error;
+    }
     inviteCodes = new InviteCodeService(
       new InviteCodesRepository(),
       new NotificationService(new NotificationsRepository(prisma)),
@@ -120,6 +155,8 @@ describe.runIf(RUN)('E 초대 코드 consume · 공지 읽음 삭제 (로컬 임
   }, 60_000);
 
   afterAll(async () => {
+    // beforeAll에서 DB 확인이 실패했으면 연결이 이미 닫혀 있어요. 아무것도 하지 않아요.
+    if (!inviteCodes) return;
     await cleanup();
     const left = await prisma.db.orm.public.User.where({ provider: PROVIDER }).all();
     console.log(`[정리] 남은 itest-e 사용자: ${left.length}명`);
