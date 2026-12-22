@@ -1,7 +1,8 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: D — 월간 달력 스타일 (Figma `㊴` 175:751)
+// 👤 담당: D — 월간 달력 스타일 (Figma `㊴` 175:751 · SOS `⑫` 84:126)
 // 📍 이 파일: apps/web/src/components/MonthCalendar/MonthCalendar.css.ts
 // 🔨 상태: 구현(2026-12-22) — Figma 값. 앞뒤 달 날짜 #C7CCD1은 테마에 없어 가장 가까운 fg.disabled를 써요.
+//    variant 'sos'는 ⑫ 값(칸 7등분 · 줄 44 · 날짜 14px · 요일 12px · 제목 16px · 화살표 20px).
 // ══════════════════════════════════════════════════════════════
 import { style } from '@vanilla-extract/css';
 import { recipe } from '@vanilla-extract/recipes';
@@ -42,9 +43,14 @@ export const navButton = style({
   },
 });
 
-export const navIcon = style({
-  width: 24,
-  height: 24,
+export const navIcon = recipe({
+  base: { width: 24, height: 24 },
+  variants: {
+    variant: {
+      care: {},
+      sos: { width: 20, height: 20, color: vars.color.fg.neutralMuted },
+    },
+  },
 });
 
 export const titleGroup = style({
@@ -53,11 +59,19 @@ export const titleGroup = style({
   gap: vars.dimension.x2,
 });
 
-export const title = style({
-  margin: 0,
-  fontSize: 18,
-  fontWeight: 700,
-  color: vars.color.fg.neutral,
+export const title = recipe({
+  base: {
+    margin: 0,
+    fontSize: 18,
+    fontWeight: 700,
+    color: vars.color.fg.neutral,
+  },
+  variants: {
+    variant: {
+      care: {},
+      sos: { fontSize: 16, lineHeight: '22px' },
+    },
+  },
 });
 
 export const todayChip = style({
@@ -80,23 +94,45 @@ export const row = style({
   justifyContent: 'space-between',
 });
 
-export const weekday = style({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: CELL_WIDTH,
-  height: 24,
-  fontSize: 13,
-  fontWeight: 500,
-  color: vars.color.fg.neutralMuted,
+export const weekday = recipe({
+  base: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: CELL_WIDTH,
+    height: 24,
+    fontSize: 13,
+    fontWeight: 500,
+    color: vars.color.fg.neutralMuted,
+  },
+  variants: {
+    variant: {
+      care: {},
+      sos: { flex: '1 0 0', width: 'auto', height: 28, fontSize: 12, lineHeight: '16px' },
+    },
+    /** ⑫는 일요일 머리글만 빨강 */
+    sunday: {
+      true: { color: vars.color.fg.critical },
+      false: {},
+    },
+  },
 });
 
-export const dayCell = style({
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: vars.dimension.x0_5,
-  width: CELL_WIDTH,
+export const dayCell = recipe({
+  base: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: vars.dimension.x0_5,
+    width: CELL_WIDTH,
+  },
+  variants: {
+    variant: {
+      care: {},
+      /** ⑫: 7칸을 똑같이 나누고 줄 높이 44 */
+      sos: { flex: '1 0 0', width: 'auto', height: 44, justifyContent: 'center', gap: 0 },
+    },
+  },
 });
 
 export const dayButton = recipe({
@@ -134,8 +170,25 @@ export const dayButton = recipe({
         color: vars.color.fg.onBrandSolid,
       },
     },
+    variant: {
+      care: {},
+      sos: { fontSize: 14, fontWeight: 400, lineHeight: '19px' },
+    },
+    /** ⑫ 오늘: 회색 테두리 원 + 주황 굵은 글자 */
+    todayRing: {
+      true: {
+        boxShadow: `inset 0 0 0 1px ${vars.color.stroke.neutralWeak}`,
+        fontWeight: 700,
+        color: vars.color.fg.brandContrast,
+      },
+      false: {},
+    },
   },
-  defaultVariants: { tone: 'normal' },
+  compoundVariants: [
+    // 선택한 날은 ⑫에서도 굵게
+    { variants: { variant: 'sos', tone: 'selected' }, style: { fontWeight: 700 } },
+  ],
+  defaultVariants: { tone: 'normal', variant: 'care', todayRing: false },
 });
 
 /** 급식 기록이 있는 날 아래 주황 점. 없으면 자리만 남겨 줄 높이를 맞춰요. */

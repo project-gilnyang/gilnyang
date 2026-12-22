@@ -51,6 +51,7 @@ export function MonthCalendarPreviewClient() {
 
       <BottomSheet open={open} onOpenChange={setOpen} title="날짜 선택" hideTitle>
         <MonthCalendar
+          variant={mode}
           selectedDate={selected}
           today={today}
           range={range}
