@@ -10,5 +10,6 @@
 export * from './constants/coats.constants.js';
 export * from './constants/policy.constants.js';
 export * from './errors/error-codes.js';
+export * from './utils/char-limit.js';
 export * from './utils/count-graphemes.js';
 export * from './utils/date.js';

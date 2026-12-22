@@ -1,19 +1,45 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 비즈니스 정책
 // 📍 이 파일: apps/server/src/maintenance/maintenance.service.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — maintenance.controller.ts, maintenance.module.ts, maintenance.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 구현 (2026-12-22)
+// 🔗 협력 및 연결 — maintenance.controller.ts가 부르고, maintenance.repository.ts에서 DB 값을 받아요.
+// 📚 근거 — 01 §8 `GET /api/v1/maintenance`(응답 예시), §3.2(점검 가드), ERD `maintenance_settings`.
+// 🧭 참고할 완성 코드 — users/users.service.ts의 `getMe`(날짜를 KST 문자열로 바꾸는 부분), common/guards/maintenance.guard.ts(같은 변환)
+// ══════════════════════════════════════════════════════════════
 //
-// 권한·상태·트랜잭션 처리. 남의 테이블 쓰기는 주인 함수에 tx 전달. 알림 afterCommit.
-// 사용자 GET 점검 및 어드민 전체는 점검 가드 예외.
-// GET /api/v1/maintenance | 가드 **없음** | 점검 여부 (점검 중에도 응답)
-// 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
-// `afterCommit(tx, fn)` | 커밋 후 실행 등록 | — | 전원
-// `NotificationService.notify(...)` | 알림함 저장 (+ 웹 푸시) | — | 전원
-// `NotificationService.sendNoticePush(...)` | 공지 웹 푸시만 | — | E `A4`
-// `UserService.promote(tx, userId, type)` | 수호집사로 · `promoted_at` · `promotion_type` | 없음 | D 승급 A · D `approve`
-// `UserService.nextCatalogNo(tx, userId)` | 도감 번호 원자 +1 | 없음 | B
-// `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
-// `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
-export {};
+// 이 파일이 하는 일 (딱 하나)
+//   repository가 읽어 온 DB 한 줄을, 프론트에 내려줄 응답 모양(GetMaintenanceResponseDto)으로 바꿔요.
+//
+//   DB 행                                   →  응답
+//   ─────────────────────────────────────────────────────────────────────────────
+//   행이 없음(아직 아무도 설정 안 함)        →  { isActive: false, startAt: null, endAt: null, message: null }
+//   행이 있음                                →  { isActive, startAt(KST 문자열|null), endAt(KST 문자열|null), message }
+//
+// 알아 둘 점
+//   - 행이 없는 건 오류가 아니라 "점검 중이 아님"이에요. 404/500을 내면 안 돼요(프론트가 앱을 다시 열 때마다 이걸 불러요).
+//   - 시각은 DB에서 Date로 오지만 응답은 한국 시간 문자열("2026-12-10T02:00:00+09:00")이에요.
+//     `toKst(날짜).format()`을 쓰면 돼요. toKst는 '@gilnyang/shared'에서 가져와요(users.service.ts가 쓰는 방식 그대로).
+//   - 시각이 null(비어 있음)이면 변환하지 말고 null을 그대로 두세요(null에 toKst를 부르면 오류예요).
+//   - message는 비어 있으면 null 그대로 내려요. 기본 문구는 프론트(MaintenancePage)가 채워요.
+
+import { Injectable } from '@nestjs/common';
+import { MaintenanceRepository } from './maintenance.repository.js';
+import { GetMaintenanceResponseDto } from './dto/get-maintenance.dto.js';
+import { toKst } from '@gilnyang/shared';
+
+@Injectable()
+export class MaintenanceService {
+  constructor(private readonly maintenanceRepository: MaintenanceRepository) {}
+
+  async getMaintenance(): Promise<GetMaintenanceResponseDto> {
+    const result = await this.maintenanceRepository.findSetting();
+    return result === null
+      ? { isActive: false, startAt: null, endAt: null, message: null }
+      : {
+          isActive: result.isActive,
+          startAt: result.startAt ? toKst(result.startAt).format() : null,
+          endAt: result.endAt ? toKst(result.endAt).format() : null,
+          message: result.message,
+        };
+  }
+}

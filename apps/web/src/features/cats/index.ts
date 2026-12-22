@@ -17,3 +17,4 @@ export { CatDetailView, type CatDetailViewProps } from './components/CatDetailVi
 export { CatEditForm, type CatEditFormProps } from './components/CatEditForm';
 export { CatsPage } from './components/CatsPage';
 export { fetchPublicCat } from './server';
+export { setPendingRevealCat, type PendingRevealCat } from './stores/cat-reveal.store';
