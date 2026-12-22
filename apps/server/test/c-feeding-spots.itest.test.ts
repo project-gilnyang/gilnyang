@@ -1,0 +1,243 @@
+// ══════════════════════════════════════════════════════════════
+// 👤 담당: C — 밥자리 canView · nearby · 누적 급식 수 통합 테스트 (공용 개발 DB, SSM 터널 필요)
+// 📍 이 파일: apps/server/test/c-feeding-spots.itest.test.ts
+// 🔨 상태: 구현(2026-12-22) — 공용 개발 DB에서 5개 통과(2026-12-22).
+// 🔗 협력 및 연결 — feeding-spots/spot-core.service.ts, feeding-spots.service.ts, feeding-spots.repository.ts
+// 📚 근거 — 03 §6.2 · §6.4 · §6.10.
+// ══════════════════════════════════════════════════════════════
+// 실행: apps/server에서 RUN_DB_ITEST=1 pnpm exec vitest run test/c-feeding-spots.itest.test.ts
+// RUN_DB_ITEST가 없으면 건너뛰어요(CI에서는 실행하지 않음).
+// 테스트마다 트랜잭션 안에서 데이터를 넣고 항상 롤백해서 DB에 남지 않아요(ID 번호는 건너뜀).
+import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import type { RequestUser } from '../src/common/decorators/req-user.decorator.js';
+import type { Tx } from '../src/common/transaction/transaction.types.js';
+import { PrismaService } from '../src/database/prisma.service.js';
+import { FeedingSpotsRepository } from '../src/feeding-spots/feeding-spots.repository.js';
+import { SpotService } from '../src/feeding-spots/feeding-spots.service.js';
+import type { MapBounds } from '../src/feeding-spots/feeding-spots.types.js';
+import { SpotCoreService } from '../src/feeding-spots/spot-core.service.js';
+
+const RUN = process.env.RUN_DB_ITEST === '1';
+const PROVIDER = 'itest-c';
+/** 보는 사람의 활동 동네 중심 */
+const HOME = { lat: 37.56, lng: 126.92 };
+/** 시험 밥자리를 모두 담는 화면 범위 */
+const BOUNDS: MapBounds = { swLat: 37.4, swLng: 126.7, neLat: 37.8, neLng: 127.2 };
+
+function readDatabaseUrl(): string {
+  const line = readFileSync(new URL('../.env.development', import.meta.url), 'utf8')
+    .split('\n')
+    .find((l) => l.startsWith('DATABASE_URL='));
+  if (!line) throw new Error('DATABASE_URL not found');
+  return line
+    .slice('DATABASE_URL='.length)
+    .trim()
+    .replace(/^["']|["']$/g, '');
+}
+
+/** 롤백하려고 일부러 던지는 오류 */
+class Rollback extends Error {}
+
+describe.runIf(RUN)('C 밥자리 canView · nearby · 누적 급식 수 (공용 개발 DB)', () => {
+  let prisma: PrismaService;
+  const runId = randomUUID().slice(0, 8);
+  let userSeq = 0;
+
+  beforeAll(() => {
+    prisma = new PrismaService({ get: () => readDatabaseUrl() } as never);
+  });
+
+  afterAll(async () => {
+    const left = await prisma.db.orm.public.User.where({ provider: PROVIDER }).all();
+    console.log(`[확인] 남은 itest-c 사용자: ${left.length}명`);
+    await prisma.db.close();
+  }, 60_000);
+
+  /**
+   * 트랜잭션을 열고 끝나면 항상 롤백해요.
+   * 저장소의 조회는 원래 트랜잭션 밖(db)에서 실행돼서, 넣은 데이터가 보이도록 조회만 tx로 연결해요.
+   */
+  async function inRollback(
+    run: (ctx: { tx: Tx; core: SpotCoreService; spots: SpotService }) => Promise<void>,
+  ): Promise<void> {
+    const promise = prisma.db.transaction(async (tx: Tx) => {
+      const txPrisma = {
+        db: { raw: prisma.db.raw, query: (plan: Parameters<Tx['query']>[0]) => tx.query(plan) },
+      } as unknown as PrismaService;
+      const repository = new FeedingSpotsRepository(txPrisma);
+      await run({ tx, core: new SpotCoreService(repository), spots: new SpotService(repository) });
+      throw new Rollback();
+    });
+    await expect(promise).rejects.toBeInstanceOf(Rollback);
+  }
+
+  async function createUser(tx: Tx, status: 'ACTIVE' | 'SUSPENDED' = 'ACTIVE') {
+    userSeq += 1;
+    const user = await tx.orm.public.User.create({
+      provider: PROVIDER,
+      socialId: `${runId}-${userSeq}`,
+      nickname: `ic${runId.slice(0, 4)}${userSeq}`.slice(0, 10),
+      role: 'GUARDIAN_BUTLER',
+      status,
+    });
+    const viewer: RequestUser = { id: user.id, role: 'GUARDIAN_BUTLER', status };
+    return viewer;
+  }
+
+  async function addNeighborhood(tx: Tx, userId: number, slot: 1 | 2, at = HOME) {
+    await tx.orm.public.UserNeighborhood.create({
+      userId,
+      slot,
+      regionCode: `itest-${slot}`,
+      regionName: '마포구 연남동',
+      lat: at.lat,
+      lng: at.lng,
+      lockedUntil: new Date(),
+    });
+  }
+
+  /** 동네 중심에서 정확히 meters 떨어진 좌표 (PostGIS 측지선 계산) */
+  async function pointAway(tx: Tx, meters: number) {
+    const plan = prisma.db.raw.sql`
+      SELECT ST_Y(p) AS lat, ST_X(p) AS lng
+      FROM (
+        SELECT ST_Project(
+          ST_MakePoint(${HOME.lng}::float8, ${HOME.lat}::float8)::geography,
+          ${meters}::float8,
+          radians(90)
+        )::geometry AS p
+      ) t`
+      .returnsRow({ lat: 'pg/float8@1', lng: 'pg/float8@1' })
+      .build();
+    const [row] = await tx.query(plan);
+    return { lat: row!.lat, lng: row!.lng };
+  }
+
+  async function createSpot(
+    tx: Tx,
+    authorId: number,
+    meters: number,
+    options: { isHiddenByAdmin?: boolean; deletedAt?: Date } = {},
+  ) {
+    const at = await pointAway(tx, meters);
+    const spot = await tx.orm.public.FeedingSpot.create({
+      authorId,
+      alias: `itest ${runId}`,
+      lat: at.lat,
+      lng: at.lng,
+      regionName: '마포구 연남동',
+      address: '서울 마포구 연남동 itest',
+      isHiddenByAdmin: options.isHiddenByAdmin ?? false,
+      deletedAt: options.deletedAt ?? null,
+    });
+    return {
+      id: spot.id,
+      authorId,
+      lat: at.lat,
+      lng: at.lng,
+      isHiddenByAdmin: options.isHiddenByAdmin ?? false,
+      deletedAt: options.deletedAt ?? null,
+    };
+  }
+
+  /** 공용 DB의 다른 밥자리를 빼고, 이번에 만든 것 중 지도에 나온 id만 남겨요. */
+  async function visibleAmong(spots: SpotService, viewer: RequestUser, ids: number[]) {
+    const { pins } = await spots.findVisibleNear(viewer, BOUNDS);
+    return pins.map((p) => p.id).filter((id) => ids.includes(id));
+  }
+
+  it('3km 경계: 2,999m는 보이고 3,001m는 안 보인다', async () => {
+    await inRollback(async ({ tx, core, spots }) => {
+      const viewer = await createUser(tx);
+      await addNeighborhood(tx, viewer.id, 1);
+      const author = await createUser(tx);
+      const near = await createSpot(tx, author.id, 2999);
+      const far = await createSpot(tx, author.id, 3001);
+
+      expect(await core.canView(viewer, near)).toBe(true);
+      expect(await core.canView(viewer, far)).toBe(false);
+      expect(await visibleAmong(spots, viewer, [near.id, far.id])).toEqual([near.id]);
+    });
+  }, 60_000);
+
+  it('동네 2곳 중 하나라도 3km 안이면 보이고, 동네가 없으면 안 보인다', async () => {
+    await inRollback(async ({ tx, core, spots }) => {
+      const author = await createUser(tx);
+      const spot = await createSpot(tx, author.id, 8000);
+      const viewer = await createUser(tx);
+      await addNeighborhood(tx, viewer.id, 1);
+      await addNeighborhood(tx, viewer.id, 2, await pointAway(tx, 7000));
+      const nobody = await createUser(tx);
+
+      expect(await core.canView(viewer, spot)).toBe(true);
+      expect(await visibleAmong(spots, viewer, [spot.id])).toEqual([spot.id]);
+      expect(await core.canView(nobody, spot)).toBe(false);
+      expect(await visibleAmong(spots, nobody, [spot.id])).toEqual([]);
+    });
+  }, 60_000);
+
+  it('남의 밥자리는 작성자 정지 · 숨김 · 삭제면 안 보인다', async () => {
+    await inRollback(async ({ tx, core, spots }) => {
+      const viewer = await createUser(tx);
+      await addNeighborhood(tx, viewer.id, 1);
+      const author = await createUser(tx);
+      const suspended = await createUser(tx, 'SUSPENDED');
+      const blocked = [
+        await createSpot(tx, suspended.id, 100),
+        await createSpot(tx, author.id, 100, { isHiddenByAdmin: true }),
+        await createSpot(tx, author.id, 100, { deletedAt: new Date() }),
+      ];
+
+      for (const spot of blocked) {
+        expect(await core.canView(viewer, spot)).toBe(false);
+      }
+      expect(
+        await visibleAmong(
+          spots,
+          viewer,
+          blocked.map((s) => s.id),
+        ),
+      ).toEqual([]);
+    });
+  }, 60_000);
+
+  it('내 밥자리: 3km 밖 · 숨김은 지도에 보이고 삭제는 빠진다(최근 등록순)', async () => {
+    await inRollback(async ({ tx, core, spots }) => {
+      const viewer = await createUser(tx);
+      const far = await createSpot(tx, viewer.id, 5000);
+      const hidden = await createSpot(tx, viewer.id, 100, { isHiddenByAdmin: true });
+      const deleted = await createSpot(tx, viewer.id, 100, { deletedAt: new Date() });
+
+      expect(await core.canView(viewer, deleted)).toBe(true);
+      // 같은 트랜잭션이라 created_at이 같아 id 내림차순이 돼요.
+      expect(await visibleAmong(spots, viewer, [far.id, hidden.id, deleted.id])).toEqual([
+        hidden.id,
+        far.id,
+      ]);
+    });
+  }, 60_000);
+
+  it('누적 급식 수: +1 · -1을 반영하고 0 아래로 내려가지 않는다', async () => {
+    await inRollback(async ({ tx, core }) => {
+      const author = await createUser(tx);
+      const spot = await createSpot(tx, author.id, 100);
+      const count = async () =>
+        (await tx.orm.public.FeedingSpot.where({ id: spot.id }).first())?.totalFeedCount;
+
+      await core.changeFeedCount(tx, spot.id, 1);
+      await core.changeFeedCount(tx, spot.id, 1);
+      expect(await count()).toBe(2);
+
+      await core.changeFeedCount(tx, spot.id, -1);
+      expect(await count()).toBe(1);
+
+      await core.changeFeedCount(tx, spot.id, -1);
+      await core.changeFeedCount(tx, spot.id, -1);
+      expect(await count()).toBe(0);
+    });
+  }, 60_000);
+});

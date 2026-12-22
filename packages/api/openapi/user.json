@@ -904,6 +904,84 @@
         ]
       }
     },
+    "/api/v1/feeding-spots/nearby": {
+      "get": {
+        "operationId": "FeedingSpotsController_getNearby",
+        "parameters": [
+          {
+            "name": "swLat",
+            "required": true,
+            "in": "query",
+            "description": "화면 남서쪽 위도",
+            "schema": {
+              "example": 37.55,
+              "type": "number"
+            }
+          },
+          {
+            "name": "swLng",
+            "required": true,
+            "in": "query",
+            "description": "화면 남서쪽 경도",
+            "schema": {
+              "example": 126.91,
+              "type": "number"
+            }
+          },
+          {
+            "name": "neLat",
+            "required": true,
+            "in": "query",
+            "description": "화면 북동쪽 위도",
+            "schema": {
+              "example": 37.57,
+              "type": "number"
+            }
+          },
+          {
+            "name": "neLng",
+            "required": true,
+            "in": "query",
+            "description": "화면 북동쪽 경도",
+            "schema": {
+              "example": 126.93,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetFeedingSpotsNearbyResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "지도 밥자리 핀 조회 (수호집사 전용, 내 동네 3km, 최대 300 + truncated)",
+        "tags": [
+          "FeedingSpots"
+        ]
+      }
+    },
     "/api/v1/care-logs/calendar": {
       "get": {
         "operationId": "CareLogsController_getCalendar",
@@ -2403,6 +2481,48 @@
         },
         "required": [
           "cats"
+        ]
+      },
+      "FeedingSpotPinDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 12
+          },
+          "lat": {
+            "type": "number",
+            "example": 37.561
+          },
+          "lng": {
+            "type": "number",
+            "example": 126.924
+          }
+        },
+        "required": [
+          "id",
+          "lat",
+          "lng"
+        ]
+      },
+      "GetFeedingSpotsNearbyResponseDto": {
+        "type": "object",
+        "properties": {
+          "pins": {
+            "description": "최근 등록순, 최대 300개",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedingSpotPinDto"
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "화면 안에 300개보다 많아서 잘렸나요?"
+          }
+        },
+        "required": [
+          "pins",
+          "truncated"
         ]
       },
       "GetCareLogsCalendarRangeDto": {
