@@ -41,6 +41,15 @@ docs/        정책, ERD, 개발 가이드
 - `apps/server/test`: 통합 테스트 지원 영역. fixture/helper/setup은 실제 테스트 설계에 맞춰 사용한다.
 - 앱의 `public`: 정적 파일. 실제 자산만 추가하고 가짜 이미지·생성물을 두지 않는다.
 
+### 어드민 공통 셸과 목록
+
+- `apps/admin/src/app/(console)/layout.tsx`에서 `AdminShellNavigation`을 한 번 연결한다. 화면별로 `AdminLayout`이나 `main`을 중복해서 넣지 않는다. A1 로그인은 그룹 밖에 둔다.
+- `apps/admin/src/components/admin-menu.ts`에서 경로와 상위 메뉴를 매핑한다. 콘텐츠는 `/contents/cats`로 이동하며 밥자리 상세도 콘텐츠로 표시한다. Next 링크와 현재 위치는 앱에서 `@gilnyang/ui`의 `AdminSidebar`에 전달한다.
+- `AdminAccountContainer`는 개발 모드에서만 화면 확인용 ID 1을 표시한다. 로그인 요청을 보내지 않는다. A의 어드민 `GET /auth/me`와 로그아웃 API가 준비되면 이곳에서 연결한다. 그전까지 운영 빌드의 계정 영역은 대기 상태를 유지한다. 미인증 상태를 전달받으면 `/login`으로 이동하며 `onLogout`이 없으면 버튼을 숨긴다.
+- A·C·E의 클라이언트 목록 화면은 `@/components/AdminListTable`에서 `AdminListTable`, `AdminColumn<T>`, `AdminListState<T>`를 가져온다. 화면이 검색 조건·페이지·API 요청을 관리한다. 검색·필터 적용 시 페이지를 1로 바꾸고 조회 키에 조건과 페이지를 함께 넣는다.
+- 성공 시 `rows`에는 서버가 보낸 한 페이지, `totalCount`에는 조건에 맞는 전체 건수를 전달한다. `@gilnyang/ui`의 `ADMIN_PAGE_SIZE`는 20이다. 브라우저에서 행을 다시 자르지 않는다. 기본 표기는 `전체 N건`이며 `formatTotal`을 생략할 수 있다.
+- 로딩은 표 스켈레톤 10행, 성공 0건은 `emptyMessage`, 실패는 `ErrorState`와 `onRetry`를 사용한다. 재시도 중에는 `retrying`을 전달한다. 페이지 계산은 루트에서 `node --test packages/ui/test/pagination.test.mjs`로 검사한다.
+
 ## 담당 영역
 
 | 담당 | 주요 영역                                                 |
