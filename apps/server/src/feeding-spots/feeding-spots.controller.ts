@@ -1,9 +1,9 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — HTTP 진입점
 // 📍 이 파일: apps/server/src/feeding-spots/feeding-spots.controller.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — feeding-spots.module.ts, feeding-spots.repository.ts, feeding-spots.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 일부 구현(2026-12-22) — GET nearby. 등록 · 상세 · 수정 · 삭제는 미구현.
+// 🔗 협력 및 연결 — feeding-spots.module.ts, feeding-spots.service.ts, dto/get-feeding-spots-nearby.dto.ts, A의 가드.
+// 📚 근거 — 03 §6.2 · §8.1, 01 §3(가드), 06 API.
 //
 // DTO 검증, Swagger, 가드 적용. 서비스 호출만; DB 직접 접근 금지.
 // nearby 먼저 등록. PostGIS 3km 검증; 이웃 응답 주소 제외; 삭제 시 D 함수 호출.
@@ -21,4 +21,38 @@
 // `NeighborhoodService.setInitial(tx, userId, regions)` | 동네 1~2곳 + 14일 제한 | 없음 | D 승급 A · D `approve`
 // `NeighborhoodService.findGuardianIdsWithin(lat, lng, km = 3, { excludeUserId })` | 반경 안 `ACTIVE` 수호집사 ID (PostGIS) | 없음 | B 응급 제보, D SOS
 // `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
-export {};
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { ApiCookieAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+
+import { ReqUser, type RequestUser } from '../common/decorators/req-user.decorator.js';
+import { AuthGuard } from '../common/guards/auth.guard.js';
+import { GuardianGuard } from '../common/guards/guardian.guard.js';
+import { MaintenanceGuard } from '../common/guards/maintenance.guard.js';
+import { SuspendedUserGuard } from '../common/guards/suspended-user.guard.js';
+import { USER_COOKIE_AUTH } from '../common/swagger/swagger.js';
+import {
+  GetFeedingSpotsNearbyQueryDto,
+  GetFeedingSpotsNearbyResponseDto,
+} from './dto/get-feeding-spots-nearby.dto.js';
+import { SpotService } from './feeding-spots.service.js';
+
+@ApiTags('FeedingSpots')
+@Controller('feeding-spots')
+export class FeedingSpotsController {
+  constructor(private readonly spotService: SpotService) {}
+
+  // ⚠️ nearby는 :spotId 경로보다 먼저 등록해야 한다(03 §8.1).
+  @Get('nearby')
+  @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
+  @ApiCookieAuth(USER_COOKIE_AUTH)
+  @ApiOperation({
+    summary: '지도 밥자리 핀 조회 (수호집사 전용, 내 동네 3km, 최대 300 + truncated)',
+  })
+  @ApiOkResponse({ type: GetFeedingSpotsNearbyResponseDto })
+  async getNearby(
+    @ReqUser() user: RequestUser,
+    @Query() query: GetFeedingSpotsNearbyQueryDto,
+  ): Promise<GetFeedingSpotsNearbyResponseDto> {
+    return this.spotService.findVisibleNear(user, query);
+  }
+}
