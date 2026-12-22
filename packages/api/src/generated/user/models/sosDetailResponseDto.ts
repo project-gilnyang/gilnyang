@@ -16,6 +16,11 @@ export interface SosDetailResponseDto {
   spot: SosSpotDto;
   /** 닉네임이 없으면 빈 문자열 */
   requesterNickname: string;
+  /**
+     * 수락자 닉네임(⑧-2 · ⑱ · ⑲). 수락자가 없으면 null, 닉네임이 없으면 빈 문자열
+     * @nullable
+     */
+  acceptorNickname: string | null;
   /** 대상일(KST 날짜) */
   targetDate: string;
   timeSlot: SosDetailResponseDtoTimeSlot;

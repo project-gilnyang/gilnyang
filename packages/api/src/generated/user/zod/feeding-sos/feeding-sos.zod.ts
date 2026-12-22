@@ -30,9 +30,16 @@ export const PostFeedingSpotsSpotIdSosResponse = zod.object({
   "id": zod.number(),
   "spot": zod.object({
   "id": zod.number(),
-  "alias": zod.string()
+  "alias": zod.string(),
+  "state": zod.enum(['VISIBLE', 'DELETED', 'HIDDEN']).describe('카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)'),
+  "regionName": zod.string().nullable().describe('구+동. VISIBLE이 아니면 null'),
+  "address": zod.string().nullable().describe('상세 주소. 요청자(밥자리 작성자)에게만, 그 밖은 null (정책 03 §6.4)'),
+  "lat": zod.number().nullable().describe('VISIBLE이 아니면 null'),
+  "lng": zod.number().nullable().describe('VISIBLE이 아니면 null'),
+  "imageUrl": zod.string().nullable().describe('첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null')
 }),
   "requesterNickname": zod.string().describe('닉네임이 없으면 빈 문자열'),
+  "acceptorNickname": zod.string().nullable().describe('수락자 닉네임(⑧-2 · ⑱ · ⑲). 수락자가 없으면 null, 닉네임이 없으면 빈 문자열'),
   "targetDate": zod.string().describe('대상일(KST 날짜)'),
   "timeSlot": zod.enum(['MORNING', 'AFTERNOON', 'EVENING', 'ANY']),
   "memo": zod.string(),
@@ -55,9 +62,16 @@ export const GetFeedingSosSosIdResponse = zod.object({
   "id": zod.number(),
   "spot": zod.object({
   "id": zod.number(),
-  "alias": zod.string()
+  "alias": zod.string(),
+  "state": zod.enum(['VISIBLE', 'DELETED', 'HIDDEN']).describe('카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)'),
+  "regionName": zod.string().nullable().describe('구+동. VISIBLE이 아니면 null'),
+  "address": zod.string().nullable().describe('상세 주소. 요청자(밥자리 작성자)에게만, 그 밖은 null (정책 03 §6.4)'),
+  "lat": zod.number().nullable().describe('VISIBLE이 아니면 null'),
+  "lng": zod.number().nullable().describe('VISIBLE이 아니면 null'),
+  "imageUrl": zod.string().nullable().describe('첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null')
 }),
   "requesterNickname": zod.string().describe('닉네임이 없으면 빈 문자열'),
+  "acceptorNickname": zod.string().nullable().describe('수락자 닉네임(⑧-2 · ⑱ · ⑲). 수락자가 없으면 null, 닉네임이 없으면 빈 문자열'),
   "targetDate": zod.string().describe('대상일(KST 날짜)'),
   "timeSlot": zod.enum(['MORNING', 'AFTERNOON', 'EVENING', 'ANY']),
   "memo": zod.string(),
@@ -84,9 +98,16 @@ export const PostFeedingSosSosIdCloseResponse = zod.object({
   "id": zod.number(),
   "spot": zod.object({
   "id": zod.number(),
-  "alias": zod.string()
+  "alias": zod.string(),
+  "state": zod.enum(['VISIBLE', 'DELETED', 'HIDDEN']).describe('카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)'),
+  "regionName": zod.string().nullable().describe('구+동. VISIBLE이 아니면 null'),
+  "address": zod.string().nullable().describe('상세 주소. 요청자(밥자리 작성자)에게만, 그 밖은 null (정책 03 §6.4)'),
+  "lat": zod.number().nullable().describe('VISIBLE이 아니면 null'),
+  "lng": zod.number().nullable().describe('VISIBLE이 아니면 null'),
+  "imageUrl": zod.string().nullable().describe('첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null')
 }),
   "requesterNickname": zod.string().describe('닉네임이 없으면 빈 문자열'),
+  "acceptorNickname": zod.string().nullable().describe('수락자 닉네임(⑧-2 · ⑱ · ⑲). 수락자가 없으면 null, 닉네임이 없으면 빈 문자열'),
   "targetDate": zod.string().describe('대상일(KST 날짜)'),
   "timeSlot": zod.enum(['MORNING', 'AFTERNOON', 'EVENING', 'ANY']),
   "memo": zod.string(),
@@ -109,9 +130,16 @@ export const PostFeedingSosSosIdAcceptResponse = zod.object({
   "id": zod.number(),
   "spot": zod.object({
   "id": zod.number(),
-  "alias": zod.string()
+  "alias": zod.string(),
+  "state": zod.enum(['VISIBLE', 'DELETED', 'HIDDEN']).describe('카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)'),
+  "regionName": zod.string().nullable().describe('구+동. VISIBLE이 아니면 null'),
+  "address": zod.string().nullable().describe('상세 주소. 요청자(밥자리 작성자)에게만, 그 밖은 null (정책 03 §6.4)'),
+  "lat": zod.number().nullable().describe('VISIBLE이 아니면 null'),
+  "lng": zod.number().nullable().describe('VISIBLE이 아니면 null'),
+  "imageUrl": zod.string().nullable().describe('첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null')
 }),
   "requesterNickname": zod.string().describe('닉네임이 없으면 빈 문자열'),
+  "acceptorNickname": zod.string().nullable().describe('수락자 닉네임(⑧-2 · ⑱ · ⑲). 수락자가 없으면 null, 닉네임이 없으면 빈 문자열'),
   "targetDate": zod.string().describe('대상일(KST 날짜)'),
   "timeSlot": zod.enum(['MORNING', 'AFTERNOON', 'EVENING', 'ANY']),
   "memo": zod.string(),
@@ -134,9 +162,16 @@ export const PostFeedingSosSosIdGiveUpResponse = zod.object({
   "id": zod.number(),
   "spot": zod.object({
   "id": zod.number(),
-  "alias": zod.string()
+  "alias": zod.string(),
+  "state": zod.enum(['VISIBLE', 'DELETED', 'HIDDEN']).describe('카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)'),
+  "regionName": zod.string().nullable().describe('구+동. VISIBLE이 아니면 null'),
+  "address": zod.string().nullable().describe('상세 주소. 요청자(밥자리 작성자)에게만, 그 밖은 null (정책 03 §6.4)'),
+  "lat": zod.number().nullable().describe('VISIBLE이 아니면 null'),
+  "lng": zod.number().nullable().describe('VISIBLE이 아니면 null'),
+  "imageUrl": zod.string().nullable().describe('첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null')
 }),
   "requesterNickname": zod.string().describe('닉네임이 없으면 빈 문자열'),
+  "acceptorNickname": zod.string().nullable().describe('수락자 닉네임(⑧-2 · ⑱ · ⑲). 수락자가 없으면 null, 닉네임이 없으면 빈 문자열'),
   "targetDate": zod.string().describe('대상일(KST 날짜)'),
   "timeSlot": zod.enum(['MORNING', 'AFTERNOON', 'EVENING', 'ANY']),
   "memo": zod.string(),
@@ -159,9 +194,16 @@ export const PostFeedingSosSosIdCompleteResponse = zod.object({
   "id": zod.number(),
   "spot": zod.object({
   "id": zod.number(),
-  "alias": zod.string()
+  "alias": zod.string(),
+  "state": zod.enum(['VISIBLE', 'DELETED', 'HIDDEN']).describe('카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)'),
+  "regionName": zod.string().nullable().describe('구+동. VISIBLE이 아니면 null'),
+  "address": zod.string().nullable().describe('상세 주소. 요청자(밥자리 작성자)에게만, 그 밖은 null (정책 03 §6.4)'),
+  "lat": zod.number().nullable().describe('VISIBLE이 아니면 null'),
+  "lng": zod.number().nullable().describe('VISIBLE이 아니면 null'),
+  "imageUrl": zod.string().nullable().describe('첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null')
 }),
   "requesterNickname": zod.string().describe('닉네임이 없으면 빈 문자열'),
+  "acceptorNickname": zod.string().nullable().describe('수락자 닉네임(⑧-2 · ⑱ · ⑲). 수락자가 없으면 null, 닉네임이 없으면 빈 문자열'),
   "targetDate": zod.string().describe('대상일(KST 날짜)'),
   "timeSlot": zod.enum(['MORNING', 'AFTERNOON', 'EVENING', 'ANY']),
   "memo": zod.string(),
@@ -184,9 +226,16 @@ export const PostFeedingSosSosIdCancelCompleteResponse = zod.object({
   "id": zod.number(),
   "spot": zod.object({
   "id": zod.number(),
-  "alias": zod.string()
+  "alias": zod.string(),
+  "state": zod.enum(['VISIBLE', 'DELETED', 'HIDDEN']).describe('카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)'),
+  "regionName": zod.string().nullable().describe('구+동. VISIBLE이 아니면 null'),
+  "address": zod.string().nullable().describe('상세 주소. 요청자(밥자리 작성자)에게만, 그 밖은 null (정책 03 §6.4)'),
+  "lat": zod.number().nullable().describe('VISIBLE이 아니면 null'),
+  "lng": zod.number().nullable().describe('VISIBLE이 아니면 null'),
+  "imageUrl": zod.string().nullable().describe('첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null')
 }),
   "requesterNickname": zod.string().describe('닉네임이 없으면 빈 문자열'),
+  "acceptorNickname": zod.string().nullable().describe('수락자 닉네임(⑧-2 · ⑱ · ⑲). 수락자가 없으면 null, 닉네임이 없으면 빈 문자열'),
   "targetDate": zod.string().describe('대상일(KST 날짜)'),
   "timeSlot": zod.enum(['MORNING', 'AFTERNOON', 'EVENING', 'ANY']),
   "memo": zod.string(),

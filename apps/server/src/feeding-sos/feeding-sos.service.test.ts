@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NotificationService } from '../notifications/notifications.service.js';
 import type { PrismaService } from '../database/prisma.service.js';
 import type { SpotCoreService } from '../feeding-spots/spot-core.service.js';
+import type { ImageUrlService } from '../uploads/image-url.service.js';
 import type { NeighborhoodService } from '../neighborhoods/neighborhoods.service.js';
 import type { ClosedSos, FeedingSosRepository, ReopenedSos } from './feeding-sos.repository.js';
 import { SosService } from './feeding-sos.service.js';
@@ -71,6 +72,7 @@ function setup(closed: ClosedSos[] = [], reopened: ReopenedSos[] = []) {
     {} as PrismaService, // 공유 함수는 넘겨받은 tx만 써요
     {} as SpotCoreService,
     {} as NeighborhoodService,
+    {} as ImageUrlService, // 상세(toDetail)를 부르지 않는 공유 함수 테스트
   );
   return { service, repository, notificationService };
 }
@@ -358,6 +360,7 @@ function setupView({
     {} as PrismaService, // getSpotSosView는 트랜잭션 없이 읽어요
     {} as SpotCoreService,
     {} as NeighborhoodService,
+    {} as ImageUrlService, // 상세(toDetail)를 부르지 않는 공유 함수 테스트
   );
   return { service, repository };
 }
@@ -496,6 +499,7 @@ function setupExpire(expired: { id: number; spotId: number; requesterId: number 
     prismaService as unknown as PrismaService,
     {} as SpotCoreService,
     {} as NeighborhoodService,
+    {} as ImageUrlService, // 상세(toDetail)를 부르지 않는 공유 함수 테스트
   );
   return { service, repository, notificationService, prismaService };
 }

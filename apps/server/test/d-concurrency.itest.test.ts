@@ -120,6 +120,7 @@ describe.runIf(RUN)('D SOS · 돌봄 일지 동시성 · Cron ② (공용 개발
       prisma,
       spotCore as unknown as SpotCoreService,
       { findGuardianIdsWithin: async () => [] } as unknown as NeighborhoodService,
+      { sign: async (key: string) => key } as unknown as ImageUrlService,
     );
     careLogs = new CareLogService(
       new CareLogsRepository(),

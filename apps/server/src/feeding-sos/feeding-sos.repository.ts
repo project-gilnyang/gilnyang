@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.repository.ts
-// 🔨 상태: SOS 마감 함수 2개·reopenByAcceptor·밥자리 화면용 읽기 3개·알림용 밥자리 별칭 읽기 구현(2026-12-20) · API 7개용 함수 구현(2026-12-21) · Cron ② 만료 함수 구현(2026-12-21).
+// 🔨 상태: SOS 마감 함수 2개·reopenByAcceptor·밥자리 화면용 읽기 3개·알림용 밥자리 별칭 읽기 구현(2026-12-20) · API 7개용 함수 구현(2026-12-21) · Cron ② 만료 함수 구현(2026-12-21) · 상세 밥자리 카드 · 첫 사진 읽기 추가(2026-12-22).
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.module.ts, feeding-sos.scheduler.ts, feeding-sos.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -26,7 +26,12 @@
 // `GuardianApplicationService.removeAllByUser(tx, userId)` | 탈퇴자의 승급 B 신청 · 증빙 사진 · 희망 동네 삭제, 사진 파일은 커밋 후 S3 삭제 | 없음 | A 탈퇴
 
 import { Injectable } from '@nestjs/common';
-import type { SosCloseReason, SosStatus, SosTimeSlot } from './feeding-sos.types.js';
+import type {
+  SosCloseReason,
+  SosStatus,
+  SosTimeSlot,
+  SpotForSosDetail,
+} from './feeding-sos.types.js';
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { SosForView, SpotForSosView } from './spot-sos-view.js';
@@ -138,6 +143,31 @@ export class FeedingSosRepository {
     return tx.orm.public.FeedingSpot.where((s) => s.id.in(spotIds))
       .select('id', 'alias')
       .all();
+  }
+
+  /** SOS 상세의 밥자리 카드용(Figma ⑦-1 · ⑰ · ㊱). 삭제된 밥자리도 읽어요. 없으면 null. */
+  async findSpotForDetail(tx: Tx, spotId: number): Promise<SpotForSosDetail | null> {
+    return tx.orm.public.FeedingSpot.where({ id: spotId })
+      .select(
+        'alias',
+        'authorId',
+        'regionName',
+        'address',
+        'lat',
+        'lng',
+        'isHiddenByAdmin',
+        'deletedAt',
+      )
+      .first();
+  }
+
+  /** 밥자리 첫 번째 사진의 S3 키(정렬 순서 가장 앞, 삭제 안 된 것). 없으면 null. */
+  async findFirstSpotImageKey(tx: Tx, spotId: number): Promise<string | null> {
+    const image = await tx.orm.public.FeedingSpotImage.where({ spotId, deletedAt: null })
+      .orderBy((i) => i.sortOrder.asc())
+      .select('imageUrl')
+      .first();
+    return image?.imageUrl ?? null;
   }
 
   /** 밥자리 화면 판단용: 작성자·숨김 여부를 읽어요. 없으면 null. */
