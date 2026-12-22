@@ -143,10 +143,17 @@ export const gridItem = style({
 
 export const tile = style({
   display: 'flex',
+  width: '100%',
   flexDirection: 'column',
   gap: vars.dimension.x1_5,
+  padding: 0,
+  border: 'none',
+  background: 'transparent',
   color: 'inherit',
+  font: 'inherit',
+  textAlign: 'left',
   textDecoration: 'none',
+  cursor: 'pointer',
 });
 
 export const art = style({
