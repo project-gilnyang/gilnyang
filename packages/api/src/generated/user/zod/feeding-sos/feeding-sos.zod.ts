@@ -33,7 +33,7 @@ export const PostFeedingSpotsSpotIdSosResponse = zod.object({
   "alias": zod.string(),
   "state": zod.enum(['VISIBLE', 'DELETED', 'HIDDEN']).describe('카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)'),
   "regionName": zod.string().nullable().describe('구+동. VISIBLE이 아니면 null'),
-  "address": zod.string().nullable().describe('상세 주소. 요청자(밥자리 작성자)에게만, 그 밖은 null (정책 03 §6.4)'),
+  "address": zod.string().nullable().describe('상세 주소. 볼 수 있는 사람 모두에게(급식하러 가야 해서 정책 03 §6.4의 예외). VISIBLE이 아니면 null'),
   "lat": zod.number().nullable().describe('VISIBLE이 아니면 null'),
   "lng": zod.number().nullable().describe('VISIBLE이 아니면 null'),
   "imageUrl": zod.string().nullable().describe('첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null')
@@ -65,7 +65,7 @@ export const GetFeedingSosSosIdResponse = zod.object({
   "alias": zod.string(),
   "state": zod.enum(['VISIBLE', 'DELETED', 'HIDDEN']).describe('카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)'),
   "regionName": zod.string().nullable().describe('구+동. VISIBLE이 아니면 null'),
-  "address": zod.string().nullable().describe('상세 주소. 요청자(밥자리 작성자)에게만, 그 밖은 null (정책 03 §6.4)'),
+  "address": zod.string().nullable().describe('상세 주소. 볼 수 있는 사람 모두에게(급식하러 가야 해서 정책 03 §6.4의 예외). VISIBLE이 아니면 null'),
   "lat": zod.number().nullable().describe('VISIBLE이 아니면 null'),
   "lng": zod.number().nullable().describe('VISIBLE이 아니면 null'),
   "imageUrl": zod.string().nullable().describe('첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null')
@@ -101,7 +101,7 @@ export const PostFeedingSosSosIdCloseResponse = zod.object({
   "alias": zod.string(),
   "state": zod.enum(['VISIBLE', 'DELETED', 'HIDDEN']).describe('카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)'),
   "regionName": zod.string().nullable().describe('구+동. VISIBLE이 아니면 null'),
-  "address": zod.string().nullable().describe('상세 주소. 요청자(밥자리 작성자)에게만, 그 밖은 null (정책 03 §6.4)'),
+  "address": zod.string().nullable().describe('상세 주소. 볼 수 있는 사람 모두에게(급식하러 가야 해서 정책 03 §6.4의 예외). VISIBLE이 아니면 null'),
   "lat": zod.number().nullable().describe('VISIBLE이 아니면 null'),
   "lng": zod.number().nullable().describe('VISIBLE이 아니면 null'),
   "imageUrl": zod.string().nullable().describe('첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null')
@@ -133,7 +133,7 @@ export const PostFeedingSosSosIdAcceptResponse = zod.object({
   "alias": zod.string(),
   "state": zod.enum(['VISIBLE', 'DELETED', 'HIDDEN']).describe('카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)'),
   "regionName": zod.string().nullable().describe('구+동. VISIBLE이 아니면 null'),
-  "address": zod.string().nullable().describe('상세 주소. 요청자(밥자리 작성자)에게만, 그 밖은 null (정책 03 §6.4)'),
+  "address": zod.string().nullable().describe('상세 주소. 볼 수 있는 사람 모두에게(급식하러 가야 해서 정책 03 §6.4의 예외). VISIBLE이 아니면 null'),
   "lat": zod.number().nullable().describe('VISIBLE이 아니면 null'),
   "lng": zod.number().nullable().describe('VISIBLE이 아니면 null'),
   "imageUrl": zod.string().nullable().describe('첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null')
@@ -165,7 +165,7 @@ export const PostFeedingSosSosIdGiveUpResponse = zod.object({
   "alias": zod.string(),
   "state": zod.enum(['VISIBLE', 'DELETED', 'HIDDEN']).describe('카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)'),
   "regionName": zod.string().nullable().describe('구+동. VISIBLE이 아니면 null'),
-  "address": zod.string().nullable().describe('상세 주소. 요청자(밥자리 작성자)에게만, 그 밖은 null (정책 03 §6.4)'),
+  "address": zod.string().nullable().describe('상세 주소. 볼 수 있는 사람 모두에게(급식하러 가야 해서 정책 03 §6.4의 예외). VISIBLE이 아니면 null'),
   "lat": zod.number().nullable().describe('VISIBLE이 아니면 null'),
   "lng": zod.number().nullable().describe('VISIBLE이 아니면 null'),
   "imageUrl": zod.string().nullable().describe('첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null')
@@ -197,7 +197,7 @@ export const PostFeedingSosSosIdCompleteResponse = zod.object({
   "alias": zod.string(),
   "state": zod.enum(['VISIBLE', 'DELETED', 'HIDDEN']).describe('카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)'),
   "regionName": zod.string().nullable().describe('구+동. VISIBLE이 아니면 null'),
-  "address": zod.string().nullable().describe('상세 주소. 요청자(밥자리 작성자)에게만, 그 밖은 null (정책 03 §6.4)'),
+  "address": zod.string().nullable().describe('상세 주소. 볼 수 있는 사람 모두에게(급식하러 가야 해서 정책 03 §6.4의 예외). VISIBLE이 아니면 null'),
   "lat": zod.number().nullable().describe('VISIBLE이 아니면 null'),
   "lng": zod.number().nullable().describe('VISIBLE이 아니면 null'),
   "imageUrl": zod.string().nullable().describe('첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null')
@@ -229,7 +229,7 @@ export const PostFeedingSosSosIdCancelCompleteResponse = zod.object({
   "alias": zod.string(),
   "state": zod.enum(['VISIBLE', 'DELETED', 'HIDDEN']).describe('카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)'),
   "regionName": zod.string().nullable().describe('구+동. VISIBLE이 아니면 null'),
-  "address": zod.string().nullable().describe('상세 주소. 요청자(밥자리 작성자)에게만, 그 밖은 null (정책 03 §6.4)'),
+  "address": zod.string().nullable().describe('상세 주소. 볼 수 있는 사람 모두에게(급식하러 가야 해서 정책 03 §6.4의 예외). VISIBLE이 아니면 null'),
   "lat": zod.number().nullable().describe('VISIBLE이 아니면 null'),
   "lng": zod.number().nullable().describe('VISIBLE이 아니면 null'),
   "imageUrl": zod.string().nullable().describe('첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null')

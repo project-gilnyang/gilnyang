@@ -527,7 +527,7 @@ describe('상세 응답 — 밥자리 카드 · 수락자 닉네임 (Figma ⑦-1
     expect(imageUrlService.sign).toHaveBeenCalledWith(IMAGE_KEY);
   });
 
-  it('이웃은 상세 주소를 받지 않아요(정책 03 §6.4). 좌표 · 구+동 · 사진은 받아요', async () => {
+  it('이웃도 상세 주소 · 좌표 · 구+동 · 사진을 받아요(급식하러 가야 해서 03 §6.4의 예외)', async () => {
     const { service } = setup();
 
     const detail = await service.getDetail(neighbor, SOS_ID);
@@ -535,7 +535,7 @@ describe('상세 응답 — 밥자리 카드 · 수락자 닉네임 (Figma ⑦-1
     expect(detail.spot).toMatchObject({
       state: 'VISIBLE',
       regionName: '마포구 연남동',
-      address: null,
+      address: ADDRESS,
       lat: 37.5635,
       lng: 126.9235,
       imageUrl: `signed:${IMAGE_KEY}`,
@@ -543,7 +543,7 @@ describe('상세 응답 — 밥자리 카드 · 수락자 닉네임 (Figma ⑦-1
     expect(detail.acceptorNickname).toBeNull();
   });
 
-  it('수락자는 주소 없이 받고, 수락자 닉네임은 자기 닉네임이에요', async () => {
+  it('수락자도 상세 주소를 받고, 수락자 닉네임은 자기 닉네임이에요', async () => {
     const { service, repository } = setup(acceptedRow());
     repository.findNickname.mockImplementation((_tx: Tx, userId: number) =>
       Promise.resolve(userId === ACCEPTOR_ID ? '연남_대장집사' : '길냥이'),
@@ -551,7 +551,7 @@ describe('상세 응답 — 밥자리 카드 · 수락자 닉네임 (Figma ⑦-1
 
     const detail = await service.getDetail(acceptor, SOS_ID);
 
-    expect(detail.spot.address).toBeNull();
+    expect(detail.spot.address).toBe(ADDRESS);
     expect(detail.acceptorNickname).toBe('연남_대장집사');
   });
 
@@ -564,7 +564,7 @@ describe('상세 응답 — 밥자리 카드 · 수락자 닉네임 (Figma ⑦-1
     const detail = await service.getDetail(neighbor, SOS_ID);
 
     expect(detail.acceptorNickname).toBe('연남_대장집사');
-    expect(detail.spot.address).toBeNull();
+    expect(detail.spot.address).toBe(ADDRESS);
   });
 
   it('수락자 닉네임이 없으면 빈 문자열이에요', async () => {
@@ -620,6 +620,7 @@ describe('상세 응답 — 밥자리 카드 · 수락자 닉네임 (Figma ⑦-1
     expect(forAcceptor.spot).toMatchObject({
       state: 'HIDDEN',
       regionName: null,
+      address: null,
       lat: null,
       lng: null,
       imageUrl: null,
