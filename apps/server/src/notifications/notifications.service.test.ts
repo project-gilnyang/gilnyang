@@ -5,7 +5,7 @@
 //          실제 DB 저장·조회는 확인하지 않았어요(미검증).
 // ══════════════════════════════════════════════════════════════
 
-import { NotFoundException } from '@nestjs/common';
+import { Logger, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -36,7 +36,7 @@ function setup(
   }> = {},
 ) {
   const repo = {
-    create: vi.fn().mockResolvedValue(undefined),
+    create: vi.fn().mockResolvedValue(true), // 저장했으면 true, 받는 사람이 탈퇴해서 건너뛰었으면 false
     findByUser: vi.fn().mockResolvedValue([]),
     markRead: vi.fn().mockResolvedValue(1),
     countUnread: vi.fn().mockResolvedValue(0),
@@ -90,6 +90,54 @@ describe('NotificationService.notify', () => {
     const { service } = setup({ create: vi.fn().mockRejectedValue(failure) });
 
     await expect(service.notify(INPUT)).rejects.toBe(failure);
+  });
+
+  describe('받는 사람이 탈퇴한 경우 (PR #125 동시성 검토, 정책 01 §6.7)', () => {
+    it('저장 함수가 false(건너뜀)를 주면 오류 없이 끝나요', async () => {
+      vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+      const { service, create } = setup({ create: vi.fn().mockResolvedValue(false) });
+
+      await expect(service.notify(INPUT)).resolves.toBeUndefined();
+      expect(create).toHaveBeenCalledTimes(1);
+      vi.restoreAllMocks();
+    });
+
+    it('건너뛰면 디버그 로그만 남기고 경고·오류 로그는 남기지 않아요', async () => {
+      const debug = vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const { service } = setup({ create: vi.fn().mockResolvedValue(false) });
+
+      await service.notify(INPUT);
+
+      expect(debug).toHaveBeenCalledTimes(1);
+      expect(String(debug.mock.calls[0]?.[0])).toContain('userId=7');
+      expect(warn).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+      vi.restoreAllMocks();
+    });
+
+    it('저장했으면(true) 건너뜀 로그를 남기지 않아요', async () => {
+      const debug = vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+      const { service } = setup();
+
+      await service.notify(INPUT);
+
+      expect(debug).not.toHaveBeenCalled();
+      vi.restoreAllMocks();
+    });
+
+    it('건너뛸 때 알림 제목·대상 이름은 로그에 남기지 않아요', async () => {
+      const debug = vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+      const { service } = setup({ create: vi.fn().mockResolvedValue(false) });
+
+      await service.notify(INPUT);
+
+      const logged = String(debug.mock.calls[0]?.[0]);
+      expect(logged).not.toContain(INPUT.title);
+      expect(logged).not.toContain(INPUT.targetName);
+      vi.restoreAllMocks();
+    });
   });
 });
 

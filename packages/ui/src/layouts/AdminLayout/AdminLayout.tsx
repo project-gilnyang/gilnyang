@@ -1,9 +1,20 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — 공용 UI 컴포넌트
-// 📍 이 파일: packages/ui/src/layouts/AdminLayout/AdminLayout.tsx
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — AdminLayout.css.ts, index.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 00 §4 및 05 §3,6.1 기준. 색상 토큰만 사용; 접근성·키보드·로딩·오류 상태 검증.
-export {};
+// 담당 E · 정책 05 §3.2, §6.7. 로그인 밖의 (console) 레이아웃에서 한 번만 사용한다.
+import type { ReactNode } from 'react';
+import clsx from 'clsx';
+
+import * as styles from './AdminLayout.css';
+
+export interface AdminLayoutProps {
+  sidebar: ReactNode;
+  children: ReactNode;
+  className?: string;
+}
+
+export function AdminLayout({ sidebar, children, className }: AdminLayoutProps) {
+  return (
+    <div className={clsx(styles.root, className)}>
+      {sidebar}
+      <main className={styles.main}>{children}</main>
+    </div>
+  );
+}

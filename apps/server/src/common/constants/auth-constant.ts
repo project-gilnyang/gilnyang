@@ -19,3 +19,18 @@ export const COOKIE_BASE_NAMES = {
 
 // refresh 쿠키는 이 경로로 가는 요청에만 실려요.
 export const USER_REFRESH_COOKIE_PATH = '/api/v1/auth/refresh';
+
+// ── 소셜 로그인 도중에만 쓰는 임시 쿠키 2개 (정책에 없어서 사용자와 정한 값, 정책 미개정) ──
+// 로그인 시작 때 심고, 콜백에서 읽은 뒤 바로 지워요. 접두사는 CookieService가 붙여요(__Secure-).
+//   codeVerifier     → 네이버로 보내지 않는 PKCE 비밀값
+//   transactionNonce → state 안에 든 번호와 짝을 맞추는 일회용 번호
+export const OAUTH_COOKIE_BASE_NAMES = {
+  codeVerifier: 'gn_oauth_v',
+  transactionNonce: 'gn_oauth_n',
+} as const;
+
+// 이 경로의 요청(로그인 시작·콜백, 모든 소셜 서비스)에만 실려요. __Host-는 경로가 '/'로 고정이라 못 써요.
+export const OAUTH_COOKIE_PATH = '/api/v1/auth/oauth';
+
+// 로그인 화면에 머물 수 있는 시간. state 유효 시간(10분)과 같아요.
+export const OAUTH_COOKIE_TTL_SECONDS = 10 * MINUTE_IN_SECONDS;

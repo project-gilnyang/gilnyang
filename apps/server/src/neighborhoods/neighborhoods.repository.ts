@@ -1,10 +1,9 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — DB 접근
 // 📍 이 파일: apps/server/src/neighborhoods/neighborhoods.repository.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — neighborhoods.controller.ts, neighborhoods.module.ts, neighborhoods.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//    관련 정책 절: 6.12 동네 검색 `NeighborhoodSearch` (1~3주차에 먼저 — D가 기다림)
+// 🔨 상태: setInitial용 조회·저장 구현. 나머지 함수와 API용 접근은 미구현.
+// 🔗 협력 및 연결 — neighborhoods.service.ts가 사용. 테이블: user_neighborhoods(C 소유).
+// 📚 근거 — 00 공통, 03 §5.2·§6.13, ERD user_neighborhoods.
 //
 // Prisma 사용. 소유 테이블만 변경; 트랜잭션 클라이언트 전달.
 // 동네 1~2곳, 변경 14일 제한, 중심 반경 3km; PostGIS 사용.
@@ -21,4 +20,28 @@
 // `NeighborhoodService.setInitial(tx, userId, regions)` | 동네 1~2곳 + 14일 제한 | 없음 | D 승급 A · D `approve`
 // `NeighborhoodService.findGuardianIdsWithin(lat, lng, km = 3, { excludeUserId })` | 반경 안 `ACTIVE` 수호집사 ID (PostGIS) | 없음 | B 응급 제보, D SOS
 // `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
-export {};
+
+import { Injectable } from '@nestjs/common';
+import type { Tx } from '../common/transaction/transaction.types.js';
+
+export interface NewNeighborhood {
+  userId: number;
+  slot: number;
+  regionCode: string;
+  regionName: string;
+  lat: number;
+  lng: number;
+  lockedUntil: Date;
+}
+
+@Injectable()
+export class NeighborhoodRepository {
+  async existsByUser(tx: Tx, userId: number): Promise<boolean> {
+    const row = await tx.orm.public.UserNeighborhood.where({ userId }).first();
+    return Boolean(row);
+  }
+
+  async create(tx: Tx, row: NewNeighborhood): Promise<void> {
+    await tx.orm.public.UserNeighborhood.create(row);
+  }
+}

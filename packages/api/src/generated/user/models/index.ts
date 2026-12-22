@@ -31,6 +31,7 @@ export * from './getCatsMineResponseDto';
 export * from './getCatsMineSort';
 export * from './getFeedingSpotsNearbyParams';
 export * from './getFeedingSpotsNearbyResponseDto';
+export * from './getMaintenanceResponseDto';
 export * from './getMapCatsParams';
 export * from './getMapCatsResponseDto';
 export * from './getMapPinsParams';
