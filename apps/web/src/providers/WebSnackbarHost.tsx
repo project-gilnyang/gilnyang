@@ -25,7 +25,12 @@ export function WebSnackbarHost() {
   // /ui-preview는 실제 viewport 배치까지 검증하므로 전역 Host 대신 페이지 Host만 사용한다.
   if (pathname === '/ui-preview' || pathname.startsWith('/ui-preview/')) return null;
 
-  return (
-    <SnackbarHost className={TAB_PATHS.has(pathname) ? styles.withTabBar : styles.withoutTabBar} />
-  );
+  const hostClassName =
+    pathname === '/login'
+      ? styles.loginScreen
+      : TAB_PATHS.has(pathname)
+        ? styles.withTabBar
+        : styles.withoutTabBar;
+
+  return <SnackbarHost className={hostClassName} />;
 }

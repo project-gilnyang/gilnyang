@@ -20,6 +20,12 @@ export const withTabBar = style({
   bottom: 'calc(92px + env(safe-area-inset-bottom, 0px))',
 });
 
+// 로그인 화면(⓪-1·⓪-2): Figma에서 스낵바가 약관 안내 바로 위(화면 아래에서 58px)에 있어요(2026-12-22, A 추가, E 확인 필요).
+export const loginScreen = style({
+  ...hostBase,
+  bottom: 'calc(58px + env(safe-area-inset-bottom, 0px))',
+});
+
 export const withoutTabBar = style({
   ...hostBase,
   bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',

@@ -15,6 +15,14 @@
 //   (대체 값을 var() 밖에 쓰면 변수가 없을 때 선언 전체가 무효가 되므로 안에 넣는다.)
 // - ⚠️ 변수 이름을 바꾸면 각 앱 src/styles/fonts.ts의 `variable`도 함께 바꾼다.
 
+// 브랜드 글꼴(여기어때 잘난체, Jalnan 2) — 로고 워드마크 `길냥`처럼 브랜드를 드러내는 곳에만 쓴다(2026-12-22 사용자 결정).
+// - 글꼴 파일은 이 패키지의 src/fonts/Jalnan2.otf이고, 각 앱의 src/styles/fonts.ts가 next/font/local로 불러와
+//   CSS 변수 `--font-jalnan2`에 글꼴 이름을 넣는다(Noto Sans KR과 같은 방식). 여기서는 그 변수를 가리킨다.
+// - 그 변수가 없으면(불러오지 않은 앱·글꼴을 받기 전) 'Jalnan 2' → 기본 글꼴 Noto Sans KR → sans-serif 순으로 대신 쓴다.
+// - ⚠️ 이 변수 이름을 바꾸면 각 앱 src/styles/fonts.ts의 `variable`도 함께 바꾼다.
+// - 글자 수가 많은 본문에는 쓰지 않는다(파일이 커서 쓰는 화면에서만 내려받아진다).
 export const typography = {
   fontFamily: 'var(--font-noto-sans-kr, "Noto Sans KR"), sans-serif',
+  brandFont:
+    'var(--font-jalnan2, "Jalnan 2"), var(--font-noto-sans-kr, "Noto Sans KR"), sans-serif',
 } as const;
