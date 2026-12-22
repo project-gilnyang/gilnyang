@@ -8,7 +8,16 @@ const validEnv = {
   JWT_USER_ACCESS_SECRET_KEY: 'a'.repeat(32),
   JWT_USER_REFRESH_SECRET_KEY: 'b'.repeat(32),
   JWT_ADMIN_ACCESS_SECRET_KEY: 'c'.repeat(32),
+  NAVER_CLIENT_ID: 'naver-test-client-id',
+  NAVER_CLIENT_SECRET: 'naver-test-client-secret',
+  NAVER_REDIRECT_URI: 'http://localhost:3000/api/v1/auth/oauth/naver/callback',
+  OAUTH_STATE_SECRET: 'd'.repeat(32),
+  WITHDRAWAL_HASH_SALT: 'w'.repeat(32),
 };
+
+// validEnv에서 이름 하나만 뺀 값이에요.
+const withoutKey = (name: string) =>
+  Object.fromEntries(Object.entries(validEnv).filter(([key]) => key !== name));
 
 describe('envSchema 인증 설정', () => {
   it('유효 기간과 접두사를 정하지 않으면 정책 01 §6.3 기본값을 써요', () => {
@@ -77,5 +86,85 @@ describe('envSchema 인증 설정', () => {
 
     expect(result.success).toBe(false);
     expect(JSON.stringify(result.error?.issues)).not.toContain(validEnv.JWT_USER_ACCESS_SECRET_KEY);
+  });
+});
+
+describe('envSchema 네이버 소셜 로그인 설정', () => {
+  it('네이버 값과 OAUTH_STATE_SECRET이 있으면 통과해요', () => {
+    const result = envSchema.parse(validEnv);
+
+    expect(result.NAVER_CLIENT_ID).toBe(validEnv.NAVER_CLIENT_ID);
+    expect(result.NAVER_REDIRECT_URI).toBe(validEnv.NAVER_REDIRECT_URI);
+    expect(result.OAUTH_STATE_SECRET).toBe(validEnv.OAUTH_STATE_SECRET);
+  });
+
+  it.each(['NAVER_CLIENT_ID', 'NAVER_CLIENT_SECRET', 'NAVER_REDIRECT_URI', 'OAUTH_STATE_SECRET'])(
+    '%s가 없으면 거절해요',
+    (name) => {
+      expect(envSchema.safeParse(withoutKey(name)).success).toBe(false);
+    },
+  );
+
+  it('NAVER_CLIENT_ID·NAVER_CLIENT_SECRET이 비어 있거나 공백뿐이면 거절해요', () => {
+    expect(envSchema.safeParse({ ...validEnv, NAVER_CLIENT_ID: '' }).success).toBe(false);
+    expect(envSchema.safeParse({ ...validEnv, NAVER_CLIENT_SECRET: '   ' }).success).toBe(false);
+  });
+
+  it('NAVER_REDIRECT_URI가 주소 형식이 아니면 거절해요', () => {
+    expect(
+      envSchema.safeParse({ ...validEnv, NAVER_REDIRECT_URI: '/api/v1/auth/oauth/naver/callback' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('OAUTH_STATE_SECRET이 32자보다 짧으면 거절해요', () => {
+    expect(envSchema.safeParse({ ...validEnv, OAUTH_STATE_SECRET: 'short' }).success).toBe(false);
+  });
+
+  it.each([
+    ['사용자 access', 'JWT_USER_ACCESS_SECRET_KEY'],
+    ['사용자 refresh', 'JWT_USER_REFRESH_SECRET_KEY'],
+    ['어드민', 'JWT_ADMIN_ACCESS_SECRET_KEY'],
+  ])('OAUTH_STATE_SECRET이 %s 서명 키와 같으면 거절해요', (_name, jwtKey) => {
+    const sameAsJwtKey = validEnv[jwtKey as keyof typeof validEnv];
+
+    expect(envSchema.safeParse({ ...validEnv, OAUTH_STATE_SECRET: sameAsJwtKey }).success).toBe(
+      false,
+    );
+  });
+
+  it('OAUTH_STATE_SECRET이 같을 때 오류 문구에 값은 나오지 않아요', () => {
+    const result = envSchema.safeParse({
+      ...validEnv,
+      OAUTH_STATE_SECRET: validEnv.JWT_USER_ACCESS_SECRET_KEY,
+    });
+
+    expect(result.success).toBe(false);
+    expect(JSON.stringify(result.error?.issues)).not.toContain(validEnv.JWT_USER_ACCESS_SECRET_KEY);
+  });
+});
+
+describe('envSchema 재가입 차단 해시 salt', () => {
+  it('WITHDRAWAL_HASH_SALT가 있으면 문자열 그대로 읽어요(숫자로 바꾸지 않아요)', () => {
+    const result = envSchema.parse({ ...validEnv, WITHDRAWAL_HASH_SALT: '1234567890123456' });
+
+    expect(result.WITHDRAWAL_HASH_SALT).toBe('1234567890123456');
+  });
+
+  it('WITHDRAWAL_HASH_SALT가 없으면 거절해요', () => {
+    expect(envSchema.safeParse(withoutKey('WITHDRAWAL_HASH_SALT')).success).toBe(false);
+  });
+
+  it('WITHDRAWAL_HASH_SALT가 16자보다 짧으면 거절하고 16자면 통과해요', () => {
+    expect(envSchema.safeParse({ ...validEnv, WITHDRAWAL_HASH_SALT: 'w'.repeat(15) }).success).toBe(
+      false,
+    );
+    expect(envSchema.safeParse({ ...validEnv, WITHDRAWAL_HASH_SALT: 'w'.repeat(16) }).success).toBe(
+      true,
+    );
+  });
+
+  it('WITHDRAWAL_HASH_SALT가 비어 있으면 거절해요', () => {
+    expect(envSchema.safeParse({ ...validEnv, WITHDRAWAL_HASH_SALT: '' }).success).toBe(false);
   });
 });
