@@ -335,6 +335,34 @@ A 담당 사용자가 코드를 작성하고 Claude가 TODO 뼈대·검토·Vite
 - **미검증:** `gn_rt` 변경과 `fia` 유지, 90일 초과 등 실패 경로 응답, 브라우저·Safari 쿠키 저장.
 - **미구현:** `logout`의 "이 브라우저 웹 푸시 구독 삭제"(구독 저장·삭제 코드가 없어 6주차에 이어붙인다), 프론트의 401 갱신 인터셉터(동시 401 대기열·갱신 실패 시 `①`·정지 시 `㊽-2`). 어드민 `POST /auth/logout`(A1)은 별도 작업이다.
 
+### 네이버 소셜 로그인 `GET /auth/oauth/:provider/login`·`/callback` (2026-12-22)
+
+A 담당 사용자가 코드를 작성하고(TODO 틀 방식) Claude가 검토·Vitest·문서를 맡았다. 6단계의 `CookieService` 임시 쿠키 함수 중 일부와 `OAuthService`·`OAuthController`·모듈 등록은 사용자 요청으로 Claude가 작성했다(정책 01 §6.2·§5.4·§6.4, 06 #1). 서버가 콜백을 처리하는 방식이며 중프의 구글 로그인(`social-auth.controller.js`)과 같은 흐름이다.
+
+```
+① GET /auth/oauth/naver/login?returnTo=…
+     createState → state·codeVerifier·codeChallenge·transactionNonce
+     codeVerifier·nonce → HttpOnly 임시 쿠키 2개 (네이버로는 보내지 않음)
+     state·codeChallenge → 네이버 로그인 주소에 붙여 302
+② 네이버에서 로그인 → 등록한 Callback URL로 사용자를 되돌려 보냄 (?code=&state=)
+③ GET /auth/oauth/naver/callback
+     쿠키 읽기 → 곧바로 삭제 → state 검증(서명·10분·nonce·challenge 짝) → 네이버에 code로 소셜 아이디 조회
+     → OAuthLoginService: 재가입 차단 확인 → 신규면 가입(자동 닉네임) → access·refresh 쿠키 발급 → 이동 주소
+```
+
+- **파일(`apps/server/src/auth/`):** `oauth/naver.client.ts`(네이버 주소 만들기·토큰·프로필 조회, 실패는 `UnauthorizedException`으로 통일), `oauth/oauth-state.service.ts`(state·PKCE 만들기와 검증, `returnTo` 정리), `oauth/oauth-login.service.ts`(재가입 차단·가입·쿠키 발급·이동 주소), `oauth/oauth.service.ts`(시작·콜백 연결), `oauth/oauth.controller.ts`(302 이동만), `auto-nickname.ts`, `rejoin-block-hash.ts`, `auth.repository.ts`(`findUserBySocial`·`findActiveRejoinBlock`·`isNicknameTaken`·`createUser`), `cookie.service.ts`(임시 쿠키 `setOAuthCookies`·`getOAuthCookies`·`clearOAuthCookies`), `common/constants/auth-constant.ts`(임시 쿠키 상수), `auth.module.ts`(등록). 지금은 `naver`만 열려 있고 그 밖의 `:provider`는 404이다.
+- **콜백 주소:** 네이버 콘솔의 Callback URL과 `NAVER_REDIRECT_URI`는 같은 값이다. 개발 `http://localhost:3000/api/v1/auth/oauth/naver/callback`(web `rewrites`가 `/api/v1/*`을 서버 4000으로 전달), 운영 `https://gilnyang.com/api/v1/auth/oauth/naver/callback`이며 두 곳을 콘솔에 등록한다. 로그인 뒤 이동은 상대 경로라 `FRONTEND_URL`이 필요 없다.
+- **환경변수(키 이름만, 값은 커밋하지 않음):** `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`·`NAVER_REDIRECT_URI`, `OAUTH_STATE_SECRET`(32자 이상, JWT 서명 키 3개와 서로 달라야 함), `WITHDRAWAL_HASH_SALT`(16자 이상). 모두 필수이며 없으면 서버가 시작하지 않는다. 카카오 3개는 주석 상태다.
+- **이동 주소:** 취소 `/login`(안내 없음) · state 위조·만료·쿠키 없음·네이버 실패·DB 오류 `/login?error=LOGIN_FAILED`(`⓪-1` 스낵바) · 14일 재가입 차단 `/login?error=REJOIN_BLOCKED`(`⓪-2`, 화면 연결은 프론트와 확인 필요) · 정지 계정 `/suspended`(쿠키 발급, `㊽-2`의 `로그아웃` 버튼이 로그인 쿠키를 요구하므로) · 성공 `returnTo`(`/`로 시작하고 `//`·역슬래시·제어문자가 없는 앱 내부 경로만, 아니면 `/`). 오류는 던지지 않고 주소로 돌려준다.
+- **임시 쿠키(정책에 없는 값, 사용자 결정):** `__Secure-gn_oauth_v`(code_verifier)·`__Secure-gn_oauth_n`(nonce), 로컬(`AUTH_COOKIE_PREFIX_ENABLED=false`)은 접두사 없이 `gn_oauth_v`·`gn_oauth_n`. 경로 `/api/v1/auth/oauth`, `Max-Age` 10분(state 유효 시간과 같음), `HttpOnly`·`SameSite=Lax`(네이버에서 돌아오는 이동에도 실림), 접두사를 켜면 `Secure`. `__Host-`는 경로가 `/`로 고정이라 쓸 수 없다. 콜백이 읽는 즉시 지우므로 한 번 쓴 쿠키·state는 다시 쓸 수 없다.
+- **신규 가입:** 소셜 닉네임·사진은 가져오지 않고 자동 닉네임(수식어 12 × 고양이 단어 13, 겹치면 숫자 2자리 → 4자리, 최대 10자, 금칙어 목록은 정책 01 §6.4 제안만 있어 미포함)을 쓴다. 가입은 시도마다 새 트랜잭션이며, 오류는 `SqlQueryError`의 `sqlState === '23505'`와 `constraint` 접두사(`uq_users_nickname`·`uq_users_social`)로 구분한다(실제 DB에서 오류 모양 확인). 닉네임 충돌은 최대 3회 재시도, 소셜 계정 충돌은 재시도 없이 기존 사용자로 로그인시킨다.
+- **재가입 차단:** `SHA-256(provider + ':' + social_id + salt)` 64자 hex, 만료 14일, 만료 행은 Cron ③(매일 03:00 KST)이 지운다. 이 형식과 salt는 한 번 정하면 바꾸지 않는다(바뀌면 기존 차단이 풀린다). 차단 행을 저장하는 쪽(`DELETE /users/me`)은 아직 없다.
+- **정책과 달라진 점(모두 사용자 결정, 정책 미개정):** ① 정책 06 #1·01의 `POST /auth/oauth/:provider`를 GET 시작·콜백 2개로 바꿨다(API 개수 표기도 달라짐). ② 두 주소에 점검 가드(M)를 붙이지 않았다(점검 중 503 JSON이 이동 중인 화면에 그대로 뜨고, 로그인 뒤 다른 API의 503이 `㊽-1`을 띄운다). ③ 임시 쿠키 이름·경로·기간을 정했다. ④ 실패를 JSON이 아니라 `/login?error=` 이동으로 처리한다. ⑤ 로그인 시작·콜백은 `@ApiExcludeEndpoint`로 Swagger·orval에서 뺐다(주소 이동이라 훅이 필요 없음, `openapi`·`generate` 결과 변경 없음). ⑥ 컨트롤러는 쿼리를 DTO로 받지 않는다(네이버가 붙이는 `error_description` 등을 전역 검증 파이프가 400으로 막기 때문, 값 검사는 서비스).
+- **검증:** Vitest 이 단계분 `naver.client` 24·`oauth-state` 60·`auto-nickname` 16·`rejoin-block-hash` 6·`env.validation` 증가분·`oauth-login.service` 29·`cookie.service` 19·`oauth.service` 28·`oauth.controller` 15(실제 Nest 라우팅·`cookie-parser`·전역 검증 파이프·오류 필터를 연결하고 네이버·DB만 가짜, 302·`Location`·`Set-Cookie` 확인), 서버 전체 703개·typecheck·lint. 변이 시험으로 서명·nonce·만료·returnTo·쿠키 경로·접두사 검사를 빼면 시험이 실패함을 확인했다. 공용 개발 DB(SSM 터널)에서 임시 스크립트(삭제함)로 서비스를 트랜잭션 롤백 안에서 21개 확인했다(신규 가입·기존 로그인·정지·재가입 차단·닉네임 충돌 재시도·소셜 중복·맨 바깥 트랜잭션 UNIQUE 오류 모양·`.env.development` 환경변수 검사·롤백 후 DB에 남지 않음). 사용자가 실제 브라우저에서 `localhost:3000`으로 네이버 로그인해 `users`에 `provider='naver'` 행(자동 닉네임·`BUTLER`·`ACTIVE`)이 생기고 홈으로 돌아옴, `gn_at` 발급, `GET /me` 200, 재로그인 시 새 행 없음, 콘솔의 `POST /auth/refresh` 204(`gn_rt`가 저장돼 경로 제한대로 전송됨)를 확인했다. 이 확인으로 web `rewrites`의 302·`Set-Cookie` 전달과 네이버 토큰·프로필 응답(`response.id`)도 실제로 맞음이 확인됐다. 개발 서버에서 curl로 로그인 시작 302(실제 네이버 주소·S256)·쿠키 없는 콜백(`LOGIN_FAILED`)·취소(`/login`)·`kakao` 404도 확인했다.
+- **미검증:** 네이버 화면에서 취소하는 경로의 실제 시험, 정지 계정·재가입 차단의 실제 소셜 로그인(서비스 DB 확인·Vitest로만 확인), 운영 환경(도메인·쿠키 접두사 `__Secure-`·`__Host-`·네이버 운영 Callback URL), Safari 쿠키 저장. `gn_rt`는 `HttpOnly`·경로 제한(`/api/v1/auth/refresh`)이라 브라우저 쿠키 목록에서 바로 보이지 않을 수 있다(저장은 콘솔의 refresh 204로 확인). 위 `refresh`·`logout` 절의 "`gn_rt` 변경 미검증"은 이 로그인 뒤 브라우저에서 `gn_rt`가 저장되고 refresh가 204로 성공함을 확인해 일부 해소됐다(`fia` 유지·90일 초과는 여전히 Vitest로만 확인).
+- **미구현:** 로그인 화면 `⓪`과 `?error=` 스낵바(프론트), 프론트의 401 갱신 인터셉터(access 30분 만료 뒤 자동 `refresh`가 없어 지금은 만료되면 401), 카카오 로그인(`KakaoClient`·환경변수 주석 해제), 점검 중 로그인 시작을 `/maintenance`로 보내는 개선, 로그아웃 화면, 탈퇴 시 재가입 차단 행 저장.
+- **`main` 병합 전:** SSM Parameter Store에 운영용 JWT 서명 키 3개, `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`·`NAVER_REDIRECT_URI`(운영 주소), `OAUTH_STATE_SECRET`, `WITHDRAWAL_HASH_SALT`를 개발용과 다른 값으로 등록하고 네이버 콘솔에 운영 Callback URL을 추가한다. `DEPLOY_ENABLED=true`라 값이 없으면 병합 뒤 서버가 환경변수 검사에서 시작하지 못한다.
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
