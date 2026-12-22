@@ -1,8 +1,8 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — Orval 훅 조합 및 화면 로직
 // 📍 이 파일: apps/web/src/features/map/hooks/useMap.ts
-// 🔨 상태: 1단계 구현 (지도 범위 → 핀 조회 · 재검색 · ♡ 필터 · 내 위치 · 수호집사 밥자리 핀과 칩). 내 위치 허용은 미검증.
-// 🔗 협력 및 연결 — MapPage.tsx가 사용. @gilnyang/api/user의 useGetMapPins·useGetFeedingSpotsNearby·useGetMe(자동 생성, 직접 수정 금지).
+// 🔨 상태: 1단계 구현 (지도 범위 → 핀 조회 · 재검색 · ♡ 필터 · 내 위치 · 수호집사 밥자리 핀과 칩 · 하단 목록 데이터). 내 위치 허용은 미검증.
+// 🔗 협력 및 연결 — MapPage.tsx가 사용. @gilnyang/api/user의 useGetMapPins·useGetMapCats·useGetFeedingSpotsNearby·useGetMe(자동 생성, 직접 수정 금지).
 // 📚 근거 — 03 §6.2 홈 지도, 06 API.
 
 // 고양이 핀 최대 300 + truncated; B publicFilter 사용. 밥자리 핀은 nearby API만.
@@ -22,6 +22,7 @@ import { keepPreviousData } from '@tanstack/react-query';
 
 import {
   useGetFeedingSpotsNearby,
+  useGetMapCats,
   useGetMapPins,
   useGetMe,
   type GetMapPinsParams,
@@ -65,13 +66,17 @@ export function useMap() {
   const isLoggedIn = me.isSuccess;
   const isGuardian = me.data?.role === 'GUARDIAN_BUTLER';
 
-  const pinsQuery = useGetMapPins(
-    {
-      ...(searchBounds ?? NO_BOUNDS),
-      ...(caredOnly && isLoggedIn ? { caredOnly: true } : {}),
-    },
-    { query: { enabled: searchBounds !== null, placeholderData: keepPreviousData } },
-  );
+  // 핀과 하단 목록은 같은 범위 · 같은 ♡ 조건으로 조회한다.
+  const catParams = {
+    ...(searchBounds ?? NO_BOUNDS),
+    ...(caredOnly && isLoggedIn ? { caredOnly: true } : {}),
+  };
+  const catQueryOptions = {
+    query: { enabled: searchBounds !== null, placeholderData: keepPreviousData },
+  };
+  const pinsQuery = useGetMapPins(catParams, catQueryOptions);
+  // 화면 중심에서 가까운 순 최대 20마리 (정렬 · 상한은 서버).
+  const catsQuery = useGetMapCats(catParams, catQueryOptions);
 
   // 💡 수호집사가 아니면 호출하지 않는다(서버는 403). ♡ 필터는 고양이 핀에만 적용한다.
   const spotsQuery = useGetFeedingSpotsNearby(searchBounds ?? NO_BOUNDS, {
@@ -115,6 +120,7 @@ export function useMap() {
   }, []);
 
   const pins = pinsQuery.data?.pins ?? [];
+  const cats = catsQuery.data?.cats ?? [];
   const spotPins = isGuardian ? (spotsQuery.data?.pins ?? []) : [];
   const canResearch =
     searchBounds !== null && viewBounds !== null && !isSameBounds(searchBounds, viewBounds);
@@ -122,6 +128,7 @@ export function useMap() {
 
   return {
     pins,
+    cats,
     spotPins,
     isLoggedIn,
     isGuardian,
