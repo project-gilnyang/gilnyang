@@ -44,23 +44,42 @@ export const pin = style({
   cursor: 'pointer',
 });
 
-export const chip = style({
+export const spotPin = style([pin, { borderColor: vars.color.fg.positive }]);
+
+export const chips = style({
   position: 'absolute',
   top: 14,
   left: 16,
   zIndex: FLOAT_Z,
   display: 'flex',
-  alignItems: 'center',
-  height: 33,
-  padding: '6px 16px',
-  borderRadius: vars.radius.full,
-  border: `1px solid ${vars.color.fg.brand}`,
-  background: vars.color.bg.brandWeak,
-  color: vars.color.fg.brandContrast,
-  fontSize: 14,
-  fontWeight: 700,
-  lineHeight: '19px',
-  boxShadow: '0 2px 6px #00000014',
+  gap: 8,
+});
+
+export const chip = recipe({
+  base: {
+    display: 'flex',
+    alignItems: 'center',
+    height: 33,
+    padding: '6px 16px',
+    borderRadius: vars.radius.full,
+    border: `1px solid ${vars.color.fg.brand}`,
+    background: vars.color.bg.brandWeak,
+    color: vars.color.fg.brandContrast,
+    fontSize: 14,
+    fontWeight: 700,
+    lineHeight: '19px',
+    boxShadow: '0 2px 6px #00000014',
+  },
+  variants: {
+    active: {
+      true: {},
+      false: {
+        borderColor: 'transparent',
+        background: vars.color.bg.layerDefault,
+        color: vars.color.fg.neutralMuted,
+      },
+    },
+  },
 });
 
 export const research = style({
