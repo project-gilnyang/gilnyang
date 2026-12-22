@@ -5,7 +5,8 @@
 // 📍 이 파일: apps/web/src/features/cats/components/CatEditForm.tsx
 // 📚 근거 — 02 §6.9, Figma ㉝-1 `280:414`.
 // ══════════════════════════════════════════════════════════════
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronLeftIcon, MapPinIcon, SparklesIcon } from '@heroicons/react/24/outline';
@@ -19,7 +20,7 @@ import {
 import { COAT_DISPLAYS, CatCardArt, type EarCutStatus } from '@gilnyang/cat-card';
 import { LocationPicker, StaticMap, type LocationPickerResult } from '@gilnyang/map';
 import { TEXT_LENGTH, toKst } from '@gilnyang/shared';
-import { enqueueSnackbar, useCharLimit } from '@gilnyang/ui';
+import { NotFoundPage, enqueueSnackbar, useCharLimit } from '@gilnyang/ui';
 
 import { useCatDetail } from '../hooks/useCatDetail';
 import * as styles from './CatRegisterForm.css';
@@ -39,6 +40,7 @@ export interface CatEditFormProps {
 export function CatEditForm({ catId, initialCat }: CatEditFormProps) {
   const router = useRouter();
   const { data: cat, isLoading } = useCatDetail(catId, initialCat ?? undefined);
+  const redirectedRef = useRef(false);
 
   const handleBack = () => {
     if (window.history.length > 1) {
@@ -48,23 +50,24 @@ export function CatEditForm({ catId, initialCat }: CatEditFormProps) {
     router.replace(`/cats/${catId}`);
   };
 
+  useEffect(() => {
+    if (!cat || cat.isMine || redirectedRef.current) return;
+    redirectedRef.current = true;
+    enqueueSnackbar('내가 등록한 카드만 수정할 수 있어요.');
+    router.replace(`/cats/${catId}`);
+  }, [cat, catId, router]);
+
   if (!cat) {
-    return (
-      <div style={{ padding: 24, textAlign: 'center' }}>
-        {isLoading ? '고양이 정보를 불러오는 중이에요...' : '고양이를 찾을 수 없어요.'}
-      </div>
-    );
+    if (isLoading) {
+      return (
+        <div style={{ padding: 24, textAlign: 'center' }}>고양이 정보를 불러오는 중이에요...</div>
+      );
+    }
+    return <NotFoundPage renderLink={(props) => <Link {...props} />} />;
   }
 
   if (!cat.isMine) {
-    return (
-      <div style={{ padding: 24, textAlign: 'center' }}>
-        <p>내가 등록한 카드만 수정할 수 있어요.</p>
-        <button type="button" onClick={handleBack}>
-          돌아가기
-        </button>
-      </div>
-    );
+    return null;
   }
 
   return <CatEditInnerForm key={`${cat.id}-${cat.createdAt}`} cat={cat} onBack={handleBack} />;
