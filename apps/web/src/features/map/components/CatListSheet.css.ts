@@ -81,12 +81,22 @@ export const list = recipe({
 });
 
 export const row = style({
+  position: 'relative',
   display: 'flex',
   gap: 10,
   padding: '8px 16px 14px',
   selectors: {
     '& + &': { borderTop: `1px solid ${vars.color.bg.neutralWeak}` },
   },
+});
+
+// 줄 전체를 덮는 투명한 버튼 (button 안에 div · p를 넣지 않으려고).
+export const rowButton = style({
+  position: 'absolute',
+  inset: 0,
+  border: 'none',
+  background: 'transparent',
+  cursor: 'pointer',
 });
 
 export const thumbnail = style({
