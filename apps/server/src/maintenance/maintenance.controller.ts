@@ -1,19 +1,35 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — HTTP 진입점
 // 📍 이 파일: apps/server/src/maintenance/maintenance.controller.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — maintenance.module.ts, maintenance.repository.ts, maintenance.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 구현 (2026-12-22)
+// 🔗 협력 및 연결 — maintenance.service.ts를 부르기만 해요. maintenance.module.ts에 등록돼요.
+// 📚 근거 — 01 §8 #13 `GET /api/v1/maintenance | 가드 없음 | 점검 여부 (점검 중에도 응답)`, §3.2 점검 가드 예외.
+// 🧭 참고할 완성 코드 — users/users.controller.ts의 `getMe`
+// ══════════════════════════════════════════════════════════════
 //
-// DTO 검증, Swagger, 가드 적용. 서비스 호출만; DB 직접 접근 금지.
-// 사용자 GET 점검 및 어드민 전체는 점검 가드 예외.
-// GET /api/v1/maintenance | 가드 **없음** | 점검 여부 (점검 중에도 응답)
-// 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
-// `afterCommit(tx, fn)` | 커밋 후 실행 등록 | — | 전원
-// `NotificationService.notify(...)` | 알림함 저장 (+ 웹 푸시) | — | 전원
-// `NotificationService.sendNoticePush(...)` | 공지 웹 푸시만 | — | E `A4`
-// `UserService.promote(tx, userId, type)` | 수호집사로 · `promoted_at` · `promotion_type` | 없음 | D 승급 A · D `approve`
-// `UserService.nextCatalogNo(tx, userId)` | 도감 번호 원자 +1 | 없음 | B
-// `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
-// `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
-export {};
+// 이 파일이 하는 일
+//   주소 `GET /api/v1/maintenance`를 받아서 service의 결과를 그대로 돌려줘요. DB는 직접 만지지 않아요.
+//
+// ⚠️ users.controller.ts와 다른 점 — "가드를 하나도 붙이지 않아요"
+//   - 앱을 다시 열 때 프론트가 이 주소로 "점검이 끝났나?"를 물어봐요.
+//     여기에 MaintenanceGuard(점검 중이면 503)를 붙이면 점검 중에는 이 질문 자체가 막혀서 영영 점검이 끝났는지 알 수 없어요.
+//   - 로그인 전에도 불러야 해서 AuthGuard도 붙이지 않아요.
+//   → `@UseGuards(...)` 줄이 아예 없어야 해요. (MaintenanceGuard 안에도 이 주소는 예외로 통과시키는 코드가 이미 있어요.)
+
+import { Controller, Get } from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { MaintenanceService } from './maintenance.service.js';
+import { GetMaintenanceResponseDto } from './dto/get-maintenance.dto.js';
+
+@ApiTags('maintenance')
+@Controller('maintenance')
+export class MaintenanceController {
+  constructor(private readonly maintenanceService: MaintenanceService) {}
+
+  @Get()
+  @ApiOperation({ summary: '점검 여부 조회 (점검 중에도 응답)' })
+  @ApiOkResponse({ type: GetMaintenanceResponseDto })
+  async getMaintenance(): Promise<GetMaintenanceResponseDto> {
+    return await this.maintenanceService.getMaintenance();
+  }
+}
