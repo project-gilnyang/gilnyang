@@ -6,7 +6,13 @@
 // 📚 근거 — 02 §6.4·§6.6.
 // ══════════════════════════════════════════════════════════════
 
-import { CAT_ATTRIBUTE, type CatAttribute } from '../cats/dto/post-cats.dto.js';
+import {
+  CAT_COATS,
+  CAT_COAT_CODES,
+  resolveCoatAttribute as resolveSharedCoatAttribute,
+} from '@gilnyang/shared';
+
+import type { CatAttribute } from '../cats/dto/post-cats.dto.js';
 
 export type Season = 'SPRING' | 'SUMMER' | 'AUTUMN' | 'WINTER';
 export type TimeOfDay = 'DAY' | 'EVENING' | 'NIGHT' | 'UNKNOWN';
@@ -29,27 +35,16 @@ export interface CoatDefinition {
   attr: CatAttribute;
 }
 
-export const COATS: readonly CoatDefinition[] = [
-  { code: 'CHEESE', ko: '치즈 (노랑 줄무늬)', attr: CAT_ATTRIBUTE.SUN },
-  { code: 'MACKEREL', ko: '고등어 (짙은 줄무늬)', attr: CAT_ATTRIBUTE.FOREST },
-  { code: 'GRAY_TABBY', ko: '회색 줄무늬 (은빛·연회색)', attr: CAT_ATTRIBUTE.WATER },
-  { code: 'TUXEDO', ko: '턱시도 (검정 바탕 + 배·발 하양)', attr: CAT_ATTRIBUTE.MOON },
-  { code: 'COW', ko: '젖소 (하양 바탕 + 검정 얼룩)', attr: CAT_ATTRIBUTE.WATER },
-  { code: 'CALICO', ko: '삼색이 (하양·검정·노랑)', attr: CAT_ATTRIBUTE.SUN },
-  { code: 'TORTOISE', ko: '카오스 (검정·노랑 불규칙)', attr: CAT_ATTRIBUTE.FOREST },
-  { code: 'PASTEL_CALICO', ko: '파스텔 삼색 (연회색·크림·하양)', attr: CAT_ATTRIBUTE.WATER },
-  { code: 'ALL_BLACK', ko: '올블랙', attr: CAT_ATTRIBUTE.MOON },
-  { code: 'ALL_WHITE', ko: '올화이트', attr: CAT_ATTRIBUTE.WATER },
-  { code: 'CREAM', ko: '크림·베이지', attr: CAT_ATTRIBUTE.SUN },
-  { code: 'GRAY', ko: '그레이 (전체 진회색)', attr: CAT_ATTRIBUTE.MOON },
-  { code: 'POINT', ko: '포인트 (얼굴·귀·꼬리만 짙은 색)', attr: CAT_ATTRIBUTE.MOON },
-] as const;
+export const COATS: readonly CoatDefinition[] = CAT_COATS.map(({ code, ko, attribute }) => ({
+  code,
+  ko,
+  attr: attribute as CatAttribute,
+}));
 
-export const COAT_CODES = COATS.map((c) => c.code);
+export const COAT_CODES: readonly string[] = CAT_COAT_CODES;
 
 export function resolveCoatAttribute(coatCode: string | null | undefined): CatAttribute | null {
-  if (!coatCode) return null;
-  return COATS.find((c) => c.code === coatCode)?.attr ?? null;
+  return resolveSharedCoatAttribute(coatCode) as CatAttribute | null;
 }
 
 /** 한국 기준 월 → 계절 (3~5 봄 · 6~8 여름 · 9~11 가을 · 12~2 겨울) */

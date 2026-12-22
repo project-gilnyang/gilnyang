@@ -11,7 +11,7 @@ import clsx from 'clsx';
 
 import * as styles from './AppLayout.css';
 
-/** 사용자 앱 화면을 최대 430px 폭으로 가운데 배치하는 공통 프레임입니다. */
+/** 사용자 앱 화면을 최대 440px 폭으로 가운데 배치하는 공통 프레임입니다. */
 export interface AppLayoutProps {
   /** 레이아웃 안에 표시할 화면 콘텐츠입니다. */
   children: ReactNode;

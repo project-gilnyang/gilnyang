@@ -24,13 +24,14 @@ docs/        정책, ERD, 개발 가이드
 
 - `apps/web/src/app`의 두 Route Group은 URL에 포함되지 않는다. 위저드 단계·바텀시트·모달·카드 오버레이는 별도 URL을 만들지 않는다. 기존 세부 URL의 팀 확인 상태는 유지한다.
   - 루트 `layout.tsx`에서 테마·글꼴·메타데이터·AppProviders를 유지한다. `error.tsx`·`loading.tsx`·`not-found.tsx`는 하위 AppLayout 적용이 보장되지 않는다. `healthz/`·`manifest.ts`·`robots.ts`·`sitemap.ts`도 루트에 둔다.
-  - `(app)/layout.tsx`에서 일반 사용자 화면에 AppLayout을 한 번 적용한다(최대 430px, 최소 100dvh, 중앙 정렬).
+  - `(app)/layout.tsx`에서 일반 사용자 화면에 AppLayout을 한 번 적용한다(최대 440px, 최소 100dvh, 중앙 정렬).
   - `(app)/(tabs)/layout.tsx`는 홈·`cats/`·`care-logs/`·`me/`의 네 페이지에만 TabBarNavigation을 추가한다.
   - `(app)/` 바로 아래에 cats·me 하위 화면, feeding-sos·feeding-spots·guardian·login·maintenance·notices·notifications·privacy·suspended·terms를 둔다. B의 `cats/new/`는 page.tsx와 CatRegisterClient.tsx를 함께 둔다.
   - `ui-preview/`는 개발 전용이며 두 그룹 밖에 둔다(공통 미리보기 최대 960px).
   - **사용자 결정, 정책 미개정** — 정책 02·07의 경로 `app/cats/[catId]/opengraph-image.tsx`는 이 구조에서 `app/(app)/cats/[catId]/opengraph-image.tsx`에 해당한다. B가 구현한 공유 이미지와 상세 페이지를 같은 디렉터리에 두며, 상세 화면은 상위 그룹의 AppLayout을 사용한다.
 - `apps/admin/src/app`: Next.js App Router 진입점·레이아웃·경로. 사이드바가 있는 화면은 Route Group `(console)`에 두고 로그인은 밖에 둔다. 모달·빈 목록은 별도 URL을 만들지 않는다. 세부 URL은 2026-12-14 Figma 기준 제안이며 팀 확인 대상이다. 홈을 제외한 페이지 파일은 동작 구현이 아닌 스텁이다.
 - 프론트엔드 `src/features`: 화면 기능별 컴포넌트와 훅. `features/*`는 다른 `features/*`를 직접 import하지 않으며, 여러 담당이 함께 쓰는 웹 공용 컴포넌트(예: `PhotoUploader`)는 `src/components/`에 둔다. `components`, `hooks`, `providers` 등은 앱 공통 UI 기반이며 도메인 소유권을 바꾸지 않는다.
+  - web `features/legal/content/`(E): 이용약관(`terms.ts`)·개인정보 처리방침(`privacy.ts`) 문서 데이터(제목·시행일·조항 배열)를 둔다. `features/legal/components/LegalPage`가 이 데이터를 그리며, 본문·시행일은 법률 검토와 팀 확인 후 이 파일들에만 넣는다(2026-12-21 기준 빈 구조).
 - `apps/server/src/<domain>`: 도메인 모듈. 필요에 따라 controller(HTTP), service(정책·유스케이스), repository(저장소 접근), DTO(요청 검증), module(의존성 연결), 테스트(`*.test.ts`)를 둔다.
 - `apps/server/src/common`: 담당 A가 소유하는 공통 가드·오류·예외·인터셉터 등. 다른 담당은 공통 기능을 중복 구현하지 않고 계약을 호출한다. `guards/`는 2026-12-20 실제 쿠키 검사로 구현됐고(개발용 헤더 제거, `login-as` 쿠키로 시험), 요청 사용자는 `decorators/req-user.decorator.ts`의 `@ReqUser()`로 꺼낸다.
 - `apps/server/src/config` · `database` · `health`: 서버 환경변수 검증(`env.validation.ts`), Prisma 연결 모듈(`PrismaService`·`@Global()` `PrismaModule`), `/health` 체크를 둔다. 트랜잭션 콜백의 `tx` 타입 `Tx`는 `common/transaction/transaction.types.ts`에 있다. Swagger 문서 생성은 `common/swagger/`(`swagger.ts`·`error-response.dto.ts`), JSON 저장 스크립트는 `src/openapi/generate-openapi.ts`(`pnpm --filter @gilnyang/server openapi`, 출력 `packages/api/openapi/user.json`·`admin.json`)에 있다(2026-12-20, 상세는 [통합 설정 가이드](configuration.md)의 "Swagger 문서와 JSON 생성").
@@ -58,7 +59,7 @@ docs/        정책, ERD, 개발 가이드
 
 - 앱은 실제 사용하는 공용 패키지만 `workspace:*`로 선언하고, 패키지 이름은 `@gilnyang/web`, `@gilnyang/admin`, `@gilnyang/server`, `@gilnyang/ui`, `@gilnyang/theme`, `@gilnyang/api`, `@gilnyang/shared`, `@gilnyang/map`, `@gilnyang/cat-card` 기준이다. 2026-12-18 현재 web·admin은 shared·theme·ui·api·map·cat-card 6개를, server는 shared만 연결했다. 패키지별 제공 방식(shared만 `dist` 빌드)은 [통합 설정 가이드](configuration.md)의 "공용 패키지 구성"을 따른다.
 - 프론트엔드는 공용 UI·theme 및 API 클라이언트를 소비할 수 있다. 서버는 API 계약과 필요한 shared 코드를 소비할 수 있다. `ui`와 `theme`의 소유자는 E이며, 도메인 기능 소유권은 각 정책 담당자에게 남는다.
-- 공용 패키지는 앱을 의존하지 않는다. `packages/` 간 의존 방향은 `ui` → `theme` · `shared`, `map` · `cat-card` → `ui` · `theme`만 허용하며 순환 참조를 만들지 않는다. 세부 방향은 정책 00 §6.5를 따른다.
+- 공용 패키지는 앱을 의존하지 않는다. `packages/` 간 의존 방향은 `ui` → `theme` · `shared`, `map` → `ui` · `theme`, `cat-card` → `ui` · `theme` · `shared`만 허용하며 순환 참조를 만들지 않는다. 세부 방향은 정책 00 §6.5를 따른다.
 - 어드민(`admin`)과 함께 쓰는 담당 컴포넌트는 별도 패키지로 둔다: `packages/map`(C 소유, 어드민 `A6-3`, 2026-12-18 생성), `packages/cat-card`(B 소유, 어드민 `A6`, 2026-12-18 생성). 패키지 뼈대는 E가 맡는다(정책 00 §6.5 · X6).
 - TypeScript `paths` 별칭은 각 앱 내부 경로에만 사용한다. 다른 Workspace는 패키지 이름과 exports로 접근한다.
 - API 계약은 `docs/policies/06_API_엔드포인트_통합명세.md`가 기준이다. 생성 클라이언트는 Orval 절차에 따르며 생성물을 직접 편집하지 않는다.

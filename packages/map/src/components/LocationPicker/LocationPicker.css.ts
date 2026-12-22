@@ -83,7 +83,8 @@ export const banner = style({
 export const myLocationButton = style({
   ...floatingBase,
   right: vars.dimension.x4,
-  bottom: vars.dimension.x4,
+  // 시트가 지도를 20px 덮으므로(sheet의 marginTop) 그만큼 더 올려 가려지지 않게 한다.
+  bottom: `calc(20px + ${vars.dimension.x4})`,
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',

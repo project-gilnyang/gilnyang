@@ -539,6 +539,9 @@ importers:
 
   packages/cat-card:
     dependencies:
+      '@gilnyang/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@gilnyang/theme':
         specifier: workspace:*
         version: link:../theme

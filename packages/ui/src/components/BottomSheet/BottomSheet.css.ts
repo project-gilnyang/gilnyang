@@ -34,7 +34,7 @@ export const content = style({
   display: 'flex',
   flexDirection: 'column',
   gap: vars.dimension.x4,
-  width: 'min(100vw, 430px)',
+  width: 'min(100vw, 440px)',
   maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px))',
   marginInline: 'auto',
   overflow: 'hidden',

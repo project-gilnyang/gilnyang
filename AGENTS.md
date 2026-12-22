@@ -35,6 +35,10 @@
 
 ## 현재 진행 상태
 
+- **사용자 앱 최대 너비 440px(2026-12-21, E, 브랜치 `fix/app-max-width`):** iPhone Pro Max(가로 440px)에서 좌우가 비지 않도록 AppLayout·BottomSheet 최대 너비를 430px에서 440px로, TabBar·Snackbar와 web의 배치 스타일을 398px에서 408px로 올렸다. 어드민 SnackbarHost(398px)와 Modal(382px)은 그대로 둔다. 사용자 결정, 정책 미개정(정책 00·05·07은 430px).
+
+- **약관 페이지 틀·TermsNotice(2026-12-21, E, 브랜치 `feat/terms-and-privacy`):** web `features/legal`에 제목·시행일·조항 배열을 그리는 `LegalPage`와 빈 문서 데이터(`content/terms.ts`·`privacy.ts`)를 만들어 `/terms`·`/privacy`에 연결했다(title·canonical 적용, 루트 `noindex` 유지, AppLayout은 `(app)/layout.tsx` 것만 사용). `packages/ui`에 `TermsNotice`(문구는 모두 Props로 받고 기본 문구 없음, 링크 2개 고정·같은 탭·밑줄, Next `Link`는 `renderLink`로 주입)를 추가해 export했다. ui·web typecheck, lint, Prettier, web build(`/terms`·`/privacy` 정적 생성, 빌드 HTML의 title·canonical·noindex)를 확인했고 화면 렌더링은 미검증이다. 남은 일: 본문·시행일(법률 검토와 팀 확인), Figma 값(글자 크기·간격·헤더·링크 스타일), `index` 전환, sitemap·robots 1단계, A(로그인 `⓪`)·D(위저드 Step 0) 화면 연결.
+
 - **web 공유 이미지 기준 주소(2026-12-21, E)** 루트 `apps/web/src/app/layout.tsx`에서 기존 `NEXT_PUBLIC_SITE_URL`을 `metadataBase`에 연결했다. 미설정 시에만 `http://localhost:3000`을 사용한다. 로컬·운영 주소별 production 빌드를 로컬에서 실행해 공유 이미지 절대 주소와 기존 검색 노출 설정을 확인했다. Docker 및 운영 환경은 미검증이다. 상세는 [통합 설정 가이드](docs/guides/configuration.md)를 따른다.
 
 - **web Route Group(2026-12-21, E)** 일반 페이지 27개와 탭 레이아웃·CatRegisterClient를 `apps/web/src/app/(app)/`로 이동했다. 공통 AppLayout은 이 그룹에만 연결하고 하위 `(tabs)`에서 네 탭에만 TabBarNavigation을 렌더링한다. 개발 미리보기와 루트 특수 파일은 그룹 밖에 있어 루트 오류·로딩·404의 AppLayout 적용은 보장되지 않는다. B가 구현한 상세 페이지와 Open Graph 이미지는 `(app)/cats/[catId]/`에 함께 두고 상세 화면의 중복 AppLayout을 제거했다(정책 02·07 경로와 다름, 사용자 결정, 정책 미개정). 상세는 [폴더 구조 가이드](docs/guides/folder-structure.md)를 따른다.

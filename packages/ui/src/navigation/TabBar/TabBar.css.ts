@@ -13,14 +13,14 @@ export const root = style({
   gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
   alignItems: 'stretch',
   width: '100%',
-  maxWidth: '398px',
+  maxWidth: '408px',
   height: '64px',
   border: `1px solid color-mix(in srgb, ${vars.color.fg.onNeutralSolid} 70%, transparent)`,
   borderRadius: vars.radius.full,
   background: `color-mix(in srgb, ${vars.color.fg.onNeutralSolid} 55%, transparent)`,
   boxShadow: `0 8px 16px color-mix(in srgb, ${vars.color.fg.neutral} 14%, transparent), inset 0 1px 0 color-mix(in srgb, ${vars.color.fg.onNeutralSolid} 90%, transparent)`,
+  // -webkit-과 함께 적으면 빌드에서 표준 속성이 빠져 Chrome에 블러가 안 걸림. -webkit-은 빌드가 자동 생성함.
   backdropFilter: 'blur(24px)',
-  WebkitBackdropFilter: 'blur(24px)',
 });
 
 export const item = style({

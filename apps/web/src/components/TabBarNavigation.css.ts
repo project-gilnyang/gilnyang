@@ -21,7 +21,7 @@ export const dock = style({
 
 export const bar = style({
   width: '100%',
-  maxWidth: '398px',
+  maxWidth: '408px',
   pointerEvents: 'auto',
 });
 

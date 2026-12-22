@@ -245,7 +245,7 @@ export const snackbarStaticSample = style({
   display: 'grid',
   gap: vars.dimension.x2,
   width: '100%',
-  maxWidth: '398px',
+  maxWidth: '408px',
   marginInline: 'auto',
   color: vars.color.fg.neutralMuted,
   fontSize: 13,

@@ -175,7 +175,7 @@ flowchart TB
 | 필수 표시          | 라벨에 `(필수)` / `(필수 · 10자 이상)`. 필수가 비면 버튼 비활성, **이유 문구는 안 보여 줌**                                                                                                                                   |
 | 글자 수 상한       | 넘으면 입력 차단 + 오른쪽 카운터 `(N/최대)`만. 한글 조합 중 안 자름. **이모지 1자**                                                                                                                                           |
 | 아이콘             | 기능(탭 · 뒤로 · 닫기 · 추가 · 더보기) = Heroicons / 장식 · 상태 = 이모지(라벨 맨 앞 1개 + 공백)                                                                                                                              |
-| 실사 고양이 사진   | `④` 카드 · `⑤` 상세 · `㉝` 상단 · `㉓` 안부 탭 큰 타일에만. 지도 핀 · 썸네일 · 빈 상태는 `🐱`                                                                                                                                 |
+| 실사 고양이 사진   | `④` 카드 · `⑤` 상세 · `㉝` 상단 · `㉓` 안부 탭 큰 타일 · 홈 목록 썸네일에만(누끼 + 배경 합성). 지도 핀 · 빈 상태는 `🐱` (2026-12-21 결정)                                                                                     |
 | 위치 고르기 핀     | `㊿-1~3` 모두 `📍`                                                                                                                                                                                                            |
 
 ### 4.3 공통 상태 화면
@@ -221,14 +221,14 @@ flowchart TB
 
 ### 5.2 오류 응답 → 화면
 
-| HTTP                 | 처리 위치         | 화면                                                                                 |
-| -------------------- | ----------------- | ------------------------------------------------------------------------------------ |
-| `503`                | 전역 인터셉터 (A) | `㊽-1` (시간 상자는 시작 · 종료 둘 다 있을 때만)                                     |
-| `403 USER_SUSPENDED` | 전역 인터셉터 (A) | `㊽-2`                                                                               |
-| `401`                | 전역 인터셉터 (A) | refresh 1회 → 실패하면 `①` (어드민은 `A1`)                                           |
-| `404`                | 각 화면           | `㉟` (예외: 내 삭제 밥자리 `㉞`, SOS 밥자리 삭제 마감 `㊱`, 운영자 조치 마감 `㊱-1`) |
-| `409`                | 각 화면           | 동시에 바뀜 → 새로고침 + 스낵바                                                      |
-| `400`                | 각 화면           | 서버 문구 스낵바                                                                     |
+| HTTP                 | 처리 위치         | 화면                                                                                                                                                                    |
+| -------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `503`                | 전역 인터셉터 (A) | `㊽-1` (시간 상자는 시작 · 종료 둘 다 있을 때만)                                                                                                                        |
+| `403 USER_SUSPENDED` | 전역 인터셉터 (A) | `㊽-2`                                                                                                                                                                  |
+| `401`                | 전역 인터셉터 (A) | refresh 1회 → 실패하면 `①` (어드민은 `A1`)                                                                                                                              |
+| `404`                | 각 화면           | `㉟` (예외: 내 삭제 밥자리 `㉞`). SOS 밥자리 삭제 마감 `㊱` · 운영자 조치 마감 `㊱-1`은 404가 아니라 요청자 · 수락자에게 `200` + `closeReason`으로 보여 줘요 (04 §6.11) |
+| `409`                | 각 화면           | 동시에 바뀜 → 새로고침 + 스낵바                                                                                                                                         |
+| `400`                | 각 화면           | 서버 문구 스낵바                                                                                                                                                        |
 
 ### 5.3 한국 시간
 
@@ -411,7 +411,7 @@ flowchart LR
 | `features/<도메인>`은 다른 `features/*`를 import하지 않아요(공용 폴더 · `packages/*`만)                                                                                                                                                                                                                                                                                                | 같은 원칙(leaf ↔ 위층)을 프론트에도 적용                                                                                                                       |
 | 공용 폴더는 `features/*`를 import하지 않아요. 공용 컴포넌트에 필요한 훅은 `packages/api`(orval 생성물)나 공용 폴더 안에 둬요                                                                                                                                                                                                                                                           | 예: 공용 `CareToggle`이 `features/cats`의 훅을 import하면 `features/cats` → 공용 폴더 → `features/cats`                                                        |
 | 사용자 앱과 어드민이 **같이 쓰는** 컴포넌트는 `apps/web` 안이 아니라 `packages/`에 둬요: 지도(`KakaoMap` · `StaticMap` · `LocationPicker`, C — 어드민 `A6-3`) → `packages/map`, 냥이 카드(`CatCard` · `CatCardData`, B — 어드민 `A6`) → `packages/cat-card`. 사용자 앱에서만 쓰는 공용 컴포넌트(`CareToggle` · `PhotoUploader` · `NeighborhoodSearch` 등)는 `apps/web/src/components/` | `apps/admin`은 `apps/web`을 import할 수 없음                                                                                                                   |
-| `packages` 사이 import 방향: `ui` → `theme` · `shared`만 / `map` · `cat-card` → `ui` · `theme`만 / `map`과 `cat-card`는 서로 import하지 않음 / `api` · `shared` · `theme`은 다른 패키지를 import하지 않음                                                                                                                                                                              | `ui`가 `map`을 import하면 `ui` ↔ `map` 순환                                                                                                                    |
+| `packages` 사이 import 방향: `ui` → `theme` · `shared`만 / `map` → `ui` · `theme`만 / `cat-card` → `ui` · `theme` · `shared`만 / `map`과 `cat-card`는 서로 import하지 않음 / `api` · `shared` · `theme`은 다른 패키지를 import하지 않음                                                                                                                                                | `ui`가 `map`을 import하면 `ui` ↔ `map` 순환                                                                                                                    |
 | ESLint `import/no-cycle`로 검사해요 (검사 도구는 아직 도입 전)                                                                                                                                                                                                                                                                                                                         | 묶어 내보내는 `index.ts` 순환은 불러오는 순서에 따라 값이 `undefined`가 되고 HMR이 깨짐                                                                        |
 
 > 한 방향이라 괜찮은 것: `NeighborhoodsModule`(B · D → C), `uploads`의 `ImageUrlService`(전원 → B, 위 3번 조건), 어드민 module들(`A2` · `A3` · `A6` → 각 서비스), `InviteCodesModule`(D → E), `map` → `cats` · `feeding-spots`. D나 E가 module을 하나로 합치면(예: `FeedingSos` + `Guardian`, `Notices` + `InviteCodes`) 탈퇴 · 승급 흐름에서 A와 새 고리가 생기니 합치지 않아요.
@@ -570,7 +570,7 @@ flowchart LR
 | X1  | **SOS 생성 알림 종류 `SOS_CREATED` 추가** (알림 12종 → 13종)                                                                                          | A · D       | SOS를 만들면 3km 이웃에게 알림을 보내는데 그 `type`이 목록에 없음 |
 | X2  | ✅ (2026-12-15 확정) 오류 `code` 공통 목록 `packages/shared/src/errors/error-codes.ts`                                                                | 전원 (틀 E) | 프론트 문구 분기                                                  |
 | X3  | 소셜 로그인 GET 콜백 주소 추가 여부 (API 수 조정)                                                                                                     | A           | 카카오 · 네이버가 브라우저를 되돌려 보낼 주소                     |
-| X4  | 모색 13종 표를 `packages/shared` 상수로                                                                                                               | B · E       | 프론트 · 백엔드 · AI 프롬프트 공용                                |
+| X4  | ✅ (2026-12-21 확정) 모색 13종 표를 `packages/shared` 상수(`CAT_COATS`)로                                                                             | B · E       | 프론트 · 백엔드 · AI 프롬프트 공용                                |
 | X5  | CI 검사 목록 · CODEOWNERS 확정                                                                                                                        | 전원 (E)    | 08 §8.2                                                           |
 | X6  | ✅ (2026-12-17 확정) 프론트 `features/*`끼리 import 금지 · 공용 폴더 · `packages/map` · `packages/cat-card` 분리 · `packages` 사이 import 방향 (§6.5) | B · C · E   | 폴더 · 패키지 순환 방지, 어드민은 `apps/web`을 import할 수 없음   |
 
