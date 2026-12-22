@@ -18,6 +18,7 @@ import { Button, EmptyState, ErrorState } from '@gilnyang/ui';
 import { useMyCats } from '../hooks/useCats';
 import { clearPendingRevealCat, usePendingRevealCat } from '../stores/cat-reveal.store';
 import { CatCardRevealOverlay } from './CatCardRevealOverlay';
+import { CatTileOverlay } from './CatTileOverlay';
 import * as styles from './CatsPage.css';
 
 const SORT_OPTIONS = [
@@ -28,6 +29,7 @@ const SORT_OPTIONS = [
 export function CatsPage() {
   // 정렬은 기억하지 않는다. 들어올 때마다 최신순 (02 §6.15)
   const [sort, setSort] = useState<GetCatsMineSort>(GetCatsMineSort.latest);
+  const [selectedCatId, setSelectedCatId] = useState<number | null>(null);
   const pendingReveal = usePendingRevealCat();
 
   useEffect(
@@ -147,7 +149,7 @@ export function CatsPage() {
         <ul className={styles.grid} aria-busy={isPlaceholderData}>
           {cats.map((cat) => (
             <li key={cat.id} className={styles.gridItem}>
-              <CatTile cat={cat} />
+              <CatTile cat={cat} onSelect={setSelectedCatId} />
             </li>
           ))}
         </ul>
@@ -176,14 +178,17 @@ export function CatsPage() {
           )
         )}
       </div>
+      {selectedCatId !== null && (
+        <CatTileOverlay catId={selectedCatId} onClose={() => setSelectedCatId(null)} />
+      )}
       {revealOverlay}
     </>
   );
 }
 
-function CatTile({ cat }: { cat: MyCatItemDto }) {
+function CatTile({ cat, onSelect }: { cat: MyCatItemDto; onSelect: (catId: number) => void }) {
   return (
-    <Link href={`/cats/${cat.id}`} className={styles.tile}>
+    <button type="button" className={styles.tile} onClick={() => onSelect(cat.id)}>
       <div className={styles.art}>
         <CatCardArt
           card={{
@@ -198,6 +203,6 @@ function CatTile({ cat }: { cat: MyCatItemDto }) {
       <p className={styles.name}>{cat.name}</p>
       <p className={styles.region}>{cat.regionName}</p>
       <p className={styles.date}>{toKst(cat.createdAt).format('YY.MM.DD')}</p>
-    </Link>
+    </button>
   );
 }
