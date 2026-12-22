@@ -18,7 +18,8 @@ import type { NotifyInput } from './notification.types.js';
 import { NotificationsRepository } from './notifications.repository.js';
 
 function setup() {
-  const create = vi.fn().mockResolvedValue({ id: 1 });
+  const create = vi.fn().mockResolvedValue({ id: 1 }); // 트랜잭션(tx) 안의 Notification.create
+  const dbCreate = vi.fn().mockResolvedValue({ id: 1 }); // 트랜잭션 밖(일반 db)의 Notification.create — 불리면 안 돼요
 
   // where(...).where(...).orderBy(...).limit(...).all() 처럼 이어 쓰는 쿼리를 흉내 내요.
   // 각 단계가 자기 자신을 돌려주고, 끝(all · updateAndCount · aggregate)에서 값을 줘요.
@@ -36,10 +37,50 @@ function setup() {
   // Notification.where(...)는 처음 쿼리를 만들어요. 그 뒤 .where(...)는 query.where예요.
   const notificationWhere = vi.fn().mockReturnValue(query);
 
+  // create는 새 짧은 트랜잭션 안에서 "받는 사람 users 행 잠금(forShare) → 상태 확인 → 저장"을 해요.
+  // User.where({id}).select('status').forShare().first() 를 흉내 내고, 호출 순서를 order에 기록해요.
+  const order: string[] = [];
+  const recipient = { status: 'ACTIVE' } as { status: string } | null;
+  const userQuery = {
+    select: vi.fn(),
+    forShare: vi.fn(),
+    first: vi.fn(async () => {
+      order.push('first');
+      return state.recipient;
+    }),
+  };
+  userQuery.select.mockReturnValue(userQuery);
+  userQuery.forShare.mockImplementation(() => {
+    order.push('forShare');
+    return userQuery;
+  });
+  const state = { recipient };
+  const userWhere = vi.fn().mockReturnValue(userQuery);
+  create.mockImplementation(async () => {
+    order.push('create');
+    return { id: 1 };
+  });
+  const tx = { orm: { public: { User: { where: userWhere }, Notification: { create } } } };
+  const transaction = vi.fn(async (callback: (t: typeof tx) => Promise<unknown>) => callback(tx));
+
   const prisma = {
-    db: { orm: { public: { Notification: { create, where: notificationWhere } } } },
+    db: {
+      transaction,
+      orm: { public: { Notification: { create: dbCreate, where: notificationWhere } } },
+    },
   } as unknown as PrismaService;
-  return { repository: new NotificationsRepository(prisma), create, notificationWhere, query };
+  return {
+    repository: new NotificationsRepository(prisma),
+    create,
+    dbCreate,
+    notificationWhere,
+    query,
+    transaction,
+    userWhere,
+    userQuery,
+    order,
+    state,
+  };
 }
 
 const INPUT: NotifyInput = {
@@ -100,6 +141,88 @@ describe('NotificationsRepository.create', () => {
     create.mockRejectedValue(failure);
 
     await expect(repository.create(INPUT)).rejects.toBe(failure);
+  });
+
+  describe('받는 사람 잠금과 탈퇴 확인 (PR #125 동시성 검토, 정책 01 §6.7)', () => {
+    it('받는 사람이 활동 중이면 저장하고 true를 돌려줘요', async () => {
+      const { repository, create } = setup();
+
+      expect(await repository.create(INPUT)).toBe(true);
+      expect(create).toHaveBeenCalledTimes(1);
+    });
+
+    it('받는 사람이 정지(SUSPENDED) 상태여도 여기서는 거르지 않고 저장해요 (정지 알림 정책은 호출하는 쪽)', async () => {
+      const { repository, create, state } = setup();
+      state.recipient = { status: 'SUSPENDED' };
+
+      expect(await repository.create(INPUT)).toBe(true);
+      expect(create).toHaveBeenCalledTimes(1);
+    });
+
+    it('받는 사람이 탈퇴(WITHDRAWN)했으면 저장하지 않고 false를 돌려줘요', async () => {
+      const { repository, create, state } = setup();
+      state.recipient = { status: 'WITHDRAWN' };
+
+      expect(await repository.create(INPUT)).toBe(false);
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('받는 사람 users 행이 없으면 건너뛰지 않고 저장을 시도해요 (외래키 오류가 호출하는 쪽 버그를 알려줘요)', async () => {
+      const { repository, create, state } = setup();
+      state.recipient = null;
+      const fkError = Object.assign(new Error('FK 위반'), { sqlState: '23503' });
+      create.mockRejectedValueOnce(fkError);
+
+      await expect(repository.create(INPUT)).rejects.toBe(fkError);
+      expect(create).toHaveBeenCalledTimes(1);
+    });
+
+    it('받는 사람 users 행을 id로 찾고 status만 읽으며 FOR SHARE로 잠가요', async () => {
+      const { repository, userWhere, userQuery } = setup();
+
+      await repository.create(INPUT);
+
+      expect(userWhere).toHaveBeenCalledWith({ id: 7 });
+      expect(userQuery.select).toHaveBeenCalledWith('status');
+      expect(userQuery.forShare).toHaveBeenCalledTimes(1);
+    });
+
+    it('잠금 → 상태 읽기 → 저장 순서로 한 트랜잭션 안에서 해요', async () => {
+      const { repository, transaction, order } = setup();
+
+      await repository.create(INPUT);
+
+      expect(transaction).toHaveBeenCalledTimes(1);
+      expect(order).toEqual(['forShare', 'first', 'create']);
+    });
+
+    it('탈퇴자는 잠그고 읽기만 하고 저장 단계로 가지 않아요', async () => {
+      const { repository, order, state } = setup();
+      state.recipient = { status: 'WITHDRAWN' };
+
+      await repository.create(INPUT);
+
+      expect(order).toEqual(['forShare', 'first']);
+    });
+
+    it('저장은 잠근 트랜잭션의 tx로만 해요 (트랜잭션 밖 일반 연결로 저장하면 잠금이 소용없어요)', async () => {
+      const { repository, create, dbCreate, transaction } = setup();
+
+      await repository.create(INPUT);
+
+      expect(transaction).toHaveBeenCalledTimes(1);
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(dbCreate).not.toHaveBeenCalled();
+    });
+
+    it('잠금·조회에서 DB 오류가 나면 저장하지 않고 그대로 던져요', async () => {
+      const { repository, create, userQuery } = setup();
+      const failure = new Error('deadlock detected');
+      userQuery.first.mockRejectedValueOnce(failure);
+
+      await expect(repository.create(INPUT)).rejects.toBe(failure);
+      expect(create).not.toHaveBeenCalled();
+    });
   });
 });
 
