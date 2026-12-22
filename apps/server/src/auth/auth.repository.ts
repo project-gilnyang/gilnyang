@@ -22,6 +22,7 @@
 
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
+import { type Tx } from '../common/transaction/transaction.types.js';
 
 @Injectable()
 export class AuthRepository {
@@ -29,5 +30,33 @@ export class AuthRepository {
 
   findUserById(userId: number) {
     return this.prisma.db.orm.public.User.first({ id: userId });
+  }
+
+  findUserBySocial(provider: string, socialId: string) {
+    return this.prisma.db.orm.public.User.first({ provider, socialId });
+  }
+
+  //스키마의 WithdrawnRejoinBlock 테이블을 사용
+  //now 라는 날짜 타입은 Date이다
+  //where 절의 의미: 지금 시각보다 expiresAt(만기일)이 더 큰 데이터를 가져온다
+  //즉, 현재 차단 처리된 데이터를 불러오는 것
+  findActiveRejoinBlock(hash: string, now: Date) {
+    return this.prisma.db.orm.public.WithdrawnRejoinBlock.where({ rejoinBlockHash: hash })
+      .where((b) => b.expiresAt.gt(now))
+      .first();
+  }
+
+  //반환값 타입이 불리언 이므로 return 에 값 비교 구문으로 써줘야된다.
+  //'값이 있다' = true 형태로 써주려면 return 값 !== null; 이렇게 써준다
+  async isNicknameTaken(nickname: string): Promise<boolean> {
+    const user = await this.prisma.db.orm.public.User.first({ nickname });
+    return user !== null;
+  }
+
+  createUser(
+    tx: Tx,
+    { provider, socialId, nickname }: { provider: string; socialId: string; nickname: string },
+  ) {
+    return tx.orm.public.User.create({ provider, socialId, nickname });
   }
 }
