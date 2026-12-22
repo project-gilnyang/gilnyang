@@ -28,7 +28,7 @@ import { WeekStrip } from './WeekStrip';
 const SPOT_NEW_HREF = '/feeding-spots/new';
 
 export function CareLogsPage() {
-  const me = useGetMe({ query: { retry: false, staleTime: 60_000 } });
+  const me = useGetMe({ query: { staleTime: 60_000 } });
 
   if (me.isPending) return <CareTabHeader activeTab="care-logs" />;
   if (me.data?.role !== 'GUARDIAN_BUTLER') {
