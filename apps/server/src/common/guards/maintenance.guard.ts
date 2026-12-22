@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 503 점검; 예외 경로 유지
 // 📍 이 파일: apps/server/src/common/guards/maintenance.guard.ts
-// 🔨 상태: 구현(2026-12-20) — `maintenance_settings`를 읽어 점검 중이면 503. 점검 설정 API(A5)와 `GET /maintenance`는 아직 없어요.
+// 🔨 상태: 구현(2026-12-20) — `maintenance_settings`를 읽어 점검 중이면 503. `GET /maintenance`는 2026-12-22에 만들었고(maintenance/), 점검 설정 API(A5)는 아직 없어요.
 // 🔗 협력 및 연결 — database/prisma.service.ts, common/filters/http-exception.filter.ts(추가 필드를 그대로 내보냄).
 // 📚 근거 — 01 §3.2(maintenanceGuard·점검 가드 예외), §7(`GET /maintenance`), ERD maintenance_settings(행 1개, id = 1).
 // ══════════════════════════════════════════════════════════════
