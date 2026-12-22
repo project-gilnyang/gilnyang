@@ -29,3 +29,27 @@ export const GetMapPinsResponse = zod.object({
   "truncated": zod.boolean().describe('화면 안에 300개보다 많아서 잘렸나요?')
 })
 
+/**
+ * @summary 지도 하단 목록 시트용 고양이 요약 (화면 중심에서 가까운 순, 최대 20마리)
+ */
+export const GetMapCatsQueryParams = zod.object({
+  "swLat": zod.number().describe('화면 남서쪽 위도'),
+  "swLng": zod.number().describe('화면 남서쪽 경도'),
+  "neLat": zod.number().describe('화면 북동쪽 위도'),
+  "neLng": zod.number().describe('화면 북동쪽 경도'),
+  "caredOnly": zod.boolean().optional().describe('♡ 필터. 내가 안부 챙기는 고양이만(로그인한 경우). 비로그인이면 무시해요.')
+})
+
+export const GetMapCatsResponse = zod.object({
+  "cats": zod.array(zod.object({
+  "catId": zod.number(),
+  "name": zod.string(),
+  "note": zod.string().nullish(),
+  "attribute": zod.enum(['SUN', 'FOREST', 'WATER', 'MOON']),
+  "earCut": zod.enum(['YES', 'NONE', 'UNKNOWN']),
+  "isRare": zod.boolean(),
+  "cutoutImageUrl": zod.string(),
+  "artBgUrl": zod.string().nullish()
+})).describe('화면 중심에서 가까운 순, 최대 20마리')
+})
+

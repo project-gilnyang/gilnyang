@@ -1,13 +1,13 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — HTTP 진입점
 // 📍 이 파일: apps/server/src/map/map.controller.ts
-// 🔨 상태: 구현(2026-12-21) — GET /map/pins.
+// 🔨 상태: 구현(2026-12-21) — GET /map/pins, GET /map/cats. 단위 테스트 통과 · 실 DB curl 확인(2026-12-21). 20마리 초과 · isRare · TNR 데이터는 미확인.
 // 🔗 협력 및 연결 — map.module.ts, map.service.ts.
-// 📚 근거 — 03 §8.1.
+// 📚 근거 — 03 §8.1. (/map/cats는 정책 03 미반영, B와 합의)
 //
 // DTO 검증, Swagger, 가드 적용. 서비스 호출만; DB 직접 접근 금지.
 // 고양이 핀 최대 300 + truncated; B publicFilter 사용. 밥자리 핀은 nearby API만.
-// GET /api/v1/map/pins | 가드 M, oA | **고양이 핀만** (화면 범위, `caredOnly`, 최대 300 + `truncated`). B `publicFilter`로 정지 · 숨김 · 삭제 제외
+// // GET /api/v1/map/cats | 가드 M, oA | 하단 목록 시트용 고양이 요약 (화면 중심 거리순, 최대 20마리). 쿼리는 map/pins와 같다.
 // 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
 // `SpotCoreService.canView(user, spot)` | 밥자리 열람 가능? (3km · 숨김 · 삭제 · 작성자 `ACTIVE`, 작성자 예외) | 없음 | D SOS
 // `SpotService.findVisibleNear(user, bounds)` | 지도용 밥자리 목록 | 없음 | `GET /feeding-spots/nearby`
@@ -26,6 +26,7 @@ import { MaintenanceGuard } from '../common/guards/maintenance.guard.js';
 import { OptionalAuthGuard } from '../common/guards/optional-auth.guard.js';
 import { GetMapPinsQueryDto, GetMapPinsResponseDto } from './dto/get-map-pins.dto.js';
 import { MapService } from './map.service.js';
+import { GetMapCatsResponseDto } from './dto/get-map-cats.dto.js';
 
 @ApiTags('Map')
 @Controller('map')
@@ -41,5 +42,18 @@ export class MapController {
     @Query() query: GetMapPinsQueryDto,
   ): Promise<GetMapPinsResponseDto> {
     return this.mapService.getPins(user, query);
+  }
+
+  @Get('cats')
+  @UseGuards(MaintenanceGuard, OptionalAuthGuard)
+  @ApiOperation({
+    summary: '지도 하단 목록 시트용 고양이 요약 (화면 중심에서 가까운 순, 최대 20마리)',
+  })
+  @ApiOkResponse({ type: GetMapCatsResponseDto })
+  async getCats(
+    @ReqUser() user: RequestUser | undefined,
+    @Query() query: GetMapPinsQueryDto,
+  ): Promise<GetMapCatsResponseDto> {
+    return this.mapService.getCats(user, query);
   }
 }
