@@ -35,6 +35,8 @@
 
 ## 현재 진행 상태
 
+- **사용자 앱 robots·sitemap 1단계(2026-12-23, E, `feat/web-robots-sitemap`)** 홈·`/terms`·`/privacy`만 페이지 `metadata`로 `index`를 켜고 루트 기본 `noindex`는 유지한다(고양이 상세는 B 설정 그대로). 홈 `(tabs)/page.tsx`는 C 담당 파일이라 `metadata`만 추가했다(사용자 승인, C에 알림 필요). `robots.ts`는 `/api/`·비공개 경로를 막고 `cats`는 `/cats$`·`/cats/new`·`/cats/*/edit`만 막는다(`$`·`*`의 네이버 지원은 미확인). `sitemap.ts`는 3개만 내보내며 시행일이 미래라 `lastModified`는 넣지 않았다. 주소 확인 로직은 `src/lib/site-url.ts`로 옮겼다. robots·sitemap 캐시는 코드에서 할 일이 없고 Cloudflare 캐시 규칙 확인은 남아 있다. 상세는 [폴더 구조 가이드](docs/guides/folder-structure.md).
+
 - **네이버 로그인 검수용 약관 본문(2026-12-23, E, `feat/legal-content`)** `docs/legal/submission/`의 두 제출본을 기준으로 `apps/web/scripts/legal-convert.mjs`가 `features/legal/content/`의 정적 TS 문서를 생성한다. 시행일은 2027년 1월 27일이다. `/terms`·`/privacy`의 장·조 제목, 목록 안 문단과 표, 굵은 글씨 및 인라인 코드를 지원한다. [폴더 구조 가이드](docs/guides/folder-structure.md)에 재생성 방법을 기록했다. web 타입 검사·ESLint·독립 대조 테스트 8개와 production 빌드를 확인했다. 빌드 HTML에서 원문 텍스트, 표 12개·셀 189개, 강조 29개, 제목 앵커 52개, canonical과 noindex 유지를 확인했다. 브라우저에서의 표 스크롤과 시각적 표시는 미검증이다. 로그인 연령 안내와 검색 노출 전환은 별도 작업이다.
 
 - **공지 API(2026-12-23, E, `feat/notices-server`)** 사용자 2개와 어드민 A4 5개를 등록했다. 사용자 목록은 활동 탭과 같은 ID 커서(기본 20건, 최대 50건), 어드민은 페이지당 20건과 `totalCount`를 쓴다(사용자 결정, 정책 미개정). 상세의 첫 읽음만 기록하며 탈퇴 계약은 유지한다. 등록 후 `afterCommit`이 호출하는 `NoticePushSender`는 A의 `sendNoticePush` 연결 전까지 로그만 남긴다. 실제 푸시와 활동 알림 저장은 없다. 복합 이모지 길이는 DTO가 검사하고 `notices.title`·`content`를 TEXT로 바꾸는 마이그레이션은 생성만 했다. DB 적용 및 로컬 `_itest` 통합 테스트는 미실행이다. 첫 어드민 API의 orval 진입점 두 곳은 A의 TODO에 맞춰 연결했다. [폴더 구조 가이드](docs/guides/folder-structure.md) 참고.

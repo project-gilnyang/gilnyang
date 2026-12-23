@@ -1,14 +1,21 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — SEO 사이트맵
 // 📍 이 파일: apps/web/src/app/sitemap.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — error.tsx, layout.tsx, loading.tsx, manifest.ts, not-found.tsx, page.tsx. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 구현 — 1단계(홈 · 이용약관 · 개인정보 처리방침). 백엔드 호출 없음.
+// 🔗 협력 및 연결 — lib/site-url.ts(사이트 주소), robots.ts(Sitemap 주소).
+// 📚 근거 — 05 §6.4 SEO 기본값, 07 검색 노출 설정(사이트맵 1단계 · 2단계).
 //
-// 정책 확인 후 구현. 현재 실행용 설정 아님.
+// lastModified는 넣지 않는다. 약관 시행일(2027-01-27)이 아직 미래 날짜라 검색 엔진이 잘못된 값으로 볼 수 있다.
+// 시행일 이후에는 약관 effectiveDate를 lastModified로 사용한다.
 import type { MetadataRoute } from 'next';
 
-// 임시: 배포 확인용 최소 구현이에요. 담당자가 실제 구현으로 교체해 주세요.
+import { toAbsoluteUrl } from '@/lib/site-url';
+
+const PUBLIC_PATHS = ['/', '/terms', '/privacy'];
+
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [];
+  return [
+    ...PUBLIC_PATHS.map((path) => ({ url: toAbsoluteUrl(path) })),
+    // 2단계(B): GET /api/v1/cats/sitemap으로 공개 고양이 /cats/[catId] 추가 (07 검색 노출 설정).
+  ];
 }
