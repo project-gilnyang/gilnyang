@@ -43,6 +43,7 @@ export const visuallyHidden = style({
 
 // 접힘에서 보이는 30px 전체가 누르고 끌 수 있는 영역.
 export const handle = style({
+  position: 'relative',
   display: 'flex',
   flexShrink: 0,
   justifyContent: 'center',

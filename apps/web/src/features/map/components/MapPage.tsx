@@ -2,7 +2,7 @@
 // 👤 담당: C — 화면 조합
 // 📍 이 파일: apps/web/src/features/map/components/MapPage.tsx
 // 🔨 상태: 1단계 구현 (지도 · 고양이 핀 · 수호집사 밥자리 핀과 칩 · 재검색 · ♡/내 위치/＋ 버튼 · 0마리 시트 ①-1 · 하단 고양이 목록 · ④ 카드 오버레이).
-// 🔗 협력 및 연결 — hooks/useMap.ts, CatListSheet.tsx, CatOverlay.tsx, MapPage.css.ts, @gilnyang/map(KakaoMap·LocationPermissionSheet), @gilnyang/ui(Button).
+// 🔗 협력 및 연결 — hooks/useMap.ts, CatListSheet.tsx, CatOverlay.tsx, EmptyCatSheet.tsx, MapPage.css.ts, @gilnyang/map(KakaoMap·LocationPermissionSheet).
 // 📚 근거 — 03 §4 화면 ①~③·①-1, §6.2 홈 지도, §6.3 카드 오버레이.
 //
 // 이 파일에 아직 없는 것: 밥자리 핀 탭 → 상세(3주차), 🚨 핀(핀 API에 구분 값 없음, 팀 확인 필요).
@@ -26,11 +26,11 @@ import {
 import { CustomOverlayMap } from 'react-kakao-maps-sdk';
 
 import { KakaoMap, LocationPermissionSheet } from '@gilnyang/map';
-import { Button } from '@gilnyang/ui';
 
 import { DEFAULT_CENTER, useMap } from '../hooks/useMap';
 
 import { CatListSheet, type SheetStage } from './CatListSheet';
+import { EmptyCatSheet } from './EmptyCatSheet';
 
 import * as styles from './MapPage.css';
 
@@ -42,6 +42,9 @@ export function MapPage() {
   const catsVisible = map.showCats || !map.isGuardian;
   const [sheetStage, setSheetStage] = useState<SheetStage>('default');
   const listShown = catsVisible && !map.isEmpty && map.cats.length > 0;
+  const emptyShown = catsVisible && map.isEmpty;
+  // 0마리 시트는 펼침이 없다. 접힘은 목록과 같이 기억한다.
+  const emptyStage = sheetStage === 'collapsed' ? 'collapsed' : 'default';
   // ④ 카드 오버레이: 핀 · 목록 줄에서 고른 고양이.
   const [selectedCatId, setSelectedCatId] = useState<number | null>(null);
   const closeOverlay = useCallback(() => setSelectedCatId(null), []);
@@ -50,7 +53,10 @@ export function MapPage() {
   const goOrLogin = (href: string) => router.push(map.isLoggedIn ? href : '/login');
 
   return (
-    <div className={styles.page} data-sheet={listShown ? sheetStage : 'default'}>
+    <div
+      className={styles.page}
+      data-sheet={listShown ? sheetStage : emptyShown ? emptyStage : 'default'}
+    >
       <KakaoMap
         center={DEFAULT_CENTER}
         onCreate={map.handleCreate}
@@ -155,20 +161,12 @@ export function MapPage() {
         />
       )}
 
-      {catsVisible && map.isEmpty && (
-        <section className={styles.emptySheet} aria-label="주변 고양이 없음">
-          <div className={styles.emptyHandle} aria-hidden="true" />
-          <p className={styles.emptyEmoji} aria-hidden="true">
-            🔍
-          </p>
-          <p className={styles.emptyTitle}>근처에는 아직 냥이가 없어요</p>
-          <p className={styles.emptyBody}>처음 만난 냥이를 도감에 기록해 볼까요?</p>
-          <div className={styles.emptyButton}>
-            <Button fullWidth onClick={() => goOrLogin('/cats/new')}>
-              첫 냥이 기록하기
-            </Button>
-          </div>
-        </section>
+      {emptyShown && (
+        <EmptyCatSheet
+          stage={emptyStage}
+          onStageChange={setSheetStage}
+          onRecord={() => goOrLogin('/cats/new')}
+        />
       )}
 
       {selectedCatId !== null && (
