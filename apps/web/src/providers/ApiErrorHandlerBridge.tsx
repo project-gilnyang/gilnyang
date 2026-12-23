@@ -36,7 +36,7 @@ const MAINTENANCE_PATH = '/maintenance';
 const SUSPENDED_PATH = '/suspended';
 
 /** 로그인이 풀려 로그인 화면으로 보낼 때 띄우는 안내 문구예요(문구는 제안값, 바꿀 때는 여기만 고치세요). */
-const LOGIN_REQUIRED_MESSAGE = '로그인이 필요해요. 다시 로그인해 주세요.';
+const LOGIN_REQUIRED_MESSAGE = '로그인이 필요해요. 로그인 화면으로 이동해요.';
 
 /**
  * 로그인하지 않아도 볼 수 있는 화면이에요(refresh가 실패해도 이동하지 않아요).
