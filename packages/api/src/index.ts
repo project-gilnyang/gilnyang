@@ -21,3 +21,5 @@
 
 export { axiosInstance, customInstance } from './client/axios-instance';
 export type { BodyType, ErrorType } from './client/axios-instance';
+export { setApiErrorHandlers } from './client/refresh-interceptor';
+export type { ApiErrorHandlers } from './client/refresh-interceptor';
