@@ -7,5 +7,6 @@ export * from './feeding-spots/feeding-spots';
 export * from './maintenance/maintenance';
 export * from './map/map';
 export * from './me/me';
+export * from './neighborhoods/neighborhoods';
 export * from './notifications/notifications';
 export * from './uploads/uploads';

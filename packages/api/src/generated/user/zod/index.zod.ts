@@ -7,5 +7,6 @@ export * from './feeding-spots/feeding-spots.zod';
 export * from './maintenance/maintenance.zod';
 export * from './map/map.zod';
 export * from './me/me.zod';
+export * from './neighborhoods/neighborhoods.zod';
 export * from './notifications/notifications.zod';
 export * from './uploads/uploads.zod';
