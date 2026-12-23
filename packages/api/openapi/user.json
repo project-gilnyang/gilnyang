@@ -1665,6 +1665,7 @@
           "type": {
             "type": "string",
             "enum": [
+              "SOS_CREATED",
               "SOS_ACCEPTED",
               "SOS_REOPENED",
               "SOS_TIME_PASSED",

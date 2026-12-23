@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — SosService 단위 테스트
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.test.ts
-// 🔨 상태: closeActiveBySpot · closeActiveByRequester · reopenByAcceptor · getSpotSosView 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · Cron ② expireOverdue 테스트(2026-12-21) · Cron ① notifyTimePassed 테스트(2026-12-23) — 정책 04 · 01 §6.5 기준.
+// 🔨 상태: closeActiveBySpot · closeActiveByRequester · reopenByAcceptor · getSpotSosView 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · Cron ② expireOverdue 테스트(2026-12-21) · Cron ① notifyTimePassed 테스트 · 제목 Figma 확정 문구(2026-12-23) — 정책 04 · 01 §6.5 기준.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요. 리포지토리는 가짜(vi.fn)로 바꿔 끼워요.
@@ -638,20 +638,12 @@ function setupTimePassed(candidates: TimePassedRow[] = [], markedIds?: number[])
   return { service, repository, notificationService, prismaService };
 }
 
-/** SOS_TIME_PASSED 알림 한 건의 모양 (정책 04 §10.1 · 01 §6.5, 제목 이모지는 2026-12-23 사용자 결정) */
-function timePassedNotice(
-  userId: number,
-  sosId: number,
-  targetName: string,
-  to: 'REQUESTER' | 'ACCEPTOR',
-) {
+/** SOS_TIME_PASSED 알림 한 건의 모양 (정책 04 §10.1 · 01 §6.5, 제목은 Figma 확정 문구 2026-12-23) */
+function timePassedNotice(userId: number, sosId: number, targetName: string) {
   return {
     userId,
     type: 'SOS_TIME_PASSED',
-    title:
-      to === 'REQUESTER'
-        ? '⏰ 요청한 시간대가 지났는데 아직 완료 소식이 없어요'
-        : '⏰ 급식 완료를 알려 주세요',
+    title: '⏰ 급식 SOS 시간이 지났어요', // 요청자 · 수락자 같은 문구
     targetName,
     targetType: 'SOS',
     targetId: sosId,
@@ -714,13 +706,13 @@ describe('SosService.notifyTimePassed', () => {
     await runScheduled();
     expect(notificationService.notify).toHaveBeenCalledTimes(3);
     expect(notificationService.notify).toHaveBeenCalledWith(
-      timePassedNotice(REQUESTER_A, 1, ALIASES[SPOT_ID]!, 'REQUESTER'),
+      timePassedNotice(REQUESTER_A, 1, ALIASES[SPOT_ID]!),
     );
     expect(notificationService.notify).toHaveBeenCalledWith(
-      timePassedNotice(ACCEPTOR, 1, ALIASES[SPOT_ID]!, 'ACCEPTOR'),
+      timePassedNotice(ACCEPTOR, 1, ALIASES[SPOT_ID]!),
     );
     expect(notificationService.notify).toHaveBeenCalledWith(
-      timePassedNotice(REQUESTER_B, 2, ALIASES[OTHER_SPOT_ID]!, 'REQUESTER'),
+      timePassedNotice(REQUESTER_B, 2, ALIASES[OTHER_SPOT_ID]!),
     );
   });
 
@@ -739,7 +731,7 @@ describe('SosService.notifyTimePassed', () => {
 
     expect(notificationService.notify).toHaveBeenCalledTimes(1);
     expect(notificationService.notify).toHaveBeenCalledWith(
-      timePassedNotice(REQUESTER_B, 2, ALIASES[OTHER_SPOT_ID]!, 'REQUESTER'),
+      timePassedNotice(REQUESTER_B, 2, ALIASES[OTHER_SPOT_ID]!),
     );
   });
 
@@ -762,9 +754,7 @@ describe('SosService.notifyTimePassed', () => {
     await service.notifyTimePassed();
     await runScheduled();
 
-    expect(notificationService.notify).toHaveBeenCalledWith(
-      timePassedNotice(REQUESTER_A, 1, '', 'REQUESTER'),
-    );
+    expect(notificationService.notify).toHaveBeenCalledWith(timePassedNotice(REQUESTER_A, 1, ''));
   });
 
   it('리포지토리 오류는 그대로 던지고 알림을 예약하지 않아요', async () => {
