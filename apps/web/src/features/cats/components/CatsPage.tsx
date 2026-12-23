@@ -14,7 +14,7 @@ import { isAxiosError } from 'axios';
 import { GetCatsMineSort, useGetMe, type MyCatItemDto } from '@gilnyang/api/user';
 import { CatCardArt } from '@gilnyang/cat-card';
 import { toKst } from '@gilnyang/shared';
-import { Button, EmptyState, ErrorState } from '@gilnyang/ui';
+import { Button, EmptyState, ErrorState, Skeleton } from '@gilnyang/ui';
 
 import { useMyCats } from '../hooks/useCats';
 import { clearPendingRevealCat, usePendingRevealCat } from '../stores/cat-reveal.store';
@@ -88,11 +88,7 @@ export function CatsPage() {
   if (me.isPending) {
     return (
       <>
-        <div className={styles.centerState}>
-          <p className={styles.stateText} role="status">
-            고양이 목록을 불러오는 중이에요...
-          </p>
-        </div>
+        <CatsLoadingSkeleton />
         {revealOverlay}
       </>
     );
@@ -127,15 +123,13 @@ export function CatsPage() {
   if (!data) {
     return (
       <>
-        <div className={styles.centerState}>
-          {isError ? (
+        {isError ? (
+          <div className={styles.centerState}>
             <ErrorState onRetry={() => void refetch()} retrying={isFetching} />
-          ) : (
-            <p className={styles.stateText} role="status">
-              고양이 목록을 불러오는 중이에요...
-            </p>
-          )}
-        </div>
+          </div>
+        ) : (
+          <CatsLoadingSkeleton />
+        )}
         {revealOverlay}
       </>
     );
@@ -256,5 +250,41 @@ function CatTile({ cat, onSelect }: { cat: MyCatItemDto; onSelect: () => void })
       <p className={styles.region}>{cat.regionName}</p>
       <p className={styles.date}>{toKst(cat.createdAt).format('YY.MM.DD')}</p>
     </button>
+  );
+}
+
+const SKELETON_TILE_KEYS = [0, 1, 2, 3] as const;
+
+function CatsLoadingSkeleton() {
+  return (
+    <div
+      className={styles.content}
+      role="status"
+      aria-busy="true"
+      aria-label="고양이 목록을 불러오는 중이에요"
+    >
+      <Skeleton width="100%" height={84} radius="r4" />
+      <div className={styles.skeletonRow}>
+        <Skeleton variant="text" width={72} height={19} />
+        <div className={styles.skeletonChips}>
+          <Skeleton width={65} height={33} radius="full" />
+          <Skeleton width={78} height={33} radius="full" />
+        </div>
+      </div>
+      <ul className={styles.grid} aria-hidden="true">
+        {SKELETON_TILE_KEYS.map((key) => (
+          <li key={key} className={styles.gridItem}>
+            <div className={styles.tile}>
+              <div className={styles.art}>
+                <Skeleton width="100%" height="100%" radius="r3_5" />
+              </div>
+              <Skeleton variant="text" width="75%" height={20} />
+              <Skeleton variant="text" width="55%" height={16} />
+              <Skeleton variant="text" width="45%" height={14} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

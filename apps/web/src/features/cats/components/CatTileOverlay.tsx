@@ -19,7 +19,7 @@ import {
   type GetCatsCatIdResponseDto,
 } from '@gilnyang/api/user';
 import { CatCard, type CatCardData } from '@gilnyang/cat-card';
-import { ErrorState } from '@gilnyang/ui';
+import { ErrorState, Skeleton } from '@gilnyang/ui';
 
 import * as overlayStyles from './CatCardRevealOverlay.css';
 import * as styles from './CatTileOverlay.css';
@@ -388,10 +388,13 @@ export function CatTileOverlay({
               </div>
             ) : (
               isLoading && (
-                <div className={overlayStyles.banner}>
-                  <p className={overlayStyles.bannerSubtitle} role="status">
-                    카드를 불러오는 중이에요...
-                  </p>
+                <div
+                  role="status"
+                  aria-busy="true"
+                  aria-label="카드를 불러오는 중이에요"
+                  style={{ width: '100%', aspectRatio: '358 / 500' }}
+                >
+                  <Skeleton width="100%" height="100%" radius="r4" />
                 </div>
               )
             )}
