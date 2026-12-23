@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — SosService 단위 테스트
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.test.ts
-// 🔨 상태: closeActiveBySpot · closeActiveByRequester · reopenByAcceptor · getSpotSosView 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · Cron ② expireOverdue 테스트(2026-12-21) — 정책 04 · 01 §6.5 기준.
+// 🔨 상태: closeActiveBySpot · closeActiveByRequester · reopenByAcceptor · getSpotSosView 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · Cron ② expireOverdue 테스트(2026-12-21) · Cron ① notifyTimePassed 테스트(2026-12-23) — 정책 04 · 01 §6.5 기준.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요. 리포지토리는 가짜(vi.fn)로 바꿔 끼워요.
@@ -586,6 +586,193 @@ describe('SosService.expireOverdue', () => {
     repository.expireOverdue.mockRejectedValue(new Error('DB 오류'));
 
     await expect(service.expireOverdue()).rejects.toThrow('DB 오류');
+    expect(scheduled).toHaveLength(0);
+  });
+});
+
+// ── notifyTimePassed (Cron ①) ──────────────────────────────────
+// 후보 조건(오늘 · 활성 · 표시 전 · 급식 기록 없음)과 표시 UPDATE는 리포지토리 SQL이라 여기서는
+// ① KST 지금 시각으로 지난 시간대를 고르는지(12시 전이면 DB를 열지 않음)
+// ② 표시에 성공한 SOS만 요청자 · 수락자에게 SOS_TIME_PASSED를 커밋 후 예약하는지 봐요.
+
+const ACCEPTOR = 201;
+
+type TimePassedRow = {
+  id: number;
+  spotId: number;
+  requesterId: number;
+  acceptedByUserId: number | null;
+};
+
+/**
+ * 후보와 표시 결과를 정해 둔 가짜 리포지토리 · 트랜잭션과 서비스를 만들어요.
+ * markedIds에 없는 SOS는 표시가 0행이에요 (다른 회차가 먼저 보냈거나, 그사이 완료 · 마감).
+ */
+function setupTimePassed(candidates: TimePassedRow[] = [], markedIds?: number[]) {
+  const marked = new Set(markedIds ?? candidates.map((sos) => sos.id));
+  const repository = {
+    findTimePassedCandidates: vi.fn().mockResolvedValue(candidates),
+    markTimeSlotNotified: vi.fn((_tx: unknown, sosId: number) =>
+      Promise.resolve(candidates.filter((sos) => sos.id === sosId && marked.has(sos.id))),
+    ),
+    findSpotAliases: vi.fn((_tx: unknown, spotIds: number[]) =>
+      Promise.resolve(
+        [...new Set(spotIds)]
+          .filter((id) => id in ALIASES)
+          .map((id) => ({ id, alias: ALIASES[id] })),
+      ),
+    ),
+  };
+  const notificationService = fakeNotificationService();
+  const prismaService = {
+    db: { transaction: vi.fn((fn: (t: Tx) => Promise<unknown>) => fn(tx)) },
+  };
+  const service = new SosService(
+    repository as unknown as FeedingSosRepository,
+    notificationService as unknown as NotificationService,
+    prismaService as unknown as PrismaService,
+    {} as SpotCoreService,
+    {} as NeighborhoodService,
+    {} as ImageUrlService, // 상세(toDetail)를 부르지 않는 Cron 테스트
+  );
+  return { service, repository, notificationService, prismaService };
+}
+
+/** SOS_TIME_PASSED 알림 한 건의 모양 (정책 04 §10.1 · 01 §6.5, 제목 이모지는 2026-12-23 사용자 결정) */
+function timePassedNotice(
+  userId: number,
+  sosId: number,
+  targetName: string,
+  to: 'REQUESTER' | 'ACCEPTOR',
+) {
+  return {
+    userId,
+    type: 'SOS_TIME_PASSED',
+    title:
+      to === 'REQUESTER'
+        ? '⏰ 요청한 시간대가 지났는데 아직 완료 소식이 없어요'
+        : '⏰ 급식 완료를 알려 주세요',
+    targetName,
+    targetType: 'SOS',
+    targetId: sosId,
+  };
+}
+
+describe('SosService.notifyTimePassed', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('12시 전에는 트랜잭션을 열지 않고 0을 돌려줘요 (지난 시간대가 없음)', async () => {
+    freezeNow('2026-12-23T02:59:59Z'); // KST 12-23 11:59:59
+    const { service, prismaService, repository } = setupTimePassed();
+
+    await expect(service.notifyTimePassed()).resolves.toBe(0);
+    expect(prismaService.db.transaction).not.toHaveBeenCalled();
+    expect(repository.findTimePassedCandidates).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['2026-12-23T03:00:00Z', 'KST 12:00', ['MORNING']],
+    ['2026-12-23T08:59:59Z', 'KST 17:59', ['MORNING']],
+    ['2026-12-23T09:00:00Z', 'KST 18:00', ['MORNING', 'AFTERNOON']],
+    ['2026-12-23T14:59:59Z', 'KST 23:59', ['MORNING', 'AFTERNOON']],
+  ])('%s (%s)에는 KST 오늘과 지난 시간대 %j를 넘겨요', async (isoUtc, _label, slots) => {
+    freezeNow(isoUtc);
+    const { service, repository, prismaService } = setupTimePassed();
+
+    await service.notifyTimePassed();
+
+    expect(prismaService.db.transaction).toHaveBeenCalledTimes(1);
+    expect(repository.findTimePassedCandidates).toHaveBeenCalledWith(tx, '2026-12-23', slots);
+  });
+
+  it('자정이 지나면 새 날짜 기준이라 다시 12시 전 (어제 SOS는 Cron ② 몫)', async () => {
+    freezeNow('2026-12-23T15:00:00Z'); // KST 12-24 00:00
+    const { service, prismaService } = setupTimePassed();
+
+    await expect(service.notifyTimePassed()).resolves.toBe(0);
+    expect(prismaService.db.transaction).not.toHaveBeenCalled();
+  });
+
+  it('요청자에게는 늘, 수락자가 있으면 수락자에게도 커밋 후로 예약하고, SOS 수를 돌려줘요', async () => {
+    freezeNow('2026-12-23T05:00:00Z'); // KST 14:00
+    const { service, repository, notificationService } = setupTimePassed([
+      { id: 1, spotId: SPOT_ID, requesterId: REQUESTER_A, acceptedByUserId: ACCEPTOR }, // ACCEPTED
+      { id: 2, spotId: OTHER_SPOT_ID, requesterId: REQUESTER_B, acceptedByUserId: null }, // OPEN
+    ]);
+
+    await expect(service.notifyTimePassed()).resolves.toBe(2);
+
+    expect(repository.findSpotAliases).toHaveBeenCalledTimes(1); // 별칭은 한 번에 읽어요
+    expect(repository.markTimeSlotNotified).toHaveBeenCalledWith(tx, 1);
+    expect(repository.markTimeSlotNotified).toHaveBeenCalledWith(tx, 2);
+    expect(scheduled).toHaveLength(3);
+    expect(scheduled.every((job) => job.tx === tx)).toBe(true);
+    expect(notificationService.notify).not.toHaveBeenCalled(); // 커밋 전
+
+    await runScheduled();
+    expect(notificationService.notify).toHaveBeenCalledTimes(3);
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      timePassedNotice(REQUESTER_A, 1, ALIASES[SPOT_ID]!, 'REQUESTER'),
+    );
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      timePassedNotice(ACCEPTOR, 1, ALIASES[SPOT_ID]!, 'ACCEPTOR'),
+    );
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      timePassedNotice(REQUESTER_B, 2, ALIASES[OTHER_SPOT_ID]!, 'REQUESTER'),
+    );
+  });
+
+  it('표시가 0행인 SOS는 알리지 않고 수에서도 빼요 (중복 · 그사이 완료 방지)', async () => {
+    freezeNow('2026-12-23T05:00:00Z');
+    const { service, notificationService } = setupTimePassed(
+      [
+        { id: 1, spotId: SPOT_ID, requesterId: REQUESTER_A, acceptedByUserId: ACCEPTOR },
+        { id: 2, spotId: OTHER_SPOT_ID, requesterId: REQUESTER_B, acceptedByUserId: null },
+      ],
+      [2], // 1번은 다른 회차가 먼저 표시했거나 그사이 완료됨
+    );
+
+    await expect(service.notifyTimePassed()).resolves.toBe(1);
+    await runScheduled();
+
+    expect(notificationService.notify).toHaveBeenCalledTimes(1);
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      timePassedNotice(REQUESTER_B, 2, ALIASES[OTHER_SPOT_ID]!, 'REQUESTER'),
+    );
+  });
+
+  it('후보가 없으면 0을 돌려주고 별칭 읽기 · 표시 · 알림을 하지 않아요 (5분마다 반복 실행)', async () => {
+    freezeNow('2026-12-23T05:00:00Z');
+    const { service, repository } = setupTimePassed([]);
+
+    await expect(service.notifyTimePassed()).resolves.toBe(0);
+    expect(repository.findSpotAliases).not.toHaveBeenCalled();
+    expect(repository.markTimeSlotNotified).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('밥자리 별칭을 찾지 못하면 빈 문자열로 보내요', async () => {
+    freezeNow('2026-12-23T05:00:00Z');
+    const { service, notificationService } = setupTimePassed([
+      { id: 1, spotId: 999, requesterId: REQUESTER_A, acceptedByUserId: null },
+    ]);
+
+    await service.notifyTimePassed();
+    await runScheduled();
+
+    expect(notificationService.notify).toHaveBeenCalledWith(
+      timePassedNotice(REQUESTER_A, 1, '', 'REQUESTER'),
+    );
+  });
+
+  it('리포지토리 오류는 그대로 던지고 알림을 예약하지 않아요', async () => {
+    freezeNow('2026-12-23T05:00:00Z');
+    const { service, repository } = setupTimePassed();
+    repository.findTimePassedCandidates.mockRejectedValue(new Error('DB 오류'));
+
+    await expect(service.notifyTimePassed()).rejects.toThrow('DB 오류');
     expect(scheduled).toHaveLength(0);
   });
 });

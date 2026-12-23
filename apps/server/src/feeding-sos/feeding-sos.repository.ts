@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.repository.ts
-// 🔨 상태: SOS 마감 함수 2개·reopenByAcceptor·밥자리 화면용 읽기 3개·알림용 밥자리 별칭 읽기 구현(2026-12-20) · API 7개용 함수 구현(2026-12-21) · Cron ② 만료 함수 구현(2026-12-21) · 상세 밥자리 카드 · 첫 사진 읽기 추가(2026-12-22).
+// 🔨 상태: SOS 마감 함수 2개·reopenByAcceptor·밥자리 화면용 읽기 3개·알림용 밥자리 별칭 읽기 구현(2026-12-20) · API 7개용 함수 구현(2026-12-21) · Cron ② 만료 함수 구현(2026-12-21) · 상세 밥자리 카드 · 첫 사진 읽기 추가(2026-12-22) · Cron ① 후보 찾기 · 알림 표시 함수 구현(2026-12-23).
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.module.ts, feeding-sos.scheduler.ts, feeding-sos.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -55,6 +55,14 @@ export interface ChangedSos {
   id: number;
   spotId: number;
   requesterId: number;
+}
+
+/** Cron ① 시간대 지남 알림에 필요한 칸 (요청자 · 수락자 둘 다 받을 수 있어요) */
+export interface TimePassedSos {
+  id: number;
+  spotId: number;
+  requesterId: number;
+  acceptedByUserId: number | null;
 }
 
 /** SOS API가 읽는 밥자리 칸. canView에 그대로 넘길 수 있어요. */
@@ -351,6 +359,49 @@ export class FeedingSosRepository {
       careDate: date,
       fedByType: 'SOS_NEIGHBOR',
     }).deleteAndCount();
+  }
+
+  // ── Cron ①용 ──
+
+  /**
+   * Cron ①: 오늘 SOS 중 시간대가 지났는데 아직 알리지 않은 활성 SOS (정책 04 §10.1).
+   * 그날 그 밥자리에 급식 기록(care_logs)이 이미 있으면 빼요 — 작성자가 직접 줬으면 알리지 않음.
+   */
+  async findTimePassedCandidates(
+    tx: Tx,
+    today: string,
+    slots: SosTimeSlot[],
+  ): Promise<TimePassedSos[]> {
+    if (slots.length === 0) return [];
+
+    const candidates = await tx.orm.public.FeedingSos.where({
+      targetDate: today,
+      timeSlotNotifiedAt: null,
+    })
+      .where((s) => s.status.in(['OPEN', 'ACCEPTED']))
+      .where((s) => s.timeSlot.in(slots))
+      .select('id', 'spotId', 'requesterId', 'acceptedByUserId')
+      .all();
+    if (candidates.length === 0) return [];
+
+    // care_logs는 (spot_id, care_date)가 UNIQUE라 밥자리 · 날짜마다 최대 1행 (OWNER · SOS_NEIGHBOR 모두)
+    const fed = await tx.orm.public.CareLog.where({ careDate: today })
+      .where((l) => l.spotId.in(candidates.map((sos) => sos.spotId)))
+      .select('spotId')
+      .all();
+    const fedSpotIds = new Set(fed.map((log) => log.spotId));
+    return candidates.filter((sos) => !fedSpotIds.has(sos.spotId));
+  }
+
+  /**
+   * Cron ①: 알림 보내기 전에 먼저 표시해요 (중복 방지).
+   * 아직 표시 전이고 활성일 때만 바뀌어요. 0행이면 다른 회차가 이미 보냈거나, 그사이 완료 · 마감됨 → 알리지 않음.
+   */
+  async markTimeSlotNotified(tx: Tx, sosId: number): Promise<TimePassedSos[]> {
+    return tx.orm.public.FeedingSos.where({ id: sosId, timeSlotNotifiedAt: null })
+      .where((s) => s.status.in(['OPEN', 'ACCEPTED']))
+      .select('id', 'spotId', 'requesterId', 'acceptedByUserId')
+      .updateAll({ timeSlotNotifiedAt: new Date() });
   }
 
   // ── Cron ②용 ──
