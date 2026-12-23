@@ -4,7 +4,7 @@
 // 🔨 상태: 구현(2026-12-23) — 전역 검증 파이프로 DTO 형식 규칙을 확인해요.
 // ══════════════════════════════════════════════════════════════
 //
-// 동네 1~2곳 · 중복 동네 · 소개 20~200자(이모지 1자) · 사진 키 1~5개 · 키 모양은 이 DTO가 맡아요.
+// 동네 1~2곳 · 중복 동네 · 법정동 코드 10자리 · 소개 20~200자(이모지 1자) · 사진 키 1~5개 · 키 모양은 이 DTO가 맡아요.
 // "내가 올린 키인지"와 코드 형식(INVALID_INVITE_CODE)은 서비스가 맡아요(guardian.service.api.test.ts).
 
 import { BadRequestException } from '@nestjs/common';
@@ -22,14 +22,14 @@ function validate(metatype: new () => unknown, body: unknown): Promise<unknown> 
 }
 
 const YEONNAM = {
-  regionCode: '1144071000',
+  regionCode: '1144012400',
   regionName: '마포구 연남동',
   lat: 37.5635,
   lng: 126.9235,
 };
 const SEONGSU = {
-  regionCode: '1120069000',
-  regionName: '성동구 성수1가1동',
+  regionCode: '1120011400',
+  regionName: '성동구 성수동1가',
   lat: 37.54,
   lng: 127.05,
 };
@@ -55,11 +55,17 @@ describe('PostGuardianPromoteByCodeDto', () => {
 
   it.each([
     ['동네 0곳', { ...ok, neighborhoods: [] }],
-    ['동네 3곳', { ...ok, neighborhoods: [YEONNAM, SEONGSU, { ...YEONNAM, regionCode: '1' }] }],
+    [
+      '동네 3곳',
+      { ...ok, neighborhoods: [YEONNAM, SEONGSU, { ...YEONNAM, regionCode: '1144012500' }] },
+    ],
     ['같은 동네 두 번', { ...ok, neighborhoods: [YEONNAM, YEONNAM] }],
     ['위도 범위 밖', { ...ok, neighborhoods: [{ ...YEONNAM, lat: 91 }] }],
     ['좌표가 문자열', { ...ok, neighborhoods: [{ ...YEONNAM, lng: '126.9' }] }],
     ['동네 이름 없음', { ...ok, neighborhoods: [{ ...YEONNAM, regionName: '' }] }],
+    ['법정동 코드가 9자리', { ...ok, neighborhoods: [{ ...YEONNAM, regionCode: '114401240' }] }],
+    ['법정동 코드에 글자', { ...ok, neighborhoods: [{ ...YEONNAM, regionCode: '11440124AB' }] }],
+    ['법정동 코드가 숫자 타입', { ...ok, neighborhoods: [{ ...YEONNAM, regionCode: 1144012400 }] }],
     ['코드 없음', { neighborhoods: [YEONNAM] }],
     ['모르는 필드', { ...ok, role: 'GUARDIAN_BUTLER' }],
   ])('%s면 400', async (_name, body) => {

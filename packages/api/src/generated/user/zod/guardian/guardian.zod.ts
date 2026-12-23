@@ -30,7 +30,7 @@ export const postGuardianPromoteByCodeBodyNeighborhoodsMax = 2;
 export const PostGuardianPromoteByCodeBody = zod.object({
   "code": zod.string().describe('입력한 그대로 보내도 돼요(서버가 정리)'),
   "neighborhoods": zod.array(zod.object({
-  "regionCode": zod.string().describe('행정동 코드'),
+  "regionCode": zod.string().describe('법정동 코드(숫자 10자리)'),
   "regionName": zod.string().describe('구 + 동'),
   "lat": zod.number().describe('동네 중심 위도'),
   "lng": zod.number().describe('동네 중심 경도')
@@ -73,7 +73,7 @@ export const PostGuardianApplicationsBody = zod.object({
   "intro": zod.string().min(postGuardianApplicationsBodyIntroMin).max(postGuardianApplicationsBodyIntroMax),
   "imageKeys": zod.array(zod.string()).min(postGuardianApplicationsBodyImageKeysMin).max(postGuardianApplicationsBodyImageKeysMax).describe('POST /uploads/images (purpose GUARDIAN_EVIDENCE)가 돌려준 키, 보여 줄 순서대로'),
   "neighborhoods": zod.array(zod.object({
-  "regionCode": zod.string().describe('행정동 코드'),
+  "regionCode": zod.string().describe('법정동 코드(숫자 10자리)'),
   "regionName": zod.string().describe('구 + 동'),
   "lat": zod.number().describe('동네 중심 위도'),
   "lng": zod.number().describe('동네 중심 경도')

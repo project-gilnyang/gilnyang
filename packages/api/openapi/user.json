@@ -3391,8 +3391,8 @@
         "properties": {
           "regionCode": {
             "type": "string",
-            "example": "1144071000",
-            "description": "행정동 코드"
+            "example": "1144012400",
+            "description": "법정동 코드(숫자 10자리)"
           },
           "regionName": {
             "type": "string",
@@ -3401,12 +3401,12 @@
           },
           "lat": {
             "type": "number",
-            "example": 37.5635,
+            "example": 37.5644,
             "description": "동네 중심 위도"
           },
           "lng": {
             "type": "number",
-            "example": 126.9235,
+            "example": 126.922,
             "description": "동네 중심 경도"
           }
         },

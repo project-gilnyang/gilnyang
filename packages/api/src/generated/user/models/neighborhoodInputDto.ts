@@ -7,7 +7,7 @@
  */
 
 export interface NeighborhoodInputDto {
-  /** 행정동 코드 */
+  /** 법정동 코드(숫자 10자리) */
   regionCode: string;
   /** 구 + 동 */
   regionName: string;

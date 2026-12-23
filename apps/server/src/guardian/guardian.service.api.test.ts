@@ -28,14 +28,14 @@ const butler: RequestUser = { id: USER_ID, role: 'BUTLER', status: 'ACTIVE' };
 const guardian: RequestUser = { id: USER_ID, role: 'GUARDIAN_BUTLER', status: 'ACTIVE' };
 
 const YEONNAM = {
-  regionCode: '1144071000',
+  regionCode: '1144012400',
   regionName: '마포구 연남동',
   lat: 37.5635,
   lng: 126.9235,
 };
 const SEONGSU = {
-  regionCode: '1120069000',
-  regionName: '성동구 성수1가1동',
+  regionCode: '1120011400',
+  regionName: '성동구 성수동1가',
   lat: 37.54,
   lng: 127.05,
 };
@@ -262,7 +262,7 @@ describe('apply', () => {
     createdAt: '2026-11-26T14:03:00+09:00',
     neighborhoods: [
       { slot: 1, regionName: '마포구 연남동' },
-      { slot: 2, regionName: '성동구 성수1가1동' },
+      { slot: 2, regionName: '성동구 성수동1가' },
     ],
     imageCount: 2,
   };
@@ -371,7 +371,7 @@ describe('getMyPendingApplication', () => {
         createdAt: '2026-11-26T14:03:00+09:00',
         neighborhoods: [
           { slot: 1, regionName: '마포구 연남동' },
-          { slot: 2, regionName: '성동구 성수1가1동' },
+          { slot: 2, regionName: '성동구 성수동1가' },
         ],
         imageCount: 2,
       },
