@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — SOS 상세 화면 스타일 (Figma `⑦-1` 327:447 · `⑧-2` 327:479 · `⑰` 84:297 · `⑱` 84:325 · `⑲` 84:353 · `⑳` 89:2 · `㊱` 170:254)
 // 📍 이 파일: apps/web/src/features/feeding-sos/components/SosDetailPage.css.ts
-// 🔨 상태: 구현(2026-12-22) — Figma 값. 지도는 C의 StaticMap(주황 📍 핀)이라 Figma의 초록 🍚 핀과 달라요.
+// 🔨 상태: 구현(2026-12-22) — Figma 값. 지도는 C의 StaticMap(주황 📍 핀)이라 Figma의 초록 🍚 핀과 달라요. · 로딩 스켈레톤 · 오류 ㊽ 스타일 추가(2026-12-23).
 // ══════════════════════════════════════════════════════════════
 import { style } from '@vanilla-extract/css';
 import { recipe } from '@vanilla-extract/recipes';
@@ -314,13 +314,60 @@ export const infoBar = style({
 
 export const infoIcon = style({ flexShrink: 0, width: 20, height: 20 });
 
-// ── 불러오는 중 · 오류 ──
-export const centerState = style({
+// ── 로딩 스켈레톤 (㊻ 패턴) ──
+export const skeletonTexts = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: vars.dimension.x2,
+  flex: 1,
+  minWidth: 0,
+});
+
+/** 화면에는 안 보이고 화면 읽기 프로그램에만 읽히는 안내 */
+export const visuallyHidden = style({
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+});
+
+// ── 불러오기 실패 ㊽ (돌봄 탭 ㊲-3과 같은 모양) ──
+export const errorState = style({
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
-  gap: vars.dimension.x3,
+  justifyContent: 'center',
+  gap: vars.dimension.x2,
+  flex: 1,
   padding: `${vars.dimension.x16} ${vars.spacingX.globalGutter}`,
   textAlign: 'center',
+});
+
+export const errorIcon = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: 96,
+  height: 96,
+  marginBottom: vars.dimension.x2,
+  borderRadius: vars.radius.full,
+  background: vars.color.bg.neutralWeak,
+  fontSize: 48,
+  lineHeight: 1,
+});
+
+export const errorTitle = style({
+  margin: 0,
+  fontSize: 18,
+  fontWeight: 700,
+  color: vars.color.fg.neutral,
+});
+
+export const errorText = style({
+  margin: `0 0 ${vars.dimension.x3}`,
+  fontSize: 14,
+  lineHeight: 1.5,
   color: vars.color.fg.neutralMuted,
 });

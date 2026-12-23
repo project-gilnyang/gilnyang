@@ -3,7 +3,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 돌봄 탭 화면 조합 (`㊲`~`㊶`)
 // 📍 이 파일: apps/web/src/features/care-logs/components/CareLogsPage.tsx
-// 🔨 상태: 구현(2026-12-22) — 고정 헤더(탭 · 월 · 주 스트립) · 월간 시트 · 카드 목록 · 로딩/오류/빈 화면 · 메모 시트.
+// 🔨 상태: 구현(2026-12-22) — 고정 헤더(탭 · 월 · 주 스트립) · 월간 시트 · 카드 목록 · 로딩/오류/빈 화면 · 메모 시트. 카드 스켈레톤을 Figma ㊲-2 모양 + 공용 Skeleton으로(2026-12-23).
 //    집사 안내 `㉔`는 승급 작업 때 만들어요(지금은 자리만).
 // 📚 정책 04 §6.1~§6.5 · Figma 정책 메모 252:363
 // ══════════════════════════════════════════════════════════════
@@ -13,7 +13,7 @@ import { ChevronDownIcon } from '@heroicons/react/24/outline';
 
 import { useGetMe, type CareLogsDaySpotDto } from '@gilnyang/api/user';
 import { todayKst } from '@gilnyang/shared';
-import { BottomSheet, Button } from '@gilnyang/ui';
+import { BottomSheet, Button, Skeleton } from '@gilnyang/ui';
 
 import { CareTabHeader } from '@/components/CareTabHeader';
 import { formatMonthTitle, monthOf, MonthCalendar } from '@/components/MonthCalendar';
@@ -128,8 +128,8 @@ function GuardianCareLogs() {
           </div>
         ) : day.isPending ? (
           <>
-            <div className={styles.skeletonCard} aria-hidden />
-            <div className={styles.skeletonCard} aria-hidden />
+            <SpotCardSkeleton />
+            <SpotCardSkeleton />
             <span className={styles.visuallyHidden} role="status">
               불러오는 중이에요
             </span>
@@ -197,5 +197,18 @@ function GuardianCareLogs() {
         }
       />
     </>
+  );
+}
+
+/** 밥자리 카드 자리 (㊲-2, Figma 285:393 값). 로딩 안내는 목록에서 한 번만 읽혀요. */
+function SpotCardSkeleton() {
+  return (
+    <div className={styles.skeletonCard} aria-hidden>
+      <Skeleton width={150} height={20} radius="r1_5" />
+      <Skeleton width={230} height={14} radius="r1_5" />
+      <Skeleton height={120} radius="r3" />
+      <Skeleton width={100} height={14} radius="r1_5" />
+      <Skeleton height={40} radius="r2_5" />
+    </div>
   );
 }
