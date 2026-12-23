@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — 비즈니스 정책
 // 📍 이 파일: apps/server/src/neighborhoods/neighborhoods.service.ts
-// 🔨 상태: setInitial 구현. findGuardianIdsWithin · removeAllByUser는 스텁, API 함수는 미구현.
+// 🔨 상태: setInitial · findGuardianIdsWithin 구현. removeAllByUser는 스텁, API 함수는 미구현.
 // 🔗 협력 및 연결 — neighborhoods.controller.ts, neighborhoods.module.ts, neighborhoods.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.12 동네 검색 `NeighborhoodSearch`, 6.13 `setInitial` (14일 제한)
@@ -23,7 +23,7 @@
 // `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
 
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
-import { PERIOD_DAYS, dayjs } from '@gilnyang/shared';
+import { DISTANCE, PERIOD_DAYS, dayjs } from '@gilnyang/shared';
 import { NeighborhoodRepository } from './neighborhoods.repository.js';
 
 import type { Tx } from '../common/transaction/transaction.types.js';
@@ -78,17 +78,15 @@ export class NeighborhoodService {
   /**
    * 좌표에서 km 반경 안에 활동 동네 중심이 하나라도 있는 ACTIVE 수호집사의 ID 목록. (정책 03 §6.13)
    * 정지·탈퇴 제외, excludeUserId(작성자)는 제외. PostGIS(ST_DWithin) 사용.
-   * 부르는 곳: B 응급 제보, D SOS 생성
-   *
-   * 🚧 스텁: 아직 조회하지 않고 빈 목록을 돌려준다(알림 받을 사람 없음).
+   * 부르는 곳: B 응급 제보, D SOS(마감 안내를 볼 수 있는지 확인)
    */
   async findGuardianIdsWithin(
-    _lat: number,
-    _lng: number,
-    _km = 3,
-    _options: { excludeUserId?: number } = {},
+    lat: number,
+    lng: number,
+    km: number = DISTANCE.activityRadiusKm,
+    options: { excludeUserId?: number } = {},
   ): Promise<number[]> {
-    return [];
+    return this.repository.findGuardianIdsWithin(lat, lng, km * 1000, options.excludeUserId);
   }
 
   /**
