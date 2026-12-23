@@ -1,15 +1,37 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — HTTP 진입점
-// 📍 이 파일: apps/server/src/notices/notices.controller.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — notices.module.ts, notices.repository.ts, notices.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// DTO 검증, Swagger, 가드 적용. 서비스 호출만; DB 직접 접근 금지.
-// 상세 읽음 기록; 소프트 삭제; 등록 시 A sendNoticePush, 수정 시 재알림 없음.
-// GET /api/v1/notices | 가드 M, A, S | 공지 목록
-// GET /api/v1/notices/:id | 가드 M, A, S | 공지 상세 + 읽음 기록 (삭제면 `404`)
-// 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
-// `InviteCodeService.consume(tx, code, userId)` | 코드 원자 사용 | **함수 안**: 발급자 `INVITE_USED` (수호집사 코드만) | D 승급 A
-// `NoticeService.removeReadsByUser(tx, userId)` | 탈퇴자의 공지 읽음 기록 삭제 | 없음 | A 탈퇴
-export {};
+// 👤 담당: E — 사용자 공지 (05 §6.5, 06 §2.5)
+import { Controller, Get, Header, Param, Query, UseGuards } from '@nestjs/common';
+import { ApiCookieAuth, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ReqUser, type RequestUser } from '../common/decorators/req-user.decorator.js';
+import { AuthGuard } from '../common/guards/auth.guard.js';
+import { MaintenanceGuard } from '../common/guards/maintenance.guard.js';
+import { SuspendedUserGuard } from '../common/guards/suspended-user.guard.js';
+import { USER_COOKIE_AUTH } from '../common/swagger/swagger.js';
+import { GetNoticeResponseDto } from './dto/get-notices-id.dto.js';
+import { GetNoticesQueryDto, GetNoticesResponseDto } from './dto/get-notices.dto.js';
+import { parseNoticeId } from './notice-id.js';
+import { NoticeService } from './notices.service.js';
+
+@ApiTags('Notices')
+@ApiCookieAuth(USER_COOKIE_AUTH)
+@UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
+@Controller('notices')
+export class NoticesController {
+  constructor(private readonly notices: NoticeService) {}
+
+  @Get()
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: '공지 목록 (최신순)' })
+  @ApiOkResponse({ type: GetNoticesResponseDto })
+  list(@Query() query: GetNoticesQueryDto) {
+    return this.notices.list(query);
+  }
+
+  @Get(':id')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: '공지 상세 조회 및 첫 읽음 기록' })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiOkResponse({ type: GetNoticeResponseDto })
+  detail(@ReqUser() user: RequestUser, @Param('id') id: string) {
+    return this.notices.detail(user.id, parseNoticeId(id));
+  }
+}

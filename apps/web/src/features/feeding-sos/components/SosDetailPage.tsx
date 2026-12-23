@@ -3,7 +3,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — SOS 상세 화면 (요청자 ⑦-1 · ⑧-2 / 이웃 ⑰ · ⑱ / 수락자 ⑲ · ⑳ / 마감 ㊱ · ㊱-1)
 // 📍 이 파일: apps/web/src/features/feeding-sos/components/SosDetailPage.tsx
-// 🔨 상태: 구현(2026-12-22) — 보는 사람(viewerRole) · 상태별 화면, 확인 모달 ⑯ · ⑯-1 · ⑲-1 · ⑳-1, ㉑ 안내 모달.
+// 🔨 상태: 구현(2026-12-22) — 보는 사람(viewerRole) · 상태별 화면, 확인 모달 ⑯ · ⑯-1 · ⑲-1 · ⑳-1, ㉑ 안내 모달. 로딩은 공용 Skeleton(㊻ 패턴) · 밥자리 사진은 SafeImage · 오류는 Figma ㊽ 문구(2026-12-23).
 //    요청자가 끝난 SOS를 열면 밥자리 상세 ⑥으로 보내요(정책 04 §6.11). 404는 ㉟(not-found).
 // 📚 정책 04 §6.7 ~ §6.11 · Figma 메모 252:373
 // ══════════════════════════════════════════════════════════════
@@ -14,7 +14,7 @@ import { ChevronLeftIcon, InformationCircleIcon } from '@heroicons/react/24/outl
 
 import type { SosDetailResponseDto } from '@gilnyang/api/user';
 import { StaticMap } from '@gilnyang/map';
-import { Button, Modal } from '@gilnyang/ui';
+import { Button, Modal, SafeImage, Skeleton } from '@gilnyang/ui';
 
 import { extractApiStatus } from '../api-error';
 import { useSosActions, useSosDetail } from '../hooks/useFeedingSos';
@@ -27,7 +27,7 @@ export interface SosDetailPageProps {
 
 export function SosDetailPage({ sosId }: SosDetailPageProps) {
   const router = useRouter();
-  const { data: sos, error, isPending, refetch } = useSosDetail(sosId);
+  const { data: sos, error, isPending, isFetching, refetch } = useSosDetail(sosId);
 
   // 요청자가 끝난 SOS(완료 · 마감 · 만료)를 열면 밥자리 상세 ⑥으로 (정책 04 §6.11)
   const requesterEnded =
@@ -48,9 +48,7 @@ export function SosDetailPage({ sosId }: SosDetailPageProps) {
     return (
       <div className={styles.page}>
         <DetailHeader title="급식 SOS 요청 상세" onBack={goBack} />
-        <p className={styles.centerState} role="status">
-          불러오는 중이에요…
-        </p>
+        <SosDetailSkeleton />
       </div>
     );
   }
@@ -59,9 +57,18 @@ export function SosDetailPage({ sosId }: SosDetailPageProps) {
     return (
       <div className={styles.page}>
         <DetailHeader title="급식 SOS 요청 상세" onBack={goBack} />
-        <div className={styles.centerState}>
-          <p>😿 요청을 불러오지 못했어요.</p>
-          <Button variant="secondary" size="md" onClick={() => void refetch()}>
+        {/* 불러오기 실패 ㊽ (Figma 282:566 · ㊲-3과 같은 문구, 공통 정책 메모 282:1001) */}
+        <div className={styles.errorState} role="alert">
+          <span className={styles.errorIcon} aria-hidden>
+            😿
+          </span>
+          <p className={styles.errorTitle}>불러오지 못했어요</p>
+          <p className={styles.errorText}>
+            네트워크 상태를 확인하고
+            <br />
+            다시 시도해 주세요.
+          </p>
+          <Button loading={isFetching} onClick={() => void refetch()}>
             다시 시도
           </Button>
         </div>
@@ -75,6 +82,36 @@ export function SosDetailPage({ sosId }: SosDetailPageProps) {
       onBack={goBack}
       onClosed={(spotId) => router.replace(`/feeding-spots/${spotId}`)}
     />
+  );
+}
+
+/**
+ * 상세 로딩 (공통 ㊻ 패턴: 화면 자리를 회색 스켈레톤으로, Figma 정책 메모 282:1001).
+ * SOS 상세 전용 시안은 없어 실제 화면 순서(배지 · 제목 · 밥자리 카드 · 날짜 · 메모)대로 자리를 잡아요.
+ */
+function SosDetailSkeleton() {
+  return (
+    <div className={styles.content}>
+      <Skeleton width={180} height={28} radius="full" />
+      <Skeleton width={220} height={24} radius="r1_5" />
+      <div className={styles.spotCard}>
+        <div className={styles.spotRow}>
+          <Skeleton width={48} height={48} radius="r2_5" />
+          <div className={styles.skeletonTexts}>
+            <Skeleton width={140} height={18} radius="r1_5" />
+            <Skeleton width={180} height={14} radius="r1_5" />
+          </div>
+        </div>
+        <Skeleton height={110} radius="r2_5" />
+      </div>
+      <div className={styles.infoGroup}>
+        <Skeleton width={160} height={16} radius="r1_5" />
+        <Skeleton height={64} radius="r3" />
+      </div>
+      <span className={styles.visuallyHidden} role="status">
+        불러오는 중이에요
+      </span>
+    </div>
   );
 }
 
@@ -250,9 +287,12 @@ function SpotCard({ spot }: { spot: SosDetailResponseDto['spot'] }) {
     <div className={styles.spotCard}>
       <div className={styles.spotRow}>
         <div className={styles.spotThumb}>
-          {spot.imageUrl && (
-            <Image src={spot.imageUrl} alt="" fill unoptimized style={{ objectFit: 'cover' }} />
-          )}
+          {/* 사진이 없거나 못 불러오면(5분 서명 URL 만료 포함) 회색 + 🐱 (정책 00 §4.3, E SafeImage) */}
+          <SafeImage
+            src={spot.imageUrl}
+            alt=""
+            renderImage={(image) => <Image {...image} fill sizes="48px" unoptimized />}
+          />
         </div>
         <div className={styles.spotTexts}>
           <p className={styles.spotName}>{spot.alias}</p>

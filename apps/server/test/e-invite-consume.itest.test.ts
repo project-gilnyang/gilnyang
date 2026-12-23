@@ -150,7 +150,7 @@ describe.runIf(RUN)('E 초대 코드 consume · 공지 읽음 삭제 (로컬 임
       new InviteCodesRepository(),
       new NotificationService(new NotificationsRepository(prisma)),
     );
-    notices = new NoticeService(new NoticesRepository());
+    notices = new NoticeService(new NoticesRepository(prisma));
     await cleanup();
   }, 60_000);
 

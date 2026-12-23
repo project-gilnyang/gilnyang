@@ -390,6 +390,23 @@ A 담당 사용자가 코드를 작성하고(TODO 틀 방식) Claude가 검토·
 - **실제 DB 확인(사용자가 DBeaver·브라우저로 확인, 공용 개발 DB):** 행이 없는 상태에서 `GET /api/v1/maintenance`가 `isActive: false`와 나머지 `null`을 내리는 것을 확인했고, `maintenance_settings`에 `id = 1` 행을 넣고 `GET /api/v1/maintenance`가 `isActive: true`·시각 `+09:00`·문구를 내리는 것, 같은 점검 중에 `GET /api/v1/me`가 503 `MAINTENANCE`인 것을 확인한 뒤 행을 지워 원상복구했다(점검 중에는 팀원의 사용자 API도 503이 되므로 짧게만 확인한다). 처음에는 `start_at`·`end_at`·`message`가 비어 있어 `null`로 나왔고(값이 없을 때의 정상 동작), `UPDATE`로 값을 채운 뒤 시각이 `+09:00`으로 나왔다.
 - **미검증:** 앱 화면 `㊽-1`과의 연결(프론트 없음), 운영 환경.
 
+### web 정지 화면 `㊽-2` (2026-12-23)
+
+브랜치 `feat/fe-suspended-page`. Figma `㊽-2` `623:674`를 구현했다. 이 화면으로 **보내는 일**(403 `USER_SUSPENDED` → `/suspended`)은 axios 전역 인터셉터 몫이라 아직 연결하지 않았다(소셜 로그인 콜백이 정지 계정을 `/suspended`로 보내는 것은 서버에 이미 있다).
+
+| 파일                                                        | 역할                                                                                                                                    |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/src/app/(app)/suspended/page.tsx`                 | `/suspended` 라우트(title `이용 정지`). `SuspendedPage`만 렌더링한다.                                                                   |
+| `features/suspended/components/SuspendedPage.tsx`·`.css.ts` | 이모지 원 → 제목 → 안내 → `로그아웃` 버튼. 버튼은 공통 `Button`(`neutral`·`lg`·`fullWidth`)이라 Figma(`#2A3038`·52px·모서리 12)와 같다. |
+| `features/suspended/hooks/useSuspended.ts`                  | `useGetMe()`로 정지 여부 판단, `usePostAuthLogout()`으로 로그아웃. 반환값 `isChecking`·`isLoggingOut`·`logout`.                         |
+| `features/suspended/constants.ts`                           | 문구, 홈·로그인 주소, 로그아웃 실패 스낵바 문구.                                                                                        |
+
+- **정지 여부 확인(정책에 없는 제 판단, 정책 미개정):** 정지 전용 조회 API가 없어 `GET /me` 결과로 판단한다. `403`(정지)이면 화면을 보여 주고, `200`(정지 아님)이면 홈으로, `401`(비로그인)이면 `/login`으로 보낸다. 그 밖의 오류(네트워크 등)는 판단할 수 없어 화면을 그대로 보여 준다(할 수 있는 일이 로그아웃뿐이라 해가 없음). 확인하는 동안과 이동하는 동안은 화면을 `visibility: hidden`으로 숨긴다. `retry`는 이 화면에서만 껐다.
+- **로그아웃:** `POST /auth/logout`(쿠키 2개 삭제, 정지 계정도 호출 가능)에 성공하면 TanStack Query 캐시를 모두 비우고(이전 사용자 데이터가 남지 않게) 홈 `①`으로 이동한다. 요청 중과 성공 뒤 이동하는 동안은 버튼이 `loading`이라 다시 눌러도 요청하지 않는다. 실패하면 스낵바 `로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요.`(문구는 정책에 없어 제안값)만 띄운다. 웹 푸시 구독 삭제는 구독 코드가 없어 하지 않았다(`logout` 서버도 같음).
+- **정지 사유:** 표시하지 않는다(정책).
+- **버튼 눌림 효과(사용자 요청, Figma에 없는 추가 스타일, 정책 미개정):** `로그아웃` 버튼을 누르면 2px 내려간다(`SuspendedPage.css.ts`의 `logoutButton`). 로그인 화면 소셜 버튼(`SocialLoginButton.css.ts`)과 같은 값이되 색이 어두워지는 효과는 뺐고, 색 변화는 공통 `Button`의 기본 눌림 색을 그대로 쓴다. 공통 `Button`의 `transition`(색만 있음)보다 우선하도록 `&&`로 선택자를 올렸고, 로딩 중(비활성)에는 움직이지 않으며 움직임 줄이기 설정이면 내려가지 않는다. 빌드된 CSS에 규칙이 들어간 것까지 확인했고, 실제 눌림 동작은 사용자 확인 필요.
+- **검증:** web typecheck·lint·Prettier·`next build`(`/suspended` 정적 생성)를 마쳤다. **미검증:** 화면과 Figma 비교, 정지 계정(`SUSPENDED`)으로 `login-as` 뒤 `/suspended`를 열었을 때의 실제 표시, 정상 계정·비로그인으로 열었을 때의 이동, 로그아웃 성공(쿠키 삭제·홈 이동)·실패 스낵바, 모바일 Safari. web에는 테스트 도구가 없어 단위 테스트는 없다.
+
 ### web 로그인 화면 `⓪` (2026-12-22)
 
 브랜치 `feat/fe-login-page`. Figma `⓪` `73:2` · `⓪-1` `222:322` · `⓪-2` `384:607`(같은 화면 + 스낵바)을 구현했다.
