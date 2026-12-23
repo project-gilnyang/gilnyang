@@ -6,6 +6,7 @@
 // 📚 근거 — 03 §6.12
 // ══════════════════════════════════════════════════════════════
 
+import { ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { KakaoLocalClient } from './kakao-local.client.js';
@@ -74,5 +75,49 @@ describe('NeighborhoodSearchService.search', () => {
     } as unknown as KakaoLocalClient);
 
     expect(await service.search('월드컵북로 21')).toEqual([]);
+  });
+});
+
+describe('NeighborhoodSearchService.verifyRegion', () => {
+  const setup = (searchAddress = vi.fn()) => ({
+    searchAddress,
+    service: new NeighborhoodSearchService({ searchAddress } as unknown as KakaoLocalClient),
+  });
+
+  it('코드가 같은 동네를 카카오 값으로 돌려준다', async () => {
+    const { service, searchAddress } = setup(
+      vi
+        .fn()
+        .mockResolvedValue([document('2611010400', '중앙동1가'), document('1144012400', '연남동')]),
+    );
+
+    await expect(service.verifyRegion('1144012400', ' 마포구 연남동 ')).resolves.toEqual({
+      regionCode: '1144012400',
+      regionName: '마포구 연남동',
+      lat: 37.5644,
+      lng: 126.922,
+    });
+    expect(searchAddress).toHaveBeenCalledWith('마포구 연남동');
+  });
+
+  it('코드가 맞는 동네가 없으면 null', async () => {
+    const { service } = setup(vi.fn().mockResolvedValue([document('1144012400', '연남동')]));
+
+    await expect(service.verifyRegion('1144099999', '마포구 연남동')).resolves.toBeNull();
+  });
+
+  it('이름이 비어 있으면 카카오를 부르지 않고 null', async () => {
+    const { service, searchAddress } = setup();
+
+    await expect(service.verifyRegion('1144012400', '  ')).resolves.toBeNull();
+    expect(searchAddress).not.toHaveBeenCalled();
+  });
+
+  it('카카오 장애는 그대로 던진다', async () => {
+    const { service } = setup(vi.fn().mockRejectedValue(new ServiceUnavailableException()));
+
+    await expect(service.verifyRegion('1144012400', '마포구 연남동')).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
   });
 });
