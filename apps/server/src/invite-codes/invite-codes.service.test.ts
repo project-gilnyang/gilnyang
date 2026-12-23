@@ -172,16 +172,19 @@ describe('InviteCodeService.check', () => {
       issuer: { nickname: '연남_대장집사', status: 'ACTIVE' },
     });
 
-    expect(await service.check(tx, CODE)).toEqual({ issuerNickname: '연남_대장집사' });
+    expect(await service.check(tx, CODE)).toEqual({
+      issuerType: 'USER',
+      issuerNickname: '연남_대장집사',
+    });
     expect(repository.findIssuerProfile).toHaveBeenCalledWith(tx, ISSUER_ID);
   });
 
-  it('운영자 코드면 닉네임 없이(null) 통과하고 발급자를 조회하지 않는다', async () => {
+  it('운영자 코드면 ADMIN · 닉네임 null로 통과하고 발급자를 조회하지 않는다', async () => {
     const { service, repository, tx } = setupCheck({
       usable: { issuerType: 'ADMIN', issuerUserId: null },
     });
 
-    expect(await service.check(tx, CODE)).toEqual({ issuerNickname: null });
+    expect(await service.check(tx, CODE)).toEqual({ issuerType: 'ADMIN', issuerNickname: null });
     expect(repository.findIssuerProfile).not.toHaveBeenCalled();
   });
 
@@ -191,7 +194,7 @@ describe('InviteCodeService.check', () => {
       issuer: { nickname: null, status: 'WITHDRAWN' },
     });
 
-    expect(await service.check(tx, CODE)).toEqual({ issuerNickname: null });
+    expect(await service.check(tx, CODE)).toEqual({ issuerType: 'USER', issuerNickname: null });
   });
 
   it('코드를 쓰지 않고(consume 없음) 알림도 보내지 않는다', async () => {

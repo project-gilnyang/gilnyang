@@ -27,6 +27,31 @@ export class InviteCodeService {
   ) {}
 
   /**
+   * 초대 코드를 **쓰지 않고** 지금 쓸 수 있는지만 확인해요. 쓸 수 있으면 `{ issuerType, issuerNickname }`, 아니면 null이에요.
+   *
+   * - Figma `㉘`~`㉚` · 위저드 Step 3의 `인증하기` 버튼용이에요. 실제 사용은 그다음 승급 때 `consume`으로 해요.
+   * - 조건은 `consume`과 같아요(UNUSED · 수호집사 코드면 발급자가 정지 중이 아님). null은 이유를 구분하지 않아요.
+   * - `issuerNickname`: 활동 중인 수호집사가 발급한 코드면 닉네임, 운영자 코드 · 탈퇴한 발급자면 null이에요.
+   *   화면에 무엇을 보여 줄지는 부른 쪽(D)이 `issuerType`으로 정해요(운영자 코드는 `운영자`).
+   * - 확인한 뒤 다른 사람이 먼저 쓰면 그다음 `consume`이 false예요(확인 결과를 보장하지 않아요).
+   * - `code`는 `consume`처럼 정리된 값을 받아요(`normalizeInviteCode`).
+   */
+  async check(
+    tx: Tx,
+    code: string,
+  ): Promise<{ issuerType: 'USER' | 'ADMIN'; issuerNickname: string | null } | null> {
+    const usable = await this.inviteCodesRepository.findUsable(tx, code);
+    if (!usable) return null;
+    if (usable.issuerType !== 'USER' || usable.issuerUserId === null) {
+      return { issuerType: 'ADMIN', issuerNickname: null };
+    }
+
+    const issuer = await this.inviteCodesRepository.findIssuerProfile(tx, usable.issuerUserId);
+    const issuerNickname = issuer?.status === 'ACTIVE' && issuer.nickname ? issuer.nickname : null;
+    return { issuerType: 'USER', issuerNickname };
+  }
+
+  /**
    * 초대 코드를 한 번 사용해요. 사용됐으면 true, 아니면 false예요.
    *
    * - false는 틀림 · 이미 사용 · 회수 · 발급자 정지를 **구분하지 않아요**(05 §6.8).
@@ -44,26 +69,6 @@ export class InviteCodeService {
    * }
    * ```
    */
-  /**
-   * 초대 코드를 **쓰지 않고** 지금 쓸 수 있는지만 확인해요. 쓸 수 있으면 `{ issuerNickname }`, 아니면 null이에요.
-   *
-   * - Figma `㉘`~`㉚` · 위저드 Step 3의 `인증하기` 버튼용이에요. 실제 사용은 그다음 승급 때 `consume`으로 해요.
-   * - 조건은 `consume`과 같아요(UNUSED · 수호집사 코드면 발급자가 정지 중이 아님). null은 이유를 구분하지 않아요.
-   * - `issuerNickname`: 활동 중인 수호집사가 발급한 코드면 닉네임, 운영자 코드 · 탈퇴한 발급자면 null(화면은 닉네임 줄을 숨겨요).
-   * - 확인한 뒤 다른 사람이 먼저 쓰면 그다음 `consume`이 false예요(확인 결과를 보장하지 않아요).
-   * - `code`는 `consume`처럼 정리된 값을 받아요(`normalizeInviteCode`).
-   */
-  async check(tx: Tx, code: string): Promise<{ issuerNickname: string | null } | null> {
-    const usable = await this.inviteCodesRepository.findUsable(tx, code);
-    if (!usable) return null;
-    if (usable.issuerType !== 'USER' || usable.issuerUserId === null)
-      return { issuerNickname: null };
-
-    const issuer = await this.inviteCodesRepository.findIssuerProfile(tx, usable.issuerUserId);
-    const issuerNickname = issuer?.status === 'ACTIVE' && issuer.nickname ? issuer.nickname : null;
-    return { issuerNickname };
-  }
-
   async consume(tx: Tx, code: string, userId: number): Promise<boolean> {
     const [used] = await this.inviteCodesRepository.consume(tx, code, userId);
     if (!used) return false;

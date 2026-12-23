@@ -40,6 +40,9 @@ import type {
   GuardianApplicationDto,
 } from './dto/get-guardian-applications-me.dto.js';
 
+/** 운영자가 발급한 코드의 발급자 표시 (㉚ · Step 3 성공 · Step 4) */
+const ADMIN_ISSUER_LABEL = '운영자';
+
 /** 코드가 틀림 · 이미 사용 · 회수 · 형식 오류 — 모두 같은 400 (04 §6.15) */
 function invalidInviteCode() {
   return new BadRequestException({
@@ -117,7 +120,9 @@ export class GuardianApplicationService {
       this.inviteCodeService.check(tx, code),
     );
     if (!result) throw invalidInviteCode();
-    return result;
+    // 운영자 코드는 사용자 닉네임 대신 `운영자` (2026-12-23 사용자 결정, Figma · 정책에 없음)
+    if (result.issuerType === 'ADMIN') return { issuerNickname: ADMIN_ISSUER_LABEL };
+    return { issuerNickname: result.issuerNickname };
   }
 
   /**

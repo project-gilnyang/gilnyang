@@ -58,7 +58,7 @@ function setup() {
   const usersService = { promote: vi.fn().mockResolvedValue(true) };
   const neighborhoodService = { setInitial: vi.fn().mockResolvedValue(undefined) };
   const inviteCodeService = {
-    check: vi.fn().mockResolvedValue({ issuerNickname: '연남_대장집사' }),
+    check: vi.fn().mockResolvedValue({ issuerType: 'USER', issuerNickname: '연남_대장집사' }),
     consume: vi.fn().mockResolvedValue(true),
   };
   const transaction = vi.fn((fn: (tx: Tx) => Promise<unknown>) => fn(tx));
@@ -96,11 +96,28 @@ describe('checkInviteCode', () => {
     expect(inviteCodeService.check).toHaveBeenCalledWith(tx, 'GN-5JRV-3MKC');
   });
 
-  it('운영자 코드처럼 닉네임이 없으면 null 그대로', async () => {
+  it('운영자 코드면 닉네임 대신 `운영자`', async () => {
     const { service, inviteCodeService } = setup();
-    inviteCodeService.check.mockResolvedValueOnce({ issuerNickname: null });
+    inviteCodeService.check.mockResolvedValueOnce({ issuerType: 'ADMIN', issuerNickname: null });
+
+    expect(await service.checkInviteCode(butler, 'GN-5JRV-3MKC')).toEqual({
+      issuerNickname: '운영자',
+    });
+  });
+
+  it('발급한 수호집사가 탈퇴했으면 null 그대로 (화면 문구 미정)', async () => {
+    const { service, inviteCodeService } = setup();
+    inviteCodeService.check.mockResolvedValueOnce({ issuerType: 'USER', issuerNickname: null });
 
     expect(await service.checkInviteCode(butler, 'GN-5JRV-3MKC')).toEqual({ issuerNickname: null });
+  });
+
+  it('응답에는 issuerType을 내보내지 않아요', async () => {
+    const { service } = setup();
+
+    expect(Object.keys(await service.checkInviteCode(butler, 'GN-5JRV-3MKC'))).toEqual([
+      'issuerNickname',
+    ]);
   });
 
   it('쓸 수 없는 코드면 400 INVALID_INVITE_CODE', async () => {
