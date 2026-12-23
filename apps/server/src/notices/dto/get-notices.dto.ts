@@ -1,11 +1,41 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — 요청·응답 DTO
-// 📍 이 파일: apps/server/src/notices/dto/get-notices.dto.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — get-notices-id.dto.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// GET /api/v1/notices | 가드 M, A, S
-// 공지 목록
-// class-validator + Swagger @ApiProperty; 실제 필드/타입은 담당 정책 §8 확인. 이모지 길이는 GraphemeLength.
-export {};
+// 👤 담당: E — MY9-1. 활동 탭과 같은 ID 커서로 다음 묶음을 읽어요.
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { IsInt, IsOptional, Max, Min } from 'class-validator';
+
+export class GetNoticesQueryDto {
+  @ApiPropertyOptional({ minimum: 1, maximum: 2147483647, description: '이전 응답의 nextCursor' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  cursor?: number;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 50, default: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit?: number;
+}
+
+export class NoticeItemDto {
+  @ApiProperty()
+  id: number;
+
+  @ApiProperty()
+  title: string;
+
+  @ApiProperty({ format: 'date-time', description: '게시일시 (KST)' })
+  createdAt: string;
+}
+
+export class GetNoticesResponseDto {
+  @ApiProperty({ type: [NoticeItemDto] })
+  items: NoticeItemDto[];
+
+  @ApiProperty({ type: Number, nullable: true, description: '다음 묶음이 있으면 마지막 공지 ID' })
+  nextCursor: number | null;
+}

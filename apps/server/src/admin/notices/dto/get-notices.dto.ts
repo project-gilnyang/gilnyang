@@ -1,12 +1,41 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — 요청·응답 DTO
-// 📍 이 파일: apps/server/src/admin/notices/dto/get-notices.dto.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — delete-notices-id.dto.ts, get-notices-id.dto.ts, patch-notices-id.dto.ts, post-notices.dto.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 어드민 담당 화면: A4 — 공지 관리
-// GET /api/admin/v1/notices | 가드 Adm
-// 공지 목록
-// class-validator + Swagger @ApiProperty; 실제 필드/타입은 담당 정책 §8 확인. 이모지 길이는 GraphemeLength.
-export {};
+// 👤 담당: E — A4 목록. 작성자는 최초 등록한 운영자의 이메일이에요.
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { IsInt, IsOptional, Max, Min } from 'class-validator';
+
+export class GetAdminNoticesQueryDto {
+  @ApiPropertyOptional({
+    default: 1,
+    minimum: 1,
+    maximum: Number.MAX_SAFE_INTEGER,
+    description: '페이지 번호 (20건 고정)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(Number.MAX_SAFE_INTEGER)
+  page?: number;
+}
+
+export class AdminNoticeItemDto {
+  @ApiProperty()
+  id: number;
+
+  @ApiProperty()
+  title: string;
+
+  @ApiProperty({ format: 'date-time', description: '게시일시 (KST)' })
+  createdAt: string;
+
+  @ApiProperty()
+  authorEmail: string;
+}
+
+export class GetAdminNoticesResponseDto {
+  @ApiProperty({ type: [AdminNoticeItemDto] })
+  items: AdminNoticeItemDto[];
+
+  @ApiProperty({ description: '삭제된 공지를 제외한 전체 건수' })
+  totalCount: number;
+}

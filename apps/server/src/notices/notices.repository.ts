@@ -1,22 +1,54 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — DB 접근
-// 📍 이 파일: apps/server/src/notices/notices.repository.ts
-// 🔨 상태: 계약 함수 removeReadsByUser용 쿼리 구현(2026-12-22). 공지 목록 · 상세 · 읽음 기록은 미구현.
-// 🔗 협력 및 연결 — notices.service.ts, notices.module.ts, database/prisma.service.ts
-// 📚 근거 — 05 §6.5(공지 읽음), 00 §6.5(계약 함수 표), 01 §6.7(탈퇴), ERD notice_reads.
-//
-// Prisma 사용. 소유 테이블만 변경; 트랜잭션 클라이언트 전달.
-// 상세 읽음 기록; 소프트 삭제; 등록 시 A sendNoticePush, 수정 시 재알림 없음.
-// GET /api/v1/notices | 가드 M, A, S | 공지 목록
-// GET /api/v1/notices/:id | 가드 M, A, S | 공지 상세 + 읽음 기록 (삭제면 `404`)
-// 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
-// `NoticeService.removeReadsByUser(tx, userId)` | 탈퇴자의 공지 읽음 기록 삭제 | 없음 | A 탈퇴
-import { Injectable } from '@nestjs/common';
-
+// 👤 담당: E — 공지 조회 및 읽음 (05 §6.5, 00 §6.5, 01 §6.7)
+import { ERROR_CODE } from '@gilnyang/shared';
+import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import type { Tx } from '../common/transaction/transaction.types.js';
+import { PrismaService } from '../database/prisma.service.js';
 
 @Injectable()
 export class NoticesRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async list(
+    cursor: number | undefined,
+    limit: number,
+  ): Promise<{ id: number; title: string; createdAt: Date }[]> {
+    let query = this.prisma.db.orm.public.Notice.where((n) => n.deletedAt.isNull());
+    if (cursor !== undefined) query = query.where((n) => n.id.lt(cursor));
+
+    return query
+      .select('id', 'title', 'createdAt')
+      .orderBy((n) => n.id.desc())
+      .limit(limit + 1)
+      .all();
+  }
+
+  findAndMarkRead(userId: number, noticeId: number) {
+    return this.prisma.db.transaction(async (tx) => {
+      // 가드 통과 후 탈퇴가 겹쳐도 읽음 삭제 뒤에 다시 쓰지 않도록 users부터 잠가요.
+      const user = await tx.orm.public.User.where({ id: userId })
+        .select('status')
+        .forShare()
+        .first();
+      if (!user || user.status === 'WITHDRAWN') throw new UnauthorizedException();
+      if (user.status === 'SUSPENDED')
+        throw new ForbiddenException({ code: ERROR_CODE.USER_SUSPENDED });
+
+      // 삭제와 읽기를 직렬화하되, 여러 사용자의 동시 읽기는 허용해요.
+      const notice = await tx.orm.public.Notice.where({ id: noticeId })
+        .where((n) => n.deletedAt.isNull())
+        .select('id', 'title', 'content', 'createdAt')
+        .forShare()
+        .first();
+      if (!notice) return null;
+
+      await tx.orm.public.NoticeRead.createAndCount([{ userId, noticeId }], {
+        onConflict: 'skip',
+        conflictOn: ['userId', 'noticeId'],
+      });
+      return notice;
+    });
+  }
+
   /** 그 사용자의 공지 읽음 기록을 모두 물리 삭제하고 지운 행 수를 돌려줘요. */
   removeReadsByUser(tx: Tx, userId: number) {
     return tx.orm.public.NoticeRead.where({ userId }).deleteAndCount();
