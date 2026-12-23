@@ -1,16 +1,64 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — 비즈니스 정책
-// 📍 이 파일: apps/server/src/admin/notices/notices.service.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — notices.controller.ts, notices.module.ts, notices.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 어드민 담당 화면: A4 — 공지 관리
-// 권한·상태·트랜잭션 처리. 남의 테이블 쓰기는 주인 함수에 tx 전달. 알림 afterCommit.
-// 상세 읽음 기록; 소프트 삭제; 등록 시 A sendNoticePush, 수정 시 재알림 없음.
-// GET /api/admin/v1/notices | 가드 Adm | 공지 목록
-// GET /api/admin/v1/notices/:id | 가드 Adm | 공지 상세
-// POST /api/admin/v1/notices | 가드 Adm | 등록 + 웹 푸시 (A `sendNoticePush`)
-// PATCH /api/admin/v1/notices/:id | 가드 Adm | 수정 (게시일 유지 · 재알림 없음)
-// DELETE /api/admin/v1/notices/:id | 가드 Adm | 소프트 삭제
-export {};
+// 👤 담당: E — 어드민 공지 (05 §7.2)
+import { toKst } from '@gilnyang/shared';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { afterCommit } from '../../common/transaction/after-commit.js';
+import { PrismaService } from '../../database/prisma.service.js';
+import type { GetAdminNoticeResponseDto } from './dto/get-notices-id.dto.js';
+import type { AdminNoticeItemDto, GetAdminNoticesResponseDto } from './dto/get-notices.dto.js';
+import type { PatchNoticeDto } from './dto/patch-notices-id.dto.js';
+import type { NoticeIdResponseDto, PostNoticeDto } from './dto/post-notices.dto.js';
+import { NoticePushSender } from './notice-push.sender.js';
+import { AdminNoticesRepository } from './notices.repository.js';
+
+function toItem(row: {
+  id: number;
+  title: string;
+  createdAt: Date;
+  createdByAdmin: { email: string } | null;
+}): AdminNoticeItemDto {
+  // Prisma의 include 결과 타입은 nullable이지만 notices의 작성자 FK는 필수예요.
+  if (!row.createdByAdmin) throw new Error('공지 작성자 정보가 없습니다.');
+  return {
+    id: row.id,
+    title: row.title,
+    createdAt: toKst(row.createdAt).format(),
+    authorEmail: row.createdByAdmin.email,
+  };
+}
+
+@Injectable()
+export class AdminNoticesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly repository: AdminNoticesRepository,
+    private readonly push: NoticePushSender,
+  ) {}
+
+  async list(page = 1): Promise<GetAdminNoticesResponseDto> {
+    const { items, totalCount } = await this.repository.list(page);
+    return { items: items.map(toItem), totalCount };
+  }
+
+  async detail(id: number): Promise<GetAdminNoticeResponseDto> {
+    const row = await this.repository.find(id);
+    if (!row) throw new NotFoundException();
+    return { ...toItem(row), content: row.content };
+  }
+
+  create(adminId: number, { title, content }: PostNoticeDto): Promise<NoticeIdResponseDto> {
+    return this.prisma.db.transaction(async (tx) => {
+      const { id } = await this.repository.create(tx, adminId, title, content);
+      afterCommit(tx, () => this.push.sendNoticePush({ noticeId: id, title }));
+      return { id };
+    });
+  }
+
+  async update(id: number, { title, content }: PatchNoticeDto): Promise<NoticeIdResponseDto> {
+    if ((await this.repository.update(id, title, content)) === 0) throw new NotFoundException();
+    return { id };
+  }
+
+  async remove(id: number): Promise<void> {
+    if ((await this.repository.softDelete(id)) === 0) throw new NotFoundException();
+  }
+}

@@ -20,7 +20,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'20061b55ff887cbddd7e7ea5db940cb67ff30d0887a2584eb5b8b1a0a8c98218'>;
+  StorageHashBase<'ad81c631773730c661d6f7b3364b4197dae94c8799a1355879becc6bb73ab562'>;
 export type ExecutionHash =
   ExecutionHashBase<'a72d6b145c62e371b0659a20f76302bfaef259b1002e4cfec0c3d31a96df1552'>;
 export type ProfileHash =
@@ -2361,10 +2361,9 @@ type ContractBase = Omit<
             readonly notices: {
               columns: {
                 readonly content: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: false;
-                  readonly typeParams: { readonly length: 2000 };
                   readonly many: false;
                 };
                 readonly created_at: {
@@ -2399,10 +2398,9 @@ type ContractBase = Omit<
                   readonly many: false;
                 };
                 readonly title: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: false;
-                  readonly typeParams: { readonly length: 40 };
                   readonly many: false;
                 };
                 readonly updated_at: {
@@ -4516,11 +4514,7 @@ type ContractBase = Omit<
             readonly fields: {
               readonly content: {
                 readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 2000 };
-                };
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly createdAt: {
                 readonly nullable: false;
@@ -4548,11 +4542,7 @@ type ContractBase = Omit<
               };
               readonly title: {
                 readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 40 };
-                };
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly updatedAt: {
                 readonly nullable: false;

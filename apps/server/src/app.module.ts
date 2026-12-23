@@ -48,6 +48,8 @@ import { FeedingSpotsModule } from './feeding-spots/feeding-spots.module.js';
 import { NeighborhoodsModule } from './neighborhoods/neighborhoods.module.js';
 import { FeedingSosModule } from './feeding-sos/feeding-sos.module.js';
 import { MaintenanceModule } from './maintenance/maintenance.module.js';
+import { NoticesModule } from './notices/notices.module.js';
+import { AdminNoticesModule } from './admin/notices/notices.module.js';
 
 /**
  * 사용자 앱 API 모듈 (`gilnyang.com/api/v1/*`, 06 §2).
@@ -72,7 +74,8 @@ const USER_API_MODULES: Type[] = [
   CareLogsModule,
   FeedingSosModule,
   // ── E: 공지 · 초대 코드
-  // NoticesModule, InviteCodesModule,
+  NoticesModule,
+  // InviteCodesModule,
 ];
 
 /**
@@ -89,7 +92,8 @@ const ADMIN_API_MODULES: Type[] = [
   // ── D·E: 승급 신청(A2 — 화면 E, 승인/반려 D)
   // AdminGuardianApplicationsModule,
   // ── E: 공지(A4) · 초대 코드(A7)
-  // AdminNoticesModule, AdminInviteCodesModule,
+  AdminNoticesModule,
+  // AdminInviteCodesModule,
 ];
 
 // 개발용 로그인 모듈은 운영(NODE_ENV=production)이 아닐 때만 등록, 운영에서는 라우트 생성 X (01 §6.1).
