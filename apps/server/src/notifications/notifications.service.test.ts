@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — NotificationService 단위 테스트
 // 📍 이 파일: apps/server/src/notifications/notifications.service.test.ts
-// 🔨 상태: 단위 테스트(2026-12-19) — notify · list · markRead · getUnreadCount. 리포지토리는 가짜(vi.fn).
+// 🔨 상태: 단위 테스트(2026-12-19) — notify · list · markRead · getUnreadCount. 리포지토리는 가짜(vi.fn). · 타입 13종(SOS_CREATED, 2026-12-23).
 //          실제 DB 저장·조회는 확인하지 않았어요(미검증).
 // ══════════════════════════════════════════════════════════════
 
@@ -236,7 +236,7 @@ describe('NotificationService.getUnreadCount', () => {
 });
 
 describe('알림 타입 상수 (01 §6.5)', () => {
-  it('활동 알림은 정책 표의 12종이에요 (SOS_CREATED는 팀 확인 전이라 없어요)', () => {
+  it('활동 알림은 정책 표의 13종이에요 (SOS_CREATED는 2026-12-23 팀 결정으로 추가)', () => {
     expect(Object.keys(NOTIFICATION_TYPE).sort()).toEqual(
       [
         'CONTENT_HIDDEN',
@@ -248,12 +248,13 @@ describe('알림 타입 상수 (01 §6.5)', () => {
         'SOS_CLOSED',
         'SOS_COMPLETED',
         'SOS_CORRECTED',
+        'SOS_CREATED',
         'SOS_EXPIRED',
         'SOS_REOPENED',
         'SOS_TIME_PASSED',
       ].sort(),
     );
-    expect(Object.keys(NOTIFICATION_TYPE)).toHaveLength(12);
+    expect(Object.keys(NOTIFICATION_TYPE)).toHaveLength(13);
   });
 
   it('키와 값이 같아요 (DB에는 값이 저장돼요)', () => {

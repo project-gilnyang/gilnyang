@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.ts
-// 🔨 상태: closeActiveBySpot·closeActiveByRequester·reopenByAcceptor·getSpotSosView 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · API 7개 구현(2026-12-21) · Cron ② 만료 · 알림 구현(2026-12-21) · 밥자리 삭제 · 운영 조치 마감 SOS를 3km 안 이웃에게도 공개(2026-12-22, Figma). · 상세 응답에 밥자리 카드(state · 구+동 · 요청자만 주소 · 좌표 · 첫 사진) · 수락자 닉네임 추가(2026-12-22, Figma) · 상세 주소를 이웃 · 수락자에게도 공개(2026-12-22, Figma ⑰). · Cron ① 시간대 지남 알림(notifyTimePassed) 구현(2026-12-23).
+// 🔨 상태: closeActiveBySpot·closeActiveByRequester·reopenByAcceptor·getSpotSosView 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · API 7개 구현(2026-12-21) · Cron ② 만료 · 알림 구현(2026-12-21) · 밥자리 삭제 · 운영 조치 마감 SOS를 3km 안 이웃에게도 공개(2026-12-22, Figma). · 상세 응답에 밥자리 카드(state · 구+동 · 요청자만 주소 · 좌표 · 첫 사진) · 수락자 닉네임 추가(2026-12-22, Figma) · 상세 주소를 이웃 · 수락자에게도 공개(2026-12-22, Figma ⑰). · Cron ① 시간대 지남 알림(notifyTimePassed) 구현(2026-12-23) · SOS 작성 시 3km 안 수호집사에게 SOS_CREATED 알림 · Cron ① 제목을 Figma 확정 문구로(2026-12-23).
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.module.ts, feeding-sos.repository.ts, feeding-sos.scheduler.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -29,6 +29,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -73,6 +74,8 @@ const TIME_PASSED_SLOTS = ['MORNING', 'AFTERNOON'] as const satisfies readonly S
 
 @Injectable()
 export class SosService {
+  private readonly logger = new Logger(SosService.name);
+
   constructor(
     private readonly feedingSosRepository: FeedingSosRepository,
     private readonly notificationService: NotificationService,
@@ -214,8 +217,36 @@ export class SosService {
         timeSlot: input.timeSlot,
         memo: input.memo,
       });
-      // TODO(팀 확인 후 SOS_CREATED 추가): 3km 이웃 수호집사에게 알림 (정책 04 §6.6 · §14 #1)
-      //   C findGuardianIdsWithin(spot.lat, spot.lng, 3, { excludeUserId: userId }) → afterCommit + notify
+      // 밥자리 3km 안 수호집사(요청자 제외)에게 SOS_CREATED (정책 04 §6.6, 2026-12-23 팀 결정).
+      // 받는 사람 찾기도 커밋 뒤에 해요: 트랜잭션을 짧게 두고, 조회 · 알림이 실패해도 SOS 작성은 그대로 성공.
+      // 0명이면 아무것도 보내지 않아요(작성자에게 따로 알리지 않음).
+      afterCommit(tx, async () => {
+        const guardianIds = await this.neighborhoodService.findGuardianIdsWithin(
+          spot.lat,
+          spot.lng,
+          DISTANCE.activityRadiusKm,
+          { excludeUserId: userId },
+        );
+        for (const guardianId of guardianIds) {
+          // 한 사람 저장이 실패해도 나머지에게는 보내요
+          try {
+            await this.notificationService.notify({
+              userId: guardianId,
+              type: 'SOS_CREATED',
+              title: '🚨 근처 밥자리에 급식 SOS가 열렸어요',
+              targetType: 'SOS',
+              targetId: sosId,
+              targetName: spot.alias,
+            });
+          } catch (error) {
+            this.logger.error(
+              `SOS_CREATED notify failed (sos ${sosId}, user ${guardianId}): ${
+                error instanceof Error ? error.message : String(error)
+              }`,
+            );
+          }
+        }
+      });
       return this.readDetail(tx, sosId, userId);
     });
   }
@@ -604,6 +635,7 @@ export class SosService {
    * - MORNING은 12시, AFTERNOON은 18시부터. EVENING은 Cron ② 만료, ANY는 알리지 않아요.
    * - 그날 그 밥자리에 급식 기록이 있으면 알리지 않아요 (repository에서 빼요).
    * - 보내기 전에 time_slot_notified_at을 먼저 표시해서, 표시에 성공한 SOS만 한 번 알려요.
+   * - 제목은 요청자 · 수락자 모두 Figma 확정 문구 `⏰ 급식 SOS 시간이 지났어요` (2026-12-23).
    * 알림을 보낸 SOS 수를 돌려줘요.
    */
   async notifyTimePassed(): Promise<number> {
@@ -640,7 +672,7 @@ export class SosService {
           this.notificationService.notify({
             userId: marked.requesterId,
             type: 'SOS_TIME_PASSED',
-            title: '⏰ 요청한 시간대가 지났는데 아직 완료 소식이 없어요',
+            title: '⏰ 급식 SOS 시간이 지났어요',
             targetType: 'SOS',
             targetId: marked.id,
             targetName,
@@ -652,7 +684,7 @@ export class SosService {
             this.notificationService.notify({
               userId: acceptorId,
               type: 'SOS_TIME_PASSED',
-              title: '⏰ 급식 완료를 알려 주세요',
+              title: '⏰ 급식 SOS 시간이 지났어요',
               targetType: 'SOS',
               targetId: marked.id,
               targetName,
