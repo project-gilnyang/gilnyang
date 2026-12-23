@@ -45,6 +45,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { UsersModule } from './users/users.module.js';
 import { MapModule } from './map/map.module.js';
 import { FeedingSpotsModule } from './feeding-spots/feeding-spots.module.js';
+import { NeighborhoodsModule } from './neighborhoods/neighborhoods.module.js';
 import { FeedingSosModule } from './feeding-sos/feeding-sos.module.js';
 import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { NoticesModule } from './notices/notices.module.js';
@@ -68,7 +69,7 @@ const USER_API_MODULES: Type[] = [
   // ── C: 지도 · 밥자리 · 동네
   MapModule,
   FeedingSpotsModule,
-  // NeighborhoodsModule,
+  NeighborhoodsModule,
   // ── D: 급식 SOS · 돌봄 일지 · 승급
   CareLogsModule,
   FeedingSosModule,

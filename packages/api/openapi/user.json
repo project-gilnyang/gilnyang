@@ -770,6 +770,55 @@
         ]
       }
     },
+    "/api/v1/neighborhoods/search": {
+      "get": {
+        "operationId": "NeighborhoodsController_search",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 30,
+              "example": "연남",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetNeighborhoodsSearchResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "동네 검색 (법정동)",
+        "tags": [
+          "Neighborhoods"
+        ]
+      }
+    },
     "/api/v1/map/pins": {
       "get": {
         "operationId": "MapController_getPins",
@@ -2529,6 +2578,54 @@
         "required": [
           "careCount",
           "isCared"
+        ]
+      },
+      "NeighborhoodSearchItemDto": {
+        "type": "object",
+        "properties": {
+          "regionCode": {
+            "type": "string",
+            "example": "1144012400",
+            "description": "법정동 코드"
+          },
+          "regionName": {
+            "type": "string",
+            "example": "마포구 연남동"
+          },
+          "addressName": {
+            "type": "string",
+            "example": "서울 마포구 연남동",
+            "description": "같은 이름의 동네를 구분하는 표시용"
+          },
+          "lat": {
+            "type": "number",
+            "example": 37.5644
+          },
+          "lng": {
+            "type": "number",
+            "example": 126.922
+          }
+        },
+        "required": [
+          "regionCode",
+          "regionName",
+          "addressName",
+          "lat",
+          "lng"
+        ]
+      },
+      "GetNeighborhoodsSearchResponseDto": {
+        "type": "object",
+        "properties": {
+          "regions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeighborhoodSearchItemDto"
+            }
+          }
+        },
+        "required": [
+          "regions"
         ]
       },
       "MapPinDto": {
