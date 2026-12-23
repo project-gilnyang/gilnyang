@@ -7,10 +7,19 @@
 
 import { type SyntheticEvent, useState } from 'react';
 import { useController, useForm } from 'react-hook-form';
+import Image from 'next/image';
 import Link from 'next/link';
 
 import { countGraphemes } from '@gilnyang/shared';
-import { Button, EmptyState, ErrorState, NotFoundPage, useCharLimit } from '@gilnyang/ui';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  NotFoundPage,
+  SafeImage,
+  Skeleton,
+  useCharLimit,
+} from '@gilnyang/ui';
 
 import * as styles from './page.css';
 
@@ -114,6 +123,94 @@ function HookFormDemo() {
   );
 }
 
+const logo = '/images/login-logo.png';
+// 투명한 모서리에서 로드 후 배경이 사라지는지 확인한다.
+const transparentIcon = '/icons/step-active.svg';
+// 네트워크나 별도 이미지 파일 없이 실제 디코딩 오류를 발생시킨다.
+const brokenImage = 'data:image/png;base64,AA==';
+
+function SafeImageDemo() {
+  const [broken, setBroken] = useState(true);
+  return (
+    <section className={styles.section}>
+      <h2 className={styles.heading}>SafeImage</h2>
+      <div className={styles.samples}>
+        <figure className={styles.sample}>
+          <SafeImage src={transparentIcon} alt="현재 단계" className={styles.thumbnail} />
+          <figcaption>정상</figcaption>
+        </figure>
+        <figure className={styles.sample}>
+          <SafeImage src={brokenImage} alt="고양이 사진" className={styles.thumbnail} />
+          <figcaption>불러오기 실패</figcaption>
+        </figure>
+        <figure className={styles.sample}>
+          <SafeImage src={null} alt="프로필 사진" className={styles.avatar} />
+          <figcaption>주소 없음</figcaption>
+        </figure>
+        <figure className={styles.sample}>
+          <SafeImage src="" alt="" className={styles.decoration} />
+          <figcaption>빈 주소 · 장식용</figcaption>
+        </figure>
+        <figure className={styles.sample}>
+          <SafeImage src={transparentIcon} alt="현재 단계 원형 아이콘" className={styles.avatar} />
+          <figcaption>원형</figcaption>
+        </figure>
+        <figure className={styles.sample}>
+          <SafeImage
+            src={transparentIcon}
+            alt="현재 단계"
+            className={styles.thumbnail}
+            renderImage={(props) => <Image {...props} fill sizes="80px" unoptimized />}
+          />
+          <figcaption>next/image · fill</figcaption>
+        </figure>
+      </div>
+      <div className={styles.row}>
+        <div className={styles.imageFrame}>
+          <SafeImage src={broken ? brokenImage : logo} alt="주소 전환 예시" />
+        </div>
+        <Button
+          type="button"
+          size="md"
+          variant="secondary"
+          onClick={() => setBroken((value) => !value)}
+        >
+          {broken ? '정상 주소로 변경' : '실패 주소로 변경'}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function SkeletonDemo() {
+  return (
+    <section className={styles.section}>
+      <h2 className={styles.heading}>Skeleton ㊻</h2>
+      <div className={styles.list} role="group" aria-label="안부 목록" aria-busy="true">
+        <div className={styles.profile}>
+          <Skeleton variant="circle" width={48} />
+          <div className={styles.field}>
+            <Skeleton variant="text" width="min(100%, 250px)" height={26} />
+            <Skeleton variant="text" width="min(72%, 180px)" height={26} />
+          </div>
+        </div>
+        <div className={styles.filters}>
+          <Skeleton variant="text" width={70} height={20} />
+          <Skeleton width={120} height={28} radius="r3_5" />
+        </div>
+        <div className={styles.cards}>
+          <div className={styles.card}>
+            <Skeleton />
+          </div>
+          <div className={styles.card}>
+            <Skeleton />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function ErrorStateDemo() {
   const [retrying, setRetrying] = useState(false);
   const [calls, setCalls] = useState(0);
@@ -157,6 +254,9 @@ export function StatesPreviewClient() {
         <PlainInputDemo />
         <HookFormDemo />
       </section>
+
+      <SafeImageDemo />
+      <SkeletonDemo />
 
       <section className={styles.section}>
         <h2 className={styles.heading}>EmptyState (문구는 예시, 기본 문구 없음)</h2>

@@ -1,9 +1,33 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — 공용 UI 컴포넌트
-// 📍 이 파일: packages/ui/src/components/Skeleton/Skeleton.tsx
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — Skeleton.css.ts, index.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 00 §4 및 05 §3,6.1 기준. 색상 토큰만 사용; 접근성·키보드·로딩·오류 상태 검증.
-export {};
+// 담당 E · 정책 00 §4.3, 05 §3.3. ㊻의 목록 모양은 각 화면이 조합한다.
+import type { CSSProperties } from 'react';
+import clsx from 'clsx';
+
+import { vars } from '@gilnyang/theme';
+
+import * as styles from './Skeleton.css';
+
+export interface SkeletonProps {
+  variant?: 'rect' | 'circle' | 'text';
+  width?: CSSProperties['width'];
+  height?: CSSProperties['height'];
+  radius?: keyof typeof vars.radius;
+  className?: string;
+}
+
+/**
+ * rect의 기본 높이 100%는 부모 높이가 정해져 있어야 한다. 그 외에는 height를 전달한다.
+ * circle은 width를 지름으로 사용한다. 로딩 안내는 상위 목록에서 한 번만 제공한다.
+ */
+export function Skeleton({ variant = 'rect', width, height, radius, className }: SkeletonProps) {
+  return (
+    <span
+      aria-hidden="true"
+      className={clsx(styles.block, styles.shape[variant], className)}
+      style={{
+        width,
+        height: variant === 'circle' ? undefined : height,
+        borderRadius: radius ? vars.radius[radius] : undefined,
+      }}
+    />
+  );
+}

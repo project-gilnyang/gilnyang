@@ -54,6 +54,7 @@ export interface BottomSheetProps {
 
 /**
  * 사용자 앱의 접근성 있는 하단 시트입니다.
+ * 잠깐 띄우는 모달 시트 전용. 지도 위에 계속 떠 있는 시트(예: 홈 지도 CatListSheet)는 vaul을 직접 쓴다
  *
  * @remarks
  * 부모가 `open` 상태와 저장 동작을 관리합니다. 제출 중에는 `loading`을 켜고, 성공 후 부모가
