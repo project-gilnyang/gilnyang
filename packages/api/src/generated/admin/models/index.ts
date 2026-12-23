@@ -8,10 +8,13 @@
 
 export * from './adminNoticeItemDto';
 export * from './errorResponseDto';
+export * from './getAdminMeResponseDto';
 export * from './getAdminNoticeResponseDto';
 export * from './getAdminNoticesResponseDto';
 export * from './getNoticesParams';
 export * from './maintenanceErrorResponseDto';
 export * from './noticeIdResponseDto';
 export * from './patchNoticeDto';
+export * from './postAdminLoginDto';
+export * from './postAdminLoginResponseDto';
 export * from './postNoticeDto';

@@ -39,6 +39,7 @@ import { PrismaModule } from './database/prisma.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DevModule } from './login-as/login-as.module.js';
+import { AdminAuthModule } from './admin/auth/auth.module.js';
 import { AdminDevModule } from './admin/login-as/login-as.module.js';
 import { CareLogsModule } from './care-logs/care-logs.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
@@ -86,7 +87,8 @@ const USER_API_MODULES: Type[] = [
  */
 const ADMIN_API_MODULES: Type[] = [
   // ── A: 어드민 로그인(A1) · 회원 관리(A3) · 점검 설정(A5)
-  // AdminAuthModule, AdminUsersModule, AdminMaintenanceModule,
+  AdminAuthModule,
+  // AdminUsersModule, AdminMaintenanceModule,
   // ── C: 콘텐츠 관리(A6)
   // AdminContentsModule,
   // ── D·E: 승급 신청(A2 — 화면 E, 승인/반려 D)
@@ -111,7 +113,7 @@ export const SWAGGER_MODULES = {
 @Module({
   imports: [
     // ── 앱 전체 공통 모듈 (주소 없음)
-    // TODO(A): ThrottlerModule — 요청 제한 (`@nestjs/throttler` 설치됨, 01 §7)
+    // 요청 제한(`@nestjs/throttler`)은 앱 전체가 아니라 어드민 로그인 모듈에만 있어요(admin/auth/auth.module.ts, 01 §7).
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env.development', //환경변수 파일의 경로 입력

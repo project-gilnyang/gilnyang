@@ -1,6 +1,115 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/admin/v1/auth/login": {
+      "post": {
+        "operationId": "AdminAuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostAdminLoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostAdminLoginResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "어드민 로그인 (성공하면 어드민 쿠키 8시간, IP당 1분 5회 제한)",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/admin/v1/auth/logout": {
+      "post": {
+        "operationId": "AdminAuthController_logout",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "로그아웃 성공 시 본문 없음"
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "어드민 로그아웃 (어드민 쿠키 삭제)",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/admin/v1/auth/me": {
+      "get": {
+        "operationId": "AdminAuthController_getMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAdminMeResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "로그인한 운영자 이메일 조회 (사이드바 Account)",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
     "/api/admin/v1/notices": {
       "get": {
         "operationId": "AdminNoticesController_list",
@@ -251,6 +360,49 @@
       }
     },
     "schemas": {
+      "PostAdminLoginDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "운영자 이메일(앞뒤 공백은 지워요)",
+            "maxLength": 120
+          },
+          "password": {
+            "type": "string",
+            "description": "비밀번호",
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "PostAdminLoginResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "로그인한 운영자 id"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "GetAdminMeResponseDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "로그인한 운영자 이메일"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
       "AdminNoticeItemDto": {
         "type": "object",
         "properties": {
