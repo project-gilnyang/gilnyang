@@ -3397,24 +3397,12 @@
           "regionName": {
             "type": "string",
             "example": "마포구 연남동",
-            "description": "구 + 동"
-          },
-          "lat": {
-            "type": "number",
-            "example": 37.5644,
-            "description": "동네 중심 위도"
-          },
-          "lng": {
-            "type": "number",
-            "example": 126.922,
-            "description": "동네 중심 경도"
+            "description": "구 + 동 (카카오 검색어로 써요)"
           }
         },
         "required": [
           "regionCode",
-          "regionName",
-          "lat",
-          "lng"
+          "regionName"
         ]
       },
       "PostGuardianPromoteByCodeDto": {

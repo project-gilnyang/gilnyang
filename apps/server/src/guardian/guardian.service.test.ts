@@ -22,6 +22,7 @@ import type {
 import type { NotificationService } from '../notifications/notifications.service.js';
 import type { UsersService } from '../users/users.service.js';
 import type { NeighborhoodService } from '../neighborhoods/neighborhoods.service.js';
+import type { NeighborhoodSearchService } from '../neighborhoods/neighborhood-search.service.js';
 import type { InviteCodeService } from '../invite-codes/invite-codes.service.js';
 import type { PrismaService } from '../database/prisma.service.js';
 import { GuardianApplicationService } from './guardian.service.js';
@@ -86,6 +87,7 @@ function buildService(repository: object) {
     neighborhoodService as unknown as NeighborhoodService,
     {} as InviteCodeService,
     {} as PrismaService,
+    {} as NeighborhoodSearchService,
   );
   return { service, notificationService, usersService, neighborhoodService };
 }

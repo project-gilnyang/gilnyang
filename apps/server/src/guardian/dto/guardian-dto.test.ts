@@ -21,18 +21,8 @@ function validate(metatype: new () => unknown, body: unknown): Promise<unknown> 
   return pipe.transform(body, { type: 'body', metatype });
 }
 
-const YEONNAM = {
-  regionCode: '1144012400',
-  regionName: '마포구 연남동',
-  lat: 37.5635,
-  lng: 126.9235,
-};
-const SEONGSU = {
-  regionCode: '1120011400',
-  regionName: '성동구 성수동1가',
-  lat: 37.54,
-  lng: 127.05,
-};
+const YEONNAM = { regionCode: '1144012400', regionName: '마포구 연남동' };
+const SEONGSU = { regionCode: '1120011400', regionName: '성동구 성수동1가' };
 const key = (n: number) => `private/evidence/42/0b6f1c1e-6a8e-4c11-9a43-4f7d0c1d2e3${n}.webp`;
 
 describe('PostGuardianPromoteByCodeDto', () => {
@@ -60,8 +50,10 @@ describe('PostGuardianPromoteByCodeDto', () => {
       { ...ok, neighborhoods: [YEONNAM, SEONGSU, { ...YEONNAM, regionCode: '1144012500' }] },
     ],
     ['같은 동네 두 번', { ...ok, neighborhoods: [YEONNAM, YEONNAM] }],
-    ['위도 범위 밖', { ...ok, neighborhoods: [{ ...YEONNAM, lat: 91 }] }],
-    ['좌표가 문자열', { ...ok, neighborhoods: [{ ...YEONNAM, lng: '126.9' }] }],
+    [
+      '좌표를 보냄(서버가 카카오로 구해요)',
+      { ...ok, neighborhoods: [{ ...YEONNAM, lat: 37.56, lng: 126.92 }] },
+    ],
     ['동네 이름 없음', { ...ok, neighborhoods: [{ ...YEONNAM, regionName: '' }] }],
     ['법정동 코드가 9자리', { ...ok, neighborhoods: [{ ...YEONNAM, regionCode: '114401240' }] }],
     ['법정동 코드에 글자', { ...ok, neighborhoods: [{ ...YEONNAM, regionCode: '11440124AB' }] }],

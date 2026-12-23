@@ -9,10 +9,6 @@
 export interface NeighborhoodInputDto {
   /** 법정동 코드(숫자 10자리) */
   regionCode: string;
-  /** 구 + 동 */
+  /** 구 + 동 (카카오 검색어로 써요) */
   regionName: string;
-  /** 동네 중심 위도 */
-  lat: number;
-  /** 동네 중심 경도 */
-  lng: number;
 }

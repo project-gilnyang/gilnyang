@@ -8,7 +8,11 @@
 // 트랜잭션은 콜백에 빈 tx를 넘기는 가짜예요(콜백이 던지면 롤백된 셈).
 // 실제 DB에서의 롤백(코드가 다시 UNUSED인지 등)은 이 테스트로 알 수 없어요.
 
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ERROR_CODE } from '@gilnyang/shared';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -17,6 +21,7 @@ import type { Tx } from '../common/transaction/transaction.types.js';
 import type { PrismaService } from '../database/prisma.service.js';
 import type { InviteCodeService } from '../invite-codes/invite-codes.service.js';
 import type { NeighborhoodService } from '../neighborhoods/neighborhoods.service.js';
+import type { NeighborhoodSearchService } from '../neighborhoods/neighborhood-search.service.js';
 import type { NotificationService } from '../notifications/notifications.service.js';
 import type { UsersService } from '../users/users.service.js';
 import type { GuardianRepository } from './guardian.repository.js';
@@ -27,17 +32,25 @@ const USER_ID = 42;
 const butler: RequestUser = { id: USER_ID, role: 'BUTLER', status: 'ACTIVE' };
 const guardian: RequestUser = { id: USER_ID, role: 'GUARDIAN_BUTLER', status: 'ACTIVE' };
 
+// 카카오(C verifyRegion)가 확인해 준 값 — 저장되는 값이에요
 const YEONNAM = {
   regionCode: '1144012400',
   regionName: '마포구 연남동',
-  lat: 37.5635,
-  lng: 126.9235,
+  lat: 37.5644,
+  lng: 126.922,
 };
 const SEONGSU = {
   regionCode: '1120011400',
   regionName: '성동구 성수동1가',
   lat: 37.54,
   lng: 127.05,
+};
+// 요청으로 오는 값 — 코드와 이름만. 이름이 달라도 저장은 카카오 값으로 해요
+const YEONNAM_INPUT = { regionCode: YEONNAM.regionCode, regionName: '연남동' };
+const SEONGSU_INPUT = { regionCode: SEONGSU.regionCode, regionName: '성수동1가' };
+const VERIFIED: Record<string, typeof YEONNAM> = {
+  [YEONNAM.regionCode]: YEONNAM,
+  [SEONGSU.regionCode]: SEONGSU,
 };
 const KEY_1 = `private/evidence/${USER_ID}/0b6f1c1e-6a8e-4c11-9a43-4f7d0c1d2e3f.webp`;
 const KEY_2 = `private/evidence/${USER_ID}/1c7f2d2f-7b9f-4d22-8b54-5a8e1d2e3f40.webp`;
@@ -61,6 +74,11 @@ function setup() {
     check: vi.fn().mockResolvedValue({ issuerType: 'USER', issuerNickname: '연남_대장집사' }),
     consume: vi.fn().mockResolvedValue(true),
   };
+  const neighborhoodSearch = {
+    verifyRegion: vi.fn(
+      async (code: string): Promise<typeof YEONNAM | null> => VERIFIED[code] ?? null,
+    ),
+  };
   const transaction = vi.fn((fn: (tx: Tx) => Promise<unknown>) => fn(tx));
   const service = new GuardianApplicationService(
     repository as unknown as GuardianRepository,
@@ -69,8 +87,17 @@ function setup() {
     neighborhoodService as unknown as NeighborhoodService,
     inviteCodeService as unknown as InviteCodeService,
     { db: { transaction } } as unknown as PrismaService,
+    neighborhoodSearch as unknown as NeighborhoodSearchService,
   );
-  return { service, repository, usersService, neighborhoodService, inviteCodeService, transaction };
+  return {
+    service,
+    repository,
+    usersService,
+    neighborhoodService,
+    inviteCodeService,
+    neighborhoodSearch,
+    transaction,
+  };
 }
 
 /** 오류 응답 본문까지 확인해요 */
@@ -159,7 +186,7 @@ describe('checkInviteCode', () => {
 // ── 코드 승급 ────────────────────────────────────────────────
 
 describe('promoteByCode', () => {
-  const dto = { code: 'gn-5jrv-3mkc', neighborhoods: [YEONNAM, SEONGSU] };
+  const dto = { code: 'gn-5jrv-3mkc', neighborhoods: [YEONNAM_INPUT, SEONGSU_INPUT] };
 
   it('한 tx에서 consume → promote(INVITE_CODE) → setInitial(slot 1, 2) 순서로 불러요', async () => {
     const { service, inviteCodeService, usersService, neighborhoodService, transaction } = setup();
@@ -184,7 +211,7 @@ describe('promoteByCode', () => {
   it('동네가 1곳이면 slot 1만 넣어요', async () => {
     const { service, neighborhoodService } = setup();
 
-    await service.promoteByCode(butler, { code: 'GN-5JRV-3MKC', neighborhoods: [YEONNAM] });
+    await service.promoteByCode(butler, { code: 'GN-5JRV-3MKC', neighborhoods: [YEONNAM_INPUT] });
 
     expect(neighborhoodService.setInitial).toHaveBeenCalledWith(tx, USER_ID, [
       { slot: 1, ...YEONNAM },
@@ -245,6 +272,48 @@ describe('promoteByCode', () => {
     );
     expect(inviteCodeService.consume).not.toHaveBeenCalled();
   });
+  it('동네는 트랜잭션 전에 요청의 코드 · 이름으로 verifyRegion을 불러요', async () => {
+    const { service, neighborhoodSearch, transaction } = setup();
+
+    await service.promoteByCode(butler, dto);
+
+    expect(neighborhoodSearch.verifyRegion).toHaveBeenCalledTimes(2);
+    expect(neighborhoodSearch.verifyRegion).toHaveBeenCalledWith(YEONNAM.regionCode, '연남동');
+    expect(neighborhoodSearch.verifyRegion).toHaveBeenCalledWith(SEONGSU.regionCode, '성수동1가');
+    expect(neighborhoodSearch.verifyRegion.mock.invocationCallOrder[1]).toBeLessThan(
+      transaction.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('확인되지 않는 동네가 있으면 400 `동네를 다시 선택해 주세요.`, 트랜잭션 · 코드 사용 없음', async () => {
+    const { service, neighborhoodSearch, inviteCodeService, transaction } = setup();
+    neighborhoodSearch.verifyRegion.mockResolvedValueOnce(YEONNAM).mockResolvedValueOnce(null);
+
+    const error = await service.promoteByCode(butler, dto).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      message: '동네를 다시 선택해 주세요.',
+    });
+    expect(transaction).not.toHaveBeenCalled();
+    expect(inviteCodeService.consume).not.toHaveBeenCalled();
+  });
+
+  it('카카오 장애(503)는 그대로 던지고 코드를 쓰지 않아요', async () => {
+    const { service, neighborhoodSearch, inviteCodeService, transaction } = setup();
+    const outage = new ServiceUnavailableException();
+    neighborhoodSearch.verifyRegion.mockRejectedValueOnce(outage);
+
+    await expect(service.promoteByCode(butler, dto)).rejects.toBe(outage);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(inviteCodeService.consume).not.toHaveBeenCalled();
+  });
+
+  it('형식이 틀린 코드면 카카오를 부르지 않아요', async () => {
+    const { service, neighborhoodSearch } = setup();
+
+    await service.promoteByCode(butler, { ...dto, code: 'GN-5JRV' }).catch(() => undefined);
+    expect(neighborhoodSearch.verifyRegion).not.toHaveBeenCalled();
+  });
 });
 
 // ── 승급 B 신청 ──────────────────────────────────────────────
@@ -253,7 +322,7 @@ describe('apply', () => {
   const dto = {
     intro: '연남동 골목에서 2년째 고양이 세 마리 밥을 챙기고 있어요.',
     imageKeys: [KEY_1, KEY_2],
-    neighborhoods: [YEONNAM, SEONGSU],
+    neighborhoods: [YEONNAM_INPUT, SEONGSU_INPUT],
   };
 
   const expected = {
@@ -343,6 +412,33 @@ describe('apply', () => {
 
     await expectError(service.apply(guardian, dto), ConflictException, ERROR_CODE.ALREADY_GUARDIAN);
     expect(transaction).not.toHaveBeenCalled();
+  });
+  it('신청 동네는 카카오가 확인한 이름 · 좌표로 저장해요 (요청 이름이 달라도)', async () => {
+    const { service, repository } = setup();
+
+    await service.apply(butler, dto);
+
+    expect(repository.createApplication).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ regions: [YEONNAM, SEONGSU] }),
+    );
+  });
+
+  it('확인되지 않는 동네가 있으면 400, 트랜잭션 없음', async () => {
+    const { service, neighborhoodSearch, repository, transaction } = setup();
+    neighborhoodSearch.verifyRegion.mockResolvedValueOnce(null);
+
+    await expect(service.apply(butler, dto)).rejects.toBeInstanceOf(BadRequestException);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(repository.createApplication).not.toHaveBeenCalled();
+  });
+
+  it('남의 사진 키면 카카오를 부르기 전에 400', async () => {
+    const { service, neighborhoodSearch } = setup();
+    const foreign = KEY_1.replace(`/${USER_ID}/`, '/7/');
+
+    await service.apply(butler, { ...dto, imageKeys: [foreign] }).catch(() => undefined);
+    expect(neighborhoodSearch.verifyRegion).not.toHaveBeenCalled();
   });
 });
 

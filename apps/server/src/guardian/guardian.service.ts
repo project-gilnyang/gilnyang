@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/guardian/guardian.service.ts
-// 🔨 상태: reject·approve 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · 409 오류 문구(message) 추가(2026-12-21) · approve에 A promote 연결(2026-12-21, 실패하면 409 APPLICATION_STATE_CHANGED) · approve에 C setInitial 연결 · 승급 API 4개(코드 확인 · 코드 승급 · 승급 B 신청 · 내 심사 중 신청) 구현(2026-12-23).
+// 🔨 상태: reject·approve 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · 409 오류 문구(message) 추가(2026-12-21) · approve에 A promote 연결(2026-12-21, 실패하면 409 APPLICATION_STATE_CHANGED) · approve에 C setInitial 연결 · 승급 API 4개(코드 확인 · 코드 승급 · 승급 B 신청 · 내 심사 중 신청) 구현 · 동네 값을 C verifyRegion으로 확인(2026-12-23).
 // 🔗 협력 및 연결 — guardian.controller.ts, guardian.module.ts, guardian.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.17 승급 심사 처리 — `GuardianApplicationService.approve` · `reject` (✅ 2026.12.04)
@@ -31,6 +31,10 @@ import { UsersService } from '../users/users.service.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { InviteCodeService } from '../invite-codes/invite-codes.service.js';
 import { NeighborhoodService } from '../neighborhoods/neighborhoods.service.js';
+import {
+  NeighborhoodSearchService,
+  type VerifiedRegion,
+} from '../neighborhoods/neighborhood-search.service.js';
 import type { NeighborhoodInputDto } from './dto/neighborhood-input.dto.js';
 import type { PostGuardianPromoteByCodeDto } from './dto/post-guardian-promote-by-code.dto.js';
 import type { PostGuardianApplicationsDto } from './dto/post-guardian-applications.dto.js';
@@ -82,9 +86,14 @@ function isPendingUniqueViolation(error: unknown): boolean {
   );
 }
 
-/** 요청의 동네 배열 → C setInitial 모양 (slot은 순서대로 1, 2) */
-function toInitialRegions(neighborhoods: NeighborhoodInputDto[]) {
-  return neighborhoods.map(({ regionCode, regionName, lat, lng }, index) => ({
+/** 카카오로 확인되지 않는 동네 (C verifyRegion이 null) — 2026-12-23 사용자 결정, 새 code 없이 기본 BAD_REQUEST */
+function invalidRegion() {
+  return new BadRequestException('동네를 다시 선택해 주세요.');
+}
+
+/** 확인된 동네 배열 → C setInitial 모양 (slot은 요청 순서대로 1, 2) */
+function toInitialRegions(regions: VerifiedRegion[]) {
+  return regions.map(({ regionCode, regionName, lat, lng }, index) => ({
     slot: (index + 1) as 1 | 2,
     regionCode,
     regionName,
@@ -102,6 +111,7 @@ export class GuardianApplicationService {
     private readonly neighborhoodService: NeighborhoodService,
     private readonly inviteCodeService: InviteCodeService,
     private readonly prismaService: PrismaService,
+    private readonly neighborhoodSearch: NeighborhoodSearchService,
   ) {}
 
   // ── 승급 API (04 §8.3, 2026-12-23) ─────────────────────────
@@ -132,17 +142,19 @@ export class GuardianApplicationService {
   /**
    * 초대 코드 승급 (위저드 · 승급 A) — 한 트랜잭션: E consume → A promote → C setInitial (04 §6.15).
    * 어느 단계든 실패하면 전부 되돌려요(코드도 다시 UNUSED).
+   * 동네는 트랜잭션 전에 카카오로 확인해요 — 틀리면 400, 카카오 장애면 503이고 코드는 쓰지 않아요.
    */
   async promoteByCode(user: RequestUser, dto: PostGuardianPromoteByCodeDto): Promise<void> {
     if (user.role !== 'BUTLER') throw alreadyGuardian();
     const code = normalizeInviteCode(dto.code);
     if (!code) throw invalidInviteCode();
+    const regions = await this.#verifyRegions(dto.neighborhoods);
 
     await this.prismaService.db.transaction(async (tx) => {
       if (!(await this.inviteCodeService.consume(tx, code, user.id))) throw invalidInviteCode();
       // 위 role 확인 뒤 다른 요청(승급 B 승인 등)으로 먼저 수호집사가 되면 false → 롤백
       if (!(await this.usersService.promote(tx, user.id, 'INVITE_CODE'))) throw alreadyGuardian();
-      await this.neighborhoodService.setInitial(tx, user.id, toInitialRegions(dto.neighborhoods));
+      await this.neighborhoodService.setInitial(tx, user.id, toInitialRegions(regions));
     });
   }
 
@@ -159,6 +171,8 @@ export class GuardianApplicationService {
     if (!dto.imageKeys.every((key) => key.startsWith(ownPrefix))) {
       throw new BadRequestException('증빙 사진을 다시 올려 주세요.');
     }
+    // 신청할 때 확인한 카카오 값을 저장해요. 승인(approve)은 저장된 값을 복사만 해요.
+    const regions = await this.#verifyRegions(dto.neighborhoods);
 
     try {
       return await this.prismaService.db.transaction(async (tx) => {
@@ -167,12 +181,7 @@ export class GuardianApplicationService {
           userId: user.id,
           intro: dto.intro,
           imageKeys: dto.imageKeys,
-          regions: dto.neighborhoods.map(({ regionCode, regionName, lat, lng }) => ({
-            regionCode,
-            regionName,
-            lat,
-            lng,
-          })),
+          regions,
         });
         return this.#loadApplication(tx, id);
       });
@@ -189,6 +198,21 @@ export class GuardianApplicationService {
       const pending = await this.guardianRepository.findPendingByUser(tx, userId);
       return { application: pending ? await this.#loadApplication(tx, pending.id) : null };
     });
+  }
+
+  /**
+   * 요청의 동네를 C verifyRegion(카카오)으로 확인해 카카오 값으로 바꿔요. 순서는 그대로예요.
+   * 서버는 프론트가 보낸 이름 · 좌표를 믿지 않아요(2026-12-23 사용자 결정, C와 합의).
+   * DB 트랜잭션 밖에서 불러요(외부 호출 중 잠금을 쥐지 않도록). 카카오 장애 503은 그대로 던져요.
+   */
+  async #verifyRegions(neighborhoods: NeighborhoodInputDto[]): Promise<VerifiedRegion[]> {
+    const verified = await Promise.all(
+      neighborhoods.map(({ regionCode, regionName }) =>
+        this.neighborhoodSearch.verifyRegion(regionCode, regionName),
+      ),
+    );
+    if (verified.some((region) => region === null)) throw invalidRegion();
+    return verified as VerifiedRegion[];
   }
 
   /** 접수 완료 화면에 필요한 칸을 모아요 */
