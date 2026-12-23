@@ -26,6 +26,7 @@ const responseSchema = z.object({
         .object({
           b_code: z.string(),
           address_name: z.string(),
+          region_1depth_name: z.string(),
           region_2depth_name: z.string(),
           region_3depth_name: z.string(),
         })
