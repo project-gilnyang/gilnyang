@@ -9,8 +9,9 @@
 // ══════════════════════════════════════════════════════════════
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { isAxiosError } from 'axios';
 
-import { GetCatsMineSort, type MyCatItemDto } from '@gilnyang/api/user';
+import { GetCatsMineSort, useGetMe, type MyCatItemDto } from '@gilnyang/api/user';
 import { CatCardArt } from '@gilnyang/cat-card';
 import { toKst } from '@gilnyang/shared';
 import { Button, EmptyState, ErrorState } from '@gilnyang/ui';
@@ -51,6 +52,9 @@ export function CatsPage() {
       onClose={clearPendingRevealCat}
     />
   ) : null;
+  const me = useGetMe({ query: { retry: false, staleTime: 60_000 } });
+  const isAuthenticated = Boolean(me.data);
+
   const {
     data,
     isError,
@@ -61,7 +65,7 @@ export function CatsPage() {
     isFetchNextPageError,
     fetchNextPage,
     refetch,
-  } = useMyCats(sort);
+  } = useMyCats(sort, isAuthenticated);
 
   const sentinelRef = useRef<HTMLDivElement>(null);
   const canLoadMore = hasNextPage && !isFetching && !isFetchNextPageError && !isPlaceholderData;
@@ -80,6 +84,45 @@ export function CatsPage() {
     observer.observe(sentinel);
     return () => observer.disconnect();
   }, [canLoadMore, fetchNextPage]);
+
+  if (me.isPending) {
+    return (
+      <>
+        <div className={styles.centerState}>
+          <p className={styles.stateText} role="status">
+            고양이 목록을 불러오는 중이에요...
+          </p>
+        </div>
+        {revealOverlay}
+      </>
+    );
+  }
+
+  if (!isAuthenticated) {
+    const isUnauthenticated =
+      !me.isError || (isAxiosError(me.error) && me.error.response?.status === 401);
+    return (
+      <>
+        <div className={styles.centerState}>
+          {isUnauthenticated ? (
+            <div className={styles.loginPrompt}>
+              <span className={styles.loginIcon} aria-hidden="true">
+                🔒
+              </span>
+              <h2 className={styles.loginTitle}>로그인이 필요해요</h2>
+              <p className={styles.loginDesc}>로그인하면 내가 등록한 고양이 도감을 볼 수 있어요.</p>
+              <Link href="/login" className={styles.loginButton}>
+                로그인하기
+              </Link>
+            </div>
+          ) : (
+            <ErrorState onRetry={() => void me.refetch()} retrying={me.isFetching} />
+          )}
+        </div>
+        {revealOverlay}
+      </>
+    );
+  }
 
   if (!data) {
     return (
