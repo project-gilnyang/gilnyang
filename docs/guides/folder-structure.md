@@ -26,6 +26,7 @@ docs/        정책, ERD, 개발 가이드, 약관 작업 공간
 
 - `apps/web/src/app`의 두 Route Group은 URL에 포함되지 않는다. 위저드 단계·바텀시트·모달·카드 오버레이는 별도 URL을 만들지 않는다. 기존 세부 URL의 팀 확인 상태는 유지한다.
   - 루트 `layout.tsx`에서 테마·글꼴·메타데이터·AppProviders를 유지한다. `error.tsx`·`loading.tsx`·`not-found.tsx`는 하위 AppLayout 적용이 보장되지 않는다. `healthz/`·`manifest.ts`·`robots.ts`·`sitemap.ts`도 루트에 둔다.
+  - 검색 노출(2026-12-23, 정책 05 §6.4·07): 루트 layout 기본 `noindex`는 유지하고 홈(`(tabs)/page.tsx`)·`terms`·`privacy` 페이지 `metadata`만 `index`로 덮어쓴다(고양이 상세는 B의 `generateMetadata`). 새 페이지는 따로 정하지 않으면 `noindex`다. `robots.ts`는 `/api/`와 비공개 경로를 막고, 로그인이 필요한 새 경로를 만들면 `DISALLOWED_PATHS`에 추가한다. `/cats/[catId]`를 열어 두려고 `cats`는 `/cats$`·`/cats/new`·`/cats/*/edit`만 막는다. `sitemap.ts`는 1단계 3개만 내보내며 `lastModified`는 약관 시행일 이후에 넣는다. 사이트 주소는 `src/lib/site-url.ts`(`NEXT_PUBLIC_SITE_URL` 확인)를 layout·robots·sitemap이 함께 쓴다.
   - `(app)/layout.tsx`에서 일반 사용자 화면에 AppLayout을 한 번 적용한다(최대 440px, 최소 100dvh, 중앙 정렬).
   - `(app)/(tabs)/layout.tsx`는 홈·`cats/`·`care-logs/`·`me/`의 네 페이지에만 TabBarNavigation을 추가한다.
   - `(app)/` 바로 아래에 cats·me 하위 화면, feeding-sos·feeding-spots·guardian·login·maintenance·notices·notifications·privacy·suspended·terms를 둔다. B의 `cats/new/`는 page.tsx와 CatRegisterClient.tsx를 함께 둔다.

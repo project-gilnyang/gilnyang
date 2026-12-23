@@ -16,6 +16,8 @@ export const metadata: Metadata = {
   title: privacyDocument.title,
   // 루트 layout의 metadataBase 기준 절대 주소가 된다.
   alternates: { canonical: '/privacy' },
+  // 검색 노출 허용(정책 05 §6.6 · 07): 루트 layout의 기본 noindex를 덮어쓴다.
+  robots: { index: true, follow: true },
 };
 
 export default function Page() {
