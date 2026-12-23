@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — NestJS DI 연결
 // 📍 이 파일: apps/server/src/guardian/guardian.module.ts
-// 🔨 상태: 공유 함수 스텁 연결(GuardianApplicationService export) · 알림(NotificationsModule) 연결(2026-12-20) · A UsersModule(promote) 연결(2026-12-21) — controller · repository는 미연결.
+// 🔨 상태: 공유 함수 스텁 연결(GuardianApplicationService export) · 알림(NotificationsModule) 연결(2026-12-20) · A UsersModule(promote) 연결(2026-12-21) · controller · E InviteCodesModule(consume · check) · C NeighborhoodsModule(setInitial) 연결(2026-12-23).
 // 🔗 협력 및 연결 — guardian.controller.ts, guardian.repository.ts, guardian.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.17 승급 심사 처리 — `GuardianApplicationService.approve` · `reject` (✅ 2026.12.04)
@@ -21,14 +21,17 @@
 // `GuardianApplicationService.removeAllByUser(tx, userId)` | 탈퇴자의 승급 B 신청 · 증빙 사진 · 희망 동네 삭제, 사진 파일은 커밋 후 S3 삭제 | 없음 | A 탈퇴
 
 import { Module } from '@nestjs/common';
+import { InviteCodesModule } from '../invite-codes/invite-codes.module.js';
+import { NeighborhoodsModule } from '../neighborhoods/neighborhoods.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { UsersModule } from '../users/users.module.js';
+import { GuardianController } from './guardian.controller.js';
 import { GuardianApplicationService } from './guardian.service.js';
 import { GuardianRepository } from './guardian.repository.js';
 
 @Module({
-  imports: [NotificationsModule, UsersModule],
-  controllers: [],
+  imports: [NotificationsModule, UsersModule, InviteCodesModule, NeighborhoodsModule],
+  controllers: [GuardianController],
   providers: [GuardianApplicationService, GuardianRepository],
   exports: [GuardianApplicationService],
 })

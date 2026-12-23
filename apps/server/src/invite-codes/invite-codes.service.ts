@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — 비즈니스 정책
 // 📍 이 파일: apps/server/src/invite-codes/invite-codes.service.ts
-// 🔨 상태: 계약 함수 consume 구현(2026-12-22). 발급(generate · 발급 API) · 목록은 미구현.
+// 🔨 상태: 계약 함수 consume 구현(2026-12-22) · 읽기 전용 check 추가(2026-12-23, D 작성 — Figma `인증하기` 단계용, 정책 05 §6.8 미개정, 기존 consume은 그대로). 발급(generate · 발급 API) · 목록은 미구현.
 // 🔗 협력 및 연결 — invite-codes.repository.ts, invite-codes.module.ts, notifications/notifications.service.ts, common/transaction/after-commit.ts
 // 📚 근거 — 05 §6.8(`consume`), 00 §6.5(계약 함수 표), 01 §6.5(`INVITE_USED` 문구 · 이동), 01 §6.7, 04 §6.15(승급 A).
 //
@@ -11,6 +11,7 @@
 // POST /api/v1/me/invite-codes | 가드 M, A, G, S | 발급 (평생 3개, A `incrementInviteIssued`)
 // 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
 // `InviteCodeService.consume(tx, code, userId)` | 코드 원자 사용 | **함수 안**: 발급자 `INVITE_USED` (수호집사 코드만) | D 승급 A
+// `InviteCodeService.check(tx, code)` | 코드를 쓰지 않고 쓸 수 있는지만 확인 + 발급자 닉네임 | 없음 | D 승급 `인증하기` (2026-12-23 추가, 정책 미개정)
 import { Injectable } from '@nestjs/common';
 
 import { afterCommit } from '../common/transaction/after-commit.js';
@@ -24,6 +25,31 @@ export class InviteCodeService {
     private readonly inviteCodesRepository: InviteCodesRepository,
     private readonly notificationService: NotificationService,
   ) {}
+
+  /**
+   * 초대 코드를 **쓰지 않고** 지금 쓸 수 있는지만 확인해요. 쓸 수 있으면 `{ issuerType, issuerNickname }`, 아니면 null이에요.
+   *
+   * - Figma `㉘`~`㉚` · 위저드 Step 3의 `인증하기` 버튼용이에요. 실제 사용은 그다음 승급 때 `consume`으로 해요.
+   * - 조건은 `consume`과 같아요(UNUSED · 수호집사 코드면 발급자가 정지 중이 아님). null은 이유를 구분하지 않아요.
+   * - `issuerNickname`: 활동 중인 수호집사가 발급한 코드면 닉네임, 운영자 코드 · 탈퇴한 발급자면 null이에요.
+   *   화면에 무엇을 보여 줄지는 부른 쪽(D)이 `issuerType`으로 정해요(운영자 코드는 `운영자`).
+   * - 확인한 뒤 다른 사람이 먼저 쓰면 그다음 `consume`이 false예요(확인 결과를 보장하지 않아요).
+   * - `code`는 `consume`처럼 정리된 값을 받아요(`normalizeInviteCode`).
+   */
+  async check(
+    tx: Tx,
+    code: string,
+  ): Promise<{ issuerType: 'USER' | 'ADMIN'; issuerNickname: string | null } | null> {
+    const usable = await this.inviteCodesRepository.findUsable(tx, code);
+    if (!usable) return null;
+    if (usable.issuerType !== 'USER' || usable.issuerUserId === null) {
+      return { issuerType: 'ADMIN', issuerNickname: null };
+    }
+
+    const issuer = await this.inviteCodesRepository.findIssuerProfile(tx, usable.issuerUserId);
+    const issuerNickname = issuer?.status === 'ACTIVE' && issuer.nickname ? issuer.nickname : null;
+    return { issuerType: 'USER', issuerNickname };
+  }
 
   /**
    * 초대 코드를 한 번 사용해요. 사용됐으면 true, 아니면 false예요.

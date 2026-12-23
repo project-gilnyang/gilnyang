@@ -1594,6 +1594,157 @@
         ]
       }
     },
+    "/api/v1/guardian/invite-codes/check": {
+      "post": {
+        "operationId": "GuardianController_checkInviteCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostGuardianInviteCodesCheckDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostGuardianInviteCodesCheckResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "초대 코드 확인 (코드를 쓰지 않음, 발급자 닉네임). 틀리면 400, 이미 수호집사면 409",
+        "tags": [
+          "Guardian"
+        ]
+      }
+    },
+    "/api/v1/guardian/promote-by-code": {
+      "post": {
+        "operationId": "GuardianController_promoteByCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostGuardianPromoteByCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "초대 코드로 즉시 승급 + 활동 동네 (틀리면 400 INVALID_INVITE_CODE, 이미 수호집사면 409)",
+        "tags": [
+          "Guardian"
+        ]
+      }
+    },
+    "/api/v1/guardian/applications/me": {
+      "get": {
+        "operationId": "GuardianController_getMyApplication",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetGuardianApplicationsMeResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "내 심사 중 승급 B 신청 (없으면 application: null)",
+        "tags": [
+          "Guardian"
+        ]
+      }
+    },
+    "/api/v1/guardian/applications": {
+      "post": {
+        "operationId": "GuardianController_apply",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostGuardianApplicationsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardianApplicationDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "승급 B 신청 (사진 1~5 · 소개 20~200 · 동네 1~2). 심사 중이면 409, 이미 수호집사면 409",
+        "tags": [
+          "Guardian"
+        ]
+      }
+    },
     "/api/v1/notices": {
       "get": {
         "operationId": "NoticesController_list",
@@ -3207,6 +3358,207 @@
         },
         "required": [
           "expectedStatus"
+        ]
+      },
+      "PostGuardianInviteCodesCheckDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "GN-5JRV-3MKC",
+            "description": "입력한 그대로 보내도 돼요(서버가 정리)"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "InviteIssuerType": {
+        "type": "string",
+        "enum": [
+          "USER",
+          "ADMIN",
+          "WITHDRAWN"
+        ],
+        "description": "발급자 종류: USER 수호집사 · ADMIN 운영자 · WITHDRAWN 탈퇴한 수호집사"
+      },
+      "PostGuardianInviteCodesCheckResponseDto": {
+        "type": "object",
+        "properties": {
+          "issuerType": {
+            "example": "USER",
+            "description": "발급자 종류: USER 수호집사 · ADMIN 운영자 · WITHDRAWN 탈퇴한 수호집사",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InviteIssuerType"
+              }
+            ]
+          },
+          "issuerNickname": {
+            "type": "string",
+            "example": "연남_대장집사",
+            "description": "발급자 표시. 수호집사 코드면 닉네임, 운영자 코드면 `운영자`, 발급한 수호집사가 탈퇴했으면 `탈퇴한 사용자`"
+          }
+        },
+        "required": [
+          "issuerType",
+          "issuerNickname"
+        ]
+      },
+      "NeighborhoodInputDto": {
+        "type": "object",
+        "properties": {
+          "regionCode": {
+            "type": "string",
+            "example": "1144012400",
+            "description": "법정동 코드(숫자 10자리)"
+          },
+          "regionName": {
+            "type": "string",
+            "example": "마포구 연남동",
+            "description": "구 + 동 (카카오 검색어로 써요)"
+          }
+        },
+        "required": [
+          "regionCode",
+          "regionName"
+        ]
+      },
+      "PostGuardianPromoteByCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "GN-5JRV-3MKC",
+            "description": "입력한 그대로 보내도 돼요(서버가 정리)"
+          },
+          "neighborhoods": {
+            "minItems": 1,
+            "maxItems": 2,
+            "description": "거점 1, 2 순서",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeighborhoodInputDto"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "neighborhoods"
+        ]
+      },
+      "ApplicationNeighborhoodDto": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "number",
+            "enum": [
+              1,
+              2
+            ],
+            "description": "거점 번호"
+          },
+          "regionName": {
+            "type": "string",
+            "example": "마포구 연남동"
+          }
+        },
+        "required": [
+          "slot",
+          "regionName"
+        ]
+      },
+      "GuardianApplicationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING"
+            ],
+            "description": "심사 상태(이 API는 심사 중만 돌려줘요)"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-11-26T14:03:00+09:00",
+            "description": "신청 일시(KST)"
+          },
+          "neighborhoods": {
+            "description": "slot 순서",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApplicationNeighborhoodDto"
+            }
+          },
+          "imageCount": {
+            "type": "number",
+            "example": 2,
+            "description": "첨부 증빙 사진 수"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "createdAt",
+          "neighborhoods",
+          "imageCount"
+        ]
+      },
+      "GetGuardianApplicationsMeResponseDto": {
+        "type": "object",
+        "properties": {
+          "application": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GuardianApplicationDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "application"
+        ]
+      },
+      "PostGuardianApplicationsDto": {
+        "type": "object",
+        "properties": {
+          "intro": {
+            "type": "string",
+            "example": "연남동 골목에서 2년째 고양이 세 마리 밥을 챙기고 있어요.",
+            "minLength": 20,
+            "maxLength": 200
+          },
+          "imageKeys": {
+            "minItems": 1,
+            "maxItems": 5,
+            "example": [
+              "private/evidence/42/0b6f1c1e-6a8e-4c11-9a43-4f7d0c1d2e3f.webp"
+            ],
+            "description": "POST /uploads/images (purpose GUARDIAN_EVIDENCE)가 돌려준 키, 보여 줄 순서대로",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "neighborhoods": {
+            "minItems": 1,
+            "maxItems": 2,
+            "description": "거점 1, 2 순서",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeighborhoodInputDto"
+            }
+          }
+        },
+        "required": [
+          "intro",
+          "imageKeys",
+          "neighborhoods"
         ]
       },
       "NoticeItemDto": {
