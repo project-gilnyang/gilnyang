@@ -2559,12 +2559,18 @@
           "lng": {
             "type": "number",
             "example": 126.924
+          },
+          "hasOpenSos": {
+            "type": "boolean",
+            "example": false,
+            "description": "아직 수락되지 않은 급식 SOS(OPEN, 날짜가 오늘 이후)가 있으면 true"
           }
         },
         "required": [
           "id",
           "lat",
-          "lng"
+          "lng",
+          "hasOpenSos"
         ]
       },
       "GetFeedingSpotsNearbyResponseDto": {

@@ -51,6 +51,12 @@ export class FeedingSpotPinDto {
 
   @ApiProperty({ example: 126.924 })
   lng: number;
+
+  @ApiProperty({
+    example: false,
+    description: '아직 수락되지 않은 급식 SOS(OPEN, 날짜가 오늘 이후)가 있으면 true',
+  })
+  hasOpenSos: boolean;
 }
 
 export class GetFeedingSpotsNearbyResponseDto {

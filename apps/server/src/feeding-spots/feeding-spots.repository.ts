@@ -22,7 +22,7 @@
 // `NeighborhoodService.findGuardianIdsWithin(lat, lng, km = 3, { excludeUserId })` | 반경 안 `ACTIVE` 수호집사 ID (PostGIS) | 없음 | B 응급 제보, D SOS
 // `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
 import { Injectable } from '@nestjs/common';
-import { DISTANCE } from '@gilnyang/shared';
+import { DISTANCE, todayKst } from '@gilnyang/shared';
 
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { PrismaService } from '../database/prisma.service.js';
@@ -65,8 +65,17 @@ export class FeedingSpotsRepository {
     bounds: MapBounds,
     limit: number,
   ): Promise<SpotPin[]> {
+    // 급식 SOS는 읽기만 한다(주인은 D). 날짜가 지난 OPEN은 만료 Cron 전이어도 열린 것으로 보지 않는다.
+    const today = todayKst();
     const plan = this.prisma.db.raw.sql`
-      SELECT s.id, s.lat, s.lng
+      SELECT s.id, s.lat, s.lng,
+        EXISTS (
+          SELECT 1
+          FROM feeding_sos f
+          WHERE f.spot_id = s.id
+            AND f.status = 'OPEN'
+            AND f.target_date >= ${today}::date
+        ) AS has_open_sos
       FROM feeding_spots s
       WHERE s.deleted_at IS NULL
         AND (${spotId} = ${ANY_SPOT} OR s.id = ${spotId})
@@ -91,10 +100,16 @@ export class FeedingSpotsRepository {
         )
       ORDER BY s.created_at DESC, s.id DESC
       LIMIT ${limit}`
-      .returnsRow({ id: 'pg/int4@1', lat: 'pg/float8@1', lng: 'pg/float8@1' })
+      .returnsRow({
+        id: 'pg/int4@1',
+        lat: 'pg/float8@1',
+        lng: 'pg/float8@1',
+        has_open_sos: 'pg/bool@1',
+      })
       .build();
 
-    return await this.prisma.db.query(plan);
+    const rows = await this.prisma.db.query(plan);
+    return rows.map((r) => ({ id: r.id, lat: r.lat, lng: r.lng, hasOpenSos: r.has_open_sos }));
   }
 
   /** 누적 급식 수를 한 번의 UPDATE로 +1 · -1 한다(0 아래로 내려가지 않는다). */

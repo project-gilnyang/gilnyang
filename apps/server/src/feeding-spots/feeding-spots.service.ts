@@ -48,7 +48,9 @@ export class SpotService {
     const rows = await this.repository.findVisibleInBounds(user.id, bounds, SPOT_PIN_LIMIT + 1);
 
     return {
-      pins: rows.slice(0, SPOT_PIN_LIMIT).map((r) => ({ id: r.id, lat: r.lat, lng: r.lng })),
+      pins: rows
+        .slice(0, SPOT_PIN_LIMIT)
+        .map((r) => ({ id: r.id, lat: r.lat, lng: r.lng, hasOpenSos: r.hasOpenSos })),
       truncated: rows.length > SPOT_PIN_LIMIT,
     };
   }

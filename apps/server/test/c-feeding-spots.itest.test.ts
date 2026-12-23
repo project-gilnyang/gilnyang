@@ -13,6 +13,8 @@ import { randomUUID } from 'node:crypto';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { nowKst } from '@gilnyang/shared';
+
 import type { RequestUser } from '../src/common/decorators/req-user.decorator.js';
 import type { Tx } from '../src/common/transaction/transaction.types.js';
 import { PrismaService } from '../src/database/prisma.service.js';
@@ -218,6 +220,41 @@ describe.runIf(RUN)('C 밥자리 canView · nearby · 누적 급식 수 (공용 
         hidden.id,
         far.id,
       ]);
+    });
+  }, 60_000);
+
+  it('열린 SOS: 오늘 이후의 OPEN만 hasOpenSos가 true다', async () => {
+    await inRollback(async ({ tx, spots }) => {
+      const viewer = await createUser(tx);
+      const cases = [
+        { status: 'OPEN', days: 0, expected: true },
+        { status: 'OPEN', days: 1, expected: true },
+        { status: 'OPEN', days: -1, expected: false },
+        { status: 'ACCEPTED', days: 0, expected: false },
+        { status: 'EXPIRED', days: 0, expected: false },
+      ] as const;
+      const expected = new Map<number, boolean>();
+
+      for (const { status, days, expected: open } of cases) {
+        const spot = await createSpot(tx, viewer.id, 100);
+        await tx.orm.public.FeedingSos.create({
+          spotId: spot.id,
+          requesterId: viewer.id,
+          targetDate: nowKst().add(days, 'day').format('YYYY-MM-DD'),
+          timeSlot: 'MORNING',
+          memo: 'itest',
+          status,
+        });
+        expected.set(spot.id, open);
+      }
+      const none = await createSpot(tx, viewer.id, 100);
+      expected.set(none.id, false);
+
+      const { pins } = await spots.findVisibleNear(viewer, BOUNDS);
+      const actual = new Map(
+        pins.filter((p) => expected.has(p.id)).map((p) => [p.id, p.hasOpenSos]),
+      );
+      expect(actual).toEqual(expected);
     });
   }, 60_000);
 
