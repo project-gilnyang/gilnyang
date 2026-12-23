@@ -43,6 +43,50 @@ docs/        정책, ERD, 개발 가이드, 약관 작업 공간
 - `apps/server/test`: 통합 테스트 지원 영역. fixture/helper/setup은 실제 테스트 설계에 맞춰 사용한다.
 - 앱의 `public`: 정적 파일. 실제 자산만 추가하고 가짜 이미지·생성물을 두지 않는다.
 
+### 공통 이미지와 목록 로딩
+
+`@gilnyang/ui`에서 가져온다. 정상·실패·주소 변경과 목록 조합은 개발용 `/ui-preview/states`에서 확인할 수 있다.
+
+- `SafeImage`의 바깥 `span`은 `position: relative`이며 기본 너비와 높이는 각각 `100%`다. 부모의 두 치수를 정하거나 `className`으로 바깥 영역 크기를 지정한다. 비율로 정할 때는 너비와 `height: auto`, `aspectRatio`를 함께 지정한다. `next/image`의 `fill`도 이 영역을 채우므로 `position: static`으로 덮어쓰지 않는다.
+- 기본 이미지는 `<img>`이며 영역을 `cover`로 채운다. 로딩 중에는 회색 배경을 표시하고, 로드가 끝나면 배경을 제거해 이미지의 투명 영역을 유지한다. 주소가 없거나 공백뿐일 때와 로딩에 실패했을 때는 회색 바탕에 🐱를 표시한다. 주소가 바뀌면 로딩과 실패 상태를 초기화한다. `alt`는 필수이며 장식용은 `alt=""`로 지정한다.
+- `renderImage`는 클라이언트 컴포넌트에서 사용한다. 이미지의 `src`, `alt`, `className`, `onLoad`, `onError`를 모두 전달한다. 서명 URL에는 `unoptimized`를 사용한다.
+
+```tsx
+'use client';
+
+import Image from 'next/image';
+import { SafeImage } from '@gilnyang/ui';
+
+<>
+  <SafeImage src={cat.photoUrl} alt={cat.name} className={styles.thumbnail} />
+  <SafeImage
+    src={profileUrl}
+    alt="프로필 사진"
+    className={styles.avatar}
+    renderImage={(props) => <Image {...props} fill sizes="64px" unoptimized />}
+  />
+</>;
+```
+
+- `Skeleton`은 각 화면이 조합하는 로딩 블록이다. `rect`는 기본 너비·높이 `100%`와 반경 `r4`를 쓴다. 부모 높이가 정해지지 않았다면 `height`를 전달한다. `circle`은 `width`를 지름으로 쓰고 `text`는 기본 높이 16px와 반경 `r2`를 쓴다. `radius`에는 테마의 반경 키를 지정한다.
+- ㊻의 `#F1F2F4`는 테마에 없어 기존 `vars.color.bg.neutralWeak`(`#F3F4F5`)를 사용한다(사용자 결정). 움직임 줄이기를 켜면 애니메이션을 멈춘다. 각 블록은 `aria-hidden`이므로 상위 목록에 로딩 상태를 한 번 표시한다.
+
+```tsx
+import { Skeleton } from '@gilnyang/ui';
+
+<section aria-label="고양이 목록" aria-busy={isLoading}>
+  {isLoading ? (
+    <>
+      <Skeleton variant="circle" width={48} />
+      <Skeleton variant="text" width="70%" />
+      <Skeleton height={265} radius="r4" />
+    </>
+  ) : (
+    <CatList />
+  )}
+</section>;
+```
+
 ### 어드민 공통 셸과 목록
 
 - `apps/admin/src/app/(console)/layout.tsx`에서 `AdminShellNavigation`을 한 번 연결한다. 화면별로 `AdminLayout`이나 `main`을 중복해서 넣지 않는다. A1 로그인은 그룹 밖에 둔다.

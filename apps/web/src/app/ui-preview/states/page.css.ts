@@ -80,3 +80,61 @@ export const row = style({
   gap: vars.dimension.x3,
   alignItems: 'center',
 });
+
+export const samples = style({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(108px, 1fr))',
+  gap: vars.dimension.x3,
+});
+
+export const sample = style([
+  note,
+  {
+    display: 'grid',
+    gridTemplateRows: '80px auto',
+    placeItems: 'center',
+    gap: vars.dimension.x2,
+  },
+]);
+
+export const thumbnail = style({ width: 80, height: 80, borderRadius: vars.radius.r3 });
+export const avatar = style({
+  width: vars.dimension.x16,
+  height: vars.dimension.x16,
+  borderRadius: vars.radius.full,
+});
+export const decoration = style({
+  width: vars.dimension.x8,
+  height: vars.dimension.x8,
+  borderRadius: vars.radius.r2,
+});
+
+export const imageFrame = style({
+  width: 'min(100%, 192px)',
+  aspectRatio: '1',
+  borderRadius: vars.radius.r4,
+  overflow: 'hidden',
+});
+
+export const list = style({
+  display: 'grid',
+  gap: vars.dimension.x4,
+  width: '100%',
+  maxWidth: 398,
+});
+
+export const profile = style({
+  display: 'grid',
+  gridTemplateColumns: 'auto minmax(0, 1fr)',
+  gap: vars.dimension.x3,
+});
+
+export const filters = style([row, { justifyContent: 'space-between' }]);
+
+export const cards = style({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+  gap: vars.dimension.x3,
+});
+
+export const card = style({ aspectRatio: '193 / 265' });
