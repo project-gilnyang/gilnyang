@@ -1,14 +1,14 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — 비즈니스 정책
 // 📍 이 파일: apps/server/src/neighborhoods/neighborhoods.service.ts
-// 🔨 상태: setInitial · findGuardianIdsWithin 구현. removeAllByUser는 스텁, API 함수는 미구현.
+// 🔨 상태: setInitial · findGuardianIdsWithin 구현. removeAllByUser는 스텁. 검색은 neighborhood-search.service.ts, 내 활동 동네 API는 미구현.
 // 🔗 협력 및 연결 — neighborhoods.controller.ts, neighborhoods.module.ts, neighborhoods.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.12 동네 검색 `NeighborhoodSearch`, 6.13 `setInitial` (14일 제한)
 //
 // 권한·상태·트랜잭션 처리. 남의 테이블 쓰기는 주인 함수에 tx 전달. 알림 afterCommit.
 // 동네 1~2곳, 변경 14일 제한, 중심 반경 3km; PostGIS 사용.
-// GET /api/v1/neighborhoods/search | 가드 M, A, S | 행정동 검색 (위저드 · 마이 공용)
+// GET /api/v1/neighborhoods/search | 가드 M, A, S | 법정동 검색 (위저드 · 마이 공용)
 // GET /api/v1/me/neighborhoods | 가드 M, A, G, S | 활동 동네
 // POST /api/v1/me/neighborhoods | 가드 M, A, G, S | 동네 2 추가 (+14일)
 // PATCH /api/v1/me/neighborhoods/:slot | 가드 M, A, G, S | 동네 바꾸기 (14일 안이면 `400`)

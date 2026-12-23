@@ -43,6 +43,8 @@ export const envSchema = z
     NAVER_CLIENT_SECRET: z.string().trim().min(1),
     OAUTH_STATE_SECRET: z.string().min(32),
     KAKAO_REDIRECT_URI: z.url(),
+    // 동네 검색용. 없어도 서버는 켜지고 검색만 503
+    KAKAO_REST_API_KEY: z.string().trim().optional(),
     NAVER_REDIRECT_URI: z.url(),
     WITHDRAWAL_HASH_SALT: z.string().min(16),
     // FRONTEND_URL: z.url(),
