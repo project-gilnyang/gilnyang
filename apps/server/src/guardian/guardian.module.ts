@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — NestJS DI 연결
 // 📍 이 파일: apps/server/src/guardian/guardian.module.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: 공유 함수 스텁 연결(GuardianApplicationService export) · 알림(NotificationsModule) 연결(2026-12-20) · A UsersModule(promote) 연결(2026-12-21) — controller · repository는 미연결.
 // 🔗 협력 및 연결 — guardian.controller.ts, guardian.repository.ts, guardian.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.17 승급 심사 처리 — `GuardianApplicationService.approve` · `reject` (✅ 2026.12.04)
@@ -18,4 +18,18 @@
 // `SosService.getSpotSosView(viewer, spotId)` | 밥자리 화면용 SOS 정보 `view` (읽기 전용) | 없음 | C 밥자리 상세
 // `CareLogService.removeTodayBySpot(tx, spotId)` | 그 밥자리 오늘 급식 기록 · 메모 삭제, `{ removedLog }` 반환 | 없음 | C 밥자리 삭제 · 탈퇴 처리
 // `GuardianApplicationService.approve` / `reject(tx, id, adminId)` | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`) | **함수 안**: 신청자 `PROMOTION_RESULT` | E `A2`
-export {};
+// `GuardianApplicationService.removeAllByUser(tx, userId)` | 탈퇴자의 승급 B 신청 · 증빙 사진 · 희망 동네 삭제, 사진 파일은 커밋 후 S3 삭제 | 없음 | A 탈퇴
+
+import { Module } from '@nestjs/common';
+import { NotificationsModule } from '../notifications/notifications.module.js';
+import { UsersModule } from '../users/users.module.js';
+import { GuardianApplicationService } from './guardian.service.js';
+import { GuardianRepository } from './guardian.repository.js';
+
+@Module({
+  imports: [NotificationsModule, UsersModule],
+  controllers: [],
+  providers: [GuardianApplicationService, GuardianRepository],
+  exports: [GuardianApplicationService],
+})
+export class GuardianModule {}

@@ -19,4 +19,27 @@
 // `UserService.nextCatalogNo(tx, userId)` | 도감 번호 원자 +1 | 없음 | B
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
-export {};
+
+import { Controller, Get, UseGuards } from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { UsersService } from './users.service.js';
+import { MaintenanceGuard } from '../common/guards/maintenance.guard.js';
+import { AuthGuard } from '../common/guards/auth.guard.js';
+import { SuspendedUserGuard } from '../common/guards/suspended-user.guard.js';
+import { GetMeResponseDto } from './dto/get-me.dto.js';
+import { type RequestUser, ReqUser } from '../common/decorators/req-user.decorator.js';
+
+@ApiTags('me')
+@Controller('me')
+export class UsersController {
+  constructor(private readonly userService: UsersService) {}
+
+  //GET
+  @Get()
+  @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
+  @ApiOperation({ summary: '내 정보 + 최근 승급 신청 상태' })
+  @ApiOkResponse({ type: GetMeResponseDto })
+  async getMe(@ReqUser() user: RequestUser): Promise<GetMeResponseDto> {
+    return this.userService.getMe(user.id);
+  }
+}

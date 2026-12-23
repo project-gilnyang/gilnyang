@@ -8,10 +8,18 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.mjs",
     "lint": "eslint ."
   },
   "dependencies": {
-    "@vanilla-extract/css": "1.21.3"
+    "@gilnyang/shared": "workspace:*",
+    "@gilnyang/theme": "workspace:*",
+    "@radix-ui/react-dialog": "1.3.4",
+    "@vanilla-extract/css": "1.21.3",
+    "@vanilla-extract/recipes": "0.5.7",
+    "clsx": "2.1.1",
+    "vaul": "1.1.2",
+    "zustand": "5.1.0"
   },
   "peerDependencies": {
     "react": "^19.0.0",

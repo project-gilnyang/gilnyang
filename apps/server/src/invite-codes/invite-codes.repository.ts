@@ -1,9 +1,9 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — DB 접근
 // 📍 이 파일: apps/server/src/invite-codes/invite-codes.repository.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — invite-codes.controller.ts, invite-codes.module.ts, invite-codes.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 계약 함수 consume용 쿼리 구현(2026-12-22). 발급 · 목록 · 어드민 쿼리는 미구현.
+// 🔗 협력 및 연결 — invite-codes.service.ts, invite-codes.module.ts, database/prisma.service.ts
+// 📚 근거 — 05 §6.8(`consume`), 00 §6.5(남의 테이블은 읽기만), 01 §6.7(탈퇴한 발급자 코드).
 //
 // Prisma 사용. 소유 테이블만 변경; 트랜잭션 클라이언트 전달.
 // 수호집사 평생 3개; A incrementInviteIssued 호출; 원자 consume; 발급자 알림 커밋 후.
@@ -11,5 +11,29 @@
 // POST /api/v1/me/invite-codes | 가드 M, A, G, S | 발급 (평생 3개, A `incrementInviteIssued`)
 // 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
 // `InviteCodeService.consume(tx, code, userId)` | 코드 원자 사용 | **함수 안**: 발급자 `INVITE_USED` (수호집사 코드만) | D 승급 A
-// `NoticeService.removeReadsByUser(tx, userId)` | 탈퇴자의 공지 읽음 기록 삭제 | 없음 | A 탈퇴
-export {};
+import { Injectable } from '@nestjs/common';
+
+import type { Tx } from '../common/transaction/transaction.types.js';
+
+@Injectable()
+export class InviteCodesRepository {
+  /**
+   * 코드 1개를 USED로 바꾸는 한 문장 UPDATE예요. 바뀐 행의 발급 정보를 돌려줘요(0행이면 빈 배열).
+   * - `status = 'UNUSED'`인 코드만 바꿔요. 동시에 두 명이 같은 코드를 쓰면 PostgreSQL이 행을 잠그고
+   *   나중 요청은 바뀐 행(USED)으로 조건을 다시 확인하므로 한 명만 성공해요.
+   * - 발급자 사용자가 정지(SUSPENDED) 중인 코드는 바꾸지 않아요(05 §6.8, 정지가 풀리면 다시 사용 가능).
+   *   운영자 코드는 발급자 사용자가 없고, 탈퇴한 발급자는 WITHDRAWN이라 이 조건에 걸리지 않아요.
+   * - `code`는 UNIQUE라 바뀌는 행은 많아야 1개예요.
+   */
+  async consume(tx: Tx, code: string, userId: number) {
+    return await tx.orm.public.InviteCode.where({ code, status: 'UNUSED' })
+      .where((c) => c.issuerUser.none((u) => u.status.eq('SUSPENDED')))
+      .select('issuerType', 'issuerUserId')
+      .updateAll({ status: 'USED', usedByUserId: userId, usedAt: new Date() });
+  }
+
+  /** 발급자 상태를 같은 트랜잭션에서 읽어요(A의 users는 읽기만, 00 §6.5). 없으면 null이에요. */
+  findIssuerStatus(tx: Tx, issuerUserId: number) {
+    return tx.orm.public.User.where({ id: issuerUserId }).select('status').first();
+  }
+}

@@ -1,16 +1,61 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: B — HTTP 진입점
+// 👤 담당: B — HTTP 진입점 (공용 업로드)
 // 📍 이 파일: apps/server/src/uploads/uploads.controller.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — uploads.module.ts, uploads.repository.ts, uploads.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 02 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// DTO 검증, Swagger, 가드 적용. 서비스 호출만; DB 직접 접근 금지.
-// 원본 20MB, 긴 변 약 2048px, EXIF 제거, HEIC 변환; 비공개 키 저장 및 권한 확인 후 5분 서명 URL.
-// POST /api/v1/uploads/images | 가드 M, A, S | **공용 업로드**: 프로필 · 승급 B 증빙 · 밥자리 사진 → EXIF 제거 → 비공개 버킷 → S3 키
-// 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
-// `CatService.publicFilter()` | 남에게 보여도 되는 카드 조건 | — | C 지도 핀
-// `CatService.setHidden(tx, catId, hidden, adminId)` | 냥이 카드 운영자 숨김 | 없음 (작성자 알림은 C `A6`) | C `A6`
-// `CareService.removeAllByUser(tx, userId)` | 탈퇴자의 안부 챙기기 삭제 + 카드별 수 -1 | 없음 | A 탈퇴
-// `ImageUrlService.sign(key)` | 비공개 이미지 5분 서명 URL | — | A · C · D · E
-export {};
+// 🔨 상태: 구현 완료 — 가드(M, A, S) 및 @ReqUser() 연결 완료.
+// 🔗 협력 및 연결 — uploads.module.ts, uploads.service.ts, dto/post-uploads-images.dto.ts, common/guards/.
+// 📚 근거 — 02 §6.1·§8, 06 §2.1.
+// ══════════════════════════════════════════════════════════════
+
+import { IMAGE_UPLOAD } from '@gilnyang/shared';
+import { Body, Controller, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBody, ApiConsumes, ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+
+import { ReqUser, type RequestUser } from '../common/decorators/req-user.decorator.js';
+import { AuthGuard } from '../common/guards/auth.guard.js';
+import { MaintenanceGuard } from '../common/guards/maintenance.guard.js';
+import { SuspendedUserGuard } from '../common/guards/suspended-user.guard.js';
+import {
+  PostUploadsImagesDto,
+  PostUploadsImagesResponseDto,
+  UPLOAD_PURPOSE,
+} from './dto/post-uploads-images.dto.js';
+import { UploadsService, type UploadedImageFile } from './uploads.service.js';
+
+@ApiTags('Uploads')
+@UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
+@Controller('uploads')
+export class UploadsController {
+  constructor(private readonly uploadsService: UploadsService) {}
+
+  @Post('images')
+  @ApiOperation({ summary: '공용 이미지 업로드 (비공개 버킷 S3 키 반환)' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: { type: 'string', format: 'binary', description: '업로드할 이미지 파일 (최대 20MB)' },
+        purpose: {
+          type: 'string',
+          enum: Object.values(UPLOAD_PURPOSE),
+          description: '업로드 용도 (S3 비공개 버킷 경로 접두사 결정)',
+        },
+      },
+    },
+  })
+  @ApiCreatedResponse({ type: PostUploadsImagesResponseDto })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: IMAGE_UPLOAD.maxOriginalBytes },
+    }),
+  )
+  async uploadImage(
+    @ReqUser() user: RequestUser,
+    @UploadedFile() file: UploadedImageFile | undefined,
+    @Body() dto: PostUploadsImagesDto,
+  ): Promise<PostUploadsImagesResponseDto> {
+    return this.uploadsService.uploadImage(user.id, file, dto);
+  }
+}

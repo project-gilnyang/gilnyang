@@ -1,11 +1,37 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: B — 요청·응답 DTO
 // 📍 이 파일: apps/server/src/uploads/dto/post-uploads-images.dto.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — 호출하는 모듈 및 담당 정책의 협업 계약 확인. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 02 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// POST /api/v1/uploads/images | 가드 M, A, S
-// **공용 업로드**: 프로필 · 승급 B 증빙 · 밥자리 사진 → EXIF 제거 → 비공개 버킷 → S3 키
-// class-validator + Swagger @ApiProperty; 실제 필드/타입은 담당 정책 §8 확인. 이모지 길이는 GraphemeLength.
-export {};
+// 🔨 상태: 구현 완료 — 컨트롤러·서비스 연동 검증 필요.
+// 🔗 협력 및 연결 — uploads.controller.ts, uploads.service.ts.
+// 📚 근거 — 02 §6.1·§8, 06 §2.1.
+// ══════════════════════════════════════════════════════════════
+
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsEnum, IsOptional } from 'class-validator';
+
+export const UPLOAD_PURPOSE = {
+  PROFILE: 'PROFILE',
+  GUARDIAN_EVIDENCE: 'GUARDIAN_EVIDENCE',
+  FEEDING_SPOT: 'FEEDING_SPOT',
+} as const;
+
+export type UploadPurpose = (typeof UPLOAD_PURPOSE)[keyof typeof UPLOAD_PURPOSE];
+
+export class PostUploadsImagesDto {
+  @ApiPropertyOptional({
+    enum: UPLOAD_PURPOSE,
+    description: '업로드 용도 (S3 비공개 버킷 경로 접두사 결정)',
+    example: UPLOAD_PURPOSE.FEEDING_SPOT,
+  })
+  @IsOptional()
+  @IsEnum(UPLOAD_PURPOSE)
+  purpose?: UploadPurpose;
+}
+
+export class PostUploadsImagesResponseDto {
+  @ApiProperty({
+    description: '비공개 S3 버킷에 저장된 객체 키 (WebP)',
+    example: 'private/spot/42/9f1c8a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b.webp',
+  })
+  key: string;
+}

@@ -12,15 +12,16 @@
 - **`users`**: 카카오·네이버 소셜 로그인 전용 (`BUTLER` / `GUARDIAN_BUTLER`).
 - **`admins`**: 이메일·비밀번호 로그인 전용, DB 시드 스크립트로 발급, 서비스 점검(`503`) 중에도 독립 접근 가능하도록 테이블·세션 분리.
 
-### 1.2 삭제 · 파기 정책 (데이터 성격별 3분류)
+### 1.2 삭제 · 파기 정책 (데이터 성격별 분류)
 
-| 분류                      | 대상 테이블                                                          | 방식                                           | 이유                                                                                                     |
-| ------------------------- | -------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| **핵심 콘텐츠**           | `cats`, `feeding_spots`, `feeding_spot_images`, `notices`            | **소프트 딜리트 (`deleted_at`)**               | 도감 번호(`NO. 001`) 재사용 금지, 삭제된 밥자리 과거 기록(`㉞`·`㊳`) 열람, 공지 삭제 시 `㉟` 분기        |
-| **회원 · 개인정보**       | `users`                                                              | **익명화(`WITHDRAWN`) + 개인정보 `NULL` 파기** | 닉네임 즉시 해제 · 소셜 정보 즉시 파기 원칙 준수 + 냥이 카드(`탈퇴한 사용자`) · 어드민(`A3-5`) 연결 유지 |
-| **임시 차단 · 개인 알림** | `withdrawn_rejoin_blocks`, `notifications`, `web_push_subscriptions` | **물리 삭제**                                  | 14일 재가입 차단 해시 만료 후 영구 파기, 탈퇴/로그아웃 시 개인 알림·푸시 구독 파기                       |
-| **임시 AI 분석 작업**     | `cat_analyses`                                                       | **만료 후 물리 삭제**                          | `㉜-1` 분석 결과 임시 보관 (`used_at` 이후 또는 `expires_at` 경과 미사용 건 배치 정리)                   |
-| **반복 토글 · 일지**      | `cat_cares`, `care_logs`, `care_memos`                               | **물리 삭제**                                  | 안부 챙기기/급식 완료/돌봄 메모(0자 저장) 반복 토글 시 유니크 키 충돌 방지                               |
+| 분류                      | 대상 테이블                                                                                                        | 방식                                           | 이유                                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **핵심 콘텐츠**           | `cats`, `feeding_spots`, `feeding_spot_images`, `notices`                                                          | **소프트 딜리트 (`deleted_at`)**               | 도감 번호(`NO. 001`) 재사용 금지, 삭제된 밥자리 과거 기록(`㉞`·`㊳`) 열람, 공지 삭제 시 `㉟` 분기                     |
+| **회원 · 개인정보**       | `users`                                                                                                            | **익명화(`WITHDRAWN`) + 개인정보 `NULL` 파기** | 닉네임 즉시 해제 · 소셜 정보 즉시 파기 원칙 준수 + 냥이 카드(`탈퇴한 사용자`) · 어드민(`A3-5`) 연결 유지              |
+| **임시 차단 · 개인 알림** | `withdrawn_rejoin_blocks`, `notifications`, `web_push_subscriptions`, `notice_reads`                               | **물리 삭제**                                  | 14일 재가입 차단 해시 만료 후 영구 파기, 탈퇴/로그아웃 시 개인 알림·푸시 구독 파기, 탈퇴 시 공지 읽음 기록 파기       |
+| **임시 AI 분석 작업**     | `cat_analyses`                                                                                                     | **만료 후 물리 삭제**                          | `㉜-1` 분석 결과 임시 보관 (`used_at` 이후 또는 `expires_at` 경과 미사용 건 배치 정리)                                |
+| **반복 토글 · 일지**      | `cat_cares`, `care_logs`, `care_memos`                                                                             | **물리 삭제**                                  | 안부 챙기기/급식 완료/돌봄 메모(0자 저장) 반복 토글 시 유니크 키 충돌 방지                                            |
+| **활동 동네 · 승급 신청** | `user_neighborhoods`, `guardian_applications`, `guardian_application_images`, `guardian_application_neighborhoods` | **탈퇴 시 물리 삭제**                          | 탈퇴 처리 트랜잭션에서 회원의 활동 동네와 승급 B 신청(사진 · 신청 동네 포함)을 지움. 신청 사진 S3 파일은 커밋 후 삭제 |
 
 ### 1.3 PostgreSQL 특화 포인트
 
@@ -145,12 +146,12 @@ erDiagram
 
 #### 5) `guardian_application_images` (Track B 증빙 사진 · 1~5장)
 
-| 컬럼             | 타입                               | 제약                                                          | 설명                       |
-| ---------------- | ---------------------------------- | ------------------------------------------------------------- | -------------------------- |
-| `id`             | `INT GENERATED ALWAYS AS IDENTITY` | `PK`                                                          | 이미지 ID                  |
-| `application_id` | `INT`                              | `NOT NULL, FK -> guardian_applications(id) ON DELETE CASCADE` | 신청 ID                    |
-| `image_url`      | `TEXT`                             | `NOT NULL`                                                    | 리사이즈(2048px)된 JPG URL |
-| `sort_order`     | `SMALLINT`                         | `NOT NULL, CHECK (sort_order BETWEEN 1 AND 5)`                | 정렬 순서                  |
+| 컬럼             | 타입                               | 제약                                                          | 설명                                     |
+| ---------------- | ---------------------------------- | ------------------------------------------------------------- | ---------------------------------------- |
+| `id`             | `INT GENERATED ALWAYS AS IDENTITY` | `PK`                                                          | 이미지 ID                                |
+| `application_id` | `INT`                              | `NOT NULL, FK -> guardian_applications(id) ON DELETE CASCADE` | 신청 ID                                  |
+| `image_url`      | `TEXT`                             | `NOT NULL`                                                    | 리사이즈(2048px)된 WebP의 S3 키 (비공개) |
+| `sort_order`     | `SMALLINT`                         | `NOT NULL, CHECK (sort_order BETWEEN 1 AND 5)`                | 정렬 순서                                |
 
 #### 5-1) `guardian_application_neighborhoods` (Track B 신청 동네 · 1~2곳)
 
@@ -193,8 +194,8 @@ erDiagram
 | `id`                  | `UUID`         | `PK DEFAULT gen_random_uuid()`                | 분석 작업 ID (`analysis_id`, 클라이언트에 노출)                                                 |
 | `user_id`             | `INT`          | `NOT NULL, FK -> users(id) ON DELETE CASCADE` | 요청 회원 ID                                                                                    |
 | `status`              | `VARCHAR(25)`  | `NOT NULL DEFAULT 'PROCESSING'`               | `'PROCESSING'` \| `'SUCCEEDED'` \| `'FAILED_RECOGNITION'` (`㉜-2`) \| `'FAILED_ERROR'` (`㉜-3`) |
-| `source_image_url`    | `TEXT`         | `NOT NULL`                                    | 리사이즈(2048px)된 JPG 원본 URL                                                                 |
-| `image_hash`          | `CHAR(64)`     | `NOT NULL`                                    | 원본 이미지 SHA-256 (동일 파일 재등록 레어 추첨 제외용)                                         |
+| `source_image_url`    | `TEXT`         | `NOT NULL`                                    | 리사이즈(2048px)된 원본 WebP의 S3 키 (비공개)                                                   |
+| `image_hash`          | `CHAR(64)`     | `NOT NULL`                                    | 서버가 정리한 원본 사진(WebP)의 SHA-256 (동일 사진 재등록 레어 추첨 제외용)                     |
 | `is_field_verified`   | `BOOLEAN`      | `NOT NULL DEFAULT FALSE`                      | 현장인증 여부 (`㉜` 촬영 여부 — 서버 보관)                                                      |
 | `cutout_image_url`    | `TEXT`         | `NULL` 허용                                   | 누끼 이미지 URL                                                                                 |
 | `art_bg_url`          | `TEXT`         | `NULL` 허용                                   | AI 아트 창 배경 URL (20초 초과/실패 시 `NULL` → 기본 그라데이션)                                |
@@ -227,7 +228,7 @@ erDiagram
 | `is_rare`            | `BOOLEAN`                          | `NOT NULL DEFAULT FALSE`       | 레어 여부 (기본 2%, 현장인증 4%, 동일 사진 0% 추첨)                              |
 | `is_field_verified`  | `BOOLEAN`                          | `NOT NULL DEFAULT FALSE`       | 현장인증 여부 (카메라 촬영 등록 시 `TRUE`)                                       |
 | `is_emergency`       | `BOOLEAN`                          | `NOT NULL DEFAULT FALSE`       | 긴급 체크 여부 (작성자 제외 반경 3km 수호집사 알림 발송용)                       |
-| `image_hash`         | `CHAR(64)`                         | `NOT NULL`                     | 원본 이미지 해시 (동일 사진 재등록 시 레어 추첨 제외용)                          |
+| `image_hash`         | `CHAR(64)`                         | `NOT NULL`                     | 서버가 정리한 원본 사진(WebP)의 SHA-256 (동일 사진 재등록 시 레어 추첨 제외용)   |
 | `cutout_image_url`   | `TEXT`                             | `NOT NULL`                     | 누끼 고양이 이미지 URL                                                           |
 | `art_bg_url`         | `TEXT`                             | `NULL` 허용                    | AI 아트 창 배경 URL (`NULL`이면 속성별 기본 그라데이션)                          |
 | `body_bg_url`        | `TEXT`                             | `NULL` 허용                    | 카드 본문(`Body`) AI 배경 URL (`NULL`이면 속성별 기본 그라데이션)                |
@@ -787,7 +788,7 @@ sequenceDiagram
         API->>DB: 마주친 위치 반경 3km 내 수호집사(작성자 제외) notifications INSERT
     end
     Note over API,DB: 트랜잭션 커밋
-    API-->>App: 완성 카드 반환 (일반 Card v2 또는 레어 B안)
+    API-->>App: 완성 카드 반환 (일반 CatCard 또는 레어 B안)
     App-->>User: ㊺ 새 냥이 카드 획득 오버레이 표시
 ```
 

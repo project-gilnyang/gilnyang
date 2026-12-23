@@ -1,9 +1,36 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: E — 공용 UI 컴포넌트
+// 👤 담당: E — 공용 사용자 앱 레이아웃
 // 📍 이 파일: packages/ui/src/layouts/AppLayout/AppLayout.tsx
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — AppLayout.css.ts, index.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 00 §4 및 05 §3,6.1 기준. 색상 토큰만 사용; 접근성·키보드·로딩·오류 상태 검증.
-export {};
+// 🔨 상태: 공통 프레임 구현. web 루트 layout 연결은 별도 단계.
+// 🔗 협력 및 연결 — AppLayout.css.ts, index.ts, apps/web/src/app/layout.tsx
+// 📚 근거 — 정책 00 §4, 정책 05 §3.2, 정책 07 전역 레이아웃 규칙.
+// ══════════════════════════════════════════════════════════════
+import type { ReactNode } from 'react';
+
+import clsx from 'clsx';
+
+import * as styles from './AppLayout.css';
+
+/** 사용자 앱 화면을 최대 440px 폭으로 가운데 배치하는 공통 프레임입니다. */
+export interface AppLayoutProps {
+  /** 레이아웃 안에 표시할 화면 콘텐츠입니다. */
+  children: ReactNode;
+  /** 프레임에 추가할 CSS 클래스를 지정합니다. */
+  className?: string;
+}
+
+/**
+ * 사용자 앱의 콘텐츠 영역을 감쌉니다. Server Component에서 사용할 수 있습니다.
+ *
+ * @example
+ * ```tsx
+ * import { AppLayout } from '@gilnyang/ui';
+ *
+ * export default function Page() {
+ *   return <AppLayout><div>화면 콘텐츠</div></AppLayout>;
+ * }
+ * ```
+ */
+export function AppLayout({ children, className }: AppLayoutProps) {
+  return <div className={clsx(styles.root, className)}>{children}</div>;
+}

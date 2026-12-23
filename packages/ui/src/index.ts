@@ -1,9 +1,50 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: E — src/index.ts
+// 👤 담당: E — 공용 UI 패키지 진입점
 // 📍 이 파일: packages/ui/src/index.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — 호출하는 모듈 및 담당 정책의 협업 계약 확인. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 글자수는 countGraphemes; Snackbar 성공만 체크, 단일 색.
-export {};
+// 사용자 앱과 어드민 공통 UI. 지도는 @gilnyang/map, 어드민 표 데이터 연결은 apps/admin에서 관리한다.
+// ══════════════════════════════════════════════════════════════
+export { AppLayout } from './layouts/AppLayout';
+export type { AppLayoutProps } from './layouts/AppLayout';
+export { AdminLayout, type AdminLayoutProps } from './layouts/AdminLayout';
+export {
+  AdminSidebar,
+  type AdminMenuId,
+  type AdminMenuItem,
+  type AdminSidebarLinkProps,
+  type AdminSidebarProps,
+} from './navigation/AdminSidebar';
+export {
+  AdminAccount,
+  type AdminAccountProps,
+  type AdminAccountState,
+} from './components/AdminAccount';
+export {
+  AdminTable,
+  AdminTableEmpty,
+  AdminTableSkeleton,
+  type AdminTableProps,
+  type AdminTableEmptyProps,
+  type AdminTableSkeletonProps,
+} from './components/AdminTable';
+export { ADMIN_PAGE_SIZE, Pagination, type PaginationProps } from './components/Pagination';
+export { Button } from './components/Button';
+export type { ButtonAppearance, ButtonProps, ButtonSize, ButtonVariant } from './components/Button';
+export { Modal } from './components/Modal';
+export type { ModalConfirmVariant, ModalProps } from './components/Modal';
+export { BottomSheet } from './components/BottomSheet';
+export type { BottomSheetProps } from './components/BottomSheet';
+export { TabBar } from './navigation/TabBar';
+export type { TabBarItem, TabBarItemId, TabBarLinkProps, TabBarProps } from './navigation/TabBar';
+export { Snackbar, SnackbarHost } from './components/Snackbar';
+export type { SnackbarHostProps, SnackbarProps } from './components/Snackbar';
+export { enqueueSnackbar } from './stores/snackbar.store';
+export { TermsNotice } from './components/TermsNotice';
+export type { TermsNoticeLinkProps, TermsNoticeProps } from './components/TermsNotice';
+export { EmptyState } from './components/EmptyState';
+export type { EmptyStateProps } from './components/EmptyState';
+export { ErrorState } from './components/ErrorState';
+export type { ErrorStateProps } from './components/ErrorState';
+export { NotFoundPage } from './components/NotFoundPage';
+export type { NotFoundPageLinkProps, NotFoundPageProps } from './components/NotFoundPage';
+export { useCharLimit } from './hooks/useCharLimit';
+export type { UseCharLimitOptions, UseCharLimitResult } from './hooks/useCharLimit';

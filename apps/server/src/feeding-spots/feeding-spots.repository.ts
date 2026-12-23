@@ -1,23 +1,109 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — DB 접근
 // 📍 이 파일: apps/server/src/feeding-spots/feeding-spots.repository.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — feeding-spots.controller.ts, feeding-spots.module.ts, feeding-spots.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 일부 구현(2026-12-22) — canView · nearby 조회와 누적 급식 수 갱신. 등록 · 상세 · 수정 · 삭제는 미구현. 조회 · 갱신은 공용 DB 통합 테스트 확인(2026-12-22).
+// 🔗 협력 및 연결 — spot-core.service.ts, feeding-spots.service.ts, spot-core.module.ts(provider 등록 · export).
+// 📚 근거 — 03 §6.2(nearby) · §6.4(canView, PostGIS 3km) · §6.10(누적 급식 수), ERD feeding_spots · user_neighborhoods.
 //
 // Prisma 사용. 소유 테이블만 변경; 트랜잭션 클라이언트 전달.
 // nearby 먼저 등록. PostGIS 3km 검증; 이웃 응답 주소 제외; 삭제 시 D 함수 호출.
-// GET /api/v1/feeding-spots/nearby | 가드 M, A, G, S | 3km 안 밥자리 핀 (**지도 밥자리 핀의 유일한 출처**)
+// GET /api/v1/feeding-spots/nearby | 가드 M, A, G, S | 3km 안 밥자리 핀 (**지도 밥자리 핀의 유일한 출처**, 최대 300 · `truncated`)
 // POST /api/v1/feeding-spots | 가드 M, A, G, S | 등록 (사진 1~3 · 별칭 ≤20 · 메모 ≤200 · 서버 3km 검증)
 // GET /api/v1/feeding-spots/:spotId | 가드 M, A, G, S | 상세 + `view`(D `getSpotSosView`). 이웃 응답에 `address` 없음
 // PATCH /api/v1/feeding-spots/:spotId | 가드 M, A, G, S | 수정 (활성 SOS면 위치 변경 `400`)
-// DELETE /api/v1/feeding-spots/:spotId | 가드 M, A, G, S | 삭제 (`expectedSosStatus` → `409`, D 함수로 SOS 마감 · 오늘 기록 정리)
+// DELETE /api/v1/feeding-spots/:spotId | 가드 M, A, G, S | 삭제 (쿼리 `expectedSosStatus=NONE\|OPEN\|ACCEPTED` → `409`, D 함수로 SOS 마감 · 오늘 기록 정리)
 // 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
-// `SpotService.canView(user, spot)` | 밥자리 열람 가능? (3km · 숨김 · 삭제 · 작성자 `ACTIVE`, 작성자 예외) | 없음 | D SOS
+// `SpotCoreService.canView(user, spot)` | 밥자리 열람 가능? (3km · 숨김 · 삭제 · 작성자 `ACTIVE`, 작성자 예외) | 없음 | D SOS
 // `SpotService.findVisibleNear(user, bounds)` | 지도용 밥자리 목록 | 없음 | `GET /feeding-spots/nearby`
 // `SpotService.setHidden(tx, spotId, hidden, adminId)` | 밥자리 운영자 숨김 | 없음 | C `A6`
 // `SpotService.softDeleteAllByAuthor(tx, userId)` | 탈퇴자 밥자리 모두 삭제 (+ D 함수로 SOS 마감 · 오늘 기록 정리) | 없음 (SOS 알림은 D 함수) | A 탈퇴
-// `SpotService.changeFeedCount(tx, spotId, ±1)` | 누적 급식 수 (0 미만 방지) | 없음 | D 급식 기록 · SOS 완료 · 완료 취소
+// `SpotCoreService.changeFeedCount(tx, spotId, ±1)` | 누적 급식 수 (0 미만 방지) | 없음 | D 급식 기록 · SOS 완료 · 완료 취소
 // `NeighborhoodService.setInitial(tx, userId, regions)` | 동네 1~2곳 + 14일 제한 | 없음 | D 승급 A · D `approve`
 // `NeighborhoodService.findGuardianIdsWithin(lat, lng, km = 3, { excludeUserId })` | 반경 안 `ACTIVE` 수호집사 ID (PostGIS) | 없음 | B 응급 제보, D SOS
-export {};
+// `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
+import { Injectable } from '@nestjs/common';
+import { DISTANCE } from '@gilnyang/shared';
+
+import type { Tx } from '../common/transaction/transaction.types.js';
+import { PrismaService } from '../database/prisma.service.js';
+import type { MapBounds, SpotPin } from './feeding-spots.types.js';
+
+// 거리 조건은 PostGIS가 필요해 raw SQL로 써요. 좌표 식은 공간 인덱스와 같은 ST_MakePoint(lng, lat)::geography예요.
+// 작성자 상태(users)와 활동 동네(user_neighborhoods)는 읽기만 해요.
+// 이웃 열람 규칙(삭제 · 숨김 · 작성자 ACTIVE · 3km)은 selectVisible의 SQL 한 곳에만 둬요.
+
+/** 화면 범위 조건 없이 밥자리 하나를 찾을 때 써요. */
+const WHOLE_WORLD: MapBounds = { swLat: -90, swLng: -180, neLat: 90, neLng: 180 };
+/** selectVisible에서 특정 밥자리로 좁히지 않는다는 뜻 (id는 1부터) */
+const ANY_SPOT = 0;
+
+@Injectable()
+export class FeedingSpotsRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** 남의 밥자리를 볼 수 있나요? nearby와 같은 SQL로 그 밥자리 하나만 찾아요. */
+  async isVisibleToNeighbor(viewerId: number, spotId: number): Promise<boolean> {
+    const rows = await this.selectVisible(viewerId, spotId, WHOLE_WORLD, 1);
+    return rows.length > 0;
+  }
+
+  /**
+   * 화면 범위 안에서 볼 수 있는 밥자리를 최근 등록순으로 조회해요.
+   * 삭제된 밥자리는 내 것도 지도에서 빼고, 숨김 처리된 내 밥자리는 보여요.
+   */
+  async findVisibleInBounds(
+    viewerId: number,
+    bounds: MapBounds,
+    limit: number,
+  ): Promise<SpotPin[]> {
+    return this.selectVisible(viewerId, ANY_SPOT, bounds, limit);
+  }
+
+  private async selectVisible(
+    viewerId: number,
+    spotId: number,
+    bounds: MapBounds,
+    limit: number,
+  ): Promise<SpotPin[]> {
+    const plan = this.prisma.db.raw.sql`
+      SELECT s.id, s.lat, s.lng
+      FROM feeding_spots s
+      WHERE s.deleted_at IS NULL
+        AND (${spotId} = ${ANY_SPOT} OR s.id = ${spotId})
+        AND s.lat BETWEEN ${bounds.swLat}::float8 AND ${bounds.neLat}::float8
+        AND s.lng BETWEEN ${bounds.swLng}::float8 AND ${bounds.neLng}::float8
+        AND (
+          s.author_id = ${viewerId}
+          OR (
+            s.is_hidden_by_admin = FALSE
+            AND EXISTS (SELECT 1 FROM users u WHERE u.id = s.author_id AND u.status = 'ACTIVE')
+            AND EXISTS (
+              SELECT 1
+              FROM user_neighborhoods n
+              WHERE n.user_id = ${viewerId}
+                AND ST_DWithin(
+                  ST_MakePoint(s.lng, s.lat)::geography,
+                  ST_MakePoint(n.lng, n.lat)::geography,
+                  ${DISTANCE.activityRadiusM}
+                )
+            )
+          )
+        )
+      ORDER BY s.created_at DESC, s.id DESC
+      LIMIT ${limit}`
+      .returnsRow({ id: 'pg/int4@1', lat: 'pg/float8@1', lng: 'pg/float8@1' })
+      .build();
+
+    return await this.prisma.db.query(plan);
+  }
+
+  /** 누적 급식 수를 한 번의 UPDATE로 +1 · -1 한다(0 아래로 내려가지 않는다). */
+  async updateFeedCount(tx: Tx, spotId: number, delta: 1 | -1): Promise<void> {
+    await tx.orm.public.FeedingSpot.where({ id: spotId }).updateAndCount((s, { fns }) => ({
+      totalFeedCount:
+        delta === 1
+          ? fns.raw`${s.totalFeedCount} + 1`.returns('pg/int4@1')
+          : fns.raw`GREATEST(${s.totalFeedCount} - 1, 0)`.returns('pg/int4@1'),
+    }));
+  }
+}

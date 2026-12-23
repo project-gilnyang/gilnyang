@@ -1,23 +1,346 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: B — DB 접근
+// 👤 담당: B — 데이터 접근 계층 (`cats`, `cat_cares`)
 // 📍 이 파일: apps/server/src/cats/cats.repository.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — cats.controller.ts, cats.module.ts, cats.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 02 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//    관련 정책 절: 3.5 `cats` · `cat_cares`는 B만 써요 / 5.4 `cats` — 도감 카드 / 6.7 도감 발급 (`POST /cats`) · 레어 판정 / 6.9 카드 수정 (`㉝-1`, `PATCH /cats/:catId`)
-//
-// Prisma 사용. 소유 테이블만 변경; 트랜잭션 클라이언트 전달.
-// cared 정적 경로 먼저 등록. 숨김·삭제·정지 필터; 도감 번호는 A 함수로 원자 증가.
-// POST /api/v1/cats | 가드 M, A, S | 발급 (분석 작업 1회 소비 · 도감 번호 · 레어 · 응급 알림)
-// PATCH /api/v1/cats/:catId | 가드 M, A, S | 내 카드 수정 (사진 · 응급 · 레어 제외)
-// GET /api/v1/cats/cared | 가드 M, A, S | 안부 탭 (`sort=latest\|oldest`, 숨김 배지 포함)
-// GET /api/v1/cats/:catId | 가드 M, oA | 상세. SEO 서버 렌더링(비로그인) + 브라우저 재조회(개인화). 숨김은 작성자만
-// DELETE /api/v1/cats/:catId | 가드 M, A, S | 내 카드 소프트 삭제
-// POST /api/v1/cats/:catId/care | 가드 M, A, S | 안부 챙기기 + `care_count + 1`
-// DELETE /api/v1/cats/:catId/care | 가드 M, A, S | 해제 + `care_count - 1`
-// 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
-// `CatService.publicFilter()` | 남에게 보여도 되는 카드 조건 | — | C 지도 핀
-// `CatService.setHidden(tx, catId, hidden, adminId)` | 냥이 카드 운영자 숨김 | 없음 (작성자 알림은 C `A6`) | C `A6`
-// `CareService.removeAllByUser(tx, userId)` | 탈퇴자의 안부 챙기기 삭제 + 카드별 수 -1 | 없음 | A 탈퇴
-// `ImageUrlService.sign(key)` | 비공개 이미지 5분 서명 URL | — | A · C · D · E
-export {};
+// 🔨 상태: PrismaService 연동 완료 — 실 DB 통합 테스트는 별도 검증 필요.
+// 🔗 협력 및 연결 — cats.service.ts, care.service.ts, database/prisma.service.ts.
+// 📚 근거 — 02 §5.4·§5.7·§6.7~6.11, ERD cats · cat_cares.
+// ══════════════════════════════════════════════════════════════
+
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+
+import { ERROR_CODE } from '@gilnyang/shared';
+
+import type { Tx } from '../common/transaction/transaction.types.js';
+import { PrismaService } from '../database/prisma.service.js';
+import { MY_CATS_SORT, type MyCatsSort } from './dto/get-cats-mine.dto.js';
+import type { CatAttribute, EarCutStatus } from './dto/post-cats.dto.js';
+
+export const PUBLIC_AUTHOR_STATUSES = ['ACTIVE', 'WITHDRAWN'] as const;
+
+/**
+ * 남에게 보여도 되는 고양이 카드 공통 필터 조건 (02 §5.7).
+ * - deletedAt IS NULL
+ * - isHiddenByAdmin = false
+ * - author.status IN ('ACTIVE', 'WITHDRAWN') (정지 계정 카드만 숨김)
+ */
+export const PUBLIC_CAT_FILTER = {
+  deletedAt: null,
+  isHiddenByAdmin: false,
+  authorStatuses: PUBLIC_AUTHOR_STATUSES,
+} as const;
+
+export type PublicCatFilter = typeof PUBLIC_CAT_FILTER;
+
+export interface CatRecord {
+  id: number;
+  authorId: number;
+  analysisId: string | null;
+  catalogNo: number;
+  name: string;
+  coatCode: string;
+  attribute: CatAttribute;
+  earCut: EarCutStatus;
+  note: string | null;
+  lat: number;
+  lng: number;
+  regionName: string;
+  isRare: boolean;
+  isFieldVerified: boolean;
+  isEmergency: boolean;
+  imageHash: string;
+  cutoutImageUrl: string;
+  artBgUrl: string | null;
+  bodyBgUrl: string | null;
+  careCount: number;
+  isHiddenByAdmin: boolean;
+  hiddenByAdminId: number | null;
+  hiddenAt: Date | null;
+  deletedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface CatAuthorSummary {
+  id: number;
+  nickname: string | null;
+  status: 'ACTIVE' | 'SUSPENDED' | 'WITHDRAWN';
+}
+
+export interface CatWithAuthor {
+  cat: CatRecord;
+  author: CatAuthorSummary;
+}
+
+@Injectable()
+export class CatsRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async setHidden(tx: Tx, catId: number, hidden: boolean, adminId: number): Promise<boolean> {
+    const updatedCount = await tx.orm.public.Cat.where({ id: catId })
+      .where((c) => c.deletedAt.isNull())
+      .updateAndCount({
+        isHiddenByAdmin: hidden,
+        hiddenByAdminId: hidden ? adminId : null,
+        hiddenAt: hidden ? new Date() : null,
+      });
+    return updatedCount > 0;
+  }
+
+  async removeAllByUser(tx: Tx, userId: number): Promise<void> {
+    const cares = await tx.orm.public.CatCare.where({ userId }).all();
+    if (cares.length === 0) {
+      return;
+    }
+
+    await tx.orm.public.CatCare.where({ userId }).deleteAndCount();
+
+    // 한 사람은 카드마다 1번만 챙길 수 있어서(UNIQUE) 카드마다 -1. 읽고 쓰지 않고 한 번의 UPDATE로 줄여요.
+    const catIds = [...new Set(cares.map((care) => care.catId))];
+    await tx.orm.public.Cat.where((c) => c.id.in(catIds)).updateAndCount((c, { fns }) => ({
+      careCount: fns.raw`GREATEST(${c.careCount} - 1, 0)`.returns('pg/int4@1'),
+    }));
+  }
+
+  async createCatFromAnalysis(params: {
+    userId: number;
+    analysisId: string;
+    name: string;
+    coatCode: string;
+    attribute: CatAttribute;
+    earCut: EarCutStatus;
+    note: string | null;
+    lat: number;
+    lng: number;
+    regionName: string;
+    isEmergency: boolean;
+    issueCatalogNo: (tx: Tx) => Promise<number>;
+    computeIsRare: (ctx: { isFieldVerified: boolean; hasDuplicateImageHash: boolean }) => boolean;
+    onCreated?: (tx: Tx, cat: CatRecord) => void;
+  }): Promise<CatRecord> {
+    const now = new Date();
+
+    return this.prisma.db.transaction(async (tx) => {
+      const analysis = await tx.orm.public.CatAnalysis.where({
+        id: params.analysisId,
+        userId: params.userId,
+      }).first();
+
+      if (!analysis) {
+        throw new NotFoundException('분석 작업을 찾을 수 없어요.');
+      }
+      if (analysis.status !== 'SUCCEEDED' || !analysis.cutoutImageUrl) {
+        throw new BadRequestException('아직 완료되지 않은 분석 작업이에요.');
+      }
+      if (analysis.expiresAt.getTime() <= now.getTime()) {
+        throw new BadRequestException({
+          code: ERROR_CODE.ANALYSIS_EXPIRED,
+          message: '만료된 분석 작업이에요. 다시 분석해 주세요.',
+        });
+      }
+
+      const consumedCount = await tx.orm.public.CatAnalysis.where({
+        id: params.analysisId,
+        userId: params.userId,
+      })
+        .where((c) => c.usedAt.isNull())
+        .where((c) => c.expiresAt.gt(now))
+        .updateAndCount({ usedAt: now });
+
+      if (consumedCount === 0) {
+        throw new ConflictException({
+          code: ERROR_CODE.ANALYSIS_ALREADY_USED,
+          message: '이미 도감에 등록된 분석 작업이에요.',
+        });
+      }
+
+      // 도감 번호 발급 (02 §5.6): A 담당 UsersService.nextCatalogNo(tx, userId) 위임.
+      const catalogNo = await params.issueCatalogNo(tx);
+
+      const existingSameHash = await tx.orm.public.Cat.where({
+        imageHash: analysis.imageHash,
+      }).first();
+
+      const isRare = params.computeIsRare({
+        isFieldVerified: analysis.isFieldVerified,
+        hasDuplicateImageHash: existingSameHash !== null,
+      });
+
+      const cat = await tx.orm.public.Cat.create({
+        authorId: params.userId,
+        analysisId: params.analysisId,
+        catalogNo,
+        name: params.name,
+        coatCode: params.coatCode,
+        attribute: params.attribute,
+        earCut: params.earCut,
+        note: params.note,
+        lat: params.lat,
+        lng: params.lng,
+        regionName: params.regionName,
+        isRare,
+        isFieldVerified: analysis.isFieldVerified,
+        isEmergency: params.isEmergency,
+        imageHash: analysis.imageHash,
+        cutoutImageUrl: analysis.cutoutImageUrl,
+        artBgUrl: analysis.artBgUrl,
+        bodyBgUrl: analysis.bodyBgUrl,
+      });
+
+      params.onCreated?.(tx, cat);
+      return cat;
+    });
+  }
+
+  async findByIdWithAuthor(catId: number): Promise<CatWithAuthor | null> {
+    const cat = await this.prisma.db.orm.public.Cat.where({ id: catId }).first();
+    if (!cat) {
+      return null;
+    }
+    const author = await this.prisma.db.orm.public.User.where({ id: cat.authorId }).first();
+    if (!author) {
+      return null;
+    }
+    return {
+      cat,
+      author: {
+        id: author.id,
+        nickname: author.nickname,
+        status: author.status,
+      },
+    };
+  }
+
+  async isCaredByUser(userId: number, catId: number): Promise<boolean> {
+    const care = await this.prisma.db.orm.public.CatCare.where({ userId, catId }).first();
+    return care !== null;
+  }
+
+  async updateCat(
+    catId: number,
+    userId: number,
+    data: Partial<
+      Pick<
+        CatRecord,
+        'name' | 'coatCode' | 'attribute' | 'earCut' | 'note' | 'lat' | 'lng' | 'regionName'
+      >
+    >,
+  ): Promise<CatRecord | null> {
+    return this.prisma.db.orm.public.Cat.where({ id: catId, authorId: userId })
+      .where((c) => c.deletedAt.isNull())
+      .update(data);
+  }
+
+  async softDeleteCat(catId: number, userId: number, now: Date): Promise<boolean> {
+    const updatedCount = await this.prisma.db.orm.public.Cat.where({
+      id: catId,
+      authorId: userId,
+    })
+      .where((c) => c.deletedAt.isNull())
+      .updateAndCount({ deletedAt: now });
+    return updatedCount > 0;
+  }
+
+  /**
+   * 안부 탭 목록: 내가 등록한 카드만 (02 §6.15). 운영자 숨김 카드는 배지를 붙여 남기고, 내가 삭제한 카드만 뺀다.
+   * totalCount는 커서와 상관없는 전체 수다.
+   */
+  async findMyCats(
+    userId: number,
+    params: { sort: MyCatsSort; cursor?: number; limit: number },
+  ): Promise<{ items: CatRecord[]; nextCursor: number | null; totalCount: number }> {
+    const isOldest = params.sort === MY_CATS_SORT.OLDEST;
+    const myCats = this.prisma.db.orm.public.Cat.where({ authorId: userId }).where((c) =>
+      c.deletedAt.isNull(),
+    );
+
+    // cats.id는 등록할 때마다 늘어나므로 등록 순서이고, 커서도 마지막 고양이 ID를 쓴다.
+    let page = myCats;
+    if (params.cursor !== undefined) {
+      const cursor = params.cursor;
+      page = page.where((c) => (isOldest ? c.id.gt(cursor) : c.id.lt(cursor)));
+    }
+
+    // 다음 페이지가 있는지 알기 위해 1개 더 읽는다.
+    const [rows, total] = await Promise.all([
+      page
+        .orderBy((c) => (isOldest ? c.id.asc() : c.id.desc()))
+        .limit(params.limit + 1)
+        .all(),
+      myCats.aggregate((agg) => ({ count: agg.count() })),
+    ]);
+
+    const items = rows.slice(0, params.limit);
+    const hasMore = rows.length > params.limit;
+
+    return {
+      items,
+      nextCursor: hasMore ? (items.at(-1)?.id ?? null) : null,
+      totalCount: total.count,
+    };
+  }
+
+  async addCare(userId: number, catId: number): Promise<{ careCount: number; isCared: boolean }> {
+    return this.prisma.db.transaction(async (tx) => {
+      const cat = await tx.orm.public.Cat.where({ id: catId }).first();
+      // 운영자 숨김 카드는 남에게 없는 카드와 같지만, 작성자 본인은 볼 수 있어 챙길 수도 있어요 (02 §5.7 · §6.12).
+      if (!cat || cat.deletedAt !== null || (cat.isHiddenByAdmin && cat.authorId !== userId)) {
+        throw new NotFoundException('고양이 카드를 찾을 수 없어요.');
+      }
+
+      const author = await tx.orm.public.User.where({ id: cat.authorId }).first();
+      if (!author || author.status === 'SUSPENDED') {
+        throw new NotFoundException('고양이 카드를 찾을 수 없어요.');
+      }
+
+      // 같은 사람이 동시에 두 번 눌러도 UNIQUE 오류가 나지 않게 이미 있으면 넣지 않아요(ON CONFLICT DO NOTHING).
+      // 이미 챙긴 카드면 성공으로 보고 지금 수를 돌려줘요 (02 §6.12).
+      const inserted = await tx.orm.public.CatCare.createAndCount([{ userId, catId }], {
+        onConflict: 'skip',
+        conflictOn: ['userId', 'catId'],
+      });
+      if (inserted === 0) {
+        return { careCount: cat.careCount, isCared: true };
+      }
+
+      // 여러 사람이 동시에 챙겨도 수가 빠지지 않게 읽고 쓰지 않고 한 번의 UPDATE로 +1 해요.
+      const [updated] = await tx.orm.public.Cat.where({ id: catId })
+        .select('careCount')
+        .updateAll((c, { fns }) => ({
+          careCount: fns.raw`${c.careCount} + 1`.returns('pg/int4@1'),
+        }));
+
+      return { careCount: updated?.careCount ?? cat.careCount + 1, isCared: true };
+    });
+  }
+
+  async removeCare(
+    userId: number,
+    catId: number,
+  ): Promise<{ careCount: number; isCared: boolean }> {
+    return this.prisma.db.transaction(async (tx) => {
+      const cat = await tx.orm.public.Cat.where({ id: catId }).first();
+      if (!cat || cat.deletedAt !== null) {
+        throw new NotFoundException('고양이 카드를 찾을 수 없어요.');
+      }
+
+      const deletedCount = await tx.orm.public.CatCare.where({ userId, catId }).deleteAndCount();
+      if (deletedCount === 0) {
+        return { careCount: cat.careCount, isCared: false };
+      }
+
+      // 동시에 해제돼도 수가 어긋나지 않게 한 번의 UPDATE로 -1 해요(0 아래로 내려가지 않음).
+      const [updated] = await tx.orm.public.Cat.where({ id: catId })
+        .select('careCount')
+        .updateAll((c, { fns }) => ({
+          careCount: fns.raw`GREATEST(${c.careCount} - 1, 0)`.returns('pg/int4@1'),
+        }));
+
+      return { careCount: updated?.careCount ?? Math.max(0, cat.careCount - 1), isCared: false };
+    });
+  }
+}

@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 루트 모듈, ScheduleModule 등록
 // 📍 이 파일: apps/server/src/app.module.ts
-// 🔨 상태: 기본 뼈대 작성(2026-12-15, 사용자 요청) — 주소 앞부분 구조와 헬스 체크만 연결했어요.
+// 🔨 상태: 기본 뼈대 작성(2026-12-15) — 주소 앞부분 구조와 헬스 체크만 연결했어요.
 //          도메인 모듈은 각 담당자가 구현한 뒤 아래 목록에 추가해요.
 // 🔗 협력 및 연결 — main.ts, health/health.module.ts, 각 도메인 *.module.ts.
 // 📚 근거 — 00 §5~7, 06 §1.1·§1.6, 08 §7.
@@ -22,7 +22,7 @@
 //       예) 06 §2.2 `GET /cats/:catId` → @Controller('cats') + @Get(':catId')
 //
 // ⚠️ 주의
-//    - 같은 앞부분에서 `/cats/cared`처럼 고정 주소는 `/cats/:catId`보다 먼저 등록해요 (06 §1.6).
+//    - 같은 앞부분에서 `/cats/mine`처럼 고정 주소는 `/cats/:catId`보다 먼저 등록해요 (06 §1.6).
 //    - 사용자 API는 점검 중 503, 어드민 API는 점검 제외예요. 가드는 각 컨트롤러에 붙여요 (06 §1.2).
 // ══════════════════════════════════════════════════════════════
 
@@ -30,6 +30,23 @@ import { Module, type Type } from '@nestjs/common';
 import { RouterModule } from '@nestjs/core';
 
 import { HealthModule } from './health/health.module.js';
+import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
+import { CatAnalysesModule } from './cat-analyses/cat-analyses.module.js';
+import { CatsModule } from './cats/cats.module.js';
+import { envSchema } from './config/env.validation.js';
+import { PrismaModule } from './database/prisma.module.js';
+import { UploadsModule } from './uploads/uploads.module.js';
+import { AuthModule } from './auth/auth.module.js';
+import { DevModule } from './login-as/login-as.module.js';
+import { AdminDevModule } from './admin/login-as/login-as.module.js';
+import { CareLogsModule } from './care-logs/care-logs.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { UsersModule } from './users/users.module.js';
+import { MapModule } from './map/map.module.js';
+import { FeedingSpotsModule } from './feeding-spots/feeding-spots.module.js';
+import { FeedingSosModule } from './feeding-sos/feeding-sos.module.js';
+import { MaintenanceModule } from './maintenance/maintenance.module.js';
 
 /**
  * 사용자 앱 API 모듈 (`gilnyang.com/api/v1/*`, 06 §2).
@@ -37,13 +54,22 @@ import { HealthModule } from './health/health.module.js';
  */
 const USER_API_MODULES: Type[] = [
   // ── A: 인증 · 회원 · 알림 · 웹 푸시 · 점검
-  // AuthModule, UsersModule, NotificationsModule, WebPushModule, MaintenanceModule,
+  // WebPushModule,
+  UsersModule,
+  AuthModule,
+  NotificationsModule,
+  MaintenanceModule,
   // ── B: 공용 업로드 · 도감 · AI · 고양이 상세 · 안부
-  // UploadsModule, CatAnalysesModule, CatsModule,
+  UploadsModule,
+  CatAnalysesModule,
+  CatsModule,
   // ── C: 지도 · 밥자리 · 동네
-  // MapModule, FeedingSpotsModule, NeighborhoodsModule,
+  MapModule,
+  FeedingSpotsModule,
+  // NeighborhoodsModule,
   // ── D: 급식 SOS · 돌봄 일지 · 승급
-  // FeedingSosModule, CareLogsModule, GuardianModule,
+  CareLogsModule,
+  FeedingSosModule,
   // ── E: 공지 · 초대 코드
   // NoticesModule, InviteCodesModule,
 ];
@@ -65,25 +91,44 @@ const ADMIN_API_MODULES: Type[] = [
   // AdminNoticesModule, AdminInviteCodesModule,
 ];
 
+// 개발용 로그인 모듈은 운영(NODE_ENV=production)이 아닐 때만 등록, 운영에서는 라우트 생성 X (01 §6.1).
+// 운영의 NODE_ENV는 Dockerfile·compose가 프로세스 환경변수로 넣으므로 이 시점에 읽을 수 있음.
+// 개발의 NODE_ENV는 .env.development에 있어 ConfigModule이 나중에 읽으므로, 값이 없으면 개발로 취급.
+const DEV_USER_MODULES: Type[] = process.env.NODE_ENV === 'production' ? [] : [DevModule];
+const DEV_ADMIN_MODULES: Type[] = process.env.NODE_ENV === 'production' ? [] : [AdminDevModule];
+
+// Swagger 문서에 넣을 모듈 묶음(common/swagger/swagger.ts). 위 목록에 모듈을 추가하면 자동 반영돼요.
+export const SWAGGER_MODULES = {
+  user: [...USER_API_MODULES, ...DEV_USER_MODULES],
+  admin: [...ADMIN_API_MODULES, ...DEV_ADMIN_MODULES],
+};
+
 @Module({
   imports: [
     // ── 앱 전체 공통 모듈 (주소 없음)
-    // TODO(A): PrismaModule — DB 연결. database/prisma.module.ts 구현 후 추가해요.
-    //          연결 끊기는 onApplicationShutdown 훅에 넣어요 (common/lifecycle/graceful-shutdown.ts 참고).
-    // TODO(A): ScheduleModule.forRoot() — Cron ①~④용 (`@nestjs/schedule` 설치 필요, 00 §7).
-    //          모든 @Cron에 timeZone: 'Asia/Seoul'. server 컨테이너는 1개로 유지해요 (08 §7).
-    // TODO(A): 환경변수 검증 — config/env.validation.ts
-    // TODO(A): ThrottlerModule — 요청 제한 (`@nestjs/throttler` 설치 필요, 01 §7)
+    // TODO(A): ThrottlerModule — 요청 제한 (`@nestjs/throttler` 설치됨, 01 §7)
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: '.env.development', //환경변수 파일의 경로 입력
+      validationSchema: envSchema, //환경변수 검사 규칙
+    }),
+    PrismaModule,
+
+    // Cron ①~④ 실행 준비 (00 §7). 각 담당자는 @Cron을 쓰는 서비스만 만들면 돼요.
+    // 모든 @Cron에 timeZone: 'Asia/Seoul'을 넣어요. server 컨테이너는 1개로 유지해요 (08 §7, 중복 실행 방지).
+    ScheduleModule.forRoot(),
 
     // ── 헬스 체크 (/health, 앞부분 없음)
     HealthModule,
 
     // ── API 모듈: imports에도 넣어야 앱에 포함되고, RouterModule이 주소 앞부분을 붙여요.
     ...USER_API_MODULES,
+    ...DEV_USER_MODULES, // 개발용: 운영에서는 빈 배열
     ...ADMIN_API_MODULES,
+    ...DEV_ADMIN_MODULES, // 개발용: 운영에서는 빈 배열
     RouterModule.register([
-      { path: 'api/v1', children: USER_API_MODULES },
-      { path: 'api/admin/v1', children: ADMIN_API_MODULES },
+      { path: 'api/v1', children: [...USER_API_MODULES, ...DEV_USER_MODULES] },
+      { path: 'api/admin/v1', children: [...ADMIN_API_MODULES, ...DEV_ADMIN_MODULES] },
     ]),
   ],
 })

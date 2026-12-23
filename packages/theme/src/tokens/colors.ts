@@ -84,6 +84,69 @@ export const colors = {
     heart: '#FF4D6D',
     heartSoft: '#FFF0F3',
   },
+  /**
+   * 냥이 카드(`CatCard`) 그림 색 — Figma 카드 시안(`191:325` · `191:366` · `191:407` · `191:448` · `191:489`) 값.
+   * Figma 로컬 변수에는 아직 없다(2026-12-18 추가, B). 쓰는 곳: `packages/cat-card`.
+   * - 속성 4종: 카드 바탕 그라데이션(`from` → `to`), 본문 그라데이션(`bodyTop` 0% → `bodyMid` 55% → `bodyBottom` 100%), 테두리(`line`)
+   * - 금속 띠: 위에서 아래로 `stop1` 0% · `stop2` 45% · `stop3` 70% · `stop4` 100%, 테두리 `line` (일반 = silver, 레어 = gold)
+   * - 홀로그램: 레어 카드 바탕 · 아트 창 위 무지개 (`stop1`~`stop5`)
+   */
+  card: {
+    sun: {
+      from: '#FFE066',
+      to: '#FFC733',
+      bodyTop: '#FFEFA0',
+      bodyMid: '#FFDD6A',
+      bodyBottom: '#FFCB45',
+      line: '#E8A800',
+    },
+    forest: {
+      from: '#9BE58B',
+      to: '#3FB950',
+      bodyTop: '#E4F9CF',
+      bodyMid: '#B6EC8F',
+      bodyBottom: '#8ED65A',
+      line: '#3C9A2E',
+    },
+    water: {
+      from: '#9AD8FF',
+      to: '#3E9BF0',
+      bodyTop: '#DDF2FF',
+      bodyMid: '#A9DAF8',
+      bodyBottom: '#79BEEF',
+      line: '#2B7FD0',
+    },
+    moon: {
+      from: '#C0AEFF',
+      to: '#6F4FD8',
+      bodyTop: '#E8E0FF',
+      bodyMid: '#C3B2F7',
+      bodyBottom: '#9F86EA',
+      line: '#6B49C9',
+    },
+    silver: {
+      stop1: '#F8F9FB',
+      stop2: '#C9CDD5',
+      stop3: '#F3F4F6',
+      stop4: '#A9AEB8',
+      line: '#9AA0AB',
+    },
+    gold: {
+      stop1: '#FFF3B0',
+      stop2: '#E3A800',
+      stop3: '#FFE27A',
+      stop4: '#B97A00',
+      line: '#8A5A00',
+    },
+    /** 레어 홀로그램 무지개: `stop1` → `stop5` 순서 (Figma 레어 시안 홀로그램 레이어 값) */
+    holo: {
+      stop1: '#FF6EC7',
+      stop2: '#FFE45E',
+      stop3: '#6DFFB0',
+      stop4: '#5EC8FF',
+      stop5: '#B07CFF',
+    },
+  },
   /** 외부 서비스 브랜드 색 (소셜 로그인 버튼 등) */
   external: {
     kakao: '#FEE500',

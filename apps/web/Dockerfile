@@ -31,8 +31,8 @@
 # 마지막 단계에는 실행에 필요한 파일만 복사해서 이미지를 가볍게 만들어요.
 # 빌드할 때 Docker에 넘기는 폴더는 레포 루트예요 (docker build -f apps/web/Dockerfile .)
 # 버전은 레포 기준이에요: .nvmrc(Node) · 루트 package.json의 packageManager(pnpm) · turbo
-# ARG: 빌드할 때만 쓰는 변수. 기본값은 Node 26.14.0
-ARG NODE_VERSION=26.14.0
+# ARG: 빌드할 때만 쓰는 변수. 기본값은 Node 26.15.1
+ARG NODE_VERSION=26.15.1
 # Node가 설치된 가벼운 Debian 이미지에서 시작하고, 이 단계에 "base"라는 이름을 붙여요
 FROM node:${NODE_VERSION}-slim AS base
 # 설치할 pnpm 버전
@@ -79,6 +79,10 @@ COPY --from=pruner /app/tsconfig.base.json ./tsconfig.base.json
 ARG NEXT_PUBLIC_KAKAO_MAP_KEY
 # 빌드 중인 next build가 읽을 수 있게 환경변수로 넘겨요 (비밀값은 이렇게 넣으면 안 돼요)
 ENV NEXT_PUBLIC_KAKAO_MAP_KEY=${NEXT_PUBLIC_KAKAO_MAP_KEY}
+# 사이트 전체 주소(OG 이미지·sitemap용). 배포 주소가 정해져 있어 기본값을 두었어요 (--build-arg로 바꿀 수 있어요)
+ARG NEXT_PUBLIC_SITE_URL=https://gilnyang.com
+# 위 값을 next build가 읽을 수 있게 환경변수로 넘겨요
+ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
 # turbo로 web 앱을 빌드 (그 전에 shared 같은 필요한 패키지를 먼저 빌드해요)
 RUN pnpm turbo run build --filter=@gilnyang/web
 

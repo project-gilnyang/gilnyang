@@ -9,7 +9,7 @@
 // DTO 검증, Swagger, 가드 적용. 서비스 호출만; DB 직접 접근 금지.
 // 쿠키 httpOnly; access 30분, refresh 14일·최대 90일. 토큰에는 ID만. 우회 로그인은 운영에서 비활성화.
 // POST /api/v1/auth/oauth/:provider | 가드 M | 카카오 · 네이버 로그인/가입. 14일 재가입 차단 `⓪-2`, 정지 `403`, 신규 자동 닉네임, `returnTo`(위저드 Step 0만)
-// POST /api/v1/auth/refresh | 가드 M | refresh 쿠키 → 서명 · 90일 상한 · `status = ACTIVE` 확인 → 새 쿠키 2개. 실패 `401` + 쿠키 삭제
+// POST /api/v1/auth/refresh | 가드 M | refresh 쿠키 → 서명 · 90일 상한 · `status = ACTIVE` 확인 → 새 쿠키 2개. 정지면 `403 USER_SUSPENDED`(쿠키 유지), 그 밖의 실패 `401` + 쿠키 삭제
 // POST /api/v1/auth/logout | 가드 M, A | 쿠키 2개 삭제 + 이 브라우저 웹 푸시 구독 삭제
 // 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
 // `afterCommit(tx, fn)` | 커밋 후 실행 등록 | — | 전원
@@ -19,4 +19,37 @@
 // `UserService.nextCatalogNo(tx, userId)` | 도감 번호 원자 +1 | 없음 | B
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
-export {};
+
+import { Controller, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { ApiCookieAuth, ApiNoContentResponse, ApiOperation } from '@nestjs/swagger';
+import { AuthService } from './auth.service.js';
+import { MaintenanceGuard } from '../common/guards/maintenance.guard.js';
+import type { Request, Response } from 'express';
+import { AuthGuard } from '../common/guards/auth.guard.js';
+import { USER_COOKIE_AUTH } from '../common/swagger/swagger.js';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  //POST: refresh
+  @ApiOperation({ summary: '토큰 갱신 (refresh 쿠키로 새 쿠키 2개 발급)' })
+  @ApiNoContentResponse({ description: '갱신 성공 시 본문없음, 새 쿠키 발급' })
+  @Post('refresh')
+  @HttpCode(204)
+  @UseGuards(MaintenanceGuard)
+  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
+    return this.authService.refresh(req, res);
+  }
+
+  //POST: logout
+  @ApiOperation({ summary: '로그아웃 (쿠키 2개 삭제)' })
+  @ApiNoContentResponse({ description: '로그아웃 성공 시 본문 없음' })
+  @ApiCookieAuth(USER_COOKIE_AUTH)
+  @Post('logout')
+  @HttpCode(204)
+  @UseGuards(MaintenanceGuard, AuthGuard)
+  async logout(@Res({ passthrough: true }) res: Response): Promise<void> {
+    return this.authService.logout(res);
+  }
+}

@@ -18,9 +18,23 @@ const config: NextConfig = {
   output: 'standalone',
   // 모노레포 루트에서 파일을 추적해야 packages/* 코드가 standalone에 들어가요
   outputFileTracingRoot: path.join(import.meta.dirname, '../../'),
-  // 공용 패키지를 Next가 직접 변환해요. theme·ui·api는 TypeScript 소스(.ts·.tsx·.css.ts)를 그대로 내보내고,
+  // 공용 패키지를 Next가 직접 변환해요. theme·ui·api·map·cat-card는 TypeScript 소스(.ts·.tsx·.css.ts)를 그대로 내보내고,
   // shared는 미리 빌드한 dist를 내보내지만 브라우저 대상에 맞게 한 번 더 변환해요.
-  transpilePackages: ['@gilnyang/shared', '@gilnyang/ui', '@gilnyang/theme', '@gilnyang/api'],
+  transpilePackages: [
+    '@gilnyang/shared',
+    '@gilnyang/ui',
+    '@gilnyang/theme',
+    '@gilnyang/api',
+    '@gilnyang/map',
+    '@gilnyang/cat-card',
+  ],
+
+  // next dev가 앱 폴더에 AI 에이전트용 AGENTS.md를 만들지 않게 해요(2026-12-21 팀 결정, .gitignore에도 추가).
+  // agentRules는 Next 문서 안내, agentUpgrade는 업그레이드 안내 블록이에요. 둘 다 꺼야 파일이 생기지 않아요.
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
 
   async rewrites() {
     return [

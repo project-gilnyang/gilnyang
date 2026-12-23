@@ -1,12 +1,32 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: E — 404 화면
+// 👤 담당: E — 404 화면 ㉟
 // 📍 이 파일: apps/web/src/app/not-found.tsx
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — error.tsx, layout.tsx, loading.tsx, manifest.ts, page.tsx, robots.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 구현(2026-12-22). 없는 주소와 각 화면의 notFound()를 모두 받는다.
+// 🔗 협력 및 연결 — @gilnyang/ui NotFoundPage · AppLayout, layout.tsx(AppProviders), (app)/layout.tsx
+// 📚 근거 — 00 §4.3 · 05 §3.3(㉟, 있는지 없는지 숨김), 00 · 07 오류 표(404 → ㉟).
 //
-// 07 기술 스택 및 00 공통 화면 규칙 확인.
-// 임시: 배포 확인용 최소 구현이에요. 담당자가 실제 구현으로 교체해 주세요.
+// AppLayout을 여기서 직접 감싸는 이유:
+// - 이 파일은 (app) 그룹 밖의 루트 경계라 (app)/layout.tsx의 AppLayout이 적용되지 않는다.
+//   (app) 안에서 notFound()를 불러도 가장 가까운 경계인 이 파일이 (app) 레이아웃을 대신해 그려진다.
+// - 그래서 AppLayout이 두 번 겹치지 않는다. TabBar는 네 탭 화면에만 있으므로 넣지 않는다.
+// - Provider(AppProviders)는 루트 layout.tsx가 감싸고 있어 이 화면에서도 그대로 쓸 수 있다.
+//
+// 루트 not-found는 모든 페이지와 함께 전송되므로 Server Component로 둔다(Next 문서 권장).
+// 404 응답에는 Next가 noindex를 자동으로 넣는다.
+import Link from 'next/link';
+
+import { AppLayout, NotFoundPage } from '@gilnyang/ui';
+
 export default function NotFound() {
-  return <main>페이지를 찾을 수 없어요.</main>;
+  return (
+    <AppLayout>
+      <NotFoundPage
+        renderLink={({ href, className, children }) => (
+          <Link href={href} className={className}>
+            {children}
+          </Link>
+        )}
+      />
+    </AppLayout>
+  );
 }

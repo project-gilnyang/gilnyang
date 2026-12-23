@@ -1,23 +1,58 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — HTTP 진입점
 // 📍 이 파일: apps/server/src/feeding-spots/feeding-spots.controller.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — feeding-spots.module.ts, feeding-spots.repository.ts, feeding-spots.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 일부 구현(2026-12-22) — GET nearby. 등록 · 상세 · 수정 · 삭제는 미구현.
+// 🔗 협력 및 연결 — feeding-spots.module.ts, feeding-spots.service.ts, dto/get-feeding-spots-nearby.dto.ts, A의 가드.
+// 📚 근거 — 03 §6.2 · §8.1, 01 §3(가드), 06 API.
 //
 // DTO 검증, Swagger, 가드 적용. 서비스 호출만; DB 직접 접근 금지.
 // nearby 먼저 등록. PostGIS 3km 검증; 이웃 응답 주소 제외; 삭제 시 D 함수 호출.
-// GET /api/v1/feeding-spots/nearby | 가드 M, A, G, S | 3km 안 밥자리 핀 (**지도 밥자리 핀의 유일한 출처**)
+// GET /api/v1/feeding-spots/nearby | 가드 M, A, G, S | 3km 안 밥자리 핀 (**지도 밥자리 핀의 유일한 출처**, 최대 300 · `truncated`)
 // POST /api/v1/feeding-spots | 가드 M, A, G, S | 등록 (사진 1~3 · 별칭 ≤20 · 메모 ≤200 · 서버 3km 검증)
 // GET /api/v1/feeding-spots/:spotId | 가드 M, A, G, S | 상세 + `view`(D `getSpotSosView`). 이웃 응답에 `address` 없음
 // PATCH /api/v1/feeding-spots/:spotId | 가드 M, A, G, S | 수정 (활성 SOS면 위치 변경 `400`)
-// DELETE /api/v1/feeding-spots/:spotId | 가드 M, A, G, S | 삭제 (`expectedSosStatus` → `409`, D 함수로 SOS 마감 · 오늘 기록 정리)
+// DELETE /api/v1/feeding-spots/:spotId | 가드 M, A, G, S | 삭제 (쿼리 `expectedSosStatus=NONE\|OPEN\|ACCEPTED` → `409`, D 함수로 SOS 마감 · 오늘 기록 정리)
 // 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
-// `SpotService.canView(user, spot)` | 밥자리 열람 가능? (3km · 숨김 · 삭제 · 작성자 `ACTIVE`, 작성자 예외) | 없음 | D SOS
+// `SpotCoreService.canView(user, spot)` | 밥자리 열람 가능? (3km · 숨김 · 삭제 · 작성자 `ACTIVE`, 작성자 예외) | 없음 | D SOS
 // `SpotService.findVisibleNear(user, bounds)` | 지도용 밥자리 목록 | 없음 | `GET /feeding-spots/nearby`
 // `SpotService.setHidden(tx, spotId, hidden, adminId)` | 밥자리 운영자 숨김 | 없음 | C `A6`
 // `SpotService.softDeleteAllByAuthor(tx, userId)` | 탈퇴자 밥자리 모두 삭제 (+ D 함수로 SOS 마감 · 오늘 기록 정리) | 없음 (SOS 알림은 D 함수) | A 탈퇴
-// `SpotService.changeFeedCount(tx, spotId, ±1)` | 누적 급식 수 (0 미만 방지) | 없음 | D 급식 기록 · SOS 완료 · 완료 취소
+// `SpotCoreService.changeFeedCount(tx, spotId, ±1)` | 누적 급식 수 (0 미만 방지) | 없음 | D 급식 기록 · SOS 완료 · 완료 취소
 // `NeighborhoodService.setInitial(tx, userId, regions)` | 동네 1~2곳 + 14일 제한 | 없음 | D 승급 A · D `approve`
 // `NeighborhoodService.findGuardianIdsWithin(lat, lng, km = 3, { excludeUserId })` | 반경 안 `ACTIVE` 수호집사 ID (PostGIS) | 없음 | B 응급 제보, D SOS
-export {};
+// `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { ApiCookieAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+
+import { ReqUser, type RequestUser } from '../common/decorators/req-user.decorator.js';
+import { AuthGuard } from '../common/guards/auth.guard.js';
+import { GuardianGuard } from '../common/guards/guardian.guard.js';
+import { MaintenanceGuard } from '../common/guards/maintenance.guard.js';
+import { SuspendedUserGuard } from '../common/guards/suspended-user.guard.js';
+import { USER_COOKIE_AUTH } from '../common/swagger/swagger.js';
+import {
+  GetFeedingSpotsNearbyQueryDto,
+  GetFeedingSpotsNearbyResponseDto,
+} from './dto/get-feeding-spots-nearby.dto.js';
+import { SpotService } from './feeding-spots.service.js';
+
+@ApiTags('FeedingSpots')
+@Controller('feeding-spots')
+export class FeedingSpotsController {
+  constructor(private readonly spotService: SpotService) {}
+
+  // ⚠️ nearby는 :spotId 경로보다 먼저 등록해야 한다(03 §8.1).
+  @Get('nearby')
+  @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
+  @ApiCookieAuth(USER_COOKIE_AUTH)
+  @ApiOperation({
+    summary: '지도 밥자리 핀 조회 (수호집사 전용, 내 동네 3km, 최대 300 + truncated)',
+  })
+  @ApiOkResponse({ type: GetFeedingSpotsNearbyResponseDto })
+  async getNearby(
+    @ReqUser() user: RequestUser,
+    @Query() query: GetFeedingSpotsNearbyQueryDto,
+  ): Promise<GetFeedingSpotsNearbyResponseDto> {
+    return this.spotService.findVisibleNear(user, query);
+  }
+}

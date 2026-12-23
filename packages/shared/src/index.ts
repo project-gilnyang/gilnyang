@@ -7,7 +7,9 @@
 //
 // 브라우저·Node 순수 함수; KST dayjs utc/timezone/isoWeek, 월요일 시작; 오류 코드 목록은 제안 X2.
 // server(Node, nodenext)가 dist를 바로 실행하므로 상대 경로에 .js 확장자를 붙인다.
+export * from './constants/coats.constants.js';
 export * from './constants/policy.constants.js';
 export * from './errors/error-codes.js';
+export * from './utils/char-limit.js';
 export * from './utils/count-graphemes.js';
 export * from './utils/date.js';

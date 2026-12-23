@@ -1,0 +1,27 @@
+{
+  "name": "@gilnyang/map",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@gilnyang/theme": "workspace:*",
+    "@gilnyang/ui": "workspace:*",
+    "@vanilla-extract/css": "1.21.3"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-kakao-maps-sdk": "1.2.2"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "react": "19.3.1",
+    "react-kakao-maps-sdk": "1.2.2"
+  }
+}

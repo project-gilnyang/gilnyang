@@ -9,7 +9,7 @@
 # 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 #
 # 💡 구현 순서 (구현 방법 제안; 정책과 충돌하면 정책 우선)
-#    1. (PR) 브랜치 이름 검사 → frozen-lockfile 설치 → (PR) 커밋 메시지 검사(commitlint) → lint → 타입 검사 → 테스트(Vitest, 현재 packages/shared만) → build 순서로 구성. Prisma/API 계약/통합 검사 목록은 08 §8.2의 제안 여부 확인. main 보호는 GitHub 설정에서도 별도 적용.
+#    1. (PR) 브랜치 이름 검사 → frozen-lockfile 설치 → (PR) 커밋 메시지 검사(commitlint) → lint → 타입 검사 → 테스트(Vitest, packages/shared · apps/server) → build 순서로 구성. Prisma/API 계약/통합 검사 목록은 08 §8.2의 제안 여부 확인. main 보호는 현재 GitHub 요금제(비공개 저장소)로 적용되지 않아 PR · CI 통과 후 병합을 사람이 지킴(08 §8.2).
 #
 # 🏁 완료 판정
 #    · 개발 환경에서 설정 검증 후 운영 적용
@@ -81,7 +81,7 @@ jobs:
       - name: 의존성 설치
         run: pnpm install --frozen-lockfile
 
-      # develop → main PR은 건너뛰어요: 그 커밋들은 develop에 들어올 때 이미 검사했어요 (2026-12-16 사용자 결정)
+      # develop → main PR은 건너뛰어요: 그 커밋들은 develop에 들어올 때 이미 검사했어요 (2026-12-16 결정)
       - name: 커밋 메시지 규칙 (PR만, commitlint)
         if: github.event_name == 'pull_request' && github.head_ref != 'develop'
         env:
@@ -141,7 +141,7 @@ jobs:
 
   ci-duration:
     name: ci-duration
-    # CI 전체 시간이 5분을 넘으면 경고와 PR 댓글로 알려요 (2026-12-15 사용자 결정).
+    # CI 전체 시간이 5분을 넘으면 경고와 PR 댓글로 알려요 (2026-12-15 결정).
     # 원격 캐시(Turbo · Docker 레이어) 도입을 검토하라는 신호예요. AGENTS.md "보류 및 금지 사항" 참고.
     # 앞 작업이 실패해도 시간을 재고, 이 작업이 실패해도 CI 결과에는 영향이 없어요.
     needs: [check, docker]

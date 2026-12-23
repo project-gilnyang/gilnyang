@@ -1,13 +1,29 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: B — Orval 훅 조합 및 화면 로직
+// 👤 담당: B — AI 분석 진행 상태 폴링 (㉜-1)
 // 📍 이 파일: apps/web/src/features/cat-analyses/hooks/useCatAnalyses.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — 호출하는 모듈 및 담당 정책의 협업 계약 확인. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 02 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// Bria 배경 제거 결정 반영. 1시간 유효; Cron ④ 매시간 미사용 이미지 먼저 삭제 후 DB 삭제.
-// POST /api/v1/cat-analyses | 가드 M, A, S | 도감 사진 1장 + 해시 + 현장인증 → AI 분석 시작 (1시간 유효)
-// GET /api/v1/cat-analyses/:analysisId | 가드 M, A | 진행 상태 · 결과 (폴링)
-// POST /api/v1/cat-analyses/:analysisId/cancel | 가드 M, A | `취소하고 돌아가기`
-// 서버 상태 TanStack Query; Zustand 화면 상태만, persist 금지. 자동 생성 API 직접 수정 금지.
-export {};
+// 🔨 상태: 분석이 끝날 때까지(PROCESSING이 아닐 때까지) 1.5초마다 조회한다.
+//   💡 폴링 간격 1.5초는 정책의 제안 값이다(02 §6.3, 팀 확인 필요).
+// 📚 근거 — 02 §6.3, 07(서버 상태는 TanStack Query).
+// ══════════════════════════════════════════════════════════════
+import { useQuery } from '@tanstack/react-query';
+
+import { getCatAnalysis } from '../api';
+
+export const ANALYSIS_POLL_INTERVAL_MS = 1500;
+
+/** 분석 작업 하나의 상태. `analysisId`가 없으면 조회하지 않는다. */
+export function useCatAnalysis(analysisId: string | null) {
+  return useQuery({
+    queryKey: ['cat-analyses', analysisId],
+    queryFn: () => getCatAnalysis(analysisId as string),
+    enabled: analysisId !== null,
+    // 끝난 작업(성공 · 실패)은 다시 부르지 않는다.
+    refetchInterval: (query) =>
+      query.state.data && query.state.data.status !== 'PROCESSING'
+        ? false
+        : ANALYSIS_POLL_INTERVAL_MS,
+    refetchOnWindowFocus: false,
+    // 다른 화면에서 돌아왔을 때 옛 결과를 쓰지 않게 한다.
+    gcTime: 0,
+  });
+}

@@ -15,9 +15,21 @@
 // - variable: 이 이름의 CSS 변수에 실제 글꼴 이름이 들어간다. theme 패키지는 이 변수를 쓴다.
 //   ⚠️ 이 이름을 바꾸면 packages/theme/src/tokens/typography.ts도 함께 바꾼다.
 import { Noto_Sans_KR } from 'next/font/google';
+import localFont from 'next/font/local';
 
 export const notoSansKr = Noto_Sans_KR({
   subsets: ['latin'],
   display: 'swap',
   variable: '--font-noto-sans-kr',
+});
+
+// 브랜드 글꼴 Jalnan 2(여기어때 잘난체) — 로고 워드마크 `길냥` 등에 쓴다(2026-12-22).
+// - 글꼴 파일은 packages/theme/src/fonts/Jalnan2.otf에 있고, 이 파일 기준 상대 경로로 가리킨다.
+// - preload: false — 파일이 약 2.7MB라서 모든 화면에서 미리 받지 않는다. 이 글꼴을 쓰는 글자가 화면에 있을 때만 받아진다.
+// - variable: `typography.brandFont`(packages/theme)가 이 변수를 쓴다. ⚠️ 바꾸면 typography.ts도 함께 바꾼다.
+export const jalnan2 = localFont({
+  src: '../../../../packages/theme/src/fonts/Jalnan2.otf',
+  display: 'swap',
+  preload: false,
+  variable: '--font-jalnan2',
 });

@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — src/errors/error-codes.ts (틀은 E, 각 code는 표시된 정책 담당이 추가·관리)
 // 📍 이 파일: packages/shared/src/errors/error-codes.ts
-// 🔨 상태: 정책 문서에 이미 있는 오류 code 14개 작성(2026-12-15). 각 담당자 확인 필요.
+// 🔨 상태: 정책 문서에 이미 있는 오류 code 14개 작성(2026-12-15) · D SOS code 6개 추가(2026-12-21, 정책 문구만 있던 것에 이름 붙임). 각 담당자 확인 필요.
 // 🔗 협력 및 연결 — server(예외를 던질 때 code·status·message), web·admin(전역 인터셉터·화면별 문구 분기).
 // 📚 근거 — 06 §1.2·§1.3(오류 응답 형식), 00 §5.2, 01·02·03·04·05 요청·응답 예시, 00 §12 X2(공통 목록 제안),
 //          Figma '예외 케이스 체크리스트'(서버 거절 문구).
@@ -20,8 +20,6 @@
 // - 401(로그인 필요)·404(없음·권한 밖)·가드 403(수호집사 아님)은 정책상 code 없이 상태 코드만 쓴다.
 //
 // 체크리스트에 서버 거절이 있지만 정책에 code 이름이 아직 없는 것(담당이 이름을 정해 추가):
-// - (D) 완료 취소 시 같은 밥자리에 새 SOS가 있음 → `이미 새 SOS가 등록되어 취소할 수 없어요.` (⑳-2)
-// - (D) 수락·완료 시 이미 마감·만료된 요청 → `이미 마감된 요청이에요.` / 삭제로 닫힘 `밥자리가 삭제되어 마감된 요청이에요.` (㉑-1)
 // - (D) 이미 수호집사인 사용자의 승급 요청 거절(화면은 홈 이동, 문구 없음)
 // - (C) 활성 SOS가 있는 밥자리의 위치 변경(㊹-1 잠금 안내 문구), 활동 동네 3km 밖 좌표
 // - (A) 탈퇴 후 14일 안 재가입 → `탈퇴 후 14일 동안은 다시 가입할 수 없어요.` (⓪-2, 소셜 로그인 복귀 흐름이라 JSON 응답인지 A 확인)
@@ -43,6 +41,12 @@ export const ERROR_CODE = {
   // ── D SOS·돌봄 일지·승급 ──
   TIME_SLOT_PASSED: 'TIME_SLOT_PASSED',
   ALREADY_ACCEPTED: 'ALREADY_ACCEPTED',
+  SOS_ALREADY_ACTIVE: 'SOS_ALREADY_ACTIVE',
+  SOS_DATE_OUT_OF_RANGE: 'SOS_DATE_OUT_OF_RANGE',
+  SOS_ENDED: 'SOS_ENDED',
+  SOS_SPOT_DELETED: 'SOS_SPOT_DELETED',
+  SOS_NOT_TARGET_DATE: 'SOS_NOT_TARGET_DATE',
+  NEW_SOS_EXISTS: 'NEW_SOS_EXISTS',
   DATE_CHANGED: 'DATE_CHANGED',
   INVALID_INVITE_CODE: 'INVALID_INVITE_CODE',
   APPLICATION_STATE_CHANGED: 'APPLICATION_STATE_CHANGED',
@@ -119,6 +123,42 @@ export const ERROR_DEFINITIONS = {
     status: 409,
     owner: 'D',
     note: '다른 이웃이 먼저 수락. message 대신 최신 sos가 온다 → ACCEPTED 화면으로 새로고침 (04, ㉑)',
+  },
+  SOS_ALREADY_ACTIVE: {
+    status: 409,
+    message: '이미 진행 중인 SOS가 있어요.',
+    owner: 'D',
+    note: 'SOS 작성 시 그 밥자리에 활성 SOS(OPEN·ACCEPTED)가 이미 있음. 밥자리당 1개 (04 §6.6)',
+  },
+  SOS_DATE_OUT_OF_RANGE: {
+    status: 400,
+    message: '선택할 수 없는 날짜예요. 날짜를 다시 골라 주세요.',
+    owner: 'D',
+    note: 'SOS 대상일이 오늘(KST) ~ 다음 주 일요일 밖. 폼을 연 채 자정이 지나면 생길 수 있음. 스낵바 후 날짜 다시 선택 (04 §6.6, 2026-12-21 D 결정)',
+  },
+  SOS_ENDED: {
+    status: 400,
+    message: '이미 마감된 요청이에요.',
+    owner: 'D',
+    note: '마감·만료된 SOS 수락(㉑-1), 대상일 자정이 지난 포기·완료·완료 취소. 스낵바 후 화면 갱신 (04 §3.2 · §6.8 · §6.9)',
+  },
+  SOS_SPOT_DELETED: {
+    status: 400,
+    message: '밥자리가 삭제되어 마감된 요청이에요.',
+    owner: 'D',
+    note: '밥자리 삭제로 마감된 SOS 수락. 스낵바 후 화면 갱신 (04 §6.8, ㉑-1)',
+  },
+  SOS_NOT_TARGET_DATE: {
+    status: 400,
+    message: '아직 급식 날짜가 아니에요.',
+    owner: 'D',
+    note: '대상일 전에 급식 완료. 완료는 대상일 당일에만 (04 §6.9 · §14 #3, 2026-12-17 확정)',
+  },
+  NEW_SOS_EXISTS: {
+    status: 409,
+    message: '이미 새 SOS가 등록되어 취소할 수 없어요.',
+    owner: 'D',
+    note: '완료 취소 시 같은 밥자리에 새 활성 SOS가 있음 (04 §6.9, ⑳-2)',
   },
   DATE_CHANGED: {
     status: 400,
