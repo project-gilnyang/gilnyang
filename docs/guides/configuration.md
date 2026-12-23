@@ -318,6 +318,35 @@ A 담당 사용자 요청이다(정책 01 §9.1, 02 §5.6, 05 §6.8). 다른 담
 - **실제 DB 확인(2026-12-21):** 쿠키 없이 `GET /api/v1/me` 401, `login-as`(body 없음) 뒤 `/me` 200, `GUARDIAN_BUTLER` 로그인 뒤 `/me`가 수호집사, `SUSPENDED` 로그인 뒤 `/me` 403 `USER_SUSPENDED`, 쿠키 없이 헤더 `x-dev-user-id`만 붙이면 401(헤더가 더 이상 통하지 않음), 어드민 `login-as` 200과 쿠키, 어드민 쿠키로 사용자 API(`/me`) 401. 점검 설정 행이 꺼진 상태(`MaintenanceGuard`가 통과)에서의 흐름이다.
 - **미검증:** 점검 중(`is_active=true`) 503의 실제 DB 응답(점검 설정 API가 없어 DB를 직접 고쳐야 함), 정지 사용자의 `OptionalAuthGuard` 403, 만료·위조·탈퇴 쿠키의 실제 DB 응답, 브라우저·Safari 쿠키 저장(Postman만 사용). `GET /api/v1/maintenance`·점검 설정 API(A5)·`/auth/refresh`·로그아웃은 아직 없다(점검 예외는 주소로만 처리해 두었다).
 
+### 전역 axios 인터셉터 — 503 점검 · 403 정지 · 401 갱신 (2026-12-23)
+
+브랜치 `feat/axios-interceptor`. 정책 07 §4.1·§4.9의 전역 인터셉터를 `packages/api`에 구현하고 web에 연결했다. 사용자 앱(web) 전용이다.
+
+| 파일                                               | 역할                                                                                                                                                               |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/api/src/client/refresh-interceptor.ts`   | 응답 인터셉터 본체. `installApiInterceptors(instance)`와 앱 동작 등록 함수 `setApiErrorHandlers`. Next를 몰라서 "점검이다·정지다·로그인이 풀렸다"를 알리기만 한다. |
+| `packages/api/src/client/axios-instance.ts`        | 인스턴스를 만든 **직후** `installApiInterceptors`를 불러 설치한다(모듈이 불러와질 때).                                                                             |
+| `packages/api/src/index.ts`                        | `setApiErrorHandlers`·`ApiErrorHandlers` 타입 export.                                                                                                              |
+| `apps/web/src/providers/ApiErrorHandlerBridge.tsx` | 알림을 받아 실제 동작을 한다(라우터·QueryClient 사용). 화면은 그리지 않는다.                                                                                       |
+| `apps/web/src/providers/AppProviders.tsx` (E)      | `QueryProvider` 안에 `ApiErrorHandlerBridge`를 추가했다.                                                                                                           |
+
+| 응답                                  | 동작                                                                                                                                                                                                                                                          |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `503` + code `MAINTENANCE`            | `/maintenance`로 이동(이미 거기면 가만히 있음)                                                                                                                                                                                                                |
+| `403` + code `USER_SUSPENDED`         | `/suspended`로 이동(이미 거기면 가만히 있음)                                                                                                                                                                                                                  |
+| `401`                                 | `POST /auth/refresh`를 한 번 보내고 성공하면 원래 요청을 다시 보낸다. 동시에 401이 여러 개여도 refresh는 한 번(`refreshPromise` 공유).                                                                                                                        |
+| refresh가 `401`로 실패                | 로그인이 풀린 것. 회원 전용 화면이면 **안내 스낵바(`로그인이 필요해요. 로그인 화면으로 이동해요.`, 제안 문구)를 띄우고 캐시를 모두 비운 뒤 `/login`으로 이동**(사용자 결정), 공개 화면(홈·`/login`·약관·고양이 상세 등)이면 이동도 캐시 비우기도 하지 않는다. |
+| refresh가 `403 USER_SUSPENDED`로 실패 | 위의 정지 처리로 `/suspended`로 이동. 원래 요청에는 refresh의 403을 돌려줘서 화면이 "정지"로 읽는다(쿠키는 그대로).                                                                                                                                           |
+| refresh가 네트워크 오류               | 로그인이 풀린 게 아니라서 알리지 않고 원래 오류를 돌려준다.                                                                                                                                                                                                   |
+| 그 밖(404·409·400 등)                 | 건드리지 않는다. 호출한 화면이 처리한다.                                                                                                                                                                                                                      |
+
+- **다시 갱신하지 않는 경우:** 갱신 뒤 다시 보낸 요청이 또 401(`_retried` 표시), `refresh`·`logout` 요청 자체의 401(제외하지 않으면 갱신이 자기 자신을 끝없이 부름 — 일부러 망가뜨려 확인), 어드민 API(`/api/admin/v1`, 어드민은 refresh가 없어 사용자용 refresh를 부르면 404가 원래 401을 가린다).
+- **알림은 refresh 한 번에 한 번:** 동시 요청 3개가 같은 refresh 실패를 기다려도 "로그인이 풀렸다"는 한 번만 알린다(처음에는 요청마다 3번 불렸고 시험 중 발견해 고침).
+- **공개 화면 목록(제 판단, 정책 미개정):** `ApiErrorHandlerBridge.tsx`의 `PUBLIC_PATHS`(`/`·`/login`·`/terms`·`/privacy`·`/maintenance`·`/suspended`)와 `/cats/숫자`(고양이 상세, 비회원도 봄). 새 공개 화면이 생기면 여기에 더해야 한다. 비로그인 방문자는 화면 안의 `GET /me`가 401이라 이 목록이 없으면 공개 화면에서 쫓겨나거나 캐시 비우기가 반복된다.
+- **정책과 다른 점:** 정책은 갱신 실패 시 "캐시 비우기 → `①`"을 모든 화면에 적용하는 것처럼 쓰여 있으나, 위 이유로 공개 화면에서는 하지 않는다. 또 이동 위치는 정책의 `①`이 아니라 `/login`이고 이동 직전에 안내 스낵바를 한 번 띄운다(팀 제안 + 사용자 결정 2026-12-23, 정책 07 미개정). 스낵바는 루트 `WebSnackbarHost`가 그리므로 화면을 이동해도 유지되어 로그인 화면에서 보인다.
+- **알려진 한계:** 비로그인 방문자는 `GET /me`가 401이면 `refresh`도 한 번 더 보내 401을 받는다(콘솔에 401이 두 줄, 요청이 하나 더). 탭에 돌아올 때마다 반복된다. 로그인 화면은 `/me` 응답을 기다리므로 빈 화면이 이전보다 한 번의 왕복만큼 길어질 수 있다. 어드민(`A1`)의 401 처리와 refresh가 없는 어드민 인터셉터는 어드민 로그인 구현 때 따로 한다.
+- **검증:** api·web·admin typecheck, api·web lint, Prettier, web `next build`를 마쳤다. 임시 Vitest 시험 16개(가짜 서버 응답: 200 통과, 503·403 처리, 401→refresh→재요청, 동시 3개 refresh 1번, refresh 401·403·네트워크 오류, 재시도 후 또 401, refresh·logout·어드민 제외, 쿼리스트링, POST 본문 재전송)가 통과했고 규칙을 일부러 망가뜨리면 실패하는 것도 확인했다. **시험 파일은 `packages/api`에 Vitest가 없어(설치는 별도 승인 필요) 커밋하지 않았다.** **브라우저(Chrome) 확인(2026-12-23, 사용자 실행, 공용 개발 DB): 갱신 성공(`gn_at`만 삭제 → `me` 401 → `refresh` 204 → `me` 200), 갱신 실패(쿠키 둘 다 삭제 → `me` 401 → `refresh` 401 → 스낵바 + `/login` 이동), 공개 화면 무이동, 점검 중 `me` 503 → `/maintenance` 이동, 정지 계정 403 → `/suspended` 이동. **미검증:** 모바일 Safari, 운영 환경.
+
 ### 토큰 갱신 `POST /auth/refresh`·로그아웃 `POST /auth/logout` (2026-12-21)
 
 A 담당 사용자가 코드를 작성하고 Claude가 TODO 뼈대·검토·Vitest·문서를 맡았다(정책 01 §6.3·§6.7, 06 §8.1 #2·#3).
@@ -389,6 +418,23 @@ A 담당 사용자가 코드를 작성하고(TODO 틀 방식) Claude가 검토·
 - **검증:** Vitest 14개 — 서비스 8(행 없음·점검 중 KST 변환·시각 `null`·시작/종료 중 하나만·점검 꺼짐·문구 `null`·응답 필드 4개만·1회 조회)과 컨트롤러 6(실제 Nest 라우팅·오류 필터에 점검 가드를 전역으로 걸고 가짜 DB 연결: 로그인 없이 200·행 없음 응답·**점검 중에도 200**·같은 점검 중 다른 API는 503·주소 겹침 404·`id = 1` 조회). 서울·UTC·LA·오클랜드 4개 시간대에서 통과하고, 변이 시험(시각 `null` 변환·행 없음 처리 제거·`@Get` 경로 겹침·`id` 변경)에서 시험이 실패함을 확인했다. 서버 전체 802개·typecheck(server·api)·lint·Prettier 통과. `openapi`·`generate`로 `packages/api`에 `useGetMaintenance`·`GetMaintenanceResponseDto`·zod 스키마를 만들었고(경로 29개), 생성물에 다른 담당이 고친 `truncated` 설명 문구 갱신이 함께 반영됐다.
 - **실제 DB 확인(사용자가 DBeaver·브라우저로 확인, 공용 개발 DB):** 행이 없는 상태에서 `GET /api/v1/maintenance`가 `isActive: false`와 나머지 `null`을 내리는 것을 확인했고, `maintenance_settings`에 `id = 1` 행을 넣고 `GET /api/v1/maintenance`가 `isActive: true`·시각 `+09:00`·문구를 내리는 것, 같은 점검 중에 `GET /api/v1/me`가 503 `MAINTENANCE`인 것을 확인한 뒤 행을 지워 원상복구했다(점검 중에는 팀원의 사용자 API도 503이 되므로 짧게만 확인한다). 처음에는 `start_at`·`end_at`·`message`가 비어 있어 `null`로 나왔고(값이 없을 때의 정상 동작), `UPDATE`로 값을 채운 뒤 시각이 `+09:00`으로 나왔다.
 - **미검증:** 앱 화면 `㊽-1`과의 연결(프론트 없음), 운영 환경.
+
+### web 정지 화면 `㊽-2` (2026-12-23)
+
+브랜치 `feat/fe-suspended-page`. Figma `㊽-2` `623:674`를 구현했다. 이 화면으로 **보내는 일**(403 `USER_SUSPENDED` → `/suspended`)은 axios 전역 인터셉터 몫이라 아직 연결하지 않았다(소셜 로그인 콜백이 정지 계정을 `/suspended`로 보내는 것은 서버에 이미 있다).
+
+| 파일                                                        | 역할                                                                                                                                    |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/src/app/(app)/suspended/page.tsx`                 | `/suspended` 라우트(title `이용 정지`). `SuspendedPage`만 렌더링한다.                                                                   |
+| `features/suspended/components/SuspendedPage.tsx`·`.css.ts` | 이모지 원 → 제목 → 안내 → `로그아웃` 버튼. 버튼은 공통 `Button`(`neutral`·`lg`·`fullWidth`)이라 Figma(`#2A3038`·52px·모서리 12)와 같다. |
+| `features/suspended/hooks/useSuspended.ts`                  | `useGetMe()`로 정지 여부 판단, `usePostAuthLogout()`으로 로그아웃. 반환값 `isChecking`·`isLoggingOut`·`logout`.                         |
+| `features/suspended/constants.ts`                           | 문구, 홈·로그인 주소, 로그아웃 실패 스낵바 문구.                                                                                        |
+
+- **정지 여부 확인(정책에 없는 제 판단, 정책 미개정):** 정지 전용 조회 API가 없어 `GET /me` 결과로 판단한다. `403`(정지)이면 화면을 보여 주고, `200`(정지 아님)이면 홈으로, `401`(비로그인)이면 `/login`으로 보낸다. 그 밖의 오류(네트워크 등)는 판단할 수 없어 화면을 그대로 보여 준다(할 수 있는 일이 로그아웃뿐이라 해가 없음). 확인하는 동안과 이동하는 동안은 화면을 `visibility: hidden`으로 숨긴다. `retry`는 이 화면에서만 껐다.
+- **로그아웃:** `POST /auth/logout`(쿠키 2개 삭제, 정지 계정도 호출 가능)에 성공하면 TanStack Query 캐시를 모두 비우고(이전 사용자 데이터가 남지 않게) 홈 `①`으로 이동한다. 요청 중과 성공 뒤 이동하는 동안은 버튼이 `loading`이라 다시 눌러도 요청하지 않는다. 실패하면 스낵바 `로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요.`(문구는 정책에 없어 제안값)만 띄운다. 웹 푸시 구독 삭제는 구독 코드가 없어 하지 않았다(`logout` 서버도 같음).
+- **정지 사유:** 표시하지 않는다(정책).
+- **버튼 눌림 효과(사용자 요청, Figma에 없는 추가 스타일, 정책 미개정):** `로그아웃` 버튼을 누르면 2px 내려간다(`SuspendedPage.css.ts`의 `logoutButton`). 로그인 화면 소셜 버튼(`SocialLoginButton.css.ts`)과 같은 값이되 색이 어두워지는 효과는 뺐고, 색 변화는 공통 `Button`의 기본 눌림 색을 그대로 쓴다. 공통 `Button`의 `transition`(색만 있음)보다 우선하도록 `&&`로 선택자를 올렸고, 로딩 중(비활성)에는 움직이지 않으며 움직임 줄이기 설정이면 내려가지 않는다. 빌드된 CSS에 규칙이 들어간 것까지 확인했고, 실제 눌림 동작은 사용자 확인 필요.
+- **검증:** web typecheck·lint·Prettier·`next build`(`/suspended` 정적 생성)를 마쳤다. **미검증:** 화면과 Figma 비교, 정지 계정(`SUSPENDED`)으로 `login-as` 뒤 `/suspended`를 열었을 때의 실제 표시, 정상 계정·비로그인으로 열었을 때의 이동, 로그아웃 성공(쿠키 삭제·홈 이동)·실패 스낵바, 모바일 Safari. web에는 테스트 도구가 없어 단위 테스트는 없다.
 
 ### web 로그인 화면 `⓪` (2026-12-22)
 

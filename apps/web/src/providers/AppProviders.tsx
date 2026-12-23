@@ -9,12 +9,14 @@
 
 import type { ReactNode } from 'react';
 
+import { ApiErrorHandlerBridge } from './ApiErrorHandlerBridge';
 import { WebSnackbarHost } from './WebSnackbarHost';
 import { QueryProvider } from './QueryProvider';
 
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <QueryProvider>
+      <ApiErrorHandlerBridge />
       {children}
       <WebSnackbarHost />
     </QueryProvider>

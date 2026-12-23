@@ -8,6 +8,7 @@ export * from './guardian/guardian';
 export * from './maintenance/maintenance';
 export * from './map/map';
 export * from './me/me';
+export * from './neighborhoods/neighborhoods';
 export * from './notices/notices';
 export * from './notifications/notifications';
 export * from './uploads/uploads';

@@ -1,44 +1,44 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — 화면 조합
-// 📍 이 파일: apps/web/src/features/legal/components/LegalPage.tsx
-// 🔨 상태: 문구와 무관한 틀만 구현. 제목·시행일·조항 배열을 받아 그리는 정적 컴포넌트.
-// 🔗 협력 및 연결 — LegalPage.css.ts, content/terms.ts, content/privacy.ts, app/(app)/terms·privacy/page.tsx
-// 📚 근거 — 05 §6.6(고정 웹 페이지, 로그인 없이 열람), 07 §4.10.
-//
-// MY24 이용약관 · MY25 개인정보 처리방침. 본문 문구는 법률 검토 후 content/*.ts에 넣는다.
-// AppLayout은 app/(app)/layout.tsx가 이미 적용하므로 여기서 다시 감싸지 않는다.
-// 상태·이벤트가 없어 Server Component로 그린다.
+// 담당 E · MY24 이용약관, MY25 개인정보 처리방침 (05 §6.6)
+// 정적 Server Component. 상위 (app)/layout.tsx가 AppLayout을 적용해요.
 import * as styles from './LegalPage.css';
 
-/** 조항 안의 문단 하나입니다. */
+export type LegalInline = string | { type: 'strong' | 'code'; text: string };
+export type LegalText = readonly LegalInline[];
+
 export interface LegalParagraphBlock {
   type: 'paragraph';
-  text: string;
+  content: LegalText;
 }
 
-/** 조항 안의 목록 하나입니다. ordered가 true면 번호 목록으로 그립니다. */
 export interface LegalListBlock {
   type: 'list';
-  ordered?: boolean;
-  items: readonly string[];
+  ordered: boolean;
+  start?: number;
+  items: readonly { blocks: readonly LegalBlock[] }[];
 }
 
-export type LegalBlock = LegalParagraphBlock | LegalListBlock;
+export interface LegalTableBlock {
+  type: 'table';
+  headers: readonly LegalText[];
+  rows: readonly (readonly LegalText[])[];
+}
 
-/** 조항 하나입니다. id는 문서 안에서 겹치지 않아야 하며 제목의 앵커로 씁니다. */
+export type LegalBlock = LegalParagraphBlock | LegalListBlock | LegalTableBlock;
+
 export interface LegalSection {
   id: string;
   heading: string;
   blocks: readonly LegalBlock[];
+  subsections?: readonly LegalSection[];
 }
 
-/** 시행일 형식 `YYYY-MM-DD`(KST 날짜)입니다. */
 export type LegalEffectiveDate = `${number}-${number}-${number}`;
 
-/** 약관 문서 하나입니다. 시행일이 없으면 화면에 표시하지 않습니다. */
 export interface LegalDocument {
   title: string;
-  effectiveDate?: LegalEffectiveDate;
+  effectiveDate: LegalEffectiveDate;
+  effectiveDateText: string;
+  introduction?: readonly LegalBlock[];
   sections: readonly LegalSection[];
 }
 
@@ -46,62 +46,118 @@ export interface LegalPageProps {
   document: LegalDocument;
 }
 
-// 문구 자체를 key로 쓴다. 같은 조항 안에 똑같은 문단 · 목록 항목을 두지 않는다.
-function blockKey(block: LegalBlock): string {
-  return block.type === 'paragraph' ? block.text : block.items.join('\n');
+function textKey(content: LegalText): string {
+  return content.map((part) => (typeof part === 'string' ? part : part.text)).join('');
 }
 
-function LegalBlockView({ block }: { block: LegalBlock }) {
-  if (block.type === 'paragraph') {
-    return <p className={styles.paragraph}>{block.text}</p>;
-  }
+function blockKey(block: LegalBlock): string {
+  if (block.type === 'paragraph') return textKey(block.content);
+  if (block.type === 'table') return block.headers.map(textKey).join('|');
+  return blockKey(block.items[0].blocks[0]);
+}
 
-  const ListTag = block.ordered ? 'ol' : 'ul';
+function InlineText({ content }: { content: LegalText }) {
+  return content.map((part) => {
+    if (typeof part === 'string') return part;
+    return part.type === 'strong' ? (
+      <strong key={part.text} className={styles.emphasis}>
+        {part.text}
+      </strong>
+    ) : (
+      <code key={part.text}>{part.text}</code>
+    );
+  });
+}
+
+function LegalTable({ table, headingId }: { table: LegalTableBlock; headingId: string }) {
   return (
-    <ListTag className={block.ordered ? styles.orderedList : styles.unorderedList}>
-      {block.items.map((item) => (
-        <li key={item} className={styles.listItem}>
-          {item}
-        </li>
-      ))}
-    </ListTag>
+    <div className={styles.tableScroll} role="region" aria-labelledby={headingId} tabIndex={0}>
+      <table className={styles.table} aria-labelledby={headingId}>
+        <thead>
+          <tr>
+            {table.headers.map((header) => (
+              <th key={textKey(header)} scope="col" className={styles.columnHeading}>
+                <InlineText content={header} />
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row) => (
+            <tr key={textKey(row[0])}>
+              {row.map((cell, column) => (
+                <td key={textKey(table.headers[column])} className={styles.cell}>
+                  <InlineText content={cell} />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
-/**
- * 이용약관 · 개인정보 처리방침 공통 화면입니다.
- *
- * @example
- * ```tsx
- * import { LegalPage, termsDocument } from '@/features/legal';
- *
- * export default function Page() {
- *   return <LegalPage document={termsDocument} />;
- * }
- * ```
- */
-export function LegalPage({ document }: LegalPageProps) {
-  const { title, effectiveDate, sections } = document;
+function LegalBlocks({ blocks, headingId }: { blocks: readonly LegalBlock[]; headingId: string }) {
+  return blocks.map((block) => {
+    if (block.type === 'paragraph') {
+      return (
+        <p className={styles.paragraph} key={blockKey(block)}>
+          <InlineText content={block.content} />
+        </p>
+      );
+    }
+    if (block.type === 'table') {
+      return <LegalTable key={blockKey(block)} table={block} headingId={headingId} />;
+    }
 
+    const ListTag = block.ordered ? 'ol' : 'ul';
+    return (
+      <ListTag
+        key={blockKey(block)}
+        start={block.start}
+        className={block.ordered ? styles.orderedList : styles.unorderedList}
+      >
+        {block.items.map((item) => (
+          <li key={blockKey(item.blocks[0])} className={styles.listItem}>
+            <LegalBlocks blocks={item.blocks} headingId={headingId} />
+          </li>
+        ))}
+      </ListTag>
+    );
+  });
+}
+
+function DocumentSection({ section, nested = false }: { section: LegalSection; nested?: boolean }) {
+  const Heading = nested ? 'h3' : 'h2';
+  return (
+    <section className={styles.section} aria-labelledby={section.id}>
+      <Heading id={section.id} className={nested ? styles.subheading : styles.sectionHeading}>
+        {section.heading}
+      </Heading>
+      <LegalBlocks blocks={section.blocks} headingId={section.id} />
+      {section.subsections?.map((child) => (
+        <DocumentSection key={child.id} section={child} nested />
+      ))}
+    </section>
+  );
+}
+
+export function LegalPage({ document }: LegalPageProps) {
+  const { title, effectiveDate, effectiveDateText, introduction, sections } = document;
   return (
     <article className={styles.root}>
       <header className={styles.header}>
-        <h1 className={styles.title}>{title}</h1>
-        {effectiveDate && (
-          <p className={styles.effectiveDate}>
-            시행일 <time dateTime={effectiveDate}>{effectiveDate.replaceAll('-', '.')}</time>
-          </p>
-        )}
+        <h1 id="legal-title" className={styles.title}>
+          {title}
+        </h1>
+        <p className={styles.effectiveDate}>
+          시행일: <time dateTime={effectiveDate}>{effectiveDateText}</time>
+        </p>
       </header>
+      {introduction && <LegalBlocks blocks={introduction} headingId="legal-title" />}
       {sections.map((section) => (
-        <section key={section.id} className={styles.section} aria-labelledby={section.id}>
-          <h2 id={section.id} className={styles.sectionHeading}>
-            {section.heading}
-          </h2>
-          {section.blocks.map((block) => (
-            <LegalBlockView key={blockKey(block)} block={block} />
-          ))}
-        </section>
+        <DocumentSection key={section.id} section={section} />
       ))}
     </article>
   );

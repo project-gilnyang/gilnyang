@@ -8,6 +8,7 @@ export * from './guardian/guardian.zod';
 export * from './maintenance/maintenance.zod';
 export * from './map/map.zod';
 export * from './me/me.zod';
+export * from './neighborhoods/neighborhoods.zod';
 export * from './notices/notices.zod';
 export * from './notifications/notifications.zod';
 export * from './uploads/uploads.zod';

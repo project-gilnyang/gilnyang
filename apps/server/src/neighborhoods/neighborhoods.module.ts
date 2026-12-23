@@ -1,14 +1,14 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — NestJS DI 연결
 // 📍 이 파일: apps/server/src/neighborhoods/neighborhoods.module.ts
-// 🔨 상태: 서비스·저장소 등록, 서비스 export. 컨트롤러는 미구현.
+// 🔨 상태: 서비스·저장소·검색 컨트롤러 등록, NeighborhoodService export. 내 활동 동네 API는 미구현.
 // 🔗 협력 및 연결 — neighborhoods.controller.ts, neighborhoods.repository.ts, neighborhoods.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.12 동네 검색 `NeighborhoodSearch` (1~3주차에 먼저 — D가 기다림)
 //
 // Controller와 Provider 등록, 필요한 서비스만 export. 순환 의존성 검토.
 // 동네 1~2곳, 변경 14일 제한, 중심 반경 3km; PostGIS 사용.
-// GET /api/v1/neighborhoods/search | 가드 M, A, S | 행정동 검색 (위저드 · 마이 공용)
+// GET /api/v1/neighborhoods/search | 가드 M, A, S | 법정동 검색 (위저드 · 마이 공용)
 // GET /api/v1/me/neighborhoods | 가드 M, A, G, S | 활동 동네
 // POST /api/v1/me/neighborhoods | 가드 M, A, G, S | 동네 2 추가 (+14일)
 // PATCH /api/v1/me/neighborhoods/:slot | 가드 M, A, G, S | 동네 바꾸기 (14일 안이면 `400`)
@@ -23,13 +23,21 @@
 // `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
 import { Module } from '@nestjs/common';
 
+import { KakaoLocalClient } from './kakao-local.client.js';
+import { NeighborhoodSearchService } from './neighborhood-search.service.js';
+import { NeighborhoodsController } from './neighborhoods.controller.js';
 import { NeighborhoodRepository } from './neighborhoods.repository.js';
 import { NeighborhoodService } from './neighborhoods.service.js';
 
-// 컨트롤러·리포지토리는 아직 없다(API 구현 때 추가). app.module.ts 등록도 한다.
 // 다른 담당 모듈은 imports에 NeighborhoodsModule을 넣으면 NeighborhoodService를 주입받을 수 있다.
 @Module({
-  providers: [NeighborhoodService, NeighborhoodRepository],
+  controllers: [NeighborhoodsController],
+  providers: [
+    NeighborhoodService,
+    NeighborhoodRepository,
+    NeighborhoodSearchService,
+    KakaoLocalClient,
+  ],
   exports: [NeighborhoodService],
 })
 export class NeighborhoodsModule {}
