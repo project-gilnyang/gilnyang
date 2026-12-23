@@ -372,11 +372,13 @@ erDiagram
 
 #### 16) `notices` (공지사항 · 어드민 A4 & 공지 탭)
 
+복합 이모지를 한 글자로 세기 위해 제목과 본문은 `TEXT`에 저장한다. 서버 DTO에서 `countGraphemes`로 길이를 검사하며 공백만 있는 입력은 거부한다.
+
 | 컬럼                  | 타입                               | 제약                         | 설명                                                            |
 | --------------------- | ---------------------------------- | ---------------------------- | --------------------------------------------------------------- |
 | `id`                  | `INT GENERATED ALWAYS AS IDENTITY` | `PK`                         | 공지 ID                                                         |
-| `title`               | `VARCHAR(40)`                      | `NOT NULL`                   | 제목 (최대 40자)                                                |
-| `content`             | `VARCHAR(2000)`                    | `NOT NULL`                   | 본문 (최대 2,000자)                                             |
+| `title`               | `TEXT`                             | `NOT NULL`                   | 제목 (최대 40자)                                                |
+| `content`             | `TEXT`                             | `NOT NULL`                   | 본문 (최대 2,000자)                                             |
 | `created_by_admin_id` | `INT`                              | `NOT NULL, FK -> admins(id)` | 작성 운영자 ID                                                  |
 | `deleted_at`          | `TIMESTAMPTZ`                      | `NULL` 허용                  | 삭제 일시 (삭제 시 공지 탭 미노출, 기존 링크/알림 진입 시 `㉟`) |
 | `created_at`          | `TIMESTAMPTZ`                      | `NOT NULL DEFAULT NOW()`     | 게시일 (수정 시 유지)                                           |
@@ -712,8 +714,8 @@ CREATE INDEX idx_web_push_subscriptions_user_id ON web_push_subscriptions (user_
 -- 15. notices & notice_reads (공지사항)
 CREATE TABLE notices (
     id                  INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    title               VARCHAR(40)   NOT NULL,
-    content             VARCHAR(2000) NOT NULL,
+    title               TEXT          NOT NULL,
+    content             TEXT          NOT NULL,
     created_by_admin_id INT           NOT NULL REFERENCES admins (id),
     deleted_at          TIMESTAMPTZ,
     created_at          TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
