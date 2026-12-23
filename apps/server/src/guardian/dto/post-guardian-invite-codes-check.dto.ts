@@ -19,11 +19,9 @@ export class PostGuardianInviteCodesCheckDto {
 
 export class PostGuardianInviteCodesCheckResponseDto {
   @ApiProperty({
-    type: String,
-    nullable: true,
     example: '연남_대장집사',
     description:
-      '발급자 표시. 수호집사 코드면 닉네임, 운영자 코드면 `운영자`, 발급한 수호집사가 탈퇴했으면 null(화면 문구 미정)',
+      '발급자 표시. 수호집사 코드면 닉네임, 운영자 코드면 `운영자`, 발급한 수호집사가 탈퇴했으면 `탈퇴한 사용자`',
   })
-  issuerNickname: string | null;
+  issuerNickname: string;
 }

@@ -42,6 +42,8 @@ import type {
 
 /** 운영자가 발급한 코드의 발급자 표시 (㉚ · Step 3 성공 · Step 4) */
 const ADMIN_ISSUER_LABEL = '운영자';
+/** 발급한 수호집사가 탈퇴한 코드의 발급자 표시 (탈퇴하면 닉네임이 NULL, 01 §6.7) */
+const WITHDRAWN_ISSUER_LABEL = '탈퇴한 사용자';
 
 /** 코드가 틀림 · 이미 사용 · 회수 · 형식 오류 — 모두 같은 400 (04 §6.15) */
 function invalidInviteCode() {
@@ -120,9 +122,11 @@ export class GuardianApplicationService {
       this.inviteCodeService.check(tx, code),
     );
     if (!result) throw invalidInviteCode();
-    // 운영자 코드는 사용자 닉네임 대신 `운영자` (2026-12-23 사용자 결정, Figma · 정책에 없음)
+    // 닉네임이 없는 경우의 표시 (2026-12-23 사용자 결정, Figma · 정책에 없음)
+    // - 운영자 코드 → `운영자`
+    // - 수호집사 코드인데 닉네임 없음 → 발급자 탈퇴(탈퇴 시 nickname NULL, 가입 때는 항상 자동 닉네임) → `탈퇴한 사용자`
     if (result.issuerType === 'ADMIN') return { issuerNickname: ADMIN_ISSUER_LABEL };
-    return { issuerNickname: result.issuerNickname };
+    return { issuerNickname: result.issuerNickname ?? WITHDRAWN_ISSUER_LABEL };
   }
 
   /**

@@ -105,11 +105,13 @@ describe('checkInviteCode', () => {
     });
   });
 
-  it('발급한 수호집사가 탈퇴했으면 null 그대로 (화면 문구 미정)', async () => {
+  it('발급한 수호집사가 탈퇴했으면(닉네임 없음) `탈퇴한 사용자`', async () => {
     const { service, inviteCodeService } = setup();
     inviteCodeService.check.mockResolvedValueOnce({ issuerType: 'USER', issuerNickname: null });
 
-    expect(await service.checkInviteCode(butler, 'GN-5JRV-3MKC')).toEqual({ issuerNickname: null });
+    expect(await service.checkInviteCode(butler, 'GN-5JRV-3MKC')).toEqual({
+      issuerNickname: '탈퇴한 사용자',
+    });
   });
 
   it('응답에는 issuerType을 내보내지 않아요', async () => {
