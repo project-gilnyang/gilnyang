@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — DB 접근
 // 📍 이 파일: apps/server/src/neighborhoods/neighborhoods.repository.ts
-// 🔨 상태: setInitial용 조회·저장 구현. 나머지 함수와 API용 접근은 미구현.
+// 🔨 상태: setInitial용 조회·저장, findGuardianIdsWithin 조회 구현. removeAllByUser와 API용 접근은 미구현.
 // 🔗 협력 및 연결 — neighborhoods.service.ts가 사용. 테이블: user_neighborhoods(C 소유).
 // 📚 근거 — 00 공통, 03 §5.2·§6.13, ERD user_neighborhoods.
 //
@@ -22,7 +22,12 @@
 // `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
 
 import { Injectable } from '@nestjs/common';
+
+import { PrismaService } from '../database/prisma.service.js';
 import type { Tx } from '../common/transaction/transaction.types.js';
+
+// 제외할 사람이 없을 때 쓰는 값. users.id는 1부터라 겹치지 않아요.
+const NO_USER = -1;
 
 export interface NewNeighborhood {
   userId: number;
@@ -36,6 +41,38 @@ export interface NewNeighborhood {
 
 @Injectable()
 export class NeighborhoodRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * 좌표에서 radiusM(미터) 안에 활동 동네 중심이 있는 ACTIVE 수호집사의 ID. (03 §6.13)
+   * 좌표 식은 공간 인덱스(idx_user_neighborhoods_geo)와 같은 ST_MakePoint(lng, lat)::geography예요.
+   */
+  async findGuardianIdsWithin(
+    lat: number,
+    lng: number,
+    radiusM: number,
+    excludeUserId?: number,
+  ): Promise<number[]> {
+    const plan = this.prisma.db.raw.sql`
+      SELECT DISTINCT n.user_id
+      FROM user_neighborhoods n
+      JOIN users u ON u.id = n.user_id
+      WHERE u.role = 'GUARDIAN_BUTLER'
+        AND u.status = 'ACTIVE'
+        AND n.user_id <> ${excludeUserId ?? NO_USER}
+        AND ST_DWithin(
+          ST_MakePoint(n.lng, n.lat)::geography,
+          ST_MakePoint(${lng}::float8, ${lat}::float8)::geography,
+          ${radiusM}::float8
+        )
+      ORDER BY n.user_id`
+      .returnsRow({ user_id: 'pg/int4@1' })
+      .build();
+
+    const rows = await this.prisma.db.query(plan);
+    return rows.map((r) => r.user_id);
+  }
+
   async existsByUser(tx: Tx, userId: number): Promise<boolean> {
     const row = await tx.orm.public.UserNeighborhood.where({ userId }).first();
     return Boolean(row);
