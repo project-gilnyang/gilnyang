@@ -1,11 +1,34 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 화면 조합
 // 📍 이 파일: apps/web/src/features/maintenance/components/MaintenancePage.tsx
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — MaintenancePage.css.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 구현(2026-12-23) — `㊽-1` 점검 중(서비스 일시 중단 안내)
+// 🔗 협력 및 연결 — MaintenancePage.css.ts, hooks/useMaintenance.ts, constants.ts, app/(app)/maintenance/page.tsx
+// 📚 근거 — 01 §6.8, Figma `㊽-1` `620:674`
 //
-// 사용자 GET 점검 및 어드민 전체는 점검 가드 예외.
-// GET /api/v1/maintenance | 가드 **없음** | 점검 여부 (점검 중에도 응답)
-// 서버 상태 TanStack Query; Zustand 화면 상태만, persist 금지. 자동 생성 API 직접 수정 금지.
-export {};
+// 화면 구성(위에서 아래): 이모지 원 → 제목(고정) → 안내 문구(비우면 기본 문구) → 점검 시간 상자(시작 · 종료 둘 다 있을 때만)
+// 점검 중에는 갈 곳이 없어서 버튼이 없어요(Figma도 없음). 탭 바도 없어요((app) 그룹의 탭 레이아웃 밖).
+'use client';
+
+import { MAINTENANCE_EMOJI, MAINTENANCE_TIME_LABEL, MAINTENANCE_TITLE } from '../constants';
+import { useMaintenance } from '../hooks/useMaintenance';
+import * as styles from './MaintenancePage.css';
+
+export function MaintenancePage() {
+  const { isChecking, message, period } = useMaintenance();
+
+  return (
+    <main className={isChecking ? styles.rootChecking : styles.root} aria-hidden={isChecking}>
+      <div className={styles.emojiCircle} aria-hidden="true">
+        {MAINTENANCE_EMOJI}
+      </div>
+      <h1 className={styles.title}>{MAINTENANCE_TITLE}</h1>
+      <p className={styles.description}>{message}</p>
+      {period ? (
+        <section className={styles.timeBox}>
+          <p className={styles.timeLabel}>{MAINTENANCE_TIME_LABEL}</p>
+          <p className={styles.timeValue}>{period}</p>
+        </section>
+      ) : null}
+    </main>
+  );
+}
