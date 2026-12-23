@@ -5,8 +5,11 @@
  * 사용자 앱(web) API. 주소 앞부분은 `/api/v1`이에요.
  * OpenAPI spec version: 1.0
  */
+import type { InviteIssuerType } from './inviteIssuerType';
 
 export interface PostGuardianInviteCodesCheckResponseDto {
+  /** 발급자 종류: USER 수호집사 · ADMIN 운영자 · WITHDRAWN 탈퇴한 수호집사 */
+  issuerType: InviteIssuerType;
   /** 발급자 표시. 수호집사 코드면 닉네임, 운영자 코드면 `운영자`, 발급한 수호집사가 탈퇴했으면 `탈퇴한 사용자` */
   issuerNickname: string;
 }

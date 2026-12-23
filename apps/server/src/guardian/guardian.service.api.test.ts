@@ -118,35 +118,40 @@ describe('checkInviteCode', () => {
     const { service, inviteCodeService } = setup();
 
     expect(await service.checkInviteCode(butler, ' 5jrv3mkc ')).toEqual({
+      issuerType: 'USER',
       issuerNickname: '연남_대장집사',
     });
     expect(inviteCodeService.check).toHaveBeenCalledWith(tx, 'GN-5JRV-3MKC');
   });
 
-  it('운영자 코드면 닉네임 대신 `운영자`', async () => {
+  it('운영자 코드면 ADMIN + 닉네임 대신 `운영자`', async () => {
     const { service, inviteCodeService } = setup();
     inviteCodeService.check.mockResolvedValueOnce({ issuerType: 'ADMIN', issuerNickname: null });
 
     expect(await service.checkInviteCode(butler, 'GN-5JRV-3MKC')).toEqual({
+      issuerType: 'ADMIN',
       issuerNickname: '운영자',
     });
   });
 
-  it('발급한 수호집사가 탈퇴했으면(닉네임 없음) `탈퇴한 사용자`', async () => {
+  it('발급한 수호집사가 탈퇴했으면(닉네임 없음) WITHDRAWN + `탈퇴한 사용자`', async () => {
     const { service, inviteCodeService } = setup();
     inviteCodeService.check.mockResolvedValueOnce({ issuerType: 'USER', issuerNickname: null });
 
     expect(await service.checkInviteCode(butler, 'GN-5JRV-3MKC')).toEqual({
+      issuerType: 'WITHDRAWN',
       issuerNickname: '탈퇴한 사용자',
     });
   });
 
-  it('응답에는 issuerType을 내보내지 않아요', async () => {
-    const { service } = setup();
+  it('닉네임이 `운영자`인 수호집사의 코드는 USER라서 운영자 코드와 구분돼요', async () => {
+    const { service, inviteCodeService } = setup();
+    inviteCodeService.check.mockResolvedValueOnce({ issuerType: 'USER', issuerNickname: '운영자' });
 
-    expect(Object.keys(await service.checkInviteCode(butler, 'GN-5JRV-3MKC'))).toEqual([
-      'issuerNickname',
-    ]);
+    expect(await service.checkInviteCode(butler, 'GN-5JRV-3MKC')).toEqual({
+      issuerType: 'USER',
+      issuerNickname: '운영자',
+    });
   });
 
   it('쓸 수 없는 코드면 400 INVALID_INVITE_CODE', async () => {

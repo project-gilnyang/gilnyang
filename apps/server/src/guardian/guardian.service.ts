@@ -135,8 +135,14 @@ export class GuardianApplicationService {
     // 닉네임이 없는 경우의 표시 (2026-12-23 사용자 결정, Figma · 정책에 없음)
     // - 운영자 코드 → `운영자`
     // - 수호집사 코드인데 닉네임 없음 → 발급자 탈퇴(탈퇴 시 nickname NULL, 가입 때는 항상 자동 닉네임) → `탈퇴한 사용자`
-    if (result.issuerType === 'ADMIN') return { issuerNickname: ADMIN_ISSUER_LABEL };
-    return { issuerNickname: result.issuerNickname ?? WITHDRAWN_ISSUER_LABEL };
+    // issuerType도 함께 내려 프론트가 ㉚ 문구를 고르게 해요(닉네임이 `운영자`인 사용자와 구분, 2026-12-23 사용자 결정)
+    if (result.issuerType === 'ADMIN') {
+      return { issuerType: 'ADMIN', issuerNickname: ADMIN_ISSUER_LABEL };
+    }
+    if (result.issuerNickname === null) {
+      return { issuerType: 'WITHDRAWN', issuerNickname: WITHDRAWN_ISSUER_LABEL };
+    }
+    return { issuerType: 'USER', issuerNickname: result.issuerNickname };
   }
 
   /**

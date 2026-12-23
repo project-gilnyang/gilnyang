@@ -16,6 +16,7 @@ export const PostGuardianInviteCodesCheckBody = zod.object({
 })
 
 export const PostGuardianInviteCodesCheckResponse = zod.object({
+  "issuerType": zod.enum(['USER', 'ADMIN', 'WITHDRAWN']).describe('발급자 종류: USER 수호집사 · ADMIN 운영자 · WITHDRAWN 탈퇴한 수호집사').describe('발급자 종류: USER 수호집사 · ADMIN 운영자 · WITHDRAWN 탈퇴한 수호집사'),
   "issuerNickname": zod.string().describe('발급자 표시. 수호집사 코드면 닉네임, 운영자 코드면 `운영자`, 발급한 수호집사가 탈퇴했으면 `탈퇴한 사용자`')
 })
 

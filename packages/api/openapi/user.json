@@ -3373,9 +3373,27 @@
           "code"
         ]
       },
+      "InviteIssuerType": {
+        "type": "string",
+        "enum": [
+          "USER",
+          "ADMIN",
+          "WITHDRAWN"
+        ],
+        "description": "발급자 종류: USER 수호집사 · ADMIN 운영자 · WITHDRAWN 탈퇴한 수호집사"
+      },
       "PostGuardianInviteCodesCheckResponseDto": {
         "type": "object",
         "properties": {
+          "issuerType": {
+            "example": "USER",
+            "description": "발급자 종류: USER 수호집사 · ADMIN 운영자 · WITHDRAWN 탈퇴한 수호집사",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InviteIssuerType"
+              }
+            ]
+          },
           "issuerNickname": {
             "type": "string",
             "example": "연남_대장집사",
@@ -3383,6 +3401,7 @@
           }
         },
         "required": [
+          "issuerType",
           "issuerNickname"
         ]
       },

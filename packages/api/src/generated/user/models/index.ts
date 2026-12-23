@@ -53,6 +53,7 @@ export * from './getNotificationsResponseDtoNextCursor';
 export * from './getNotificationsUnreadCountResponseDto';
 export * from './guardianApplicationDto';
 export * from './guardianApplicationDtoStatus';
+export * from './inviteIssuerType';
 export * from './latestApplicationDto';
 export * from './latestApplicationDtoStatus';
 export * from './maintenanceErrorResponseDto';
