@@ -347,6 +347,23 @@ A 담당 사용자 요청이다(정책 01 §9.1, 02 §5.6, 05 §6.8). 다른 담
 - **알려진 한계:** 비로그인 방문자는 `GET /me`가 401이면 `refresh`도 한 번 더 보내 401을 받는다(콘솔에 401이 두 줄, 요청이 하나 더). 탭에 돌아올 때마다 반복된다. 로그인 화면은 `/me` 응답을 기다리므로 빈 화면이 이전보다 한 번의 왕복만큼 길어질 수 있다. 어드민(`A1`)의 401 처리와 refresh가 없는 어드민 인터셉터는 어드민 로그인 구현 때 따로 한다.
 - **검증:** api·web·admin typecheck, api·web lint, Prettier, web `next build`를 마쳤다. 임시 Vitest 시험 16개(가짜 서버 응답: 200 통과, 503·403 처리, 401→refresh→재요청, 동시 3개 refresh 1번, refresh 401·403·네트워크 오류, 재시도 후 또 401, refresh·logout·어드민 제외, 쿼리스트링, POST 본문 재전송)가 통과했고 규칙을 일부러 망가뜨리면 실패하는 것도 확인했다. **시험 파일은 `packages/api`에 Vitest가 없어(설치는 별도 승인 필요) 커밋하지 않았다.** **브라우저(Chrome) 확인(2026-12-23, 사용자 실행, 공용 개발 DB): 갱신 성공(`gn_at`만 삭제 → `me` 401 → `refresh` 204 → `me` 200), 갱신 실패(쿠키 둘 다 삭제 → `me` 401 → `refresh` 401 → 스낵바 + `/login` 이동), 공개 화면 무이동, 점검 중 `me` 503 → `/maintenance` 이동, 정지 계정 403 → `/suspended` 이동. **미검증:** 모바일 Safari, 운영 환경.
 
+### 어드민 로그인 `A1` — `POST /auth/login`·`POST /auth/logout`·`GET /auth/me` (2026-12-23)
+
+A 담당 사용자 요청·Claude 작성·테스트(브랜치 `feat/admin-login`, 정책 01 §7.1, 06 §8.2)다. `apps/server/src/admin/auth/`에 어드민 로그인 API 3개를 구현했고 `app.module.ts`의 `ADMIN_API_MODULES`에 `AdminAuthModule`을 등록했다(주소는 `/api/admin/v1/auth/...`).
+
+| API                 | 가드      | 동작                                                                                                                                                                    | 응답            |
+| ------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `POST /auth/login`  | 요청 제한 | 이메일로 `admins`를 찾아 `bcrypt.compare`로 비밀번호를 맞춰 보고, 맞으면 어드민 access 토큰(`adminId`만, 8시간)을 `__Host-gn_admin_at` 쿠키로 발급한다. refresh는 없다. | 200 `{ id }`    |
+| `POST /auth/logout` | Adm       | 어드민 쿠키 삭제                                                                                                                                                        | 204 본문 없음   |
+| `GET /auth/me`      | Adm       | 로그인한 운영자 이메일(사이드바 `Account`)                                                                                                                              | 200 `{ email }` |
+
+- **로그인 실패는 한 가지로 통일:** 이메일이 없든 비밀번호가 틀리든 같은 401과 `이메일 또는 비밀번호가 맞지 않아요.`다. 이메일이 없을 때도 가짜 해시로 비밀번호 비교를 한 번 해서 응답 시간 차이로 계정 존재가 드러나지 않게 했다. 이메일 형식 검사는 하지 않는다(형식이 틀려도 같은 401).
+- **요청 제한:** `@nestjs/throttler`를 `AdminAuthModule`에만 두고 로그인 API에만 `ThrottlerGuard`를 붙였다. 같은 IP가 1분에 5회를 넘으면(성공·실패 무관) 429 `TOO_MANY_REQUESTS`다. 정책의 "IP당 1분 5회"는 제안값이라 팀 확인 전이다(`ADMIN_LOGIN_RATE_LIMIT`, `common/constants/auth-constant.ts`). 횟수는 서버 메모리에 저장되어 재시작하면 초기화된다(서버 1대 전제).
+- **실제 IP 읽기:** `main.ts`에서 `app.set('trust proxy', 1)`(`TRUSTED_PROXY_HOPS`)을 켰다. 길은 Cloudflare → nginx → admin(Next rewrites) → server인데, nginx가 `CF-Connecting-IP`로 바꾼 방문자 IP를 `X-Forwarded-For` 맨 오른쪽에 적고 Next는 헤더를 덧붙이지 않아서(Next 16.5.1 `proxy-request.js`에 `xfwd` 없음) 서버에서는 1개만 믿으면 방문자 IP가 나온다. 값을 키우면 왼쪽의 위조 가능한 값까지 믿게 되므로 길이 바뀔 때(Next 업그레이드 포함)만 함께 확인한다. Cloudflare 규칙은 E의 설정이라 이번 범위가 아니다.
+- **정책과 다른 점(정책 미개정):** 없음. 성공 응답 `{ id }`, 로그아웃 204는 정책에 없어 사용자 결정(추천안 수락)이다.
+- **검증:** server typecheck·lint·Prettier, 전체 테스트 912개 통과(새 시험 24개: 서비스 7·HTTP 연결 17). HTTP 연결 시험은 실제 `TokenService`·`CookieService`·오류 필터·검증 파이프·`cookie-parser`·`ThrottlerGuard`로 연결하고 DB만 가짜다(성공 쿠키의 경로·`Max-Age`·`HttpOnly`·`Secure`, 실패 동일 본문, 사용자 쿠키 401, 429, 다른 IP 영향 없음, `X-Forwarded-For` 왼쪽 위조로 우회 불가, 다른 API는 제한 없음). 변이 시험 4종(로그인의 `ThrottlerGuard` 제거 → 3개 실패, `trust proxy` 2 → 우회 시험 실패, 없는 이메일 비교 생략 → 실패, 이메일 `trim` 제거 → 실패)에서 시험이 실패함을 확인했고 원복했다. `openapi`·`generate`로 `packages/api`에 `usePostAuthLogin`·`usePostAuthLogout`·`useGetAuthMe`와 zod 스키마를 만들었다(같은 입력으로 다시 생성한 결과가 같음).
+- **미검증:** 공용 개발 DB로 실제 시드 운영자 로그인·`me`·로그아웃, Cloudflare·nginx 뒤 운영에서의 실제 IP 인식과 `__Host-` 쿠키 저장, Safari. **미구현:** `A1` 화면, 어드민 401 처리(인터셉터는 어드민 API를 갱신 대상에서 제외하고 있음), 운영 시드 운영자 비밀번호 교체(공개 전 필요, 지금 값은 로컬 `.env.development`의 개발용).
+
 ### 토큰 갱신 `POST /auth/refresh`·로그아웃 `POST /auth/logout` (2026-12-21)
 
 A 담당 사용자가 코드를 작성하고 Claude가 TODO 뼈대·검토·Vitest·문서를 맡았다(정책 01 §6.3·§6.7, 06 §8.1 #2·#3).

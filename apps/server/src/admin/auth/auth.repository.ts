@@ -1,15 +1,26 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — DB 접근
 // 📍 이 파일: apps/server/src/admin/auth/auth.repository.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — auth.controller.ts, auth.module.ts, auth.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//    관련 정책 절: 7.1 어드민 로그인 `A1` · `adminAuthGuard`
+// 🔨 상태: 구현(2026-12-23)
+// 🔗 협력 및 연결 — auth.service.ts, database/prisma.service.ts.
+// 📚 근거 — 01 §7.1(`admins` 테이블, DB 시드로만 생성).
+// ══════════════════════════════════════════════════════════════
 //
-// 어드민 담당 화면: A1 — 관리자 로그인
-// Prisma 사용. 소유 테이블만 변경; 트랜잭션 클라이언트 전달.
-// 쿠키 httpOnly; 어드민 access 8시간, refresh 없음(만료되면 다시 로그인). 토큰에는 ID만. 우회 로그인은 운영에서 비활성화.
-// POST /api/admin/v1/auth/login | 가드 요청 제한 | 로그인 (`이메일 또는 비밀번호가 맞지 않아요.`)
-// POST /api/admin/v1/auth/logout | 가드 Adm | 로그아웃
-// GET /api/admin/v1/auth/me | 가드 Adm | `Account` 이메일
-export {};
+// 운영자(`admins`)를 읽기만 해요. 회원가입·수정이 없어서 쓰기 함수는 없어요.
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../database/prisma.service.js';
+
+@Injectable()
+export class AdminAuthRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** 로그인할 때 이메일로 찾아요(없으면 null). 이메일은 UNIQUE예요. */
+  findByEmail(email: string) {
+    return this.prisma.db.orm.public.Admin.first({ email });
+  }
+
+  /** `GET /auth/me`용으로 id로 찾아요(없으면 null). */
+  findById(id: number) {
+    return this.prisma.db.orm.public.Admin.first({ id });
+  }
+}

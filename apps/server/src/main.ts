@@ -26,10 +26,12 @@ import 'reflect-metadata';
 
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 
 import { AppModule, SWAGGER_MODULES } from './app.module.js';
 import { setupGracefulShutdown } from './common/lifecycle/graceful-shutdown.js';
 import cookieParser from 'cookie-parser';
+import { TRUSTED_PROXY_HOPS } from './common/constants/auth-constant.js';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter.js';
 import { createValidationPipe } from './common/pipes/validation.pipe.js';
 import { setupSwaggerUi } from './common/swagger/swagger.js';
@@ -50,7 +52,7 @@ const logger = new Logger('Bootstrap');
 
 async function bootstrap(): Promise<void> {
   // ① 앱 만들기 — AppModule에 등록된 모듈·컨트롤러·서비스를 모두 연결해요.
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   // ② 종료 처리 — 배포 때 처리 중인 요청을 끝내고 꺼지도록 해요.
   //    자세한 순서는 graceful-shutdown.ts 주석을 봐 주세요.
@@ -60,7 +62,10 @@ async function bootstrap(): Promise<void> {
   app.useGlobalPipes(createValidationPipe());
   // 공통 오류 응답 `{ code, message, ... }` — common/filters/http-exception.filter.ts (06 §1.3)
   app.useGlobalFilters(new AllExceptionsFilter());
-  // TODO(A): 프록시 신뢰 + 실제 사용자 IP는 `CF-Connecting-IP`로 읽기 (01 §7, `@nestjs/throttler`와 함께)
+  // 프록시 신뢰 — 서버에서 보이는 요청자는 항상 앞단(admin·nginx)이라 `X-Forwarded-For`의 맨 오른쪽 1개만 믿어요.
+  // nginx가 Cloudflare가 알려 준 방문자 IP(`CF-Connecting-IP`)로 그 값을 적어 줘요(infra/nginx/cloudflare-real-ip.conf).
+  // 이렇게 해야 요청 제한(Throttler)이 방문자별로 세요. 값의 이유는 auth-constant.ts의 TRUSTED_PROXY_HOPS 주석.
+  app.set('trust proxy', TRUSTED_PROXY_HOPS);
   setupSwaggerUi(app, SWAGGER_MODULES); // 개발용 API 설명서(운영에서는 안 열림) — common/swagger/swagger.ts
   app.use(cookieParser());
 

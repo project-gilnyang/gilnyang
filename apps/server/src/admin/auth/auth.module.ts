@@ -1,15 +1,28 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — NestJS DI 연결
 // 📍 이 파일: apps/server/src/admin/auth/auth.module.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — auth.controller.ts, auth.repository.ts, auth.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//    관련 정책 절: 7.1 어드민 로그인 `A1` · `adminAuthGuard`
+// 🔨 상태: 구현(2026-12-23)
+// 🔗 협력 및 연결 — auth.controller.ts, auth.repository.ts, auth.service.ts, app.module.ts(ADMIN_API_MODULES).
+// 📚 근거 — 01 §7.1, 06 §8.2.
+// ══════════════════════════════════════════════════════════════
 //
-// 어드민 담당 화면: A1 — 관리자 로그인
-// Controller와 Provider 등록, 필요한 서비스만 export. 순환 의존성 검토.
-// 쿠키 httpOnly; 어드민 access 8시간, refresh 없음(만료되면 다시 로그인). 토큰에는 ID만. 우회 로그인은 운영에서 비활성화.
-// POST /api/admin/v1/auth/login | 가드 요청 제한 | 로그인 (`이메일 또는 비밀번호가 맞지 않아요.`)
-// POST /api/admin/v1/auth/logout | 가드 Adm | 로그아웃
-// GET /api/admin/v1/auth/me | 가드 Adm | `Account` 이메일
-export {};
+// TokenService·CookieService는 사용자 AuthModule이 `@Global()`로 내보내서 imports 없이 써요.
+// ThrottlerModule(요청 제한 저장소·설정)은 여기에만 둬서 다른 모듈에는 영향이 없어요.
+// 로그인 컨트롤러가 `@UseGuards(ThrottlerGuard)`로 직접 쓸 때만 횟수를 세요.
+import { Module } from '@nestjs/common';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { ADMIN_LOGIN_RATE_LIMIT } from '../../common/constants/auth-constant.js';
+import { AdminAuthController } from './auth.controller.js';
+import { AdminAuthRepository } from './auth.repository.js';
+import { AdminAuthService } from './auth.service.js';
+
+@Module({
+  imports: [
+    ThrottlerModule.forRoot([
+      { ttl: ADMIN_LOGIN_RATE_LIMIT.ttlMs, limit: ADMIN_LOGIN_RATE_LIMIT.limit },
+    ]),
+  ],
+  controllers: [AdminAuthController],
+  providers: [AdminAuthService, AdminAuthRepository],
+})
+export class AdminAuthModule {}
