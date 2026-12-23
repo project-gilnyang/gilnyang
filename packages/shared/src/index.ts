@@ -13,4 +13,5 @@ export * from './errors/error-codes.js';
 export * from './utils/char-limit.js';
 export * from './utils/count-graphemes.js';
 export * from './utils/date.js';
+export * from './utils/invite-code.js';
 export * from './utils/maintenance-time.js';

@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — DB 접근
 // 📍 이 파일: apps/server/src/invite-codes/invite-codes.repository.ts
-// 🔨 상태: 계약 함수 consume용 쿼리 구현(2026-12-22). 발급 · 목록 · 어드민 쿼리는 미구현.
+// 🔨 상태: 계약 함수 consume용 쿼리 구현(2026-12-22) · check용 읽기 쿼리 추가(2026-12-23, D 작성 — 정책에 없던 코드 확인 단계, 기존 consume은 그대로). 발급 · 목록 · 어드민 쿼리는 미구현.
 // 🔗 협력 및 연결 — invite-codes.service.ts, invite-codes.module.ts, database/prisma.service.ts
 // 📚 근거 — 05 §6.8(`consume`), 00 §6.5(남의 테이블은 읽기만), 01 §6.7(탈퇴한 발급자 코드).
 //
@@ -30,6 +30,23 @@ export class InviteCodesRepository {
       .where((c) => c.issuerUser.none((u) => u.status.eq('SUSPENDED')))
       .select('issuerType', 'issuerUserId')
       .updateAll({ status: 'USED', usedByUserId: userId, usedAt: new Date() });
+  }
+
+  /**
+   * `consume`과 **같은 조건**(UNUSED · 수호집사 코드면 발급자가 정지 중이 아님)으로 코드 1개를 읽기만 해요.
+   * 바꾸지 않아요. 없으면 null이에요. (check용, 2026-12-23 D 추가)
+   * ⚠️ consume의 WHERE를 바꾸면 여기도 같이 바꿔야 확인 결과와 실제 사용 결과가 어긋나지 않아요.
+   */
+  findUsable(tx: Tx, code: string) {
+    return tx.orm.public.InviteCode.where({ code, status: 'UNUSED' })
+      .where((c) => c.issuerUser.none((u) => u.status.eq('SUSPENDED')))
+      .select('issuerType', 'issuerUserId')
+      .first();
+  }
+
+  /** 발급자 닉네임과 상태를 읽어요(A의 users는 읽기만, 00 §6.5). 없으면 null이에요. (check용) */
+  findIssuerProfile(tx: Tx, issuerUserId: number) {
+    return tx.orm.public.User.where({ id: issuerUserId }).select('nickname', 'status').first();
   }
 
   /** 발급자 상태를 같은 트랜잭션에서 읽어요(A의 users는 읽기만, 00 §6.5). 없으면 null이에요. */

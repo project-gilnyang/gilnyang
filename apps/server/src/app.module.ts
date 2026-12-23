@@ -46,6 +46,7 @@ import { UsersModule } from './users/users.module.js';
 import { MapModule } from './map/map.module.js';
 import { FeedingSpotsModule } from './feeding-spots/feeding-spots.module.js';
 import { FeedingSosModule } from './feeding-sos/feeding-sos.module.js';
+import { GuardianModule } from './guardian/guardian.module.js';
 import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { NoticesModule } from './notices/notices.module.js';
 import { AdminNoticesModule } from './admin/notices/notices.module.js';
@@ -72,6 +73,7 @@ const USER_API_MODULES: Type[] = [
   // ── D: 급식 SOS · 돌봄 일지 · 승급
   CareLogsModule,
   FeedingSosModule,
+  GuardianModule,
   // ── E: 공지 · 초대 코드
   NoticesModule,
   // InviteCodesModule,

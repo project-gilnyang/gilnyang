@@ -1,12 +1,12 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — GuardianApplicationService 단위 테스트
 // 📍 이 파일: apps/server/src/guardian/guardian.service.test.ts
-// 🔨 상태: reject · approve 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · 409 문구 확인 · promote 연결 · false면 409 확인(2026-12-21) — 정책 04 §6.17 · 01 §6.5 기준.
+// 🔨 상태: reject · approve 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · 409 문구 확인 · promote 연결 · false면 409 확인(2026-12-21) · approve setInitial 연결 확인(2026-12-23) — 정책 04 §6.17 · 01 §6.5 기준.
+//          승급 API 4개 테스트는 guardian.service.api.test.ts.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요. 리포지토리는 가짜(vi.fn)로 바꿔 끼워요.
 // 알림은 afterCommit을 가짜로 바꿔, 누구에게 어떤 알림이 예약되는지 확인해요.
-// TODO(C setInitial 확정 후): 승인 시 신청 동네로 setInitial을 부르는지, 409일 때는 부르지 않는지 테스트 추가
 
 import { ConflictException } from '@nestjs/common';
 import { ERROR_CODE } from '@gilnyang/shared';
@@ -21,6 +21,9 @@ import type {
 } from './guardian.repository.js';
 import type { NotificationService } from '../notifications/notifications.service.js';
 import type { UsersService } from '../users/users.service.js';
+import type { NeighborhoodService } from '../neighborhoods/neighborhoods.service.js';
+import type { InviteCodeService } from '../invite-codes/invite-codes.service.js';
+import type { PrismaService } from '../database/prisma.service.js';
 import { GuardianApplicationService } from './guardian.service.js';
 
 // afterCommit은 진짜 트랜잭션의 tx가 아니면 오류를 던져요. 테스트에서는 예약된 일을 모아 두고,
@@ -66,6 +69,27 @@ function fakeNotificationService() {
   return { notify: vi.fn().mockResolvedValue(undefined) };
 }
 
+/** 동네 저장(setInitial)을 기록만 하는 가짜 C 동네 서비스 */
+function fakeNeighborhoodService() {
+  return { setInitial: vi.fn().mockResolvedValue(undefined) };
+}
+
+/** 가짜 의존성으로 서비스를 만들어요. approve · reject는 E 초대 코드 · DB 트랜잭션을 쓰지 않아요. */
+function buildService(repository: object) {
+  const notificationService = fakeNotificationService();
+  const usersService = fakeUsersService();
+  const neighborhoodService = fakeNeighborhoodService();
+  const service = new GuardianApplicationService(
+    repository as unknown as GuardianRepository,
+    notificationService as unknown as NotificationService,
+    usersService as unknown as UsersService,
+    neighborhoodService as unknown as NeighborhoodService,
+    {} as InviteCodeService,
+    {} as PrismaService,
+  );
+  return { service, notificationService, usersService, neighborhoodService };
+}
+
 beforeEach(() => {
   scheduled.length = 0;
 });
@@ -75,14 +99,7 @@ function setup(rejected: RejectedApplication[]) {
   const repository = {
     rejectPending: vi.fn().mockResolvedValue(rejected),
   };
-  const notificationService = fakeNotificationService();
-  const usersService = fakeUsersService();
-  const service = new GuardianApplicationService(
-    repository as unknown as GuardianRepository,
-    notificationService as unknown as NotificationService,
-    usersService as unknown as UsersService,
-  );
-  return { service, repository, notificationService, usersService };
+  return { ...buildService(repository), repository };
 }
 
 describe('GuardianApplicationService.reject', () => {
@@ -173,14 +190,7 @@ function setupApprove({
     findApplicantForReview: vi.fn().mockResolvedValue(applicant),
     findApplicationRegions: vi.fn().mockResolvedValue(regions),
   };
-  const notificationService = fakeNotificationService();
-  const usersService = fakeUsersService();
-  const service = new GuardianApplicationService(
-    repository as unknown as GuardianRepository,
-    notificationService as unknown as NotificationService,
-    usersService as unknown as UsersService,
-  );
-  return { service, repository, notificationService, usersService };
+  return { ...buildService(repository), repository };
 }
 
 /** approve가 409 APPLICATION_STATE_CHANGED로 거절되는지 확인해요. */
@@ -328,6 +338,40 @@ describe('GuardianApplicationService.approve', () => {
     usersService.promote.mockResolvedValue(false);
 
     await expectConflict(service.approve(tx, APPLICATION_ID, ADMIN_ID));
+    expect(scheduled).toHaveLength(0);
+  });
+});
+
+// ── approve → C setInitial (2026-12-23) ───────────────────────
+
+describe('GuardianApplicationService.approve — 활동 동네', () => {
+  it('승인하면 같은 tx에서 신청자(userId)에게 신청 동네를 setInitial로 넣어요', async () => {
+    const { service, neighborhoodService } = setupApprove();
+
+    await service.approve(tx, APPLICATION_ID, ADMIN_ID);
+
+    expect(neighborhoodService.setInitial).toHaveBeenCalledTimes(1);
+    expect(neighborhoodService.setInitial).toHaveBeenCalledWith(tx, USER_ID, regions);
+  });
+
+  it('이미 처리된 신청 · 신청자 확인 409면 setInitial을 부르지 않아요', async () => {
+    for (const options of [
+      { approved: [] },
+      { applicant: { status: 'SUSPENDED', role: 'BUTLER' } as const },
+    ]) {
+      const { service, neighborhoodService } = setupApprove(options);
+      await service.approve(tx, APPLICATION_ID, ADMIN_ID).catch(() => undefined);
+      expect(neighborhoodService.setInitial).not.toHaveBeenCalled();
+    }
+  });
+
+  it('setInitial이 실패하면 그 오류를 그대로 던지고 승급 · 알림을 하지 않아요', async () => {
+    const { service, neighborhoodService, usersService } = setupApprove();
+    const failure = new ConflictException('이미 활동 동네가 있어요.');
+    neighborhoodService.setInitial.mockRejectedValueOnce(failure);
+
+    await expect(service.approve(tx, APPLICATION_ID, ADMIN_ID)).rejects.toBe(failure);
+    expect(usersService.promote).not.toHaveBeenCalled();
     expect(scheduled).toHaveLength(0);
   });
 });

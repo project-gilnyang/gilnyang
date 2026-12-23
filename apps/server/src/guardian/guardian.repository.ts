@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/guardian/guardian.repository.ts
-// 🔨 상태: rejectPending·approve용 함수 3개 구현(2026-12-17). API용 함수는 미구현.
+// 🔨 상태: rejectPending·approve용 함수 3개 구현(2026-12-17) · 승급 B 신청 저장 · 심사 중 신청 조회 구현(2026-12-23).
 // 🔗 협력 및 연결 — guardian.controller.ts, guardian.module.ts, guardian.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.17 승급 심사 처리 — `GuardianApplicationService.approve` · `reject` (✅ 2026.12.04)
@@ -50,6 +50,20 @@ export interface ApplicantForReview {
   role: 'BUTLER' | 'GUARDIAN_BUTLER';
 }
 
+/** 심사 중 신청 한 건 (접수 완료 화면용) */
+export interface PendingApplication {
+  id: number;
+  createdAt: Date;
+}
+
+/** 새 신청에 저장할 동네 한 곳 (slot은 순서로 정해요) */
+export interface NewApplicationRegion {
+  regionCode: string;
+  regionName: string;
+  lat: number;
+  lng: number;
+}
+
 @Injectable()
 export class GuardianRepository {
   /** 심사 중(PENDING)인 신청만 REJECTED로 바꾸고, 바뀐 행을 돌려줘요. 0개면 이미 처리된 신청이에요. */
@@ -77,6 +91,60 @@ export class GuardianRepository {
   /** 신청자의 상태·역할을 같은 트랜잭션에서 읽어요. 없으면 null. */
   async findApplicantForReview(tx: Tx, userId: number): Promise<ApplicantForReview | null> {
     return tx.orm.public.User.where({ id: userId }).select('status', 'role').first();
+  }
+
+  // ── 승급 B API용 (2026-12-23) ──────────────────────────────
+
+  /** 그 사람의 심사 중(PENDING) 신청. 없으면 null. (부분 유니크라 많아야 1건) */
+  async findPendingByUser(tx: Tx, userId: number): Promise<PendingApplication | null> {
+    return tx.orm.public.GuardianApplication.where({ userId, status: 'PENDING' })
+      .select('id', 'createdAt')
+      .first();
+  }
+
+  /** 신청 id로 심사 중 신청 한 건. PENDING이 아니거나 없으면 null. */
+  async findPendingById(tx: Tx, applicationId: number): Promise<PendingApplication | null> {
+    return tx.orm.public.GuardianApplication.where({ id: applicationId, status: 'PENDING' })
+      .select('id', 'createdAt')
+      .first();
+  }
+
+  /** 그 신청의 증빙 사진 수 */
+  async countApplicationImages(tx: Tx, applicationId: number): Promise<number> {
+    const images = await tx.orm.public.GuardianApplicationImage.where({ applicationId })
+      .select('id')
+      .all();
+    return images.length;
+  }
+
+  /**
+   * 승급 B 신청서 · 증빙 사진 행 · 희망 동네 행을 같은 tx에서 만들어요. 새 신청 id를 돌려줘요.
+   * 사진 순서는 imageKeys 순서(1부터), 동네 slot은 regions 순서(1부터)예요.
+   * 심사 중 신청이 이미 있으면 DB 부분 유니크(uq_guardian_applications_pending)가 막아요(서비스가 409로 바꿔요).
+   */
+  async createApplication(
+    tx: Tx,
+    input: { userId: number; intro: string; imageKeys: string[]; regions: NewApplicationRegion[] },
+  ): Promise<number> {
+    const created = await tx.orm.public.GuardianApplication.create({
+      userId: input.userId,
+      intro: input.intro,
+    });
+    for (const [index, imageUrl] of input.imageKeys.entries()) {
+      await tx.orm.public.GuardianApplicationImage.create({
+        applicationId: created.id,
+        imageUrl,
+        sortOrder: index + 1,
+      });
+    }
+    for (const [index, region] of input.regions.entries()) {
+      await tx.orm.public.GuardianApplicationNeighborhood.create({
+        applicationId: created.id,
+        slot: index + 1,
+        ...region,
+      });
+    }
+    return created.id;
   }
 
   /** 그 신청의 동네(1~2곳)를 slot 순서로 읽어요. */

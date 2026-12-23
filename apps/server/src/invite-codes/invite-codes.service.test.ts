@@ -1,4 +1,4 @@
-// 👤 담당: E — InviteCodeService.consume 단위 테스트
+// 👤 담당: E — InviteCodeService.consume 단위 테스트 (check 테스트는 2026-12-23 D 추가, 파일 끝)
 // 저장소(DB)는 가짜예요. afterCommit은 진짜를 쓰고, 트랜잭션만 가짜 db에 enableAfterCommit을 걸어
 // "커밋 뒤에만 · 1번만 알림"과 "롤백이면 알림 없음"을 실제 순서로 확인해요.
 // 정지 · 탈퇴 발급자의 SQL 조건 자체는 DB가 필요해 test/e-invite-consume.itest.test.ts에서 확인해요.
@@ -132,6 +132,76 @@ describe('InviteCodeService.consume', () => {
     });
 
     expect(await transaction((tx) => service.consume(tx, CODE, USER_ID))).toBe(true);
+    expect(notificationService.notify).not.toHaveBeenCalled();
+  });
+});
+
+// ── check (2026-12-23 D 추가: Figma `인증하기` 단계, 코드를 쓰지 않고 확인만) ──────────
+
+type UsableRow = { issuerType: 'USER' | 'ADMIN'; issuerUserId: number | null };
+
+function setupCheck(options: {
+  usable: UsableRow | null;
+  issuer?: { nickname: string | null; status: 'ACTIVE' | 'SUSPENDED' | 'WITHDRAWN' } | null;
+}) {
+  const repository = {
+    findUsable: vi.fn().mockResolvedValue(options.usable),
+    findIssuerProfile: vi.fn().mockResolvedValue(options.issuer ?? null),
+    consume: vi.fn(),
+  };
+  const notificationService = { notify: vi.fn() };
+  const service = new InviteCodeService(
+    repository as unknown as InviteCodesRepository,
+    notificationService as unknown as NotificationService,
+  );
+  return { repository, notificationService, service, tx: {} as Tx };
+}
+
+describe('InviteCodeService.check', () => {
+  it('쓸 수 없는 코드면 null (이유를 구분하지 않음)', async () => {
+    const { service, repository, tx } = setupCheck({ usable: null });
+
+    expect(await service.check(tx, CODE)).toBeNull();
+    expect(repository.findUsable).toHaveBeenCalledWith(tx, CODE);
+    expect(repository.findIssuerProfile).not.toHaveBeenCalled();
+  });
+
+  it('활동 중인 수호집사 코드면 발급자 닉네임을 돌려준다', async () => {
+    const { service, repository, tx } = setupCheck({
+      usable: { issuerType: 'USER', issuerUserId: ISSUER_ID },
+      issuer: { nickname: '연남_대장집사', status: 'ACTIVE' },
+    });
+
+    expect(await service.check(tx, CODE)).toEqual({ issuerNickname: '연남_대장집사' });
+    expect(repository.findIssuerProfile).toHaveBeenCalledWith(tx, ISSUER_ID);
+  });
+
+  it('운영자 코드면 닉네임 없이(null) 통과하고 발급자를 조회하지 않는다', async () => {
+    const { service, repository, tx } = setupCheck({
+      usable: { issuerType: 'ADMIN', issuerUserId: null },
+    });
+
+    expect(await service.check(tx, CODE)).toEqual({ issuerNickname: null });
+    expect(repository.findIssuerProfile).not.toHaveBeenCalled();
+  });
+
+  it('탈퇴한 발급자 코드면 쓸 수는 있지만 닉네임은 null', async () => {
+    const { service, tx } = setupCheck({
+      usable: { issuerType: 'USER', issuerUserId: ISSUER_ID },
+      issuer: { nickname: null, status: 'WITHDRAWN' },
+    });
+
+    expect(await service.check(tx, CODE)).toEqual({ issuerNickname: null });
+  });
+
+  it('코드를 쓰지 않고(consume 없음) 알림도 보내지 않는다', async () => {
+    const { service, repository, notificationService, tx } = setupCheck({
+      usable: { issuerType: 'USER', issuerUserId: ISSUER_ID },
+      issuer: { nickname: '연남_대장집사', status: 'ACTIVE' },
+    });
+
+    await service.check(tx, CODE);
+    expect(repository.consume).not.toHaveBeenCalled();
     expect(notificationService.notify).not.toHaveBeenCalled();
   });
 });
