@@ -1544,6 +1544,112 @@
           "FeedingSos"
         ]
       }
+    },
+    "/api/v1/notices": {
+      "get": {
+        "operationId": "NoticesController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "이전 응답의 nextCursor",
+            "schema": {
+              "minimum": 1,
+              "maximum": 2147483647,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetNoticesResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "공지 목록 (최신순)",
+        "tags": [
+          "Notices"
+        ]
+      }
+    },
+    "/api/v1/notices/{id}": {
+      "get": {
+        "operationId": "NoticesController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetNoticeResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "공지 상세 조회 및 첫 읽음 기록",
+        "tags": [
+          "Notices"
+        ]
+      }
     }
   },
   "info": {
@@ -3004,6 +3110,73 @@
         },
         "required": [
           "expectedStatus"
+        ]
+      },
+      "NoticeItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "게시일시 (KST)"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "createdAt"
+        ]
+      },
+      "GetNoticesResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoticeItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": "number",
+            "nullable": true,
+            "description": "다음 묶음이 있으면 마지막 공지 ID"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "GetNoticeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "게시일시 (KST)"
+          },
+          "content": {
+            "type": "string",
+            "description": "HTML로 해석하지 않는 원문"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "createdAt",
+          "content"
         ]
       },
       "ErrorResponseDto": {

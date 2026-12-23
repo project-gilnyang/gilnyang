@@ -539,8 +539,9 @@ model WebPushSubscription {
 // 공지사항
 model Notice {
   id               Int                                    @id @default(autoincrement())
-  title            String(storage: varchar, length: 40)
-  content          String(storage: varchar, length: 2000)
+  // 복합 이모지도 한 글자로 세도록 TEXT에 저장하고 서버 DTO에서 countGraphemes로 40자·2000자를 검사한다.
+  title            String
+  content          String
   createdByAdminId Int                                    @map("created_by_admin_id")
   deletedAt        DateTime(precision: 6)?                @map("deleted_at")
   createdAt        DateTime(precision: 6)                 @default(now()) @map("created_at")

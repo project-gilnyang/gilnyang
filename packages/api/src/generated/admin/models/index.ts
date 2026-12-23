@@ -6,5 +6,12 @@
  * OpenAPI spec version: 1.0
  */
 
+export * from './adminNoticeItemDto';
 export * from './errorResponseDto';
+export * from './getAdminNoticeResponseDto';
+export * from './getAdminNoticesResponseDto';
+export * from './getNoticesParams';
 export * from './maintenanceErrorResponseDto';
+export * from './noticeIdResponseDto';
+export * from './patchNoticeDto';
+export * from './postNoticeDto';
