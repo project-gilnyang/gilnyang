@@ -38,6 +38,6 @@ import { NeighborhoodService } from './neighborhoods.service.js';
     NeighborhoodSearchService,
     KakaoLocalClient,
   ],
-  exports: [NeighborhoodService],
+  exports: [NeighborhoodService, NeighborhoodSearchService],
 })
 export class NeighborhoodsModule {}
