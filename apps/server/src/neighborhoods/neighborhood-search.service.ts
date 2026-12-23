@@ -18,6 +18,9 @@ export interface NeighborhoodSearchItem {
   lng: number;
 }
 
+/** 서버가 다시 확인한 동네. 값은 모두 카카오가 준 것이다. */
+export type VerifiedRegion = Omit<NeighborhoodSearchItem, 'addressName'>;
+
 /** 주소 검색에서 동네 중심을 다시 조회하는 최대 개수 (카카오 호출 수 제한) */
 const MAX_CENTER_LOOKUPS = 5;
 
@@ -58,6 +61,21 @@ export class NeighborhoodSearchService {
     }
 
     return [...regions.values()];
+  }
+
+  /**
+   * 요청으로 받은 동네가 실제 법정동인지 다시 확인한다. 없으면 null(400 처리는 호출하는 쪽).
+   * 카카오를 호출하므로 DB 트랜잭션을 열기 전에 부른다. 카카오 장애는 503.
+   */
+  async verifyRegion(regionCode: string, regionName: string): Promise<VerifiedRegion | null> {
+    const name = regionName.trim();
+    if (!name) return null;
+
+    const found = await this.findRegion(regionCode, name);
+    if (!found) return null;
+
+    const { lat, lng } = found;
+    return { regionCode, regionName: found.regionName, lat, lng };
   }
 
   private async findRegion(code: string, name: string): Promise<NeighborhoodSearchItem | null> {
