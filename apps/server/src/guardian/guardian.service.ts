@@ -227,14 +227,10 @@ export class GuardianApplicationService {
       });
     }
 
-    // 신청 동네 1~2곳을 활동 동네로 + 14일 제한 (C)
-    const regions = await this.guardianRepository.findApplicationRegions(tx, applicationId);
-    await this.neighborhoodService.setInitial(
-      tx,
-      application.userId,
-      regions.map((region) => ({ ...region, slot: region.slot as 1 | 2 })),
-    );
     // 수호집사로. 바뀐 행이 없으면(위 확인 뒤 승급 A로 먼저 수호집사가 됨) false → 409
+    // ⚠️ promote를 setInitial보다 먼저 해요(코드 승급과 같은 순서). 승급 A와 동시에 들어와도
+    // 둘 다 users 행을 먼저 잠가서 교착이 없고, 늦은 쪽은 여기서 409로 끝나요.
+    // 정책 04 승급 B 흐름 그림(setInitial → promote)과 순서가 달라요(2026-12-23 사용자 결정, 정책 미개정).
     const promoted = await this.usersService.promote(tx, application.userId, 'EVIDENCE');
     if (!promoted) {
       throw new ConflictException({
@@ -242,6 +238,14 @@ export class GuardianApplicationService {
         message: ERROR_DEFINITIONS.APPLICATION_STATE_CHANGED.message,
       });
     }
+
+    // 신청 동네 1~2곳을 활동 동네로 + 14일 제한 (C)
+    const regions = await this.guardianRepository.findApplicationRegions(tx, applicationId);
+    await this.neighborhoodService.setInitial(
+      tx,
+      application.userId,
+      regions.map((region) => ({ ...region, slot: region.slot as 1 | 2 })),
+    );
 
     afterCommit(tx, () =>
       this.notificationService.notify({

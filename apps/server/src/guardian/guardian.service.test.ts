@@ -365,13 +365,30 @@ describe('GuardianApplicationService.approve — 활동 동네', () => {
     }
   });
 
-  it('setInitial이 실패하면 그 오류를 그대로 던지고 승급 · 알림을 하지 않아요', async () => {
+  it('promote를 setInitial보다 먼저 불러요 (승급 A와 같은 잠금 순서)', async () => {
     const { service, neighborhoodService, usersService } = setupApprove();
+
+    await service.approve(tx, APPLICATION_ID, ADMIN_ID);
+
+    expect(usersService.promote.mock.invocationCallOrder[0]).toBeLessThan(
+      neighborhoodService.setInitial.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('promote가 false(먼저 수호집사가 됨)면 409로 끝나고 setInitial을 부르지 않아요', async () => {
+    const { service, neighborhoodService, usersService } = setupApprove();
+    usersService.promote.mockResolvedValue(false);
+
+    await expectConflict(service.approve(tx, APPLICATION_ID, ADMIN_ID));
+    expect(neighborhoodService.setInitial).not.toHaveBeenCalled();
+  });
+
+  it('setInitial이 실패하면 그 오류를 그대로 던지고 알림을 예약하지 않아요 (승급은 tx 롤백으로 취소)', async () => {
+    const { service, neighborhoodService } = setupApprove();
     const failure = new ConflictException('이미 활동 동네가 있어요.');
     neighborhoodService.setInitial.mockRejectedValueOnce(failure);
 
     await expect(service.approve(tx, APPLICATION_ID, ADMIN_ID)).rejects.toBe(failure);
-    expect(usersService.promote).not.toHaveBeenCalled();
     expect(scheduled).toHaveLength(0);
   });
 });
