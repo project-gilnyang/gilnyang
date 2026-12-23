@@ -22,7 +22,8 @@ export const GetFeedingSpotsNearbyResponse = zod.object({
   "pins": zod.array(zod.object({
   "id": zod.number(),
   "lat": zod.number(),
-  "lng": zod.number()
+  "lng": zod.number(),
+  "hasOpenSos": zod.boolean().describe('아직 수락되지 않은 급식 SOS(OPEN, 날짜가 오늘 이후)가 있으면 true')
 })).describe('최근 등록순, 최대 300개'),
   "truncated": zod.boolean().describe('화면 안에 300개보다 많아서 잘렸다면 true')
 })

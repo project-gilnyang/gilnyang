@@ -5,7 +5,8 @@
 // 🔗 협력 및 연결 — hooks/useMap.ts, CatListSheet.tsx, CatOverlay.tsx, EmptyCatSheet.tsx, MapPage.css.ts, @gilnyang/map(KakaoMap·LocationPermissionSheet).
 // 📚 근거 — 03 §4 화면 ①~③·①-1, §6.2 홈 지도, §6.3 카드 오버레이.
 //
-// 이 파일에 아직 없는 것: 밥자리 핀 탭 → 상세(3주차), 🚨 핀(핀 API에 구분 값 없음, 팀 확인 필요).
+// 밥자리 핀은 열린 급식 SOS가 있으면 🚨, 없으면 🍚다 (수호집사 전용, 🍚 밥자리 칩으로 함께 끈다).
+// 이 파일에 아직 없는 것: 밥자리 핀 탭 → 상세(3주차).
 // 핀은 🐱 이모지 (02 §6.x: 지도 핀에는 실사 사진을 쓰지 않는다).
 // 비로그인이 ♡ · ＋를 누르면 /login으로 보낸다 (♡ 동작은 정책에 없어 C가 정함, 팀 확인 필요).
 // 아이콘은 heroicons로 대체 (Figma 에셋과 모양이 다르면 교체).
@@ -87,8 +88,12 @@ export function MapPage() {
             xAnchor={0.5}
             yAnchor={0.5}
           >
-            <button type="button" className={styles.spotPin} aria-label="밥자리 핀">
-              🍚
+            <button
+              type="button"
+              className={pin.hasOpenSos ? styles.sosPin : styles.spotPin}
+              aria-label={pin.hasOpenSos ? '급식 SOS가 열린 밥자리 핀' : '밥자리 핀'}
+            >
+              {pin.hasOpenSos ? '🚨' : '🍚'}
             </button>
           </CustomOverlayMap>
         ))}

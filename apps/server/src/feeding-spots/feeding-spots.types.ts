@@ -29,6 +29,8 @@ export interface SpotPin {
   id: number;
   lat: number;
   lng: number;
+  /** 아직 아무도 수락하지 않은 급식 SOS(OPEN, 날짜가 오늘 이후)가 있으면 true */
+  hasOpenSos: boolean;
 }
 
 /** nearby 결과. 화면 안에 상한보다 많으면 truncated가 true이다. */

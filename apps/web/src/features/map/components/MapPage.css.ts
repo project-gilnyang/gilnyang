@@ -53,6 +53,9 @@ export const pin = style({
 
 export const spotPin = style([pin, { borderColor: vars.color.fg.positive }]);
 
+// 열린 급식 SOS가 있는 밥자리(🚨).
+export const sosPin = style([pin, { borderColor: vars.color.fg.critical }]);
+
 export const chips = style({
   position: 'absolute',
   top: 14,
