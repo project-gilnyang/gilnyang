@@ -33,7 +33,7 @@ docs/        정책, ERD, 개발 가이드, 약관 작업 공간
   - **사용자 결정, 정책 미개정** — 정책 02·07의 경로 `app/cats/[catId]/opengraph-image.tsx`는 이 구조에서 `app/(app)/cats/[catId]/opengraph-image.tsx`에 해당한다. B가 구현한 공유 이미지와 상세 페이지를 같은 디렉터리에 두며, 상세 화면은 상위 그룹의 AppLayout을 사용한다.
 - `apps/admin/src/app`: Next.js App Router 진입점·레이아웃·경로. 사이드바가 있는 화면은 Route Group `(console)`에 두고 로그인은 밖에 둔다. 모달·빈 목록은 별도 URL을 만들지 않는다. 세부 URL은 2026-12-14 Figma 기준 제안이며 팀 확인 대상이다. 홈을 제외한 페이지 파일은 동작 구현이 아닌 스텁이다.
 - 프론트엔드 `src/features`: 화면 기능별 컴포넌트와 훅. `features/*`는 다른 `features/*`를 직접 import하지 않으며, 여러 담당이 함께 쓰는 웹 공용 컴포넌트(예: `PhotoUploader`)는 `src/components/`에 둔다. `components`, `hooks`, `providers` 등은 앱 공통 UI 기반이며 도메인 소유권을 바꾸지 않는다.
-  - web `features/legal/content/`(E): 이용약관(`terms.ts`)·개인정보 처리방침(`privacy.ts`) 문서 데이터(제목·시행일·조항 배열)를 둔다. `features/legal/components/LegalPage`가 이 데이터를 그리며, 본문·시행일은 법률 검토와 팀 확인 후 이 파일들에만 넣는다(2026-12-21 기준 빈 구조).
+  - web `features/legal/content/`(E)에는 네이버 로그인 검수용 제출본에서 생성한 `terms.ts`와 `privacy.ts`를 둔다. `features/legal/components/LegalPage`는 이 데이터로 장·조 제목, 중첩 목록, 강조와 표를 그린다. 모바일에서 넓은 표는 표 영역 안에서만 가로로 스크롤한다. 앱 실행 중에 Markdown 파일을 읽지 않는다.
 - `apps/server/src/<domain>`: 도메인 모듈. 필요에 따라 controller(HTTP), service(정책·유스케이스), repository(저장소 접근), DTO(요청 검증), module(의존성 연결), 테스트(`*.test.ts`)를 둔다.
 - `apps/server/src/common`: 담당 A가 소유하는 공통 가드·오류·예외·인터셉터 등. 다른 담당은 공통 기능을 중복 구현하지 않고 계약을 호출한다. `guards/`는 2026-12-20 실제 쿠키 검사로 구현됐고(개발용 헤더 제거, `login-as` 쿠키로 시험), 요청 사용자는 `decorators/req-user.decorator.ts`의 `@ReqUser()`로 꺼낸다.
 - `apps/server/src/config` · `database` · `health`: 서버 환경변수 검증(`env.validation.ts`), Prisma 연결 모듈(`PrismaService`·`@Global()` `PrismaModule`), `/health` 체크를 둔다. 트랜잭션 콜백의 `tx` 타입 `Tx`는 `common/transaction/transaction.types.ts`에 있다. Swagger 문서 생성은 `common/swagger/`(`swagger.ts`·`error-response.dto.ts`), JSON 저장 스크립트는 `src/openapi/generate-openapi.ts`(`pnpm --filter @gilnyang/server openapi`, 출력 `packages/api/openapi/user.json`·`admin.json`)에 있다(2026-12-20, 상세는 [통합 설정 가이드](configuration.md)의 "Swagger 문서와 JSON 생성").
@@ -42,6 +42,18 @@ docs/        정책, ERD, 개발 가이드, 약관 작업 공간
 - 2026-12-11 Prisma 8 채택(사용자 결정) 및 2026-12-15 정책 반영에 따라 정책 00·01·07·08의 `schema.prisma` 표기도 `apps/server/src/prisma/contract.prisma` 기준으로 개정 완료되었다.
 - `apps/server/test`: 통합 테스트 지원 영역. fixture/helper/setup은 실제 테스트 설계에 맞춰 사용한다.
 - 앱의 `public`: 정적 파일. 실제 자산만 추가하고 가짜 이미지·생성물을 두지 않는다.
+
+### 약관 제출본을 변경한 뒤
+
+원문은 `docs/legal/submission/terms.md`와 `docs/legal/submission/privacy.md` 두 파일이다. 제출본이 바뀌면 저장소 루트에서 다음 순서로 두 문서 데이터를 다시 생성하고 대조한다. 생성된 TS 파일은 직접 편집하지 않는다.
+
+```sh
+node apps/web/scripts/legal-convert.mjs
+node node_modules/prettier/bin/prettier.cjs --write apps/web/src/features/legal/content/terms.ts apps/web/src/features/legal/content/privacy.ts
+PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=error pnpm --filter @gilnyang/web test
+```
+
+변환기는 Node.js 기본 기능으로 제출본에서 쓰는 Markdown 문법만 처리한다. `apps/web/test/legal-content.test.mjs`는 변환기를 불러오지 않고 TS 데이터에서 문서 구조를 복원해 원문과 비교한다. 제목, 시행일, 목록 안의 문단과 표, 셀별 내용, 강조와 인라인 코드, 앵커 중복을 검사한다. PR의 Turbo 검사는 변경 범위에 web이 포함될 때 실행되므로 제출본과 생성 결과를 함께 반영한다.
 
 ### 공통 이미지와 목록 로딩
 
