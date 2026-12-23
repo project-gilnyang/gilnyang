@@ -59,6 +59,51 @@ export const emptyLink = style({
   textDecoration: 'none',
 });
 
+export const loginPrompt = style({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  width: '100%',
+  textAlign: 'center',
+});
+
+export const loginIcon = style({
+  marginBottom: vars.dimension.x3,
+  fontSize: 44,
+  lineHeight: 1,
+});
+
+export const loginTitle = style({
+  margin: 0,
+  fontSize: 18,
+  fontWeight: 700,
+  lineHeight: '25px',
+  color: vars.color.fg.neutral,
+});
+
+export const loginDesc = style({
+  margin: `${vars.dimension.x1_5} 0 ${vars.dimension.x6}`,
+  fontSize: 14,
+  fontWeight: 400,
+  lineHeight: '20px',
+  color: vars.color.fg.neutralMuted,
+});
+
+export const loginButton = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: '100%',
+  height: 52,
+  borderRadius: vars.radius.r3_5,
+  background: vars.color.bg.brandSolid,
+  color: vars.color.fg.onBrandSolid,
+  fontSize: 16,
+  fontWeight: 700,
+  lineHeight: '22px',
+  textDecoration: 'none',
+});
+
 export const content = style({
   display: 'flex',
   flexDirection: 'column',

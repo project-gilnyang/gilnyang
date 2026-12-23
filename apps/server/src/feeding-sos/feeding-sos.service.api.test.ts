@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — SosService SOS API 7개 단위 테스트
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.api.test.ts
-// 🔨 상태: API 7개 일반 테스트 · 자정 경계 테스트(2026-12-21) · 밥자리 삭제 · 운영 조치 마감 SOS의 3km 이웃 열람(2026-12-22) — 권한 · 404/403/409/400 · 연타 · 알림 예약 · KST 자정 · 시간대 · 주 경계.
+// 🔨 상태: API 7개 일반 테스트 · 자정 경계 테스트(2026-12-21) · 밥자리 삭제 · 운영 조치 마감 SOS의 3km 이웃 열람(2026-12-22) · SOS 작성 SOS_CREATED 알림(2026-12-23) — 권한 · 404/403/409/400 · 연타 · 알림 예약 · KST 자정 · 시간대 · 주 경계.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요. 리포지토리 · C SpotCoreService는 가짜(vi.fn)로 바꿔 끼워요.
@@ -12,6 +12,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { ERROR_CODE, ERROR_DEFINITIONS } from '@gilnyang/shared';
@@ -281,7 +282,64 @@ describe('SosService.create', () => {
       completedAt: null,
       createdAt: '2026-12-16T21:00:00+09:00',
     });
-    expect(scheduled).toHaveLength(0); // SOS_CREATED는 팀 확인 전(TODO)
+    expect(scheduled).toHaveLength(1); // SOS_CREATED 알림 1건 예약 (받는 사람은 커밋 뒤에 찾아요)
+  });
+
+  // ── SOS_CREATED (정책 04 §6.6, 2026-12-23 팀 결정) ──
+  function createdNotice(userId: number) {
+    return {
+      userId,
+      type: 'SOS_CREATED',
+      title: '🚨 근처 밥자리에 급식 SOS가 열렸어요',
+      targetName: ALIAS,
+      targetType: 'SOS',
+      targetId: SOS_ID,
+    };
+  }
+
+  it('커밋 뒤에 밥자리 3km 안 수호집사(요청자 제외)를 찾아 한 명씩 SOS_CREATED를 저장해요', async () => {
+    const { service, neighborhoodService, notificationService } = setup();
+    neighborhoodService.findGuardianIdsWithin.mockResolvedValue([NEIGHBOR_ID, 99]);
+
+    await service.create(REQUESTER_ID, SPOT_ID, input);
+
+    // 커밋 전에는 조회도 저장도 하지 않아요
+    expect(neighborhoodService.findGuardianIdsWithin).not.toHaveBeenCalled();
+    expect(notificationService.notify).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(1);
+    expect(scheduled[0]!.tx).toBe(tx);
+
+    await runScheduled();
+    expect(neighborhoodService.findGuardianIdsWithin).toHaveBeenCalledWith(37.5635, 126.9235, 3, {
+      excludeUserId: REQUESTER_ID,
+    });
+    expect(notificationService.notify).toHaveBeenCalledTimes(2);
+    expect(notificationService.notify).toHaveBeenCalledWith(createdNotice(NEIGHBOR_ID));
+    expect(notificationService.notify).toHaveBeenCalledWith(createdNotice(99));
+  });
+
+  it('3km 안에 아무도 없으면 알림 없이 끝나요 (작성자에게도 따로 알리지 않음)', async () => {
+    const { service, notificationService } = setup();
+
+    await service.create(REQUESTER_ID, SPOT_ID, input);
+    await runScheduled();
+
+    expect(notificationService.notify).not.toHaveBeenCalled();
+  });
+
+  it('한 사람 저장이 실패해도 나머지에게는 보내고, 던지지 않아요', async () => {
+    const { service, neighborhoodService, notificationService } = setup();
+    neighborhoodService.findGuardianIdsWithin.mockResolvedValue([NEIGHBOR_ID, 99]);
+    notificationService.notify.mockRejectedValueOnce(new Error('DB 오류'));
+    const logError = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+    await service.create(REQUESTER_ID, SPOT_ID, input);
+    await expect(runScheduled()).resolves.toBeUndefined();
+
+    expect(notificationService.notify).toHaveBeenCalledTimes(2);
+    expect(notificationService.notify).toHaveBeenLastCalledWith(createdNotice(99));
+    expect(logError).toHaveBeenCalledTimes(1);
+    logError.mockRestore();
   });
 
   it('닉네임이 없으면 빈 문자열, 밥자리를 못 읽으면 DELETED · 빈 별칭으로 내려요', async () => {

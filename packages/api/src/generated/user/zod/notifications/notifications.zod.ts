@@ -27,7 +27,7 @@ export const GetNotificationsQueryParams = zod.object({
 export const GetNotificationsResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.number(),
-  "type": zod.enum(['SOS_ACCEPTED', 'SOS_REOPENED', 'SOS_TIME_PASSED', 'SOS_COMPLETED', 'SOS_CORRECTED', 'SOS_CLOSED', 'SOS_EXPIRED', 'EMERGENCY_CAT', 'PROMOTION_RESULT', 'INVITE_USED', 'CONTENT_HIDDEN', 'CONTENT_UNHIDDEN']),
+  "type": zod.enum(['SOS_CREATED', 'SOS_ACCEPTED', 'SOS_REOPENED', 'SOS_TIME_PASSED', 'SOS_COMPLETED', 'SOS_CORRECTED', 'SOS_CLOSED', 'SOS_EXPIRED', 'EMERGENCY_CAT', 'PROMOTION_RESULT', 'INVITE_USED', 'CONTENT_HIDDEN', 'CONTENT_UNHIDDEN']),
   "title": zod.string(),
   "targetName": zod.string(),
   "targetType": zod.union([zod.literal('SOS'),zod.literal('SPOT'),zod.literal('CAT'),zod.literal('MY_HOME'),zod.literal('INVITE_CODES'),zod.literal(null)]).nullable(),

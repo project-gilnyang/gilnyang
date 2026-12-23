@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — 단위 테스트
 // 📍 이 파일: apps/server/src/neighborhoods/neighborhoods.service.test.ts
-// 🔨 상태: setInitial 검증(가짜 저장소). 실제 DB 저장은 확인하지 않는다.
+// 🔨 상태: setInitial · findGuardianIdsWithin 검증(가짜 저장소). 실제 DB는 test/c-neighborhoods.itest.test.ts.
 // 📚 근거 — 03 §6.13.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -62,5 +62,30 @@ describe('NeighborhoodService.setInitial', () => {
 
     await expect(service.setInitial(tx, 7, regions)).rejects.toThrow('1~2곳');
     expect(repository.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('NeighborhoodService.findGuardianIdsWithin', () => {
+  function setupFind() {
+    const repository = { findGuardianIdsWithin: vi.fn().mockResolvedValue([11, 22]) };
+    const service = new NeighborhoodService(repository as unknown as NeighborhoodRepository);
+    return { service, repository };
+  }
+
+  it('km를 미터로 바꾸고 제외할 사람을 넘긴다', async () => {
+    const { service, repository } = setupFind();
+
+    const ids = await service.findGuardianIdsWithin(37.55, 126.92, 3, { excludeUserId: 7 });
+
+    expect(ids).toEqual([11, 22]);
+    expect(repository.findGuardianIdsWithin).toHaveBeenCalledWith(37.55, 126.92, 3000, 7);
+  });
+
+  it('거리와 제외 대상을 생략하면 3km, 제외 없음', async () => {
+    const { service, repository } = setupFind();
+
+    await service.findGuardianIdsWithin(37.55, 126.92);
+
+    expect(repository.findGuardianIdsWithin).toHaveBeenCalledWith(37.55, 126.92, 3000, undefined);
   });
 });

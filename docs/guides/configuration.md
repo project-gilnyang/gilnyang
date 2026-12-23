@@ -416,6 +416,23 @@ A 담당 사용자가 코드를 작성하고(TODO 틀 방식) Claude가 검토·
 - **알려진 한계:** `<` 뒤로 가기는 `router.back()`이라, 소셜 취소·실패로 `/login`에 돌아온 뒤 누르면 소셜 페이지 기록으로 갈 수 있다.
 - **검증:** web typecheck·lint·Prettier·`next build`(`/login` 정적 생성, 폰트 `Jalnan2-s.*.otf`·`--typography-brand-font` 변수 확인)를 마쳤다. 사용자가 Figma 비교·카카오·네이버 로그인·`?error=` 스낵바·스낵바 위치·Safari 글꼴과 로그인을 확인했다(위 두 가지 수정 전). 수정 뒤 바로 연 탭에서 `<`가 홈으로 가는 것도 사용자가 확인했다. 로그인한 사용자의 홈 이동에서 로그인 화면 깜빡임이 사라지고 빈 화면 뒤 바로 홈으로 가는 것도 사용자가 확인했다. 앱 안에서 온 뒤 `<`가 직전 화면으로 돌아가는 것도 사용자가 확인했다. **미검증:** iPhone 실기기(배포 전이라 소셜 로그인 왕복은 확인할 수 없음, Mac Safari는 확인). web에는 테스트 도구가 없다.
 
+### web 점검 화면 `㊽-1` (2026-12-23)
+
+브랜치 `feat/fe-maintenance-page`. Figma `㊽-1` `620:674`를 구현했다. 이 화면으로 **보내는 일**(503 → `/maintenance`)은 axios 전역 인터셉터 몫이라 아직 연결하지 않았다(주소를 직접 열어서만 볼 수 있다).
+
+| 파일                                                            | 역할                                                                                                                                                                 |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/src/app/(app)/maintenance/page.tsx`                   | `/maintenance` 라우트(title `점검 중`). `MaintenancePage`만 렌더링한다.                                                                                              |
+| `features/maintenance/components/MaintenancePage.tsx`·`.css.ts` | 이모지 원 → 제목(고정) → 안내 문구 → 점검 시간 상자. 버튼 없음. Figma 절대 좌표를 flex로 옮겼고 세로는 가운데(Figma top 300에 가깝게).                               |
+| `features/maintenance/hooks/useMaintenance.ts`                  | `useGetMaintenance()`(`GET /maintenance`)를 불러 화면에 필요한 값(`isChecking`·`message`·`period`)을 만든다. 점검이 아니면 홈으로 이동한다.                          |
+| `features/maintenance/constants.ts`                             | 제목·기본 안내 문구·라벨·홈 주소.                                                                                                                                    |
+| `packages/shared/src/utils/maintenance-time.ts`·`.test.ts`      | `formatMaintenancePeriod(startAt, endAt)` — `12월 3일 (목) 02:00 ~ 05:00`. 시작·종료가 둘 다 없으면 `null`. 어드민 `A5` 미리보기가 같은 규칙을 쓰려고 shared에 뒀다. |
+
+- **동작:** `isActive: true`면 화면을 보여 주고, `false`(점검 끝·직접 접속)면 홈으로 보낸다. 응답을 기다리는 동안과 홈으로 이동하는 동안은 화면을 `visibility: hidden`으로 숨겨 점검 중이 아닌 사용자에게 화면이 번쩍이지 않게 했다. 응답을 못 받으면(네트워크 오류) 기본 문구만 보여 준다(시간 상자 없음). 앱을 다시 열면 다시 확인하는 동작은 `QueryProvider`의 `refetchOnWindowFocus`로 처리한다. `retry`는 이 화면에서만 껐다(서버가 응답하지 않을 때 화면이 몇 초 숨겨져 있지 않도록).
+- **안내 문구:** 어드민이 비우거나 공백만 보내면 기본 문구(`더 안정적인 서비스를 위해 점검하고 있어요.` / `잠시 후 다시 이용해 주세요.`). 줄바꿈은 그대로 보여 준다(`white-space: pre-line`).
+- **Figma에 없는 경우(제가 정함, 미확인):** 점검이 날짜를 넘길 때는 `12월 3일 (목) 22:00 ~ 12월 4일 (금) 02:00`처럼 종료에도 날짜를 붙인다.
+- **검증:** shared 테스트 6개(서울·UTC·LA·오클랜드 시간대 모두 통과), shared·web typecheck·lint·Prettier, web `next build`(`/maintenance` 정적 생성)를 마쳤다. **미검증:** 실제 화면과 Figma 비교, 점검 중 상태(DB `maintenance_settings`에 `is_active=true` 행이 있을 때)의 실제 표시·홈 이동, 모바일 Safari. web에는 테스트 도구가 없어 훅·화면 단위 테스트는 없다.
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.

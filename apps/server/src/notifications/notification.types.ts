@@ -1,16 +1,15 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 알림 타입 · 입력 계약
 // 📍 이 파일: apps/server/src/notifications/notification.types.ts
-// 🔨 상태: 구현(2026-12-18) — 활동 알림 12종, 이동 대상 5종, notify 입력.
+// 🔨 상태: 구현(2026-12-18) — 활동 알림 12종, 이동 대상 5종, notify 입력 · SOS_CREATED 추가로 13종(2026-12-23, 팀 결정).
 // 🔗 협력 및 연결 — notifications.service.ts, notifications.repository.ts, 알림을 보내는 D·B·C·E의 서비스.
-// 📚 근거 — 01 §6.5(활동 알림 12종 표), ERD 15) notifications(type · target_type).
+// 📚 근거 — 01 §6.5(활동 알림 13종 표), ERD 15) notifications(type · target_type).
 // ══════════════════════════════════════════════════════════════
-//
-// ⚠️ SOS_CREATED(13번째)는 정책에 "팀 확인 필요"로만 있어서 아직 넣지 않았어요.
-//    팀이 확정하면 여기 한 줄 추가 + ERD type 설명을 같이 고쳐요.
 
-/** 활동 알림 종류 12종 (01 §6.5). 컬럼은 VARCHAR(30)이에요. */
+/** 활동 알림 종류 13종 (01 §6.5). 컬럼은 VARCHAR(30)이에요. */
 export const NOTIFICATION_TYPE = {
+  /** SOS 작성 → 밥자리 3km 안 수호집사 (D, 2026-12-23 팀 결정으로 13번째) */
+  SOS_CREATED: 'SOS_CREATED',
   SOS_ACCEPTED: 'SOS_ACCEPTED',
   SOS_REOPENED: 'SOS_REOPENED',
   SOS_TIME_PASSED: 'SOS_TIME_PASSED',
