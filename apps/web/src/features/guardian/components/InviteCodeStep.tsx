@@ -7,10 +7,10 @@
 //    확인한 뒤 코드를 고치면 확인 결과가 지워지고 다시 `인증하기`를 눌러야 해요(D 결정, 정책에 없음).
 // 📚 정책 04 §6.14 · §6.15 · Figma `㉘` 98:75 · `㉙` 98:96 · `㉚` 98:117
 // ══════════════════════════════════════════════════════════════
-import type { InviteIssuerType } from '@gilnyang/api/user';
 import { Button } from '@gilnyang/ui';
 
 import { useCheckInviteCode } from '../hooks/useGuardian';
+import { issuerLabel } from '../issuer-label';
 import { usePromotionStore } from '../promotion-store';
 import * as styles from './InviteCodeStep.css';
 import { StepIntro } from './StepLayout';
@@ -96,11 +96,4 @@ export function InviteCodeStep() {
       )}
     </>
   );
-}
-
-/** 발급자 표시: 회원은 `@닉네임`, 운영자 코드는 `운영자`, 탈퇴한 발급자는 `탈퇴한 사용자` */
-function issuerLabel(type: InviteIssuerType, nickname: string): string {
-  if (type === 'ADMIN') return '운영자';
-  if (type === 'WITHDRAWN') return '탈퇴한 사용자';
-  return `@${nickname}`;
 }
