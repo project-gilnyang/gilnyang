@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — DB 접근
 // 📍 이 파일: apps/server/src/feeding-spots/feeding-spots.repository.ts
-// 🔨 상태: 일부 구현(2026-12-22) — canView · nearby 조회와 누적 급식 수 갱신. 등록 · 상세 · 수정 · 삭제는 미구현. 조회 · 갱신은 공용 DB 통합 테스트 확인(2026-12-22).
+// 🔨 상태: 일부 구현(2026-12-22) — canView · nearby · 상세 조회(2026-12-24)와 누적 급식 수 갱신. 등록 · 수정 · 삭제는 미구현. 조회 · 갱신은 공용 DB 통합 테스트 확인(2026-12-22).
 // 🔗 협력 및 연결 — spot-core.service.ts, feeding-spots.service.ts, spot-core.module.ts(provider 등록 · export).
 // 📚 근거 — 03 §6.2(nearby) · §6.4(canView, PostGIS 3km) · §6.10(누적 급식 수), ERD feeding_spots · user_neighborhoods.
 //
@@ -26,7 +26,7 @@ import { DISTANCE, todayKst } from '@gilnyang/shared';
 
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { PrismaService } from '../database/prisma.service.js';
-import type { MapBounds, SpotPin } from './feeding-spots.types.js';
+import type { MapBounds, SpotPin, SpotRow } from './feeding-spots.types.js';
 
 // 거리 조건은 PostGIS가 필요해 raw SQL로 써요. 좌표 식은 공간 인덱스와 같은 ST_MakePoint(lng, lat)::geography예요.
 // 작성자 상태(users)와 활동 동네(user_neighborhoods)는 읽기만 해요.
@@ -110,6 +110,46 @@ export class FeedingSpotsRepository {
 
     const rows = await this.prisma.db.query(plan);
     return rows.map((r) => ({ id: r.id, lat: r.lat, lng: r.lng, hasOpenSos: r.has_open_sos }));
+  }
+
+  /** 밥자리 한 줄. 삭제 · 숨김도 돌려주므로 열람 판단은 부르는 쪽이 해요. */
+  async findById(spotId: number): Promise<SpotRow | null> {
+    return this.prisma.db.orm.public.FeedingSpot.where({ id: spotId })
+      .select(
+        'id',
+        'authorId',
+        'alias',
+        'memo',
+        'lat',
+        'lng',
+        'regionName',
+        'address',
+        'totalFeedCount',
+        'isHiddenByAdmin',
+        'createdAt',
+        'deletedAt',
+      )
+      .first();
+  }
+
+  /** 작성자 닉네임 (users는 읽기만 해요) */
+  async findNickname(userId: number): Promise<string | null> {
+    const user = await this.prisma.db.orm.public.User.where({ id: userId })
+      .select('nickname')
+      .first();
+    return user?.nickname ?? null;
+  }
+
+  /** 지우지 않은 사진의 S3 키 (대표 사진부터) */
+  async findImageKeys(spotId: number): Promise<string[]> {
+    const rows = await this.prisma.db.orm.public.FeedingSpotImage.where({
+      spotId,
+      deletedAt: null,
+    })
+      .orderBy((i) => i.sortOrder.asc())
+      .select('imageUrl')
+      .all();
+    return rows.map((r) => r.imageUrl);
   }
 
   /** 누적 급식 수를 한 번의 UPDATE로 +1 · -1 한다(0 아래로 내려가지 않는다). */

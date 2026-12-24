@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — 밥자리 공유 함수에서 쓰는 타입
 // 📍 이 파일: apps/server/src/feeding-spots/feeding-spots.types.ts
-// 🔨 상태: canView · nearby 구현에 쓰는 타입(2026-12-22). 상세 · 등록 타입은 해당 API 구현 때 추가한다.
+// 🔨 상태: canView · nearby 구현에 쓰는 타입(2026-12-22). 상세(2026-12-24) 타입 포함. 등록 타입은 해당 API 구현 때 추가한다.
 // 📚 근거 — 03 §6.4(canView), §6.2(지도 밥자리 핀, 최대 300 · truncated), ERD feeding_spots
 // ══════════════════════════════════════════════════════════════
 
@@ -14,6 +14,16 @@ export interface SpotForView {
   isHiddenByAdmin: boolean;
   /** 소프트 삭제 시각. 삭제되지 않았으면 null */
   deletedAt: Date | null;
+}
+
+/** 상세가 읽는 밥자리 한 줄 */
+export interface SpotRow extends SpotForView {
+  alias: string;
+  memo: string | null;
+  regionName: string;
+  address: string;
+  totalFeedCount: number;
+  createdAt: Date;
 }
 
 /** 지도에 보이는 화면 범위(남서·북동 모서리). 03 §6.2 '이 지역 재검색'이 넘겨준다. */

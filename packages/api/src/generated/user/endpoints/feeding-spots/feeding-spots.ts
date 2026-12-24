@@ -23,7 +23,8 @@ import type {
 import type {
   ErrorResponseDto,
   GetFeedingSpotsNearbyParams,
-  GetFeedingSpotsNearbyResponseDto
+  GetFeedingSpotsNearbyResponseDto,
+  GetFeedingSpotsSpotidResponseDto
 } from '../../models';
 
 import { customInstance } from '../../../../client/axios-instance';
@@ -134,6 +135,99 @@ export function useGetFeedingSpotsNearby<TData = Awaited<ReturnType<typeof getFe
   const queryOptions = getGetFeedingSpotsNearbyQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFeedingSpotsNearby>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary 밥자리 상세 (수호집사 전용, 볼 수 없으면 404)
+ */
+export const getFeedingSpotsSpotId = (
+    spotId: number,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<GetFeedingSpotsSpotidResponseDto>(
+      {url: `/api/v1/feeding-spots/${spotId}`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetFeedingSpotsSpotIdQueryKey = (spotId: number,) => {
+    const queryKey = [
+    `/api/v1/feeding-spots/${spotId}`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, ErrorType<ErrorResponseDto>>;
+    }
+
+
+export const getGetFeedingSpotsSpotIdQueryOptions = <TData = Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError = ErrorType<ErrorResponseDto>>(spotId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFeedingSpotsSpotIdQueryKey(spotId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFeedingSpotsSpotId>>> = ({ signal }) => getFeedingSpotsSpotId(spotId, requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: spotId !== null && spotId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError> }
+}
+
+export type GetFeedingSpotsSpotIdQueryResult = NonNullable<Awaited<ReturnType<typeof getFeedingSpotsSpotId>>>
+export type GetFeedingSpotsSpotIdQueryError = ErrorType<ErrorResponseDto>
+
+
+/** @summary 밥자리 상세 (수호집사 전용, 볼 수 없으면 404) */
+export function useGetFeedingSpotsSpotId<TData = Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError = ErrorType<ErrorResponseDto>>(
+ spotId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeedingSpotsSpotId>>,
+          TError,
+          Awaited<ReturnType<typeof getFeedingSpotsSpotId>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError> }
+/** @summary 밥자리 상세 (수호집사 전용, 볼 수 없으면 404) */
+export function useGetFeedingSpotsSpotId<TData = Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError = ErrorType<ErrorResponseDto>>(
+ spotId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFeedingSpotsSpotId>>,
+          TError,
+          Awaited<ReturnType<typeof getFeedingSpotsSpotId>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError> }
+/** @summary 밥자리 상세 (수호집사 전용, 볼 수 없으면 404) */
+export function useGetFeedingSpotsSpotId<TData = Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError = ErrorType<ErrorResponseDto>>(
+ spotId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError> }
+/** @summary 밥자리 상세 (수호집사 전용, 볼 수 없으면 404) */
+export function useGetFeedingSpotsSpotId<TData = Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError = ErrorType<ErrorResponseDto>>(
+ spotId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError> } {
+
+  const queryOptions = getGetFeedingSpotsSpotIdQueryOptions(spotId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFeedingSpotsSpotId>>, TError> };
 
   return withQueryKey(query, queryOptions.queryKey);
 }

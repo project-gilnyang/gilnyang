@@ -21,7 +21,7 @@
 // `NeighborhoodService.setInitial(tx, userId, regions)` | 동네 1~2곳 + 14일 제한 | 없음 | D 승급 A · D `approve`
 // `NeighborhoodService.findGuardianIdsWithin(lat, lng, km = 3, { excludeUserId })` | 반경 안 `ACTIVE` 수호집사 ID (PostGIS) | 없음 | B 응급 제보, D SOS
 // `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe, Query, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ReqUser, type RequestUser } from '../common/decorators/req-user.decorator.js';
@@ -34,12 +34,17 @@ import {
   GetFeedingSpotsNearbyQueryDto,
   GetFeedingSpotsNearbyResponseDto,
 } from './dto/get-feeding-spots-nearby.dto.js';
+import { GetFeedingSpotsSpotidResponseDto } from './dto/get-feeding-spots-spotid.dto.js';
 import { SpotService } from './feeding-spots.service.js';
+import { SpotDetailService } from './spot-detail.service.js';
 
 @ApiTags('FeedingSpots')
 @Controller('feeding-spots')
 export class FeedingSpotsController {
-  constructor(private readonly spotService: SpotService) {}
+  constructor(
+    private readonly spotService: SpotService,
+    private readonly spotDetailService: SpotDetailService,
+  ) {}
 
   // ⚠️ nearby는 :spotId 경로보다 먼저 등록해야 한다(03 §8.1).
   @Get('nearby')
@@ -54,5 +59,17 @@ export class FeedingSpotsController {
     @Query() query: GetFeedingSpotsNearbyQueryDto,
   ): Promise<GetFeedingSpotsNearbyResponseDto> {
     return this.spotService.findVisibleNear(user, query);
+  }
+
+  @Get(':spotId')
+  @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
+  @ApiCookieAuth(USER_COOKIE_AUTH)
+  @ApiOperation({ summary: '밥자리 상세 (수호집사 전용, 볼 수 없으면 404)' })
+  @ApiOkResponse({ type: GetFeedingSpotsSpotidResponseDto })
+  async getDetail(
+    @ReqUser() user: RequestUser,
+    @Param('spotId', ParseIntPipe) spotId: number,
+  ): Promise<GetFeedingSpotsSpotidResponseDto> {
+    return this.spotDetailService.getDetail(user, spotId);
   }
 }

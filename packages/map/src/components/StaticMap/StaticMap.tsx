@@ -13,6 +13,7 @@
 // 💡 props를 숫자 두 개(lat, lng)로 받는 이유: 서버 컴포넌트(B 상세 화면)에서 넘기기 쉽게 하려고.
 // 💡 props 이름·기본값은 정책에 없어 제안한 값이다.
 // 💡 이미지 지도는 마커 모양을 바꿀 수 없어서, SDK 마커를 끄고 지도 한가운데에 📍 핀을 겹쳐 그린다.
+import type { ReactNode } from 'react';
 import { StaticMap as SdkStaticMap } from 'react-kakao-maps-sdk';
 
 import { MapGate } from '../KakaoMap/MapGate';
@@ -32,6 +33,10 @@ export interface StaticMapProps {
   onClick?: () => void;
   /** onClick과 함께 줄 때만 오른쪽 아래 칩과 버튼 설명으로 쓴다. */
   actionLabel?: string;
+  /** 가운데 핀 안에 넣을 것. 기본은 📍 */
+  pin?: ReactNode;
+  /** 핀 모양(크기 · 테두리 색)을 덮어쓸 때 */
+  pinClassName?: string;
 }
 
 export function StaticMap({
@@ -42,6 +47,8 @@ export function StaticMap({
   ariaLabel = '지도 미리보기',
   onClick,
   actionLabel,
+  pin = '📍',
+  pinClassName,
 }: StaticMapProps) {
   return (
     <MapGate className={className}>
@@ -56,8 +63,8 @@ export function StaticMap({
             className={styles.map}
           />
         </div>
-        <div className={styles.pin} aria-hidden="true">
-          📍
+        <div className={[styles.pin, pinClassName].filter(Boolean).join(' ')} aria-hidden="true">
+          {pin}
         </div>
         {onClick ? (
           <button
