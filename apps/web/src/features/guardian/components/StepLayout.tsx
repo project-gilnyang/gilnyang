@@ -16,7 +16,10 @@ import * as styles from './StepLayout.css';
 export interface StepLayoutProps {
   /** 헤더 제목. 비우면 그리지 않아요(완료 화면). */
   title?: string;
-  /** 진행 표시. 없으면 막대를 그리지 않아요(동네 검색 · 위저드 Step 0). */
+  /**
+   * 진행 표시. 없으면 막대를 그리지 않아요(동네 검색 · 완료 화면).
+   * `current`가 0이면 번호 없이 회색 줄만 그려요(위저드 Step 0, 정책 04 §6.14).
+   */
   progress?: { current: number; total: number };
   /** 왼쪽 위 버튼: 흐름 닫기(✕) 또는 뒤로(<) */
   leading: { icon: 'close' | 'back'; onClick: () => void };
@@ -43,21 +46,24 @@ export function StepLayout({ title, progress, leading, footer, flush, children }
         </button>
         {title && <h1 className={styles.headerTitle}>{title}</h1>}
       </header>
-      {progress && (
-        <div
-          className={styles.progressTrack}
-          role="progressbar"
-          aria-valuemin={1}
-          aria-valuemax={progress.total}
-          aria-valuenow={progress.current}
-          aria-label={`${progress.total}단계 중 ${progress.current}단계`}
-        >
+      {progress &&
+        (progress.current === 0 ? (
+          <div className={styles.progressTrack} aria-hidden />
+        ) : (
           <div
-            className={styles.progressBar}
-            style={{ width: `${(progress.current / progress.total) * 100}%` }}
-          />
-        </div>
-      )}
+            className={styles.progressTrack}
+            role="progressbar"
+            aria-valuemin={1}
+            aria-valuemax={progress.total}
+            aria-valuenow={progress.current}
+            aria-label={`${progress.total}단계 중 ${progress.current}단계`}
+          >
+            <div
+              className={styles.progressBar}
+              style={{ width: `${(progress.current / progress.total) * 100}%` }}
+            />
+          </div>
+        ))}
       {flush ? children : <div className={styles.content}>{children}</div>}
       {footer && (
         <div className={styles.ctaDock}>

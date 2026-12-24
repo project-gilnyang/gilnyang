@@ -49,6 +49,7 @@ const PUBLIC_PATHS: readonly string[] = [
   '/privacy',
   MAINTENANCE_PATH,
   SUSPENDED_PATH,
+  '/guardian/verify', // 수호집사 인증 위저드 Step 0은 비로그인 사용자가 봐요(D, 정책 04 §6.14)
 ];
 /** 고양이 상세(`/cats/123`)는 비회원도 봐요. `/cats/new`는 숫자가 아니라 해당하지 않아요. */
 const PUBLIC_CAT_DETAIL = /^\/cats\/\d+$/;

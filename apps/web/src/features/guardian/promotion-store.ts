@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 승급 흐름 입력값 (zustand, 메모리만)
 // 📍 이 파일: apps/web/src/features/guardian/promotion-store.ts
-// 🔨 상태: 구현(2026-12-24) — 승급 A에서 사용. 위저드 · 승급 B도 같은 저장소를 쓸 예정.
+// 🔨 상태: 구현(2026-12-24) — 승급 A · 위저드가 사용(승급 B도 쓸 예정). 단계는 여기 두지 않고 주소로 관리해요(useStepRoute).
 // 📚 정책 04 §6.14 — 입력값은 zustand에 두되 persist 금지. 새로고침하면 처음 단계로, 입력값은 모두 사라져요.
 // ══════════════════════════════════════════════════════════════
 import { create } from 'zustand';
@@ -26,13 +26,11 @@ export interface CheckedInviteCode {
 }
 
 interface PromotionState {
-  step: number;
   slots: PromotionSlots;
   codeInput: string;
   checked: CheckedInviteCode | null;
   /** 코드 칸 아래 빨간 문구. 없으면 null */
   codeError: string | null;
-  setStep: (step: number) => void;
   setSlot: (index: 0 | 1, region: PromotionRegion | null) => void;
   setCodeInput: (value: string) => void;
   setChecked: (checked: CheckedInviteCode | null) => void;
@@ -42,7 +40,6 @@ interface PromotionState {
 }
 
 const INITIAL = {
-  step: 1,
   slots: [null, null] as PromotionSlots,
   codeInput: '',
   checked: null,
@@ -51,7 +48,6 @@ const INITIAL = {
 
 export const usePromotionStore = create<PromotionState>((set) => ({
   ...INITIAL,
-  setStep: (step) => set({ step }),
   setSlot: (index, region) =>
     set((state) => {
       const slots: PromotionSlots = [...state.slots];
