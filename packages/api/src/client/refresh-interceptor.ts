@@ -1,9 +1,11 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 전역 응답 인터셉터 (503 점검 · 403 정지 · 401 갱신)
 // 📍 이 파일: packages/api/src/client/refresh-interceptor.ts
-// 🔨 상태: 구현(2026-12-23) — 사용자 앱(web) 전용. 어드민은 refresh가 없어서(8시간 access만) 어드민 API(`/api/admin/v1`)의 401은 갱신하지 않고 그대로 돌려줘요.
+// 🔨 상태: 구현(2026-12-23) — 갱신은 사용자 앱(web) 전용. 어드민은 refresh가 없어서(8시간 access만) 어드민 API(`/api/admin/v1`)의 401은 갱신하지 않고
+//         admin 앱에 "운영자 로그인이 풀렸다"고 알리기만 해요(onAdminUnauthenticated, 2026-12-23 `A1`).
 // 🔗 협력 및 연결 — axios-instance.ts(생성 직후 installApiInterceptors를 불러요), index.ts(setApiErrorHandlers 내보내기),
-//                   apps/web providers/ApiErrorHandlerBridge.tsx(이동 · 캐시 비우기를 등록해요)
+//                   apps/web providers/ApiErrorHandlerBridge.tsx(이동 · 캐시 비우기를 등록해요),
+//                   apps/admin providers/AdminApiErrorHandlerBridge.tsx(어드민 401 이동을 등록해요)
 // 📚 근거 — 07 §4.1(전역 인터셉터 표) · §4.9(갱신 흐름), 01 §6.2(refresh), 01 §8(`USER_SUSPENDED` · `MAINTENANCE`)
 // ══════════════════════════════════════════════════════════════
 //
@@ -16,6 +18,8 @@
 //   403 + code USER_SUSPENDED | 정지 화면으로 이동해 달라고 web에 알려요 (onSuspended)
 //   401                       | `POST /auth/refresh`를 한 번 보내고, 성공하면 원래 요청을 다시 보내요.
 //                             | 실패하면 로그인이 풀렸다고 web에 알려요 (onUnauthenticated)
+//   401 (어드민 API)         | 갱신 없이 운영자 로그인이 풀렸다고 admin에 알려요 (onAdminUnauthenticated).
+//                             | 로그인 요청(`POST /auth/login`) 자체의 401은 비밀번호가 틀린 것이라 알리지 않아요.
 //
 //   그 밖의 응답(404 · 409 · 400 등)은 건드리지 않아요. 호출한 화면이 처리해요.
 //
@@ -56,6 +60,8 @@ export interface ApiErrorHandlers {
   onSuspended: () => void;
   /** refresh까지 401로 실패 — 로그인이 풀림(캐시 비우기 + 비로그인 홈으로 이동은 web이 정해요) */
   onUnauthenticated: () => void;
+  /** 어드민 API가 401 — 운영자 로그인이 풀림(admin 앱이 캐시를 비우고 `/login`으로 이동해요). 로그인 요청의 401은 알리지 않아요. */
+  onAdminUnauthenticated: () => void;
 }
 
 let handlers: Partial<ApiErrorHandlers> = {};
@@ -76,6 +82,8 @@ export function setApiErrorHandlers(next: Partial<ApiErrorHandlers>): () => void
 
 /** 어드민 API 주소의 앞부분이에요. 어드민은 refresh가 없어요(access 8시간만, 정책 07 §7.5). */
 const ADMIN_API_PREFIX = '/api/admin/v1';
+/** 어드민 로그인 요청이에요. 이 요청의 401은 "비밀번호가 틀림"이라 로그인이 풀린 것으로 보지 않아요. */
+const ADMIN_LOGIN_PATH = `${ADMIN_API_PREFIX}/auth/login`;
 
 /**
  * 쿼리스트링을 뗀 요청 주소가 갱신 제외 대상인지 봐요.
@@ -85,6 +93,13 @@ function isNoRefreshRequest(url: string | undefined): boolean {
   if (!url) return false;
   const path = url.split('?')[0] ?? url;
   return NO_REFRESH_PATHS.includes(path) || path.startsWith(ADMIN_API_PREFIX);
+}
+
+/** 쿼리스트링을 뗀 요청 주소가 "로그인 요청을 뺀 어드민 API"인지 봐요. */
+function isAdminSessionRequest(url: string | undefined): boolean {
+  if (!url) return false;
+  const path = url.split('?')[0] ?? url;
+  return path.startsWith(ADMIN_API_PREFIX) && path !== ADMIN_LOGIN_PATH;
 }
 
 function readErrorCode(data: unknown): unknown {
@@ -133,6 +148,12 @@ export function installApiInterceptors(instance: AxiosInstance): void {
     }
     if (status === 403 && code === CODE_USER_SUSPENDED) {
       handlers.onSuspended?.();
+      return Promise.reject(error);
+    }
+
+    // 어드민은 갱신이 없으니 401이면 곧바로 알려요(요청마다 부르므로 중복 이동은 받는 쪽이 막아요).
+    if (status === 401 && isAdminSessionRequest(config.url)) {
+      handlers.onAdminUnauthenticated?.();
       return Promise.reject(error);
     }
 

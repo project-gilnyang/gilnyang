@@ -18,5 +18,5 @@
     "incremental": true,
     "strictPropertyInitialization": false
   },
-  "exclude": ["node_modules", "dist", "migrations"]
+  "exclude": ["node_modules", "dist"]
 }
