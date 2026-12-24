@@ -28,3 +28,34 @@ export const GetFeedingSpotsNearbyResponse = zod.object({
   "truncated": zod.boolean().describe('화면 안에 300개보다 많아서 잘렸다면 true')
 })
 
+/**
+ * @summary 밥자리 상세 (수호집사 전용, 볼 수 없으면 404)
+ */
+export const GetFeedingSpotsSpotIdParams = zod.object({
+  "spotId": zod.number()
+})
+
+export const GetFeedingSpotsSpotIdResponse = zod.object({
+  "id": zod.number(),
+  "isMine": zod.boolean().describe('내가 등록한 밥자리인가'),
+  "isDeleted": zod.boolean().describe('삭제한 내 밥자리(읽기 전용)인가'),
+  "alias": zod.string(),
+  "memo": zod.string().nullable(),
+  "regionName": zod.string().describe('구 + 동'),
+  "address": zod.string().optional().describe('상세 주소. 작성자에게만 있어요.'),
+  "lat": zod.number(),
+  "lng": zod.number(),
+  "authorNickname": zod.string().describe('관리 집사(작성자) 닉네임'),
+  "createdAt": zod.string().describe('등록 시각 (KST)'),
+  "deletedAt": zod.string().nullable().describe('삭제 시각 (KST)'),
+  "photos": zod.array(zod.string()).describe('사진 서명 URL (5분), 첫 장이 대표'),
+  "totalFeedCount": zod.number().describe('누적 급식 수'),
+  "view": zod.union([zod.literal('OWNER_HIDDEN'),zod.literal('OWNER_NO_SOS'),zod.literal('OWNER_OPEN'),zod.literal('OWNER_ACCEPTED'),zod.literal('NEIGHBOR_OPEN'),zod.literal('NEIGHBOR_MINE_ACCEPTED'),zod.literal('NEIGHBOR_MINE_COMPLETED'),zod.literal('NEIGHBOR_OTHER'),zod.literal('NEIGHBOR_NO_SOS'),zod.literal(null)]).nullable().describe('아래 버튼을 정하는 값. 삭제한 밥자리면 null'),
+  "sos": zod.object({
+  "id": zod.number(),
+  "status": zod.enum(['OPEN', 'ACCEPTED', 'COMPLETED', 'CLOSED', 'EXPIRED']),
+  "targetDate": zod.string().describe('대상일 (KST, YYYY-MM-DD)'),
+  "timeSlot": zod.enum(['MORNING', 'EVENING', 'ANY'])
+}).nullable()
+})
+

@@ -23,16 +23,19 @@
 // `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
 import { Module } from '@nestjs/common';
 
+import { FeedingSosModule } from '../feeding-sos/feeding-sos.module.js';
+import { UploadsModule } from '../uploads/uploads.module.js';
 import { FeedingSpotsController } from './feeding-spots.controller.js';
 import { SpotService } from './feeding-spots.service.js';
 import { SpotCoreModule } from './spot-core.module.js';
+import { SpotDetailService } from './spot-detail.service.js';
 
 // canView · changeFeedCount와 저장소는 leaf인 SpotCoreModule에 있다(00 §6.5). D는 SpotCoreModule만 import한다.
 // 이 module은 SpotService(findVisibleNear · setHidden · softDeleteAllByAuthor)를 export한다.
 @Module({
-  imports: [SpotCoreModule],
+  imports: [SpotCoreModule, FeedingSosModule, UploadsModule],
   controllers: [FeedingSpotsController],
-  providers: [SpotService],
+  providers: [SpotService, SpotDetailService],
   exports: [SpotService],
 })
 export class FeedingSpotsModule {}

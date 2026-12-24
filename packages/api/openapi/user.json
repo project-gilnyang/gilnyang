@@ -1201,83 +1201,9 @@
         ]
       }
     },
-    "/api/v1/care-logs/calendar": {
+    "/api/v1/feeding-spots/{spotId}": {
       "get": {
-        "operationId": "CareLogsController_getCalendar",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GetCareLogsCalendarResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "돌봄 달력의 이동 범위 · 주황 점(급식 기록 있는 날) 날짜",
-        "tags": [
-          "CareLogs"
-        ]
-      }
-    },
-    "/api/v1/care-logs": {
-      "get": {
-        "operationId": "CareLogsController_getDayLogs",
-        "parameters": [
-          {
-            "name": "date",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "example": "2026-12-03",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GetCareLogsResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "그날 내 밥자리 목록 · 급식 상태 · 메모 (과거 · 미래 날짜도 조회)",
-        "tags": [
-          "CareLogs"
-        ]
-      }
-    },
-    "/api/v1/feeding-spots/{spotId}/care-log": {
-      "post": {
-        "operationId": "CareLogsController_createLog",
+        "operationId": "FeedingSpotsController_getDetail",
         "parameters": [
           {
             "name": "spotId",
@@ -1288,71 +1214,13 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PostFeedingSpotsSpotIdCareLogDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CareLogResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "오늘 급식 기록 (이미 있으면 그 기록을 그대로 돌려줌)",
-        "tags": [
-          "CareLogs"
-        ]
-      },
-      "delete": {
-        "operationId": "CareLogsController_deleteLog",
-        "parameters": [
-          {
-            "name": "spotId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "targetDate",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "example": "2026-12-18",
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CareLogResponseDto"
+                  "$ref": "#/components/schemas/GetFeedingSpotsSpotidResponseDto"
                 }
               }
             }
@@ -1368,60 +1236,14 @@
             }
           }
         },
-        "summary": "오늘 급식 기록 해제 (이웃 기록은 불가, 같은 날 완료된 SOS가 있으면 이웃 기록으로 바뀜)",
-        "tags": [
-          "CareLogs"
-        ]
-      }
-    },
-    "/api/v1/feeding-spots/{spotId}/care-memo": {
-      "put": {
-        "operationId": "CareLogsController_saveMemo",
-        "parameters": [
+        "security": [
           {
-            "name": "spotId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "number"
-            }
+            "user-cookie": []
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PutFeedingSpotsSpotIdCareMemoDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PutFeedingSpotsSpotIdCareMemoResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "오늘 돌봄 메모 저장 · 수정 (0자면 삭제)",
+        "summary": "밥자리 상세 (수호집사 전용, 볼 수 없으면 404)",
         "tags": [
-          "CareLogs"
+          "FeedingSpots"
         ]
       }
     },
@@ -1729,6 +1551,230 @@
         "summary": "완료 취소 → 다시 ACCEPTED (대상일 자정 전 · 새 SOS가 있으면 409)",
         "tags": [
           "FeedingSos"
+        ]
+      }
+    },
+    "/api/v1/care-logs/calendar": {
+      "get": {
+        "operationId": "CareLogsController_getCalendar",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetCareLogsCalendarResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "돌봄 달력의 이동 범위 · 주황 점(급식 기록 있는 날) 날짜",
+        "tags": [
+          "CareLogs"
+        ]
+      }
+    },
+    "/api/v1/care-logs": {
+      "get": {
+        "operationId": "CareLogsController_getDayLogs",
+        "parameters": [
+          {
+            "name": "date",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-03",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetCareLogsResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "그날 내 밥자리 목록 · 급식 상태 · 메모 (과거 · 미래 날짜도 조회)",
+        "tags": [
+          "CareLogs"
+        ]
+      }
+    },
+    "/api/v1/feeding-spots/{spotId}/care-log": {
+      "post": {
+        "operationId": "CareLogsController_createLog",
+        "parameters": [
+          {
+            "name": "spotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostFeedingSpotsSpotIdCareLogDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareLogResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "오늘 급식 기록 (이미 있으면 그 기록을 그대로 돌려줌)",
+        "tags": [
+          "CareLogs"
+        ]
+      },
+      "delete": {
+        "operationId": "CareLogsController_deleteLog",
+        "parameters": [
+          {
+            "name": "spotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "targetDate",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-18",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareLogResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "오늘 급식 기록 해제 (이웃 기록은 불가, 같은 날 완료된 SOS가 있으면 이웃 기록으로 바뀜)",
+        "tags": [
+          "CareLogs"
+        ]
+      }
+    },
+    "/api/v1/feeding-spots/{spotId}/care-memo": {
+      "put": {
+        "operationId": "CareLogsController_saveMemo",
+        "parameters": [
+          {
+            "name": "spotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutFeedingSpotsSpotIdCareMemoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PutFeedingSpotsSpotIdCareMemoResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "오늘 돌봄 메모 저장 · 수정 (0자면 삭제)",
+        "tags": [
+          "CareLogs"
         ]
       }
     },
@@ -3178,6 +3224,361 @@
           "truncated"
         ]
       },
+      "SpotDetailSosDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 77
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "ACCEPTED",
+              "COMPLETED",
+              "CLOSED",
+              "EXPIRED"
+            ],
+            "example": "OPEN"
+          },
+          "targetDate": {
+            "type": "string",
+            "description": "대상일 (KST, YYYY-MM-DD)",
+            "example": "2026-12-24"
+          },
+          "timeSlot": {
+            "type": "string",
+            "enum": [
+              "MORNING",
+              "EVENING",
+              "ANY"
+            ],
+            "example": "EVENING"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "targetDate",
+          "timeSlot"
+        ]
+      },
+      "GetFeedingSpotsSpotidResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 12
+          },
+          "isMine": {
+            "type": "boolean",
+            "description": "내가 등록한 밥자리인가"
+          },
+          "isDeleted": {
+            "type": "boolean",
+            "description": "삭제한 내 밥자리(읽기 전용)인가"
+          },
+          "alias": {
+            "type": "string",
+            "example": "연남동 놀이터 뒤"
+          },
+          "memo": {
+            "type": "string",
+            "nullable": true,
+            "example": "오후 6시쯤 자주 와요"
+          },
+          "regionName": {
+            "type": "string",
+            "description": "구 + 동",
+            "example": "마포구 연남동"
+          },
+          "address": {
+            "type": "string",
+            "description": "상세 주소. 작성자에게만 있어요."
+          },
+          "lat": {
+            "type": "number",
+            "example": 37.5612
+          },
+          "lng": {
+            "type": "number",
+            "example": 126.9237
+          },
+          "authorNickname": {
+            "type": "string",
+            "description": "관리 집사(작성자) 닉네임",
+            "example": "연남_대장집사"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "등록 시각 (KST)",
+            "example": "2026-10-20T09:00:00+09:00"
+          },
+          "deletedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "삭제 시각 (KST)"
+          },
+          "photos": {
+            "description": "사진 서명 URL (5분), 첫 장이 대표",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totalFeedCount": {
+            "type": "number",
+            "description": "누적 급식 수",
+            "example": 41
+          },
+          "view": {
+            "type": "string",
+            "enum": [
+              "OWNER_HIDDEN",
+              "OWNER_NO_SOS",
+              "OWNER_OPEN",
+              "OWNER_ACCEPTED",
+              "NEIGHBOR_OPEN",
+              "NEIGHBOR_MINE_ACCEPTED",
+              "NEIGHBOR_MINE_COMPLETED",
+              "NEIGHBOR_OTHER",
+              "NEIGHBOR_NO_SOS"
+            ],
+            "nullable": true,
+            "description": "아래 버튼을 정하는 값. 삭제한 밥자리면 null"
+          },
+          "sos": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SpotDetailSosDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "isMine",
+          "isDeleted",
+          "alias",
+          "memo",
+          "regionName",
+          "lat",
+          "lng",
+          "authorNickname",
+          "createdAt",
+          "deletedAt",
+          "photos",
+          "totalFeedCount",
+          "view",
+          "sos"
+        ]
+      },
+      "PostFeedingSpotsSpotIdSosDto": {
+        "type": "object",
+        "properties": {
+          "targetDate": {
+            "type": "string",
+            "example": "2026-12-04"
+          },
+          "timeSlot": {
+            "type": "string",
+            "enum": [
+              "MORNING",
+              "AFTERNOON",
+              "EVENING",
+              "ANY"
+            ]
+          },
+          "memo": {
+            "type": "string",
+            "example": "사료는 문 옆 통에 있어요. 물도 갈아 주세요.",
+            "minLength": 10,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "targetDate",
+          "timeSlot",
+          "memo"
+        ]
+      },
+      "SosSpotDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 12
+          },
+          "alias": {
+            "type": "string",
+            "example": "연남동 놀이터 뒤"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "VISIBLE",
+              "DELETED",
+              "HIDDEN"
+            ],
+            "description": "카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)"
+          },
+          "regionName": {
+            "type": "string",
+            "nullable": true,
+            "example": "마포구 연남동",
+            "description": "구+동. VISIBLE이 아니면 null"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "example": "서울 마포구 연남동 224-12",
+            "description": "상세 주소. 볼 수 있는 사람 모두에게(급식하러 가야 해서 정책 03 §6.4의 예외). VISIBLE이 아니면 null"
+          },
+          "lat": {
+            "type": "number",
+            "nullable": true,
+            "example": 37.5635,
+            "description": "VISIBLE이 아니면 null"
+          },
+          "lng": {
+            "type": "number",
+            "nullable": true,
+            "example": 126.9235,
+            "description": "VISIBLE이 아니면 null"
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null"
+          }
+        },
+        "required": [
+          "id",
+          "alias",
+          "state",
+          "regionName",
+          "address",
+          "lat",
+          "lng",
+          "imageUrl"
+        ]
+      },
+      "SosDetailResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 77
+          },
+          "spot": {
+            "$ref": "#/components/schemas/SosSpotDto"
+          },
+          "requesterNickname": {
+            "type": "string",
+            "example": "길냥이",
+            "description": "닉네임이 없으면 빈 문자열"
+          },
+          "acceptorNickname": {
+            "type": "string",
+            "nullable": true,
+            "example": "연남_대장집사",
+            "description": "수락자 닉네임(⑧-2 · ⑱ · ⑲). 수락자가 없으면 null, 닉네임이 없으면 빈 문자열"
+          },
+          "targetDate": {
+            "type": "string",
+            "example": "2026-12-04",
+            "description": "대상일(KST 날짜)"
+          },
+          "timeSlot": {
+            "type": "string",
+            "enum": [
+              "MORNING",
+              "AFTERNOON",
+              "EVENING",
+              "ANY"
+            ]
+          },
+          "memo": {
+            "type": "string",
+            "example": "사료는 문 옆 통에 있어요. 물도 갈아 주세요."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "ACCEPTED",
+              "COMPLETED",
+              "CLOSED",
+              "EXPIRED"
+            ]
+          },
+          "closeReason": {
+            "type": "string",
+            "enum": [
+              "OWNER_CLOSED",
+              "SPOT_DELETED",
+              "ADMIN_ACTION"
+            ],
+            "nullable": true
+          },
+          "viewerRole": {
+            "type": "string",
+            "enum": [
+              "REQUESTER",
+              "ACCEPTOR",
+              "NEIGHBOR"
+            ],
+            "description": "보는 사람이 이 SOS에서 누구인지"
+          },
+          "acceptedAt": {
+            "type": "string",
+            "example": "2026-12-04T09:10:00+09:00",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "example": "2026-12-04T18:40:00+09:00",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-03T21:00:00+09:00"
+          }
+        },
+        "required": [
+          "id",
+          "spot",
+          "requesterNickname",
+          "acceptorNickname",
+          "targetDate",
+          "timeSlot",
+          "memo",
+          "status",
+          "closeReason",
+          "viewerRole",
+          "acceptedAt",
+          "completedAt",
+          "createdAt"
+        ]
+      },
+      "PostFeedingSosSosIdCloseDto": {
+        "type": "object",
+        "properties": {
+          "expectedStatus": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "ACCEPTED"
+            ]
+          }
+        },
+        "required": [
+          "expectedStatus"
+        ]
+      },
       "GetCareLogsCalendarRangeDto": {
         "type": "object",
         "properties": {
@@ -3385,209 +3786,6 @@
         },
         "required": [
           "memo"
-        ]
-      },
-      "PostFeedingSpotsSpotIdSosDto": {
-        "type": "object",
-        "properties": {
-          "targetDate": {
-            "type": "string",
-            "example": "2026-12-04"
-          },
-          "timeSlot": {
-            "type": "string",
-            "enum": [
-              "MORNING",
-              "AFTERNOON",
-              "EVENING",
-              "ANY"
-            ]
-          },
-          "memo": {
-            "type": "string",
-            "example": "사료는 문 옆 통에 있어요. 물도 갈아 주세요.",
-            "minLength": 10,
-            "maxLength": 200
-          }
-        },
-        "required": [
-          "targetDate",
-          "timeSlot",
-          "memo"
-        ]
-      },
-      "SosSpotDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "number",
-            "example": 12
-          },
-          "alias": {
-            "type": "string",
-            "example": "연남동 놀이터 뒤"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "VISIBLE",
-              "DELETED",
-              "HIDDEN"
-            ],
-            "description": "카드 상태. DELETED = 삭제된 밥자리(㊱), HIDDEN = 운영자 숨김으로 볼 수 없는 밥자리(㊱-1, 작성자 본인은 VISIBLE)"
-          },
-          "regionName": {
-            "type": "string",
-            "nullable": true,
-            "example": "마포구 연남동",
-            "description": "구+동. VISIBLE이 아니면 null"
-          },
-          "address": {
-            "type": "string",
-            "nullable": true,
-            "example": "서울 마포구 연남동 224-12",
-            "description": "상세 주소. 볼 수 있는 사람 모두에게(급식하러 가야 해서 정책 03 §6.4의 예외). VISIBLE이 아니면 null"
-          },
-          "lat": {
-            "type": "number",
-            "nullable": true,
-            "example": 37.5635,
-            "description": "VISIBLE이 아니면 null"
-          },
-          "lng": {
-            "type": "number",
-            "nullable": true,
-            "example": 126.9235,
-            "description": "VISIBLE이 아니면 null"
-          },
-          "imageUrl": {
-            "type": "string",
-            "nullable": true,
-            "description": "첫 번째 사진의 5분 서명 URL. VISIBLE이 아니거나 사진이 없으면 null"
-          }
-        },
-        "required": [
-          "id",
-          "alias",
-          "state",
-          "regionName",
-          "address",
-          "lat",
-          "lng",
-          "imageUrl"
-        ]
-      },
-      "SosDetailResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "number",
-            "example": 77
-          },
-          "spot": {
-            "$ref": "#/components/schemas/SosSpotDto"
-          },
-          "requesterNickname": {
-            "type": "string",
-            "example": "길냥이",
-            "description": "닉네임이 없으면 빈 문자열"
-          },
-          "acceptorNickname": {
-            "type": "string",
-            "nullable": true,
-            "example": "연남_대장집사",
-            "description": "수락자 닉네임(⑧-2 · ⑱ · ⑲). 수락자가 없으면 null, 닉네임이 없으면 빈 문자열"
-          },
-          "targetDate": {
-            "type": "string",
-            "example": "2026-12-04",
-            "description": "대상일(KST 날짜)"
-          },
-          "timeSlot": {
-            "type": "string",
-            "enum": [
-              "MORNING",
-              "AFTERNOON",
-              "EVENING",
-              "ANY"
-            ]
-          },
-          "memo": {
-            "type": "string",
-            "example": "사료는 문 옆 통에 있어요. 물도 갈아 주세요."
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "OPEN",
-              "ACCEPTED",
-              "COMPLETED",
-              "CLOSED",
-              "EXPIRED"
-            ]
-          },
-          "closeReason": {
-            "type": "string",
-            "enum": [
-              "OWNER_CLOSED",
-              "SPOT_DELETED",
-              "ADMIN_ACTION"
-            ],
-            "nullable": true
-          },
-          "viewerRole": {
-            "type": "string",
-            "enum": [
-              "REQUESTER",
-              "ACCEPTOR",
-              "NEIGHBOR"
-            ],
-            "description": "보는 사람이 이 SOS에서 누구인지"
-          },
-          "acceptedAt": {
-            "type": "string",
-            "example": "2026-12-04T09:10:00+09:00",
-            "nullable": true
-          },
-          "completedAt": {
-            "type": "string",
-            "example": "2026-12-04T18:40:00+09:00",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "example": "2026-12-03T21:00:00+09:00"
-          }
-        },
-        "required": [
-          "id",
-          "spot",
-          "requesterNickname",
-          "acceptorNickname",
-          "targetDate",
-          "timeSlot",
-          "memo",
-          "status",
-          "closeReason",
-          "viewerRole",
-          "acceptedAt",
-          "completedAt",
-          "createdAt"
-        ]
-      },
-      "PostFeedingSosSosIdCloseDto": {
-        "type": "object",
-        "properties": {
-          "expectedStatus": {
-            "type": "string",
-            "enum": [
-              "OPEN",
-              "ACCEPTED"
-            ]
-          }
-        },
-        "required": [
-          "expectedStatus"
         ]
       },
       "PostGuardianInviteCodesCheckDto": {
