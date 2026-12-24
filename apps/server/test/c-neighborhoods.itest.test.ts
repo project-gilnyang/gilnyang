@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: C — findGuardianIdsWithin 통합 테스트 (공용 개발 DB, SSM 터널 필요)
+// 👤 담당: C — findGuardianIdsWithin · 내 활동 동네 통합 테스트 (공용 개발 DB, SSM 터널 필요)
 // 📍 이 파일: apps/server/test/c-neighborhoods.itest.test.ts
-// 🔨 상태: 구현(2026-12-23)
+// 🔨 상태: 구현(2026-12-23) · 내 활동 동네 저장 · 변경 · 삭제 추가(2026-12-24)
 // 🔗 협력 및 연결 — neighborhoods.service.ts, neighborhoods.repository.ts
 // 📚 근거 — 03 §6.13.
 // ══════════════════════════════════════════════════════════════
@@ -167,5 +167,63 @@ describe.runIf(RUN)('C findGuardianIdsWithin (공용 개발 DB)', () => {
       expect(await foundAmong(service, all, { excludeUserId: author })).toEqual([guardian]);
       expect(await foundAmong(service, all)).toEqual([guardian, author]);
     });
+  }, 60_000);
+});
+
+describe.runIf(RUN)('C 내 활동 동네 저장 · 변경 · 삭제 (공용 개발 DB)', () => {
+  let prisma: PrismaService;
+  const runId = randomUUID().slice(0, 8);
+
+  beforeAll(() => {
+    prisma = new PrismaService({ get: () => readDatabaseUrl() } as never);
+  });
+
+  afterAll(async () => {
+    await prisma.db.close();
+  }, 60_000);
+
+  const values = (regionCode: string, lockedUntil: Date) => ({
+    regionCode,
+    regionName: '마포구 연남동',
+    lat: CENTER.lat,
+    lng: CENTER.lng,
+    lockedUntil,
+  });
+
+  it('잠긴 칸은 안 바뀌고, 지난 칸은 바뀌며, 삭제는 내 것만 지운다', async () => {
+    const promise = prisma.db.transaction(async (tx: Tx) => {
+      const repository = new NeighborhoodRepository(prisma);
+      const [me, other] = await Promise.all(
+        [1, 2].map((n) =>
+          tx.orm.public.User.create({
+            provider: PROVIDER,
+            socialId: `${runId}-my-${n}`,
+            nickname: `my${runId.slice(0, 5)}${n}`,
+            role: 'GUARDIAN_BUTLER',
+            status: 'ACTIVE',
+          }),
+        ),
+      );
+      const past = new Date(Date.now() - 1000);
+      const future = new Date(Date.now() + 86_400_000);
+      await repository.create(tx, { userId: me!.id, slot: 2, ...values('b', future) });
+      await repository.create(tx, { userId: me!.id, slot: 1, ...values('a', past) });
+      await repository.create(tx, { userId: other!.id, slot: 1, ...values('a', past) });
+
+      expect(await repository.changeIfUnlocked(tx, me!.id, 2, values('c', future))).toBe(false);
+      expect(await repository.changeIfUnlocked(tx, me!.id, 1, values('d', future))).toBe(true);
+      const rows = await repository.findByUser(me!.id, tx);
+      expect(rows.map((r) => [r.slot, r.regionCode])).toEqual([
+        [1, 'd'],
+        [2, 'b'],
+      ]);
+
+      await repository.removeAllByUser(tx, me!.id);
+      expect(await repository.findByUser(me!.id, tx)).toEqual([]);
+      expect(await repository.findByUser(other!.id, tx)).toHaveLength(1);
+      throw new Rollback();
+    });
+
+    await expect(promise).rejects.toBeInstanceOf(Rollback);
   }, 60_000);
 });

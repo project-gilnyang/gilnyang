@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — DB 접근
 // 📍 이 파일: apps/server/src/neighborhoods/neighborhoods.repository.ts
-// 🔨 상태: setInitial용 조회·저장, findGuardianIdsWithin 조회 구현. removeAllByUser와 API용 접근은 미구현.
+// 🔨 상태: setInitial · findGuardianIdsWithin · removeAllByUser · 내 활동 동네 API(2026-12-24)용 접근 구현.
 // 🔗 협력 및 연결 — neighborhoods.service.ts가 사용. 테이블: user_neighborhoods(C 소유).
 // 📚 근거 — 00 공통, 03 §5.2·§6.13, ERD user_neighborhoods.
 //
@@ -38,6 +38,8 @@ export interface NewNeighborhood {
   lng: number;
   lockedUntil: Date;
 }
+
+export type NeighborhoodRow = Omit<NewNeighborhood, 'userId'>;
 
 @Injectable()
 export class NeighborhoodRepository {
@@ -80,5 +82,29 @@ export class NeighborhoodRepository {
 
   async create(tx: Tx, row: NewNeighborhood): Promise<void> {
     await tx.orm.public.UserNeighborhood.create(row);
+  }
+
+  /** 내 활동 동네를 칸 번호순으로. 트랜잭션 안에서 읽을 때만 tx를 넘겨요. */
+  findByUser(userId: number, tx?: Tx): PromiseLike<NeighborhoodRow[]> {
+    return (tx?.orm ?? this.prisma.db.orm).public.UserNeighborhood.where({ userId })
+      .orderBy((n) => n.slot.asc())
+      .all();
+  }
+
+  /** 잠금이 지난 칸만 바꾸는 한 문장 UPDATE. 바뀐 행이 없으면 false. */
+  async changeIfUnlocked(
+    tx: Tx,
+    userId: number,
+    slot: number,
+    values: Pick<NewNeighborhood, 'regionCode' | 'regionName' | 'lat' | 'lng' | 'lockedUntil'>,
+  ): Promise<boolean> {
+    const changed = await tx.orm.public.UserNeighborhood.where({ userId, slot })
+      .where((n) => n.lockedUntil.lte(new Date()))
+      .updateAndCount(values);
+    return changed > 0;
+  }
+
+  async removeAllByUser(tx: Tx, userId: number): Promise<void> {
+    await tx.orm.public.UserNeighborhood.where({ userId }).deleteAndCount();
   }
 }

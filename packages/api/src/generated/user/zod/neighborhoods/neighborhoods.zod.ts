@@ -30,3 +30,56 @@ export const GetNeighborhoodsSearchResponse = zod.object({
 }))
 })
 
+/**
+ * @summary 내 활동 동네
+ */
+export const GetMeNeighborhoodsResponse = zod.object({
+  "neighborhoods": zod.array(zod.object({
+  "slot": zod.union([zod.literal(1),zod.literal(2)]).describe('동네 칸 번호'),
+  "regionCode": zod.string().describe('법정동 코드(숫자 10자리)'),
+  "regionName": zod.string(),
+  "lat": zod.number().describe('동네 중심 위도'),
+  "lng": zod.number().describe('동네 중심 경도')
+})).describe('칸 번호순, 최대 2곳')
+})
+
+/**
+ * @summary 동네 2 추가 (14일 잠금)
+ */
+export const PostMeNeighborhoodsBody = zod.object({
+  "regionCode": zod.string().describe('법정동 코드(숫자 10자리)'),
+  "regionName": zod.string().describe('구 + 동 (카카오 검색어로 써요)')
+})
+
+export const PostMeNeighborhoodsResponse = zod.object({
+  "neighborhoods": zod.array(zod.object({
+  "slot": zod.union([zod.literal(1),zod.literal(2)]).describe('동네 칸 번호'),
+  "regionCode": zod.string().describe('법정동 코드(숫자 10자리)'),
+  "regionName": zod.string(),
+  "lat": zod.number().describe('동네 중심 위도'),
+  "lng": zod.number().describe('동네 중심 경도')
+})).describe('칸 번호순, 최대 2곳')
+})
+
+/**
+ * @summary 동네 바꾸기 (14일 안이면 400)
+ */
+export const PatchMeNeighborhoodsSlotParams = zod.object({
+  "slot": zod.number()
+})
+
+export const PatchMeNeighborhoodsSlotBody = zod.object({
+  "regionCode": zod.string().describe('법정동 코드(숫자 10자리)'),
+  "regionName": zod.string().describe('구 + 동 (카카오 검색어로 써요)')
+})
+
+export const PatchMeNeighborhoodsSlotResponse = zod.object({
+  "neighborhoods": zod.array(zod.object({
+  "slot": zod.union([zod.literal(1),zod.literal(2)]).describe('동네 칸 번호'),
+  "regionCode": zod.string().describe('법정동 코드(숫자 10자리)'),
+  "regionName": zod.string(),
+  "lat": zod.number().describe('동네 중심 위도'),
+  "lng": zod.number().describe('동네 중심 경도')
+})).describe('칸 번호순, 최대 2곳')
+})
+

@@ -6,16 +6,20 @@
  * OpenAPI spec version: 1.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
@@ -23,11 +27,14 @@ import type {
 import type {
   ErrorResponseDto,
   GetNeighborhoodsSearchParams,
-  GetNeighborhoodsSearchResponseDto
+  GetNeighborhoodsSearchResponseDto,
+  MeNeighborhoodsResponseDto,
+  PatchMeNeighborhoodsSlotDto,
+  PostMeNeighborhoodsDto
 } from '../../models';
 
 import { customInstance } from '../../../../client/axios-instance';
-import type { ErrorType } from '../../../../client/axios-instance';
+import type { ErrorType , BodyType } from '../../../../client/axios-instance';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -143,3 +150,227 @@ export function useGetNeighborhoodsSearch<TData = Awaited<ReturnType<typeof getN
 
 
 
+/**
+ * @summary 내 활동 동네
+ */
+export const getMeNeighborhoods = (
+
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<MeNeighborhoodsResponseDto>(
+      {url: `/api/v1/me/neighborhoods`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getGetMeNeighborhoodsQueryKey = () => {
+    const queryKey = [
+    `/api/v1/me/neighborhoods`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getMeNeighborhoods>>, ErrorType<ErrorResponseDto>>;
+    }
+
+
+export const getGetMeNeighborhoodsQueryOptions = <TData = Awaited<ReturnType<typeof getMeNeighborhoods>>, TError = ErrorType<ErrorResponseDto>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeNeighborhoods>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMeNeighborhoodsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMeNeighborhoods>>> = ({ signal }) => getMeNeighborhoods(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMeNeighborhoods>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMeNeighborhoods>>, TError> }
+}
+
+export type GetMeNeighborhoodsQueryResult = NonNullable<Awaited<ReturnType<typeof getMeNeighborhoods>>>
+export type GetMeNeighborhoodsQueryError = ErrorType<ErrorResponseDto>
+
+
+/** @summary 내 활동 동네 */
+export function useGetMeNeighborhoods<TData = Awaited<ReturnType<typeof getMeNeighborhoods>>, TError = ErrorType<ErrorResponseDto>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeNeighborhoods>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMeNeighborhoods>>,
+          TError,
+          Awaited<ReturnType<typeof getMeNeighborhoods>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMeNeighborhoods>>, TError> }
+/** @summary 내 활동 동네 */
+export function useGetMeNeighborhoods<TData = Awaited<ReturnType<typeof getMeNeighborhoods>>, TError = ErrorType<ErrorResponseDto>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeNeighborhoods>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMeNeighborhoods>>,
+          TError,
+          Awaited<ReturnType<typeof getMeNeighborhoods>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMeNeighborhoods>>, TError> }
+/** @summary 내 활동 동네 */
+export function useGetMeNeighborhoods<TData = Awaited<ReturnType<typeof getMeNeighborhoods>>, TError = ErrorType<ErrorResponseDto>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeNeighborhoods>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMeNeighborhoods>>, TError> }
+/** @summary 내 활동 동네 */
+export function useGetMeNeighborhoods<TData = Awaited<ReturnType<typeof getMeNeighborhoods>>, TError = ErrorType<ErrorResponseDto>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeNeighborhoods>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMeNeighborhoods>>, TError> } {
+
+  const queryOptions = getGetMeNeighborhoodsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMeNeighborhoods>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+/**
+ * @summary 동네 2 추가 (14일 잠금)
+ */
+export const postMeNeighborhoods = (
+    postMeNeighborhoodsDto: BodyType<PostMeNeighborhoodsDto>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<MeNeighborhoodsResponseDto>(
+      {url: `/api/v1/me/neighborhoods`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: postMeNeighborhoodsDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPostMeNeighborhoodsMutationKey = () => ['postMeNeighborhoods'] as const;
+
+export const getPostMeNeighborhoodsMutationOptions = <TError = ErrorType<ErrorResponseDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postMeNeighborhoods>>, TError,PostMeNeighborhoodsMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof postMeNeighborhoods>>, TError,PostMeNeighborhoodsMutationVariables, TContext> => {
+
+const mutationKey = getPostMeNeighborhoodsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postMeNeighborhoods>>, PostMeNeighborhoodsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  postMeNeighborhoods(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostMeNeighborhoodsMutationResult = NonNullable<Awaited<ReturnType<typeof postMeNeighborhoods>>>
+    export type PostMeNeighborhoodsMutationBody = BodyType<PostMeNeighborhoodsDto>
+    export type PostMeNeighborhoodsMutationError = ErrorType<ErrorResponseDto>
+    export type PostMeNeighborhoodsMutationVariables = {data: BodyType<PostMeNeighborhoodsDto>}
+
+    /** @summary 동네 2 추가 (14일 잠금) */
+export const usePostMeNeighborhoods = <TError = ErrorType<ErrorResponseDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postMeNeighborhoods>>, TError,PostMeNeighborhoodsMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof postMeNeighborhoods>>,
+        TError,
+        PostMeNeighborhoodsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPostMeNeighborhoodsMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary 동네 바꾸기 (14일 안이면 400)
+ */
+export const patchMeNeighborhoodsSlot = (
+    slot: number,
+    patchMeNeighborhoodsSlotDto: BodyType<PatchMeNeighborhoodsSlotDto>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<MeNeighborhoodsResponseDto>(
+      {url: `/api/v1/me/neighborhoods/${slot}`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: patchMeNeighborhoodsSlotDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPatchMeNeighborhoodsSlotMutationKey = () => ['patchMeNeighborhoodsSlot'] as const;
+
+export const getPatchMeNeighborhoodsSlotMutationOptions = <TError = ErrorType<ErrorResponseDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchMeNeighborhoodsSlot>>, TError,PatchMeNeighborhoodsSlotMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof patchMeNeighborhoodsSlot>>, TError,PatchMeNeighborhoodsSlotMutationVariables, TContext> => {
+
+const mutationKey = getPatchMeNeighborhoodsSlotMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof patchMeNeighborhoodsSlot>>, PatchMeNeighborhoodsSlotMutationVariables> = (props) => {
+          const {slot,data} = props ?? {};
+
+          return  patchMeNeighborhoodsSlot(slot,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PatchMeNeighborhoodsSlotMutationResult = NonNullable<Awaited<ReturnType<typeof patchMeNeighborhoodsSlot>>>
+    export type PatchMeNeighborhoodsSlotMutationBody = BodyType<PatchMeNeighborhoodsSlotDto>
+    export type PatchMeNeighborhoodsSlotMutationError = ErrorType<ErrorResponseDto>
+    export type PatchMeNeighborhoodsSlotMutationVariables = {slot: number;data: BodyType<PatchMeNeighborhoodsSlotDto>}
+
+    /** @summary 동네 바꾸기 (14일 안이면 400) */
+export const usePatchMeNeighborhoodsSlot = <TError = ErrorType<ErrorResponseDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchMeNeighborhoodsSlot>>, TError,PatchMeNeighborhoodsSlotMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof patchMeNeighborhoodsSlot>>,
+        TError,
+        PatchMeNeighborhoodsSlotMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPatchMeNeighborhoodsSlotMutationOptions(options), queryClient);
+    }
