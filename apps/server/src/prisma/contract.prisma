@@ -233,7 +233,8 @@ model UserNeighborhood {
 model GuardianApplication {
   id                Int                                   @id @default(autoincrement())
   userId            Int                                   @map("user_id")
-  intro             String(storage: varchar, length: 200)
+  // 복합 이모지도 한 글자로 세도록 TEXT에 저장하고 서버 DTO에서 countGraphemes로 길이를 검사한다.
+  intro             String
   status            GuardianApplicationStatus             @default(PENDING)
   reviewedByAdminId Int?                                  @map("reviewed_by_admin_id")
   reviewedAt        DateTime(precision: 6)?               @map("reviewed_at")
@@ -395,8 +396,9 @@ model CatCare {
 model FeedingSpot {
   id              Int                                    @id @default(autoincrement())
   authorId        Int                                    @map("author_id")
-  alias           String(storage: varchar, length: 20)
-  memo            String(storage: varchar, length: 200)?
+  // 복합 이모지도 한 글자로 세도록 TEXT에 저장하고 서버 DTO에서 countGraphemes로 길이를 검사한다.
+  alias           String
+  memo            String?
   lat             Float
   lng             Float
   regionName      String(storage: varchar, length: 40)   @map("region_name")
@@ -461,7 +463,8 @@ model CareMemo {
   spotId    Int                                   @map("spot_id")
   authorId  Int                                   @map("author_id")
   memoDate  Date                                  @map("memo_date")
-  content   String(storage: varchar, length: 200)
+  // 복합 이모지도 한 글자로 세도록 TEXT에 저장하고 서버 DTO에서 countGraphemes로 길이를 검사한다.
+  content   String
   createdAt DateTime(precision: 6)                @default(now()) @map("created_at")
   updatedAt DateTime(precision: 6)                @default(now()) @onUpdate(now()) @map("updated_at")
 
@@ -479,7 +482,8 @@ model FeedingSos {
   requesterId        Int                                   @map("requester_id")
   targetDate         Date                                  @map("target_date")
   timeSlot           SosTimeSlot                           @map("time_slot")
-  memo               String(storage: varchar, length: 200)
+  // 복합 이모지도 한 글자로 세도록 TEXT에 저장하고 서버 DTO에서 countGraphemes로 길이를 검사한다.
+  memo               String
   status             SosStatus                             @default(OPEN)
   closeReason        SosCloseReason?                       @map("close_reason")
   acceptedByUserId   Int?                                  @map("accepted_by_user_id")

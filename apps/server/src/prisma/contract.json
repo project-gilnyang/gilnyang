@@ -593,11 +593,8 @@
               "content": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sql/varchar@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "length": 200
-                  }
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
                 }
               },
               "createdAt": {
@@ -1483,11 +1480,8 @@
               "memo": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sql/varchar@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "length": 200
-                  }
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
                 }
               },
               "requesterId": {
@@ -1662,11 +1656,8 @@
               "alias": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sql/varchar@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "length": 20
-                  }
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
                 }
               },
               "authorId": {
@@ -1744,11 +1735,8 @@
               "memo": {
                 "nullable": true,
                 "type": {
-                  "codecId": "sql/varchar@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "length": 200
-                  }
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
                 }
               },
               "regionName": {
@@ -2028,11 +2016,8 @@
               "intro": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sql/varchar@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "length": 200
-                  }
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
                 }
               },
               "reviewedAt": {
@@ -3898,12 +3883,9 @@
                   "nullable": false
                 },
                 "content": {
-                  "codecId": "sql/varchar@1",
-                  "dataType": "pg/varchar",
-                  "nullable": false,
-                  "typeParams": {
-                    "length": 200
-                  }
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
                 },
                 "created_at": {
                   "codecId": "pg/timestamptz-date@1",
@@ -4661,12 +4643,9 @@
                   "nullable": false
                 },
                 "memo": {
-                  "codecId": "sql/varchar@1",
-                  "dataType": "pg/varchar",
-                  "nullable": false,
-                  "typeParams": {
-                    "length": 200
-                  }
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
                 },
                 "requester_id": {
                   "codecId": "pg/int4@1",
@@ -4874,12 +4853,9 @@
                   }
                 },
                 "alias": {
-                  "codecId": "sql/varchar@1",
-                  "dataType": "pg/varchar",
-                  "nullable": false,
-                  "typeParams": {
-                    "length": 20
-                  }
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
                 },
                 "author_id": {
                   "codecId": "pg/int4@1",
@@ -4948,12 +4924,9 @@
                   "nullable": false
                 },
                 "memo": {
-                  "codecId": "sql/varchar@1",
-                  "dataType": "pg/varchar",
-                  "nullable": true,
-                  "typeParams": {
-                    "length": 200
-                  }
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "region_name": {
                   "codecId": "sql/varchar@1",
@@ -5240,12 +5213,9 @@
                   "nullable": false
                 },
                 "intro": {
-                  "codecId": "sql/varchar@1",
-                  "dataType": "pg/varchar",
-                  "nullable": false,
-                  "typeParams": {
-                    "length": 200
-                  }
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
                 },
                 "reviewed_at": {
                   "codecId": "pg/timestamptz-date@1",
@@ -6515,7 +6485,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "ad81c631773730c661d6f7b3364b4197dae94c8799a1355879becc6bb73ab562"
+    "storageHash": "d29e86dd643209db9a5517d9d37a1bc981a3659be20846011d72df6799b6d8ad"
   },
   "execution": {
     "executionHash": "a72d6b145c62e371b0659a20f76302bfaef259b1002e4cfec0c3d31a96df1552",
