@@ -9,13 +9,12 @@
 //   /guardian/verify          비로그인 → Step 0, 로그인 → Step 1
 //   /guardian/verify?step=N   Step 2 ~ 4 (다음 단계는 push, `이전`은 브라우저 뒤로 가기)
 //   /guardian/verify?from=login   Step 0에서 로그인하고 돌아온 주소. 수호집사면 스낵바 + 홈, 아니면 Step 1
-// 새로고침하면 입력값이 사라지고 Step 1로 가요(주소의 step도 지움, 정책 04 §6.14).
-// 앞 단계 값이 없는 주소(예: 동네 없이 ?step=3)는 채울 수 있는 단계로 바꿔요.
+// 새로고침 · 앞 단계 값이 없는 주소 처리는 useStepRoute(승급 A와 같이 씀)가 해요.
 //
 // D 결정(정책 · Figma에 없음): Step 2~4의 ✕도 Step 1처럼 확인 없이 홈. 승급 성공 뒤에는 승급 A와 같은 완료 화면 `㉛`.
 // 📚 정책 04 §6.13 · §6.14 · §6.15 · Figma Step 0 `722:758` · 1 `79:2` · 2 `94:2` · 3 `80:2` · 4 `79:72`
 // ══════════════════════════════════════════════════════════════
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 import { useGetMe } from '@gilnyang/api/user';
@@ -24,6 +23,7 @@ import { enqueueSnackbar, ErrorState } from '@gilnyang/ui';
 
 import { extractApiStatus } from '../api-error';
 import { usePromoteByCode } from '../hooks/useGuardian';
+import { useStepRoute } from '../hooks/useStepRoute';
 import { selectedRegions, usePromotionStore, type PromotionRegion } from '../promotion-store';
 import { ConfirmStep } from './ConfirmStep';
 import { InviteCodeStep } from './InviteCodeStep';
@@ -38,7 +38,6 @@ const HOME_PATH = '/';
 const LOGIN_PATH = '/login';
 const TOTAL_STEPS = 4;
 const titleOf = (step: number) => `수호집사 인증 (${step}/${TOTAL_STEPS})`;
-const stepPath = (step: number) => (step <= 1 ? WIZARD_PATH : `${WIZARD_PATH}?step=${step}`);
 
 export function GuardianWizard() {
   const router = useRouter();
@@ -48,33 +47,21 @@ export function GuardianWizard() {
   const slots = usePromotionStore((state) => state.slots);
   const setSlot = usePromotionStore((state) => state.setSlot);
   const checked = usePromotionStore((state) => state.checked);
-  const reset = usePromotionStore((state) => state.reset);
 
-  /** 처음 들어올 때 정리를 마쳤는지 (마치기 전에는 그리지 않아요) */
-  const [ready, setReady] = useState(false);
-  const initializedRef = useRef(false);
   /** 승급에 성공한 동네(완료 화면용). null이면 아직 진행 중 */
   const [doneRegions, setDoneRegions] = useState<PromotionRegion[] | null>(null);
 
   const fromLogin = searchParams.get('from') === 'login';
-  const requestedStep = Number(searchParams.get('step') ?? '1');
-
-  // 처음 들어올 때(새로고침 포함) 한 번: 입력값을 비우고, 주소에 단계가 있으면 Step 1 주소로 바꿔요.
-  useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
-    reset();
-    if (searchParams.has('step')) router.replace(WIZARD_PATH);
-    else setReady(true);
-  }, [reset, router, searchParams]);
-
-  // 주소에서 단계가 지워지면 그때 그리기 시작해요(지우는 중에 단계 보정이 겹치지 않게).
-  useEffect(() => {
-    if (initializedRef.current && !ready && !searchParams.has('step')) setReady(true);
-  }, [ready, searchParams]);
-
   const isGuardian = me.data?.role === 'GUARDIAN_BUTLER';
   const isLoggedOut = me.isError && extractApiStatus(me.error) === 401;
+
+  // 들어올 때마다 처음부터(새로고침 · 재진입하면 Step 1, 입력값 없음) + 단계는 주소로.
+  // 로그인 확인 전 · Step 0(비로그인)에서는 단계 낮추기를 하지 않아요.
+  const { ready, step, goTo, goPrev, replaceStep } = useStepRoute({
+    basePath: WIZARD_PATH,
+    lastStep: TOTAL_STEPS,
+    enabled: Boolean(me.data),
+  });
 
   // 이미 수호집사: Step 0에서 로그인하고 왔으면 스낵바 + 홈, 주소로 직접 왔으면 조용히 홈.
   // 승급을 막 마친 경우(완료 화면)는 제외해요.
@@ -89,23 +76,12 @@ export function GuardianWizard() {
     if (fromLogin && me.data && !isGuardian) router.replace(WIZARD_PATH);
   }, [fromLogin, me.data, isGuardian, router]);
 
-  // 앞 단계 값 없이 뒤 단계 주소로 오면(뒤로 · 앞으로 가기 등) 채울 수 있는 단계로 바꿔요.
-  const step = clampStep(requestedStep, {
-    hasRegion: slots[0] !== null,
-    hasCode: checked !== null,
-  });
-  useEffect(() => {
-    if (ready && me.data && step !== requestedStep) router.replace(stepPath(step));
-  }, [ready, me.data, step, requestedStep, router]);
-
   const { promote, isPending } = usePromoteByCode({
     onPromoted: () => setDoneRegions(selectedRegions(usePromotionStore.getState().slots)),
-    onRegionInvalid: () => router.replace(stepPath(2)),
-    onCodeInvalid: () => router.replace(stepPath(3)),
+    onRegionInvalid: () => replaceStep(2),
+    onCodeInvalid: () => replaceStep(3),
   });
 
-  const goTo = (next: number) => router.push(stepPath(next));
-  const goPrev = () => router.back();
   const close = () => router.replace(HOME_PATH);
 
   if (doneRegions) {
@@ -200,15 +176,4 @@ export function GuardianWizard() {
       <PledgeStep />
     </StepLayout>
   );
-}
-
-/** 주소의 단계를 1~4로 맞추고, 앞 단계 값이 없으면 그 단계로 낮춰요. */
-function clampStep(
-  requested: number,
-  { hasRegion, hasCode }: { hasRegion: boolean; hasCode: boolean },
-): number {
-  const step = Number.isInteger(requested) && requested >= 1 && requested <= 4 ? requested : 1;
-  if (step >= 3 && !hasRegion) return 2;
-  if (step === 4 && !hasCode) return 3;
-  return step;
 }
