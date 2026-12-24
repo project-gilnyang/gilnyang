@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 요청·응답 DTO
 // 📍 이 파일: apps/server/src/guardian/dto/post-guardian-promote-by-code.dto.ts
-// 🔨 상태: 구현(2026-12-23). 성공은 204 본문 없음(사용자 결정, 정책 미개정).
+// 🔨 상태: 구현(2026-12-23). 성공은 204 본문 없음(04 §8.3 13번).
 // 🔗 협력 및 연결 — neighborhood-input.dto.ts, post-guardian-invite-codes-check.dto.ts
 // 📚 근거 — 04 §6.15 · §8.3 #13 · §8.4 요청 예시
 //

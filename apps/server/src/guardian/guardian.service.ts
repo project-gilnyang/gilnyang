@@ -117,7 +117,7 @@ export class GuardianApplicationService {
   // ── 승급 API (04 §8.3, 2026-12-23) ─────────────────────────
 
   /**
-   * 코드 확인 — Figma `인증하기`. 코드를 쓰지 않아요(정책 04 · 06에 없는 API, 사용자 결정).
+   * 코드 확인 — Figma `인증하기`. 코드를 쓰지 않아요(04 §6.15 · §8.3 16번, 05 §6.8 `check`).
    * 이미 수호집사면 409, 쓸 수 없는 코드면 400 INVALID_INVITE_CODE.
    */
   async checkInviteCode(
@@ -132,7 +132,7 @@ export class GuardianApplicationService {
       this.inviteCodeService.check(tx, code),
     );
     if (!result) throw invalidInviteCode();
-    // 닉네임이 없는 경우의 표시 (2026-12-23 사용자 결정, Figma · 정책에 없음)
+    // 닉네임이 없는 경우의 표시 (04 §6.15 발급자 표시)
     // - 운영자 코드 → `운영자`
     // - 수호집사 코드인데 닉네임 없음 → 발급자 탈퇴(탈퇴 시 nickname NULL, 가입 때는 항상 자동 닉네임) → `탈퇴한 사용자`
     // issuerType도 함께 내려 프론트가 ㉚ 문구를 고르게 해요(닉네임이 `운영자`인 사용자와 구분, 2026-12-23 사용자 결정)
@@ -260,7 +260,7 @@ export class GuardianApplicationService {
     // 수호집사로. 바뀐 행이 없으면(위 확인 뒤 승급 A로 먼저 수호집사가 됨) false → 409
     // ⚠️ promote를 setInitial보다 먼저 해요(코드 승급과 같은 순서). 승급 A와 동시에 들어와도
     // 둘 다 users 행을 먼저 잠가서 교착이 없고, 늦은 쪽은 여기서 409로 끝나요.
-    // 정책 04 승급 B 흐름 그림(setInitial → promote)과 순서가 달라요(2026-12-23 사용자 결정, 정책 미개정).
+    // 04 §6.17 승급 B 흐름 그림 · `✅ 순서 promote → setInitial`(2026-12-23)과 같아요.
     const promoted = await this.usersService.promote(tx, application.userId, 'EVIDENCE');
     if (!promoted) {
       throw new ConflictException({
