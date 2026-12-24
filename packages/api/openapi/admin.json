@@ -110,6 +110,89 @@
         ]
       }
     },
+    "/api/admin/v1/maintenance": {
+      "get": {
+        "operationId": "AdminMaintenanceController_getSetting",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAdminMaintenanceResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "점검 설정 조회 (행이 없으면 isActive false)",
+        "tags": [
+          "Maintenance"
+        ]
+      },
+      "put": {
+        "description": "네 필드를 모두 보내요(값이 없으면 null). 켜고 끄기는 수동뿐이고 시작·종료는 안내용이에요.",
+        "operationId": "AdminMaintenanceController_saveSetting",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutMaintenanceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAdminMaintenanceResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "점검 설정 저장 (즉시 적용, 종료가 시작보다 앞서면 400)",
+        "tags": [
+          "Maintenance"
+        ]
+      }
+    },
     "/api/admin/v1/notices": {
       "get": {
         "operationId": "AdminNoticesController_list",
@@ -401,6 +484,69 @@
         },
         "required": [
           "email"
+        ]
+      },
+      "GetAdminMaintenanceResponseDto": {
+        "type": "object",
+        "properties": {
+          "isActive": {
+            "type": "boolean",
+            "example": true
+          },
+          "startAt": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-22T02:00:00+09:00"
+          },
+          "endAt": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-22T02:00:00+09:00"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true,
+            "example": "지금은 점검 중입니다."
+          }
+        },
+        "required": [
+          "isActive",
+          "startAt",
+          "endAt",
+          "message"
+        ]
+      },
+      "PutMaintenanceDto": {
+        "type": "object",
+        "properties": {
+          "isActive": {
+            "type": "boolean",
+            "description": "점검 켜기(true)·끄기(false). 저장하면 즉시 적용돼요."
+          },
+          "startAt": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-24T02:00:00+09:00",
+            "description": "점검 시작 시각(시간대 포함). 없으면 null. 화면의 시간 상자는 시작·종료가 둘 다 있을 때만 보여요."
+          },
+          "endAt": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-24T04:00:00+09:00",
+            "description": "점검 종료 시각(시간대 포함). 없으면 null. 시작보다 앞설 수 없어요."
+          },
+          "message": {
+            "type": "string",
+            "nullable": true,
+            "example": "서버 점검 중이에요.",
+            "description": "안내 문구 0~100자(이모지 1자). 비우거나 null이면 기본 문구가 나와요."
+          }
+        },
+        "required": [
+          "isActive",
+          "startAt",
+          "endAt",
+          "message"
         ]
       },
       "AdminNoticeItemDto": {
