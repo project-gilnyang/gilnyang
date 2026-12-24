@@ -376,6 +376,16 @@ A 담당 사용자 요청·Claude 작성(브랜치 `feat/fe-admin-login`, Figma 
 - **검증:** admin typecheck·lint·Prettier·`next build`(`/login` 정적 생성)와 api lint·typecheck, web typecheck를 마쳤고, 빌드된 CSS에서 시안 값(글자 28·13·14, 입력 높이 `x12`, 카드 폭 440·모서리 `r5`, 포커스·오류 테두리)이 들어간 것을 확인했다. 인터셉터는 임시 Vitest 21개(기존 15 + 어드민 6)가 통과했고 변이 시험 2종(로그인 요청 제외 삭제 → 실패, 어드민 알림 호출 삭제 → 실패)에서 시험이 실패함을 확인했다(`packages/api`에 Vitest가 없어 시험 파일은 커밋하지 않았다).
 - **미검증:** 브라우저에서 시안과 나란히 비교, 공용 개발 DB로 실제 로그인·`me`·로그아웃·만료 후 이동, `AdminAccountContainer`의 오류·재시도 상태 화면, Safari. **미구현:** 로그인 화면의 429 `Retry-After` 안내(서버가 헤더는 내려 준다).
 
+### 어드민 점검 설정 `A5` 서버 — `GET`·`PUT /maintenance` (2026-12-24)
+
+A 담당 사용자 요청·Claude 작성·테스트(브랜치 `feat/admin-maintenance`, 정책 01 §7.3, 06 §8.2)다. 화면은 다음 작업이다.
+
+- **API:** `GET /api/admin/v1/maintenance`(조회)와 `PUT`(저장)을 `admin/maintenance/`에 구현해 `ADMIN_API_MODULES`에 등록했다(가드 `AdminAuthGuard`, 점검 가드 없음). `PUT`은 설정 전체를 덮어쓰며 `isActive`·`startAt`·`endAt`·`message` 네 필드를 모두 보낸다(값이 없으면 `null`). 저장하면 즉시 적용된다(`MaintenanceGuard`가 요청마다 `is_active`를 읽음). 응답은 사용자용 `GET /maintenance`와 같은 모양(시각 `+09:00`)이다.
+- **저장 방식:** `maintenance_settings`의 `id = 1` 행을 upsert로 저장한다(행이 없을 수 있음). `updated_by_admin_id`에 마지막으로 저장한 운영자 id를 남긴다. 변환은 사용자용 `MaintenanceService`를 `exports`로 열어 그대로 재사용했다.
+- **검사 규칙:** 시각은 시간대(`+09:00`·`Z`)가 붙은 ISO 문자열 또는 `null`이다(시간대가 없으면 서버가 UTC로 잘못 읽을 수 있어 400). 종료가 시작보다 앞서면 400이고 한쪽만 있는 것은 허용한다(화면의 시간 상자만 숨겨짐, 사용자 결정 2026-12-24, 정책 미개정). 안내 문구는 `GraphemeLength(0, 100)`로 이모지 1자로 세며 앞뒤 공백을 지우고 비면 `null`로 저장한다. `maintenance_settings.message`는 PR #182에서 TEXT가 되어 DB가 길이를 막지 않으므로 이 검사가 유일한 방어선이다.
+- **검증:** 새 HTTP 시험 14개(쿠키 없음 401, 조회 빈 상태·저장 후 조회, UTC 저장값·저장자 id 전달, 끄기, 한쪽만 있는 시각, 종료<시작·시간대 없음·잘못된 날짜 400, 문구 공백·이모지 100/101자, 필드 누락·잘못된 타입·모르는 필드 400)와 변이 시험 4종(순서 검사 제거·trim 제거·시간대 검사 제거·저장자 id 제거가 모두 실패함), server typecheck·lint·전체 시험 999개, `openapi`·`generate`로 어드민 훅(`useGetMaintenance`·`usePutMaintenance`)·zod(`PutMaintenanceBody`) 생성, api·admin·web typecheck를 확인했다.
+- **미검증:** 공용 개발 DB(SSM 터널)에서 실제 upsert(행이 없을 때·있을 때, `updated_at` 갱신)와 점검을 켠 뒤 사용자 API가 503이 되는 실제 흐름, 운영 환경. DB를 가짜로 둔 시험이다. **미구현:** `A5` 화면.
+
 ### 토큰 갱신 `POST /auth/refresh`·로그아웃 `POST /auth/logout` (2026-12-21)
 
 A 담당 사용자가 코드를 작성하고 Claude가 TODO 뼈대·검토·Vitest·문서를 맡았다(정책 01 §6.3·§6.7, 06 §8.1 #2·#3).

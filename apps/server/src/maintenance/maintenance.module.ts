@@ -14,5 +14,7 @@ import { MaintenanceService } from './maintenance.service.js';
 @Module({
   controllers: [MaintenanceController],
   providers: [MaintenanceRepository, MaintenanceService],
+  // 어드민 점검 설정(admin/maintenance)이 "DB 행 → 응답 모양" 변환을 그대로 쓰도록 서비스를 내보내요.
+  exports: [MaintenanceService],
 })
 export class MaintenanceModule {}
