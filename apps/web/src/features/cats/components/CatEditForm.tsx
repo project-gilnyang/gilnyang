@@ -23,6 +23,7 @@ import { TEXT_LENGTH, toKst } from '@gilnyang/shared';
 import { NotFoundPage, enqueueSnackbar, useCharLimit } from '@gilnyang/ui';
 
 import { useCatDetail } from '../hooks/useCatDetail';
+import { CatDetailSkeleton } from './CatDetailSkeleton';
 import * as styles from './CatRegisterForm.css';
 import {
   COAT_GROUPS,
@@ -59,9 +60,7 @@ export function CatEditForm({ catId, initialCat }: CatEditFormProps) {
 
   if (!cat) {
     if (isLoading) {
-      return (
-        <div style={{ padding: 24, textAlign: 'center' }}>고양이 정보를 불러오는 중이에요...</div>
-      );
+      return <CatDetailSkeleton />;
     }
     return <NotFoundPage renderLink={(props) => <Link {...props} />} />;
   }

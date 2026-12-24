@@ -22,6 +22,7 @@ import { BottomSheet, Modal, enqueueSnackbar } from '@gilnyang/ui';
 
 import { useCatDetail, useDeleteCat } from '../hooks/useCatDetail';
 import { CareToggle } from './CareToggle';
+import { CatDetailSkeleton } from './CatDetailSkeleton';
 import { formatAttribute } from './cat-form.constants';
 import * as styles from './CatDetailView.css';
 
@@ -57,7 +58,7 @@ export function CatDetailView({ catId, initialCat }: CatDetailViewProps) {
 
   if (!cat) {
     if (isLoading) {
-      return <div className={styles.fallbackState}>고양이 정보를 불러오는 중이에요...</div>;
+      return <CatDetailSkeleton />;
     }
     return <div className={styles.fallbackState}>고양이를 찾을 수 없어요.</div>;
   }

@@ -209,6 +209,18 @@ export const art = style({
   borderRadius: vars.radius.r3_5,
 });
 
+export const skeletonRow = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: vars.dimension.x2,
+});
+
+export const skeletonChips = style({
+  display: 'flex',
+  gap: vars.dimension.x1_5,
+});
+
 export const hiddenBadge = style({
   position: 'absolute',
   top: 10,
