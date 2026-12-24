@@ -25,15 +25,17 @@ import { Module } from '@nestjs/common';
 
 import { KakaoLocalClient } from './kakao-local.client.js';
 import { NeighborhoodSearchService } from './neighborhood-search.service.js';
-import { NeighborhoodsController } from './neighborhoods.controller.js';
+import { MeNeighborhoodsController, NeighborhoodsController } from './neighborhoods.controller.js';
 import { NeighborhoodRepository } from './neighborhoods.repository.js';
+import { MyNeighborhoodsService } from './my-neighborhoods.service.js';
 import { NeighborhoodService } from './neighborhoods.service.js';
 
 // 다른 담당 모듈은 imports에 NeighborhoodsModule을 넣으면 NeighborhoodService를 주입받을 수 있다.
 @Module({
-  controllers: [NeighborhoodsController],
+  controllers: [NeighborhoodsController, MeNeighborhoodsController],
   providers: [
     NeighborhoodService,
+    MyNeighborhoodsService,
     NeighborhoodRepository,
     NeighborhoodSearchService,
     KakaoLocalClient,

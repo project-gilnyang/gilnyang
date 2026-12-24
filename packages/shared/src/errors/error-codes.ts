@@ -37,6 +37,8 @@ export const ERROR_CODE = {
   // ── C 지도·밥자리·위치 ──
   STATE_CHANGED: 'STATE_CHANGED',
   NEIGHBORHOOD_LOCKED: 'NEIGHBORHOOD_LOCKED',
+  NEIGHBORHOOD_DUPLICATE: 'NEIGHBORHOOD_DUPLICATE',
+  NEIGHBORHOOD_NOT_ADDABLE: 'NEIGHBORHOOD_NOT_ADDABLE',
   // ── D SOS·돌봄 일지·승급 ──
   TIME_SLOT_PASSED: 'TIME_SLOT_PASSED',
   ALREADY_ACCEPTED: 'ALREADY_ACCEPTED',
@@ -113,6 +115,18 @@ export const ERROR_DEFINITIONS = {
     message: '동네는 14일에 한 번만 바꿀 수 있어요.',
     owner: 'C',
     note: '활동 동네 14일 변경 제한. 스낵바 (03, MY8)',
+  },
+  NEIGHBORHOOD_DUPLICATE: {
+    status: 409,
+    message: '이미 설정한 동네예요. 다른 동네를 선택해 주세요.',
+    owner: 'C',
+    note: '이미 가진 동네를 추가 · 변경 (03 §6.11, MY21). code는 C가 정함 (2026-12-24, 정책 미개정)',
+  },
+  NEIGHBORHOOD_NOT_ADDABLE: {
+    status: 409,
+    message: '동네를 추가할 수 없어요.',
+    owner: 'C',
+    note: '이미 2곳이거나 첫 동네가 없음(첫 동네는 승급 때만). 목록 새로고침. code · 문구는 C가 정함 (2026-12-24, 정책 미개정)',
   },
   TIME_SLOT_PASSED: {
     status: 400,

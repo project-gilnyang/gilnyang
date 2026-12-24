@@ -819,6 +819,144 @@
         ]
       }
     },
+    "/api/v1/me/neighborhoods": {
+      "get": {
+        "operationId": "MeNeighborhoodsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeNeighborhoodsResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "내 활동 동네",
+        "tags": [
+          "Neighborhoods"
+        ]
+      },
+      "post": {
+        "operationId": "MeNeighborhoodsController_add",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostMeNeighborhoodsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeNeighborhoodsResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "동네 2 추가 (14일 잠금)",
+        "tags": [
+          "Neighborhoods"
+        ]
+      }
+    },
+    "/api/v1/me/neighborhoods/{slot}": {
+      "patch": {
+        "operationId": "MeNeighborhoodsController_change",
+        "parameters": [
+          {
+            "name": "slot",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchMeNeighborhoodsSlotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeNeighborhoodsResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "동네 바꾸기 (14일 안이면 400)",
+        "tags": [
+          "Neighborhoods"
+        ]
+      }
+    },
     "/api/v1/map/pins": {
       "get": {
         "operationId": "MapController_getPins",
@@ -2777,6 +2915,98 @@
         },
         "required": [
           "regions"
+        ]
+      },
+      "MyNeighborhoodDto": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "number",
+            "enum": [
+              1,
+              2
+            ],
+            "description": "동네 칸 번호"
+          },
+          "regionCode": {
+            "type": "string",
+            "example": "1144012400",
+            "description": "법정동 코드(숫자 10자리)"
+          },
+          "regionName": {
+            "type": "string",
+            "example": "마포구 연남동"
+          },
+          "lat": {
+            "type": "number",
+            "example": 37.5626,
+            "description": "동네 중심 위도"
+          },
+          "lng": {
+            "type": "number",
+            "example": 126.9255,
+            "description": "동네 중심 경도"
+          }
+        },
+        "required": [
+          "slot",
+          "regionCode",
+          "regionName",
+          "lat",
+          "lng"
+        ]
+      },
+      "MeNeighborhoodsResponseDto": {
+        "type": "object",
+        "properties": {
+          "neighborhoods": {
+            "description": "칸 번호순, 최대 2곳",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyNeighborhoodDto"
+            }
+          }
+        },
+        "required": [
+          "neighborhoods"
+        ]
+      },
+      "PostMeNeighborhoodsDto": {
+        "type": "object",
+        "properties": {
+          "regionCode": {
+            "type": "string",
+            "example": "1144012400",
+            "description": "법정동 코드(숫자 10자리)"
+          },
+          "regionName": {
+            "type": "string",
+            "example": "마포구 연남동",
+            "description": "구 + 동 (카카오 검색어로 써요)"
+          }
+        },
+        "required": [
+          "regionCode",
+          "regionName"
+        ]
+      },
+      "PatchMeNeighborhoodsSlotDto": {
+        "type": "object",
+        "properties": {
+          "regionCode": {
+            "type": "string",
+            "example": "1144012400",
+            "description": "법정동 코드(숫자 10자리)"
+          },
+          "regionName": {
+            "type": "string",
+            "example": "마포구 연남동",
+            "description": "구 + 동 (카카오 검색어로 써요)"
+          }
+        },
+        "required": [
+          "regionCode",
+          "regionName"
         ]
       },
       "MapPinDto": {
