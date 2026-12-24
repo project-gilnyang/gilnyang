@@ -364,6 +364,18 @@ A 담당 사용자 요청·Claude 작성·테스트(브랜치 `feat/admin-login`
 - **검증:** server typecheck·lint·Prettier, 전체 테스트 912개 통과(새 시험 24개: 서비스 7·HTTP 연결 17). HTTP 연결 시험은 실제 `TokenService`·`CookieService`·오류 필터·검증 파이프·`cookie-parser`·`ThrottlerGuard`로 연결하고 DB만 가짜다(성공 쿠키의 경로·`Max-Age`·`HttpOnly`·`Secure`, 실패 동일 본문, 사용자 쿠키 401, 429, 다른 IP 영향 없음, `X-Forwarded-For` 왼쪽 위조로 우회 불가, 다른 API는 제한 없음). 변이 시험 4종(로그인의 `ThrottlerGuard` 제거 → 3개 실패, `trust proxy` 2 → 우회 시험 실패, 없는 이메일 비교 생략 → 실패, 이메일 `trim` 제거 → 실패)에서 시험이 실패함을 확인했고 원복했다. `openapi`·`generate`로 `packages/api`에 `usePostAuthLogin`·`usePostAuthLogout`·`useGetAuthMe`와 zod 스키마를 만들었다(같은 입력으로 다시 생성한 결과가 같음).
 - **미검증:** 공용 개발 DB로 실제 시드 운영자 로그인·`me`·로그아웃, Cloudflare·nginx 뒤 운영에서의 실제 IP 인식과 `__Host-` 쿠키 저장, Safari. **미구현:** `A1` 화면, 어드민 401 처리(인터셉터는 어드민 API를 갱신 대상에서 제외하고 있음), 운영 시드 운영자 비밀번호 교체(공개 전 필요, 지금 값은 로컬 `.env.development`의 개발용).
 
+### 어드민 로그인 화면 `A1` · 어드민 401 처리 (2026-12-23)
+
+A 담당 사용자 요청·Claude 작성(브랜치 `feat/fe-admin-login`, Figma `A1 로그인` 644:686, 정책 01 §7.1)이다. 서버 API는 바로 위 절이다.
+
+- **화면:** `apps/admin/src/features/auth/`(`AdminLoginPage`·`useAdminLogin`·`useRedirectIfLoggedIn`·`constants`)를 만들고 `app/login/page.tsx`에 연결했다(`(console)` 그룹 밖이라 사이드바 없음). 카드(440, 안쪽 여백 40, 모서리 20)·입력창(높이 48, 모서리 10)·`어드민` 칩·공통 `Button`(`appearance="admin"`, `size="lg"` = 높이 52·모서리 10·글자 15)을 Figma 값 그대로 `vars.*` 토큰으로 옮겼다. 색은 새로 만들지 않았고 입력 테두리 `#DCDEE3`은 `stroke.neutralWeak`(흰 바탕 위 계산값이 같음), 카드 테두리 `#EEEFF1`은 같은 값의 `bg.neutralWeakPressed`를 썼다.
+- **동작:** 이메일 형식이 틀리거나 비밀번호가 비면 버튼이 비활성이다(정책 07 §4.3, 이유 문구 없음). 규칙은 `features/auth/schema.ts`의 `adminLoginSchema`로, 서버 DTO에서 생성된 `PostAuthLoginBody`(길이 상한)에 이메일 형식(`z.email()`, 앞뒤 공백 제거 뒤 검사)만 덧붙였다(2026-12-24 사용자 결정). 제출하면 `usePostAuthLogin`으로 로그인하고 성공하면 캐시를 비운 뒤 `/`로 이동한다(이동 중 버튼 로딩 유지). 401·429는 서버 문구를 비밀번호 칸 아래에 `role="alert"` 빨간 글자로 보여 주고(시안에 없는 상태, 사용자 결정), 그 밖의 오류는 기본 문구를 보여 준다. 입력칸은 포커스되면 테두리가 파란색(`stroke.focusRing`)으로 0.2초 동안 부드럽게 바뀌며 같은 색 35%의 글로우(`color-mix`, 퍼짐 8px)가 켜지고, 오류 문구가 뜰 때마다 좌우로 0.28초 동안 한 번 흔들린다(오류 상태는 빨간 테두리 유지, 움직임 줄이기 설정이면 전환·흔들림 모두 끔, 시안에 없는 상태라 사용자 결정 2026-12-24). 이미 로그인한 운영자(`GET /auth/me` 성공)는 홈으로 보낸다(확인 중에는 화면을 숨기고 최대 2초). 서버는 이메일 형식을 따지지 않고(틀려도 없는 이메일과 같은 401, 계정 존재 여부가 응답으로 구분되지 않게 함) 비밀번호 규칙(자릿수·영문·숫자)은 로그인에서 검사하지 않는다. 화면의 형식 검사는 버튼 용도라 우회해도 서버 결과는 같다. 문구 없이 버튼만 비활성이라 `noValidate`는 유지한다.
+- **어드민 401 처리:** `packages/api`의 인터셉터에 `onAdminUnauthenticated`를 추가했다. 어드민 API(`/api/admin/v1`)가 401이면 갱신 없이 이 알림을 보낸다(로그인 요청 `POST /auth/login`의 401은 비밀번호 틀림이라 보내지 않는다). 받는 쪽은 `apps/admin/src/providers/AdminApiErrorHandlerBridge.tsx`(새 파일)로, `/login`이 아니면 스낵바(`로그인이 필요해요. 로그인 화면으로 이동해요.`, web과 같은 제안 문구)를 띄우고 캐시를 비운 뒤 `/login`으로 이동한다(동시에 여러 401이 와도 한 번만). `AppProviders.tsx`(E 담당)에 한 줄을 추가했다. web은 이 알림을 등록하지 않아 동작이 바뀌지 않는다.
+- **사이드바 계정 상자:** E 담당 `AdminAccountContainer.tsx`에 `GET /auth/me`(이메일)와 `POST /auth/logout`을 연결하고 개발용 가짜 이메일은 지웠다. 화면 부품 `AdminAccount`(`packages/ui`)는 바꾸지 않았다. 로그아웃 성공 시 캐시를 비우고 `/login`으로 이동하며 실패하면 스낵바로 알린다. E에게 확인을 요청한다.
+- **정책과 다른 점(정책 미개정):** 없음. 이메일 placeholder는 도메인에 맞춰 `admin@gilnyang.com`(시안 예시는 `.kr`)이다.
+- **검증:** admin typecheck·lint·Prettier·`next build`(`/login` 정적 생성)와 api lint·typecheck, web typecheck를 마쳤고, 빌드된 CSS에서 시안 값(글자 28·13·14, 입력 높이 `x12`, 카드 폭 440·모서리 `r5`, 포커스·오류 테두리)이 들어간 것을 확인했다. 인터셉터는 임시 Vitest 21개(기존 15 + 어드민 6)가 통과했고 변이 시험 2종(로그인 요청 제외 삭제 → 실패, 어드민 알림 호출 삭제 → 실패)에서 시험이 실패함을 확인했다(`packages/api`에 Vitest가 없어 시험 파일은 커밋하지 않았다).
+- **미검증:** 브라우저에서 시안과 나란히 비교, 공용 개발 DB로 실제 로그인·`me`·로그아웃·만료 후 이동, `AdminAccountContainer`의 오류·재시도 상태 화면, Safari. **미구현:** 로그인 화면의 429 `Retry-After` 안내(서버가 헤더는 내려 준다).
+
 ### 토큰 갱신 `POST /auth/refresh`·로그아웃 `POST /auth/logout` (2026-12-21)
 
 A 담당 사용자가 코드를 작성하고 Claude가 TODO 뼈대·검토·Vitest·문서를 맡았다(정책 01 §6.3·§6.7, 06 §8.1 #2·#3).

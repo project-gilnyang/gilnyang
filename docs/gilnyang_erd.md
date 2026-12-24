@@ -178,7 +178,7 @@ erDiagram
 | `issuer_type`     | `VARCHAR(10)`                      | `NOT NULL`                  | `'USER'` \| `'ADMIN'`                                             |
 | `issuer_user_id`  | `INT`                              | `NULL, FK -> users(id)`     | 수호집사 발급자 (평생 누적 3개 한도)                              |
 | `issuer_admin_id` | `INT`                              | `NULL, FK -> admins(id)`    | 운영자 발급자 (`A7`)                                              |
-| `memo`            | `VARCHAR(30)`                      | `NULL` 허용                 | 운영자용 발급 대상 메모 (최대 30자)                               |
+| `memo`            | `TEXT`                             | `NULL` 허용                 | 운영자용 발급 대상 메모 (최대 30자)                               |
 | `status`          | `VARCHAR(10)`                      | `NOT NULL DEFAULT 'UNUSED'` | `'UNUSED'` \| `'USED'` \| `'REVOKED'` (수호집사 코드는 폐기 불가) |
 | `used_by_user_id` | `INT`                              | `NULL, FK -> users(id)`     | 사용한 회원 ID (수호집사 앱에서는 비노출, 어드민 A7에서만 표시)   |
 | `used_at`         | `TIMESTAMPTZ`                      | `NULL` 허용                 | 사용 일시                                                         |
@@ -191,25 +191,25 @@ erDiagram
 
 #### 7) `cat_analyses` (AI 분석 · 배경 생성 임시 작업 · `㉜-1 → ㉝`)
 
-| 컬럼                  | 타입           | 제약                                          | 설명                                                                                            |
-| --------------------- | -------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `id`                  | `UUID`         | `PK DEFAULT gen_random_uuid()`                | 분석 작업 ID (`analysis_id`, 클라이언트에 노출)                                                 |
-| `user_id`             | `INT`          | `NOT NULL, FK -> users(id) ON DELETE CASCADE` | 요청 회원 ID                                                                                    |
-| `status`              | `VARCHAR(25)`  | `NOT NULL DEFAULT 'PROCESSING'`               | `'PROCESSING'` \| `'SUCCEEDED'` \| `'FAILED_RECOGNITION'` (`㉜-2`) \| `'FAILED_ERROR'` (`㉜-3`) |
-| `source_image_url`    | `TEXT`         | `NOT NULL`                                    | 리사이즈(2048px)된 원본 WebP의 S3 키 (비공개)                                                   |
-| `image_hash`          | `CHAR(64)`     | `NOT NULL`                                    | 서버가 정리한 원본 사진(WebP)의 SHA-256 (동일 사진 재등록 레어 추첨 제외용)                     |
-| `is_field_verified`   | `BOOLEAN`      | `NOT NULL DEFAULT FALSE`                      | 현장인증 여부 (`㉜` 촬영 여부 — 서버 보관)                                                      |
-| `cutout_image_url`    | `TEXT`         | `NULL` 허용                                   | 누끼 이미지 URL                                                                                 |
-| `art_bg_url`          | `TEXT`         | `NULL` 허용                                   | AI 아트 창 배경 URL (20초 초과/실패 시 `NULL` → 기본 그라데이션)                                |
-| `body_bg_url`         | `TEXT`         | `NULL` 허용                                   | 카드 본문(`Body`) AI 배경 URL (20초 초과/실패 시 `NULL` → 기본 그라데이션)                      |
-| `suggested_name`      | `VARCHAR(12)`  | `NULL` 허용                                   | AI 이름 초안                                                                                    |
-| `suggested_coat_code` | `VARCHAR(30)`  | `NULL` 허용                                   | AI 모색 판정                                                                                    |
-| `suggested_attribute` | `VARCHAR(10)`  | `NULL` 허용                                   | AI 속성 판정                                                                                    |
-| `suggested_ear_cut`   | `VARCHAR(10)`  | `NULL` 허용                                   | AI 귀컷 추정 (미판정 시 `'UNKNOWN'`)                                                            |
-| `suggested_note`      | `VARCHAR(100)` | `NULL` 허용                                   | AI 한 줄 안부 초안                                                                              |
-| `used_at`             | `TIMESTAMPTZ`  | `NULL` 허용                                   | `POST /cats` 완료 시 마킹 (중복 제출 방지)                                                      |
-| `expires_at`          | `TIMESTAMPTZ`  | `NOT NULL`                                    | 만료 시각 (생성 + 1시간, 미사용 고아 이미지 배치 정리)                                          |
-| `created_at`          | `TIMESTAMPTZ`  | `NOT NULL DEFAULT NOW()`                      | 요청 일시                                                                                       |
+| 컬럼                  | 타입          | 제약                                          | 설명                                                                                            |
+| --------------------- | ------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `id`                  | `UUID`        | `PK DEFAULT gen_random_uuid()`                | 분석 작업 ID (`analysis_id`, 클라이언트에 노출)                                                 |
+| `user_id`             | `INT`         | `NOT NULL, FK -> users(id) ON DELETE CASCADE` | 요청 회원 ID                                                                                    |
+| `status`              | `VARCHAR(25)` | `NOT NULL DEFAULT 'PROCESSING'`               | `'PROCESSING'` \| `'SUCCEEDED'` \| `'FAILED_RECOGNITION'` (`㉜-2`) \| `'FAILED_ERROR'` (`㉜-3`) |
+| `source_image_url`    | `TEXT`        | `NOT NULL`                                    | 리사이즈(2048px)된 원본 WebP의 S3 키 (비공개)                                                   |
+| `image_hash`          | `CHAR(64)`    | `NOT NULL`                                    | 서버가 정리한 원본 사진(WebP)의 SHA-256 (동일 사진 재등록 레어 추첨 제외용)                     |
+| `is_field_verified`   | `BOOLEAN`     | `NOT NULL DEFAULT FALSE`                      | 현장인증 여부 (`㉜` 촬영 여부 — 서버 보관)                                                      |
+| `cutout_image_url`    | `TEXT`        | `NULL` 허용                                   | 누끼 이미지 URL                                                                                 |
+| `art_bg_url`          | `TEXT`        | `NULL` 허용                                   | AI 아트 창 배경 URL (20초 초과/실패 시 `NULL` → 기본 그라데이션)                                |
+| `body_bg_url`         | `TEXT`        | `NULL` 허용                                   | 카드 본문(`Body`) AI 배경 URL (20초 초과/실패 시 `NULL` → 기본 그라데이션)                      |
+| `suggested_name`      | `TEXT`        | `NULL` 허용                                   | AI 이름 초안                                                                                    |
+| `suggested_coat_code` | `VARCHAR(30)` | `NULL` 허용                                   | AI 모색 판정                                                                                    |
+| `suggested_attribute` | `VARCHAR(10)` | `NULL` 허용                                   | AI 속성 판정                                                                                    |
+| `suggested_ear_cut`   | `VARCHAR(10)` | `NULL` 허용                                   | AI 귀컷 추정 (미판정 시 `'UNKNOWN'`)                                                            |
+| `suggested_note`      | `TEXT`        | `NULL` 허용                                   | AI 한 줄 안부 초안                                                                              |
+| `used_at`             | `TIMESTAMPTZ` | `NULL` 허용                                   | `POST /cats` 완료 시 마킹 (중복 제출 방지)                                                      |
+| `expires_at`          | `TIMESTAMPTZ` | `NOT NULL`                                    | 만료 시각 (생성 + 1시간, 미사용 고아 이미지 배치 정리)                                          |
+| `created_at`          | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()`                      | 요청 일시                                                                                       |
 
 #### 8) `cats` (고양이 도감 카드)
 
@@ -219,11 +219,11 @@ erDiagram
 | `author_id`          | `INT`                              | `NOT NULL, FK -> users(id)`    | 작성자 ID (탈퇴 시 `users.status = 'WITHDRAWN'`으로 유지 → `탈퇴한 사용자` 표기) |
 | `analysis_id`        | `UUID`                             | `NULL, FK -> cat_analyses(id)` | 연결된 AI 분석 작업 ID (`UNIQUE WHERE analysis_id IS NOT NULL`)                  |
 | `catalog_no`         | `INTEGER`                          | `NOT NULL`                     | 내 도감 순번 (`NO. 001`~, 삭제 후 재사용 없음)                                   |
-| `name`               | `VARCHAR(12)`                      | `NOT NULL`                     | 고양이 이름 (1~12자, 금칙어 없음)                                                |
+| `name`               | `TEXT`                             | `NOT NULL`                     | 고양이 이름 (1~12자, 금칙어 없음)                                                |
 | `coat_code`          | `VARCHAR(30)`                      | `NOT NULL`                     | 모색 13종 코드                                                                   |
 | `attribute`          | `VARCHAR(10)`                      | `NOT NULL`                     | `'SUN'` \| `'FOREST'` \| `'WATER'` \| `'MOON'`                                   |
 | `ear_cut`            | `VARCHAR(10)`                      | `NOT NULL`                     | `'NONE'` \| `'YES'` \| `'UNKNOWN'`                                               |
-| `note`               | `VARCHAR(100)`                     | `NULL` 허용                    | 특징 & 한 줄 안부 (0~100자)                                                      |
+| `note`               | `TEXT`                             | `NULL` 허용                    | 특징 & 한 줄 안부 (0~100자)                                                      |
 | `lat`                | `DOUBLE PRECISION`                 | `NOT NULL`                     | 마주친 위치 위도                                                                 |
 | `lng`                | `DOUBLE PRECISION`                 | `NOT NULL`                     | 마주친 위치 경도                                                                 |
 | `region_name`        | `VARCHAR(40)`                      | `NOT NULL`                     | 카드 표기용 법정동 (`구+동`, 예: `마포구 연남동`)                                |
@@ -358,7 +358,7 @@ erDiagram
 | `user_id`     | `INT`                              | `NOT NULL, FK -> users(id) ON DELETE CASCADE` | 수신 회원 ID (탈퇴 시 파기)                                                                                                                                                                                               |
 | `type`        | `VARCHAR(30)`                      | `NOT NULL`                                    | `SOS_CREATED`, `SOS_ACCEPTED`, `SOS_COMPLETED`, `SOS_CORRECTED`, `SOS_REOPENED`, `SOS_CLOSED`, `SOS_TIME_PASSED`, `SOS_EXPIRED`, `EMERGENCY_CAT`, `PROMOTION_RESULT`, `INVITE_USED`, `CONTENT_HIDDEN`, `CONTENT_UNHIDDEN` |
 | `title`       | `VARCHAR(100)`                     | `NOT NULL`                                    | 알림 제목 (닉네임 미포함)                                                                                                                                                                                                 |
-| `target_name` | `VARCHAR(60)`                      | `NOT NULL`                                    | 메타 줄 대상 이름 (밥자리/냥이/동네 등)                                                                                                                                                                                   |
+| `target_name` | `TEXT`                             | `NOT NULL`                                    | 메타 줄 대상 이름 (밥자리/냥이/동네 등)                                                                                                                                                                                   |
 | `target_type` | `VARCHAR(20)`                      | `NULL` 허용                                   | `'SOS'` \| `'SPOT'` \| `'CAT'` \| `'MY_HOME'` \| `'INVITE_CODES'`                                                                                                                                                         |
 | `target_id`   | `INT`                              | `NULL` 허용                                   | 이동 대상 PK                                                                                                                                                                                                              |
 | `is_read`     | `BOOLEAN`                          | `NOT NULL DEFAULT FALSE`                      | 항목 클릭 시에만 `TRUE`                                                                                                                                                                                                   |
@@ -411,15 +411,15 @@ erDiagram
 
 #### 19) `maintenance_settings` (서비스 점검 · 어드민 A5)
 
-| 컬럼                  | 타입           | 제약                           | 설명                                                         |
-| --------------------- | -------------- | ------------------------------ | ------------------------------------------------------------ |
-| `id`                  | `SMALLINT`     | `PK DEFAULT 1, CHECK (id = 1)` | 단일 설정 행                                                 |
-| `is_active`           | `BOOLEAN`      | `NOT NULL DEFAULT FALSE`       | 점검 여부 수동 토글 (`TRUE`면 사용자 앱 전체 `503` → `㊽-1`) |
-| `start_at`            | `TIMESTAMPTZ`  | `NULL` 허용                    | 시작 시각 (둘 다 입력 시에만 시간 상자 표시)                 |
-| `end_at`              | `TIMESTAMPTZ`  | `NULL` 허용                    | 종료 시각                                                    |
-| `message`             | `VARCHAR(100)` | `NULL` 허용                    | 점검 본문 (최대 100자, `NULL`이면 기본 문구)                 |
-| `updated_by_admin_id` | `INT`          | `NULL, FK -> admins(id)`       | 수정 운영자                                                  |
-| `updated_at`          | `TIMESTAMPTZ`  | `NOT NULL DEFAULT NOW()`       | 수정 일시                                                    |
+| 컬럼                  | 타입          | 제약                           | 설명                                                         |
+| --------------------- | ------------- | ------------------------------ | ------------------------------------------------------------ |
+| `id`                  | `SMALLINT`    | `PK DEFAULT 1, CHECK (id = 1)` | 단일 설정 행                                                 |
+| `is_active`           | `BOOLEAN`     | `NOT NULL DEFAULT FALSE`       | 점검 여부 수동 토글 (`TRUE`면 사용자 앱 전체 `503` → `㊽-1`) |
+| `start_at`            | `TIMESTAMPTZ` | `NULL` 허용                    | 시작 시각 (둘 다 입력 시에만 시간 상자 표시)                 |
+| `end_at`              | `TIMESTAMPTZ` | `NULL` 허용                    | 종료 시각                                                    |
+| `message`             | `TEXT`        | `NULL` 허용                    | 점검 본문 (최대 100자, `NULL`이면 기본 문구)                 |
+| `updated_by_admin_id` | `INT`         | `NULL, FK -> admins(id)`       | 수정 운영자                                                  |
+| `updated_at`          | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()`       | 수정 일시                                                    |
 
 ---
 
@@ -531,7 +531,7 @@ CREATE TABLE invite_codes (
     issuer_type     VARCHAR(10) NOT NULL CHECK (issuer_type IN ('USER', 'ADMIN')),
     issuer_user_id  INT         REFERENCES users (id),
     issuer_admin_id INT         REFERENCES admins (id),
-    memo            VARCHAR(30),
+    memo            TEXT,
     status          VARCHAR(10) NOT NULL DEFAULT 'UNUSED' CHECK (status IN ('UNUSED', 'USED', 'REVOKED')),
     used_by_user_id INT         REFERENCES users (id),
     used_at         TIMESTAMPTZ,
@@ -557,11 +557,11 @@ CREATE TABLE cat_analyses (
     cutout_image_url    TEXT,
     art_bg_url          TEXT,
     body_bg_url         TEXT,
-    suggested_name      VARCHAR(12),
+    suggested_name      TEXT,
     suggested_coat_code VARCHAR(30),
     suggested_attribute VARCHAR(10),
     suggested_ear_cut   VARCHAR(10),
-    suggested_note      VARCHAR(100),
+    suggested_note      TEXT,
     used_at             TIMESTAMPTZ,
     expires_at          TIMESTAMPTZ NOT NULL,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -575,11 +575,11 @@ CREATE TABLE cats (
     author_id          INT              NOT NULL REFERENCES users (id),
     analysis_id        UUID             REFERENCES cat_analyses (id),
     catalog_no         INTEGER          NOT NULL,
-    name               VARCHAR(12)      NOT NULL,
+    name               TEXT             NOT NULL,
     coat_code          VARCHAR(30)      NOT NULL,
     attribute          VARCHAR(10)      NOT NULL CHECK (attribute IN ('SUN', 'FOREST', 'WATER', 'MOON')),
     ear_cut            VARCHAR(10)      NOT NULL CHECK (ear_cut IN ('NONE', 'YES', 'UNKNOWN')),
-    note               VARCHAR(100),
+    note               TEXT,
     lat                DOUBLE PRECISION NOT NULL,
     lng                DOUBLE PRECISION NOT NULL,
     region_name        VARCHAR(40)      NOT NULL,
@@ -697,7 +697,7 @@ CREATE TABLE notifications (
     user_id     INT          NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     type        VARCHAR(30)  NOT NULL,
     title       VARCHAR(100) NOT NULL,
-    target_name VARCHAR(60)  NOT NULL,
+    target_name TEXT         NOT NULL,
     target_type VARCHAR(20),
     target_id   INT,
     is_read     BOOLEAN      NOT NULL DEFAULT FALSE,
@@ -745,7 +745,7 @@ CREATE TABLE maintenance_settings (
     is_active           BOOLEAN      NOT NULL DEFAULT FALSE,
     start_at            TIMESTAMPTZ,
     end_at              TIMESTAMPTZ,
-    message             VARCHAR(100),
+    message             TEXT,
     updated_by_admin_id INT          REFERENCES admins (id),
     updated_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );

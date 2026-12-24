@@ -20,7 +20,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'d29e86dd643209db9a5517d9d37a1bc981a3659be20846011d72df6799b6d8ad'>;
+  StorageHashBase<'99f0c7fe1e4b68772304ffbe20e1d6be6d91fe87a285c6161a95e1757e7d8636'>;
 export type ExecutionHash =
   ExecutionHashBase<'a72d6b145c62e371b0659a20f76302bfaef259b1002e4cfec0c3d31a96df1552'>;
 export type ProfileHash =
@@ -1122,17 +1122,15 @@ type ContractBase = Omit<
                   readonly many: false;
                 };
                 readonly suggested_name: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: true;
-                  readonly typeParams: { readonly length: 12 };
                   readonly many: false;
                 };
                 readonly suggested_note: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: true;
-                  readonly typeParams: { readonly length: 100 };
                   readonly many: false;
                 };
                 readonly used_at: {
@@ -1403,17 +1401,15 @@ type ContractBase = Omit<
                   readonly many: false;
                 };
                 readonly name: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: false;
-                  readonly typeParams: { readonly length: 12 };
                   readonly many: false;
                 };
                 readonly note: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: true;
-                  readonly typeParams: { readonly length: 100 };
                   readonly many: false;
                 };
                 readonly region_name: {
@@ -2137,10 +2133,9 @@ type ContractBase = Omit<
                   readonly many: false;
                 };
                 readonly memo: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: true;
-                  readonly typeParams: { readonly length: 30 };
                   readonly many: false;
                 };
                 readonly revoked_at: {
@@ -2254,10 +2249,9 @@ type ContractBase = Omit<
                   readonly many: false;
                 };
                 readonly message: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: true;
-                  readonly typeParams: { readonly length: 100 };
                   readonly many: false;
                 };
                 readonly start_at: {
@@ -2470,10 +2464,9 @@ type ContractBase = Omit<
                   readonly many: false;
                 };
                 readonly target_name: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: false;
-                  readonly typeParams: { readonly length: 60 };
                   readonly many: false;
                 };
                 readonly target_type: {
@@ -3409,19 +3402,11 @@ type ContractBase = Omit<
               };
               readonly name: {
                 readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 12 };
-                };
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly note: {
                 readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 100 };
-                };
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly regionName: {
                 readonly nullable: false;
@@ -3599,19 +3584,11 @@ type ContractBase = Omit<
               };
               readonly suggestedName: {
                 readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 12 };
-                };
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly suggestedNote: {
                 readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 100 };
-                };
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly usedAt: {
                 readonly nullable: true;
@@ -4329,11 +4306,7 @@ type ContractBase = Omit<
               };
               readonly memo: {
                 readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 30 };
-                };
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly revokedAt: {
                 readonly nullable: true;
@@ -4430,11 +4403,7 @@ type ContractBase = Omit<
               };
               readonly message: {
                 readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 100 };
-                };
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly startAt: {
                 readonly nullable: true;
@@ -4643,11 +4612,7 @@ type ContractBase = Omit<
               };
               readonly targetName: {
                 readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 60 };
-                };
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly targetType: {
                 readonly nullable: true;
