@@ -6,6 +6,7 @@
 // 📚 근거 — 02 §6.4, apps/server/.env.example.
 // ══════════════════════════════════════════════════════════════
 
+import { limitGraphemeInput, TEXT_LENGTH } from '@gilnyang/shared';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 
@@ -261,10 +262,10 @@ export class GeminiVisionClient {
       catCount: raw.cat_count,
       isBlurry: !raw.is_clear,
       hasHuman: raw.person_visible,
-      suggestedName: raw.name?.trim() || null,
+      suggestedName: trimAndLimit(raw.name, TEXT_LENGTH.catName.max),
       suggestedCoatCode: raw.coat_code && raw.coat_code !== 'UNKNOWN' ? raw.coat_code : null,
       suggestedEarCut: earCut,
-      suggestedNote: raw.greeting?.trim() || null,
+      suggestedNote: trimAndLimit(raw.greeting, TEXT_LENGTH.catGreeting.max),
       season: raw.season && raw.season !== 'UNKNOWN' ? raw.season : null,
       timeOfDay: raw.time_of_day ?? 'UNKNOWN',
       placeType: raw.place_type ?? 'UNKNOWN',
@@ -313,4 +314,10 @@ export class GeminiVisionClient {
     }
     throw new InternalServerErrorException('Unreachable retry state');
   }
+}
+
+function trimAndLimit(value: string | undefined, max: number): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  return limitGraphemeInput('', trimmed, max).value.trim() || null;
 }
