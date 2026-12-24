@@ -887,21 +887,15 @@
               "name": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sql/varchar@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "length": 12
-                  }
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
                 }
               },
               "note": {
                 "nullable": true,
                 "type": {
-                  "codecId": "sql/varchar@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "length": 100
-                  }
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
                 }
               },
               "regionName": {
@@ -1195,21 +1189,15 @@
               "suggestedName": {
                 "nullable": true,
                 "type": {
-                  "codecId": "sql/varchar@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "length": 12
-                  }
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
                 }
               },
               "suggestedNote": {
                 "nullable": true,
                 "type": {
-                  "codecId": "sql/varchar@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "length": 100
-                  }
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
                 }
               },
               "usedAt": {
@@ -2381,11 +2369,8 @@
               "memo": {
                 "nullable": true,
                 "type": {
-                  "codecId": "sql/varchar@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "length": 30
-                  }
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
                 }
               },
               "revokedAt": {
@@ -2548,11 +2533,8 @@
               "message": {
                 "nullable": true,
                 "type": {
-                  "codecId": "sql/varchar@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "length": 100
-                  }
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
                 }
               },
               "startAt": {
@@ -2864,11 +2846,8 @@
               "targetName": {
                 "nullable": false,
                 "type": {
-                  "codecId": "sql/varchar@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "length": 60
-                  }
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
                 }
               },
               "targetType": {
@@ -4096,20 +4075,14 @@
                   }
                 },
                 "suggested_name": {
-                  "codecId": "sql/varchar@1",
-                  "dataType": "pg/varchar",
-                  "nullable": true,
-                  "typeParams": {
-                    "length": 12
-                  }
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "suggested_note": {
-                  "codecId": "sql/varchar@1",
-                  "dataType": "pg/varchar",
-                  "nullable": true,
-                  "typeParams": {
-                    "length": 100
-                  }
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "used_at": {
                   "codecId": "pg/timestamptz-date@1",
@@ -4427,20 +4400,14 @@
                   "nullable": false
                 },
                 "name": {
-                  "codecId": "sql/varchar@1",
-                  "dataType": "pg/varchar",
-                  "nullable": false,
-                  "typeParams": {
-                    "length": 12
-                  }
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
                 },
                 "note": {
-                  "codecId": "sql/varchar@1",
-                  "dataType": "pg/varchar",
-                  "nullable": true,
-                  "typeParams": {
-                    "length": 100
-                  }
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "region_name": {
                   "codecId": "sql/varchar@1",
@@ -5374,12 +5341,9 @@
                   "nullable": true
                 },
                 "memo": {
-                  "codecId": "sql/varchar@1",
-                  "dataType": "pg/varchar",
-                  "nullable": true,
-                  "typeParams": {
-                    "length": 30
-                  }
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "revoked_at": {
                   "codecId": "pg/timestamptz-date@1",
@@ -5528,12 +5492,9 @@
                   "nullable": false
                 },
                 "message": {
-                  "codecId": "sql/varchar@1",
-                  "dataType": "pg/varchar",
-                  "nullable": true,
-                  "typeParams": {
-                    "length": 100
-                  }
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "start_at": {
                   "codecId": "pg/timestamptz-date@1",
@@ -5788,12 +5749,9 @@
                   "nullable": true
                 },
                 "target_name": {
-                  "codecId": "sql/varchar@1",
-                  "dataType": "pg/varchar",
-                  "nullable": false,
-                  "typeParams": {
-                    "length": 60
-                  }
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
                 },
                 "target_type": {
                   "codecId": "sql/varchar@1",
@@ -6485,7 +6443,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "d29e86dd643209db9a5517d9d37a1bc981a3659be20846011d72df6799b6d8ad"
+    "storageHash": "99f0c7fe1e4b68772304ffbe20e1d6be6d91fe87a285c6161a95e1757e7d8636"
   },
   "execution": {
     "executionHash": "a72d6b145c62e371b0659a20f76302bfaef259b1002e4cfec0c3d31a96df1552",

@@ -289,7 +289,7 @@ model InviteCode {
   issuerType    InviteCodeIssuerType                  @map("issuer_type")
   issuerUserId  Int?                                  @map("issuer_user_id")
   issuerAdminId Int?                                  @map("issuer_admin_id")
-  memo          String(storage: varchar, length: 30)?
+  memo          String?
   status        InviteCodeStatus                      @default(UNUSED)
   usedByUserId  Int?                                  @map("used_by_user_id")
   usedAt        DateTime(precision: 6)?               @map("used_at")
@@ -318,11 +318,11 @@ model CatAnalysis {
   cutoutImageUrl     String?                                @map("cutout_image_url")
   artBgUrl           String?                                @map("art_bg_url")
   bodyBgUrl          String?                                @map("body_bg_url")
-  suggestedName      String(storage: varchar, length: 12)?  @map("suggested_name")
+  suggestedName      String?                                @map("suggested_name")
   suggestedCoatCode  String(storage: varchar, length: 30)?  @map("suggested_coat_code")
   suggestedAttribute String(storage: varchar, length: 10)?  @map("suggested_attribute")
   suggestedEarCut    String(storage: varchar, length: 10)?  @map("suggested_ear_cut")
-  suggestedNote      String(storage: varchar, length: 100)? @map("suggested_note")
+  suggestedNote      String?                                @map("suggested_note")
   usedAt             DateTime(precision: 6)?                @map("used_at")
   expiresAt          DateTime(precision: 6)                 @map("expires_at")
   createdAt          DateTime(precision: 6)                 @default(now()) @map("created_at")
@@ -340,11 +340,11 @@ model Cat {
   authorId        Int                                    @map("author_id")
   analysisId      Uuid?                                  @map("analysis_id")
   catalogNo       Int                                    @map("catalog_no")
-  name            String(storage: varchar, length: 12)
+  name            String
   coatCode        String(storage: varchar, length: 30)   @map("coat_code")
   attribute       CatAttribute
   earCut          CatEarCut                              @map("ear_cut")
-  note            String(storage: varchar, length: 100)?
+  note            String?
   lat             Float
   lng             Float
   regionName      String(storage: varchar, length: 40)   @map("region_name")
@@ -510,7 +510,7 @@ model Notification {
   userId     Int                                   @map("user_id")
   type       String(storage: varchar, length: 30)
   title      String(storage: varchar, length: 100)
-  targetName String(storage: varchar, length: 60)  @map("target_name")
+  targetName String                                @map("target_name")
   targetType String(storage: varchar, length: 20)? @map("target_type")
   targetId   Int?                                  @map("target_id")
   isRead     Boolean                               @default(false) @map("is_read")
@@ -579,7 +579,7 @@ model MaintenanceSetting {
   isActive         Boolean                                @default(false) @map("is_active")
   startAt          DateTime(precision: 6)?                @map("start_at")
   endAt            DateTime(precision: 6)?                @map("end_at")
-  message          String(storage: varchar, length: 100)?
+  message          String?
   updatedByAdminId Int?                                   @map("updated_by_admin_id")
   updatedAt        DateTime(precision: 6)                 @default(now()) @onUpdate(now()) @map("updated_at")
 
