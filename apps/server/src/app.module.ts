@@ -51,6 +51,7 @@ import { FeedingSosModule } from './feeding-sos/feeding-sos.module.js';
 import { GuardianModule } from './guardian/guardian.module.js';
 import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { NoticesModule } from './notices/notices.module.js';
+import { AdminMaintenanceModule } from './admin/maintenance/maintenance.module.js';
 import { AdminNoticesModule } from './admin/notices/notices.module.js';
 
 /**
@@ -90,7 +91,8 @@ const USER_API_MODULES: Type[] = [
 const ADMIN_API_MODULES: Type[] = [
   // ── A: 어드민 로그인(A1) · 회원 관리(A3) · 점검 설정(A5)
   AdminAuthModule,
-  // AdminUsersModule, AdminMaintenanceModule,
+  AdminMaintenanceModule,
+  // AdminUsersModule,
   // ── C: 콘텐츠 관리(A6)
   // AdminContentsModule,
   // ── D·E: 승급 신청(A2 — 화면 E, 승인/반려 D)
