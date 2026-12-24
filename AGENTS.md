@@ -35,6 +35,8 @@
 
 ## 현재 진행 상태
 
+- **어드민 공지 A4(2026-12-24, E, `feat/admin-notices`)** `apps/admin/src/features/notices`에서 어드민 공지 API 5개를 목록·작성·상세·수정·삭제에 연결했다. 페이지는 `?page=`로 유지하고 작성·수정 폼과 상세의 오른쪽 미리보기는 사용자 API를 호출하지 않는다. A4의 `게시한 공지 N개`, 필수 표시 없는 라벨(입력은 필수), `N/2,000` 표기는 Figma를 따른다(사용자 결정, 정책 미개정). 작성 안내의 웹 푸시는 서버의 A 연동 전까지 발송되지 않는다. 네트워크 단절·500 등 기존 안내가 없는 변경 실패에는 사용자가 승인한 저장·삭제별 Snackbar 문구를 표시한다. 문구 보완 후 admin typecheck·lint·단위 테스트 25개를 확인했다. production build는 문구 보완 전 결과다. 개발 전용 `/notices/ui-preview`의 빌드 응답 메타데이터는 404다. 브라우저·실제 API·DB는 미검증이다. [폴더 구조 가이드](docs/guides/folder-structure.md)를 따른다.
+
 - **사용자 앱 robots·sitemap 1단계(2026-12-23, E, `feat/web-robots-sitemap`)** 홈·`/terms`·`/privacy`만 페이지 `metadata`로 `index`를 켜고 루트 기본 `noindex`는 유지한다(고양이 상세는 B 설정 그대로). 홈 `(tabs)/page.tsx`는 C 담당 파일이라 `metadata`만 추가했다(사용자 승인, C에 알림 필요). `robots.ts`는 `/api/`·비공개 경로를 막고 `cats`는 `/cats$`·`/cats/new`·`/cats/*/edit`만 막는다(`$`·`*`의 네이버 지원은 미확인). `sitemap.ts`는 3개만 내보내며 시행일이 미래라 `lastModified`는 넣지 않았다. 주소 확인 로직은 `src/lib/site-url.ts`로 옮겼다. robots·sitemap 캐시는 코드에서 할 일이 없고 Cloudflare 캐시 규칙 확인은 남아 있다. 상세는 [폴더 구조 가이드](docs/guides/folder-structure.md).
 
 - **네이버 로그인 검수용 약관 본문(2026-12-23, E, `feat/legal-content`)** `docs/legal/submission/`의 두 제출본을 기준으로 `apps/web/scripts/legal-convert.mjs`가 `features/legal/content/`의 정적 TS 문서를 생성한다. 시행일은 2027년 1월 27일이다. `/terms`·`/privacy`의 장·조 제목, 목록 안 문단과 표, 굵은 글씨 및 인라인 코드를 지원한다. [폴더 구조 가이드](docs/guides/folder-structure.md)에 재생성 방법을 기록했다. web 타입 검사·ESLint·독립 대조 테스트 8개와 production 빌드를 확인했다. 빌드 HTML에서 원문 텍스트, 표 12개·셀 189개, 강조 29개, 제목 앵커 52개, canonical과 noindex 유지를 확인했다. 브라우저에서의 표 스크롤과 시각적 표시는 미검증이다. 로그인 연령 안내와 검색 노출 전환은 별도 작업이다.
