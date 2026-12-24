@@ -323,8 +323,9 @@ export class GuardianApplicationService {
    * 파일 삭제가 실패해도 탈퇴는 이미 커밋됐으니 되돌리지 않고, 지우지 못한 키를 로그로 남겨요.
    * 알림은 없어요.
    *
-   * ⚠️ 신청서에 들어간 사진만 지워요. 골랐다가 빼거나 신청하지 않은 업로드는 DB에 기록이 없어서
-   * 여기서 지울 수 없어요(공용 업로드 정리 규칙은 B · E와 따로 논의 중, 2026-12-24).
+   * ⚠️ 현재는 신청서에 들어간 사진만 지워요. 골랐다가 빼거나 신청하지 않은 업로드는 DB에 기록이 없어서
+   * B가 `S3StorageService.deleteByPrefix`를 추가하면 `private/evidence/${userId}/` 일괄 삭제로 전환 예정이에요
+   * (전환 시 `applicationIds.length === 0`이어도 afterCommit S3 삭제는 등록 필요, 2026-12-24 논의).
    */
   async removeAllByUser(tx: Tx, userId: number): Promise<void> {
     const applicationIds = await this.guardianRepository.findApplicationIdsByUser(tx, userId);

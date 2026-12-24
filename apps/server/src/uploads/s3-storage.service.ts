@@ -2,6 +2,7 @@
 // 👤 담당: B — S3 공개/비공개 버킷 저장·삭제·서명 URL 생성 인프라
 // 📍 이 파일: apps/server/src/uploads/s3-storage.service.ts
 // 🔨 상태: 구현 완료 — 단위 테스트 검증, 실제 AWS S3 연동은 배포/SSM 환경변수 연결 후 검증.
+//    (2026-12-24 논의) 탈퇴 시 미제출 고아 업로드까지 파기하려면 `deleteByPrefix(visibility, prefix)` 추가 필요 (IAM `s3:ListBucket` 확인).
 // 🔗 협력 및 연결 — image-url.service.ts, uploads.service.ts, cat-analyses/, Cron ④.
 // 📚 근거 — 02 §6.1·§6.4·§10, 08 §4, apps/server/.env.example.
 // ══════════════════════════════════════════════════════════════
