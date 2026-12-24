@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — GuardianApplicationService 단위 테스트
 // 📍 이 파일: apps/server/src/guardian/guardian.service.test.ts
-// 🔨 상태: reject · approve 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · 409 문구 확인 · promote 연결 · false면 409 확인(2026-12-21) · approve setInitial 연결 확인(2026-12-23) — 정책 04 §6.17 · 01 §6.5 기준.
+// 🔨 상태: reject · approve 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · 409 문구 확인 · promote 연결 · false면 409 확인(2026-12-21) · approve setInitial 연결 확인(2026-12-23) · 탈퇴 정리 removeAllByUser(2026-12-24) — 정책 04 §6.17 · 01 §6.5 기준.
 //          승급 API 4개 테스트는 guardian.service.api.test.ts.
 // ══════════════════════════════════════════════════════════════
 //
@@ -25,6 +25,7 @@ import type { NeighborhoodService } from '../neighborhoods/neighborhoods.service
 import type { NeighborhoodSearchService } from '../neighborhoods/neighborhood-search.service.js';
 import type { InviteCodeService } from '../invite-codes/invite-codes.service.js';
 import type { PrismaService } from '../database/prisma.service.js';
+import type { S3StorageService } from '../uploads/s3-storage.service.js';
 import { GuardianApplicationService } from './guardian.service.js';
 
 // afterCommit은 진짜 트랜잭션의 tx가 아니면 오류를 던져요. 테스트에서는 예약된 일을 모아 두고,
@@ -88,6 +89,7 @@ function buildService(repository: object) {
     {} as InviteCodeService,
     {} as PrismaService,
     {} as NeighborhoodSearchService,
+    {} as S3StorageService,
   );
   return { service, notificationService, usersService, neighborhoodService };
 }
@@ -392,5 +394,100 @@ describe('GuardianApplicationService.approve — 활동 동네', () => {
 
     await expect(service.approve(tx, APPLICATION_ID, ADMIN_ID)).rejects.toBe(failure);
     expect(scheduled).toHaveLength(0);
+  });
+});
+
+// ── 탈퇴 정리 (01 §6.7 · 04 §9.1, 2026-12-24) ─────────────────
+
+/** 탈퇴 정리용 가짜 리포지토리 · S3로 서비스를 만들어요. */
+function buildRemoveService({
+  applicationIds,
+  imageKeys,
+  failedKeys = [],
+}: {
+  applicationIds: number[];
+  imageKeys: string[];
+  failedKeys?: string[];
+}) {
+  const repository = {
+    findApplicationIdsByUser: vi.fn().mockResolvedValue(applicationIds),
+    findApplicationImageKeys: vi.fn().mockResolvedValue(imageKeys),
+    deleteApplications: vi.fn().mockResolvedValue(undefined),
+  };
+  const s3Storage = { deleteObjects: vi.fn().mockResolvedValue(failedKeys) };
+  const service = new GuardianApplicationService(
+    repository as unknown as GuardianRepository,
+    fakeNotificationService() as unknown as NotificationService,
+    fakeUsersService() as unknown as UsersService,
+    fakeNeighborhoodService() as unknown as NeighborhoodService,
+    {} as InviteCodeService,
+    {} as PrismaService,
+    {} as NeighborhoodSearchService,
+    s3Storage as unknown as S3StorageService,
+  );
+  return { service, repository, s3Storage };
+}
+
+describe('GuardianApplicationService.removeAllByUser', () => {
+  const KEYS = ['private/evidence/42/a1.webp', 'private/evidence/42/b2.webp'];
+
+  it('신청 행을 같은 tx에서 지우고, 사진 파일은 커밋된 뒤에만 비공개 버킷에서 지워요', async () => {
+    const { service, repository, s3Storage } = buildRemoveService({
+      applicationIds: [3, 7],
+      imageKeys: KEYS,
+    });
+
+    await service.removeAllByUser(tx, USER_ID);
+
+    expect(repository.findApplicationIdsByUser).toHaveBeenCalledWith(tx, USER_ID);
+    expect(repository.findApplicationImageKeys).toHaveBeenCalledWith(tx, [3, 7]);
+    expect(repository.deleteApplications).toHaveBeenCalledWith(tx, [3, 7]);
+    // 키는 행을 지우기 전에 읽어야 해요.
+    expect(repository.findApplicationImageKeys.mock.invocationCallOrder[0]).toBeLessThan(
+      repository.deleteApplications.mock.invocationCallOrder[0],
+    );
+    // 커밋 전에는 파일을 지우지 않아요.
+    expect(s3Storage.deleteObjects).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(1);
+    expect(scheduled[0].tx).toBe(tx);
+
+    await runScheduled();
+    expect(s3Storage.deleteObjects).toHaveBeenCalledTimes(1);
+    expect(s3Storage.deleteObjects).toHaveBeenCalledWith('private', KEYS);
+  });
+
+  it('롤백되면(예약된 일이 실행되지 않으면) 파일을 지우지 않아요', async () => {
+    const { service, s3Storage } = buildRemoveService({ applicationIds: [3], imageKeys: KEYS });
+
+    await service.removeAllByUser(tx, USER_ID);
+
+    // runScheduled()를 부르지 않음 = 커밋되지 않음
+    expect(s3Storage.deleteObjects).not.toHaveBeenCalled();
+  });
+
+  it('신청이 없으면 아무것도 지우지 않고 예약도 하지 않아요', async () => {
+    const { service, repository, s3Storage } = buildRemoveService({
+      applicationIds: [],
+      imageKeys: [],
+    });
+
+    await service.removeAllByUser(tx, USER_ID);
+
+    expect(repository.findApplicationImageKeys).not.toHaveBeenCalled();
+    expect(repository.deleteApplications).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(0);
+    expect(s3Storage.deleteObjects).not.toHaveBeenCalled();
+  });
+
+  it('파일 삭제가 일부 실패해도 오류를 던지지 않아요(탈퇴는 이미 커밋됨)', async () => {
+    const { service, s3Storage } = buildRemoveService({
+      applicationIds: [3],
+      imageKeys: KEYS,
+      failedKeys: [KEYS[1]],
+    });
+
+    await service.removeAllByUser(tx, USER_ID);
+    await expect(runScheduled()).resolves.toBeUndefined();
+    expect(s3Storage.deleteObjects).toHaveBeenCalledWith('private', KEYS);
   });
 });

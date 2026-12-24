@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/guardian/guardian.repository.ts
-// 🔨 상태: rejectPending·approve용 함수 3개 구현(2026-12-17) · 승급 B 신청 저장 · 심사 중 신청 조회 구현(2026-12-23).
+// 🔨 상태: rejectPending·approve용 함수 3개 구현(2026-12-17) · 승급 B 신청 저장 · 심사 중 신청 조회 구현(2026-12-23) · 탈퇴용 신청 삭제(removeAllByUser) 구현(2026-12-24).
 // 🔗 협력 및 연결 — guardian.controller.ts, guardian.module.ts, guardian.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.17 승급 심사 처리 — `GuardianApplicationService.approve` · `reject` (✅ 2026.12.04)
@@ -153,5 +153,43 @@ export class GuardianRepository {
       .select('slot', 'regionCode', 'regionName', 'lat', 'lng')
       .orderBy((n) => n.slot.asc())
       .all();
+  }
+
+  // ── 탈퇴 정리용 (A 탈퇴가 removeAllByUser로 부름, 01 §6.7, 2026-12-24) ──
+
+  /** 그 사람의 모든 신청 id. 심사 중 · 승인 · 반려를 가리지 않아요(탈퇴하면 전부 지워요). */
+  async findApplicationIdsByUser(tx: Tx, userId: number): Promise<number[]> {
+    const applications = await tx.orm.public.GuardianApplication.where({ userId })
+      .select('id')
+      .all();
+    return applications.map((application) => application.id);
+  }
+
+  /** 그 신청들의 증빙 사진 S3 키. 행을 지우기 전에 읽어야 파일 위치를 잃지 않아요. */
+  async findApplicationImageKeys(tx: Tx, applicationIds: number[]): Promise<string[]> {
+    if (applicationIds.length === 0) return [];
+    const images = await tx.orm.public.GuardianApplicationImage.where((image) =>
+      image.applicationId.in(applicationIds),
+    )
+      .select('imageUrl')
+      .all();
+    return images.map((image) => image.imageUrl);
+  }
+
+  /**
+   * 신청서와 하위 행(증빙 사진 · 희망 동네)을 지워요.
+   * DB에 연쇄 삭제(ON DELETE CASCADE)가 있지만, 무엇을 지우는지 코드에서 보이도록 하위 행부터 직접 지워요.
+   */
+  async deleteApplications(tx: Tx, applicationIds: number[]): Promise<void> {
+    if (applicationIds.length === 0) return;
+    await tx.orm.public.GuardianApplicationImage.where((image) =>
+      image.applicationId.in(applicationIds),
+    ).deleteAndCount();
+    await tx.orm.public.GuardianApplicationNeighborhood.where((region) =>
+      region.applicationId.in(applicationIds),
+    ).deleteAndCount();
+    await tx.orm.public.GuardianApplication.where((application) =>
+      application.id.in(applicationIds),
+    ).deleteAndCount();
   }
 }
