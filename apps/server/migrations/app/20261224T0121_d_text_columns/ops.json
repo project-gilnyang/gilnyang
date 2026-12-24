@@ -1,0 +1,252 @@
+[
+  {
+    "id": "alterType.care_memos.content",
+    "label": "Alter type of \"care_memos\".\"content\" to text",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "content",
+        "table": "care_memos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"content\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "care_memos",
+          "content"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"content\" on \"care_memos\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"content\" to text",
+        "sql": "ALTER TABLE \"public\".\"care_memos\" ALTER COLUMN \"content\" TYPE text USING \"content\"::text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"content\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "care_memos",
+          "content",
+          "text"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.feeding_sos.memo",
+    "label": "Alter type of \"feeding_sos\".\"memo\" to text",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "memo",
+        "table": "feeding_sos"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"memo\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "feeding_sos",
+          "memo"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"memo\" on \"feeding_sos\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"memo\" to text",
+        "sql": "ALTER TABLE \"public\".\"feeding_sos\" ALTER COLUMN \"memo\" TYPE text USING \"memo\"::text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"memo\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "feeding_sos",
+          "memo",
+          "text"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.feeding_spots.alias",
+    "label": "Alter type of \"feeding_spots\".\"alias\" to text",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "alias",
+        "table": "feeding_spots"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"alias\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "feeding_spots",
+          "alias"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"alias\" on \"feeding_spots\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"alias\" to text",
+        "sql": "ALTER TABLE \"public\".\"feeding_spots\" ALTER COLUMN \"alias\" TYPE text USING \"alias\"::text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"alias\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "feeding_spots",
+          "alias",
+          "text"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.feeding_spots.memo",
+    "label": "Alter type of \"feeding_spots\".\"memo\" to text",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "memo",
+        "table": "feeding_spots"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"memo\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "feeding_spots",
+          "memo"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"memo\" on \"feeding_spots\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"memo\" to text",
+        "sql": "ALTER TABLE \"public\".\"feeding_spots\" ALTER COLUMN \"memo\" TYPE text USING \"memo\"::text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"memo\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "feeding_spots",
+          "memo",
+          "text"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.guardian_applications.intro",
+    "label": "Alter type of \"guardian_applications\".\"intro\" to text",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "intro",
+        "table": "guardian_applications"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"intro\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "guardian_applications",
+          "intro"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"intro\" on \"guardian_applications\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"intro\" to text",
+        "sql": "ALTER TABLE \"public\".\"guardian_applications\" ALTER COLUMN \"intro\" TYPE text USING \"intro\"::text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"intro\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "guardian_applications",
+          "intro",
+          "text"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  }
+]

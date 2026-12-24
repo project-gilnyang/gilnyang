@@ -132,11 +132,13 @@ erDiagram
 
 #### 4) `guardian_applications` (Track B 돌봄 활동 증빙 심사)
 
+복합 이모지를 한 글자로 세기 위해 `intro`는 `TEXT`에 저장한다. 서버 DTO에서 `countGraphemes`로 길이를 검사한다.
+
 | 컬럼                   | 타입                               | 제약                         | 설명                                        |
 | ---------------------- | ---------------------------------- | ---------------------------- | ------------------------------------------- |
 | `id`                   | `INT GENERATED ALWAYS AS IDENTITY` | `PK`                         | 신청 ID                                     |
 | `user_id`              | `INT`                              | `NOT NULL, FK -> users(id)`  | 신청자 ID                                   |
-| `intro`                | `VARCHAR(200)`                     | `NOT NULL`                   | 돌봄 활동 소개 (20~200자)                   |
+| `intro`                | `TEXT`                             | `NOT NULL`                   | 돌봄 활동 소개 (20~200자)                   |
 | `status`               | `VARCHAR(20)`                      | `NOT NULL DEFAULT 'PENDING'` | `'PENDING'` \| `'APPROVED'` \| `'REJECTED'` |
 | `reviewed_by_admin_id` | `INT`                              | `NULL, FK -> admins(id)`     | 처리 운영자 ID                              |
 | `reviewed_at`          | `TIMESTAMPTZ`                      | `NULL` 허용                  | 승인/반려 처리 일시                         |
@@ -262,12 +264,14 @@ erDiagram
 
 #### 10) `feeding_spots` (수호집사 비밀 밥자리)
 
+복합 이모지를 한 글자로 세기 위해 `alias`·`memo`는 `TEXT`에 저장한다. 서버 DTO에서 `countGraphemes`로 길이를 검사한다.
+
 | 컬럼                 | 타입                               | 제약                        | 설명                                                      |
 | -------------------- | ---------------------------------- | --------------------------- | --------------------------------------------------------- |
 | `id`                 | `INT GENERATED ALWAYS AS IDENTITY` | `PK`                        | 밥자리 ID                                                 |
 | `author_id`          | `INT`                              | `NOT NULL, FK -> users(id)` | 등록 수호집사 ID                                          |
-| `alias`              | `VARCHAR(20)`                      | `NOT NULL`                  | 별칭 (1~20자)                                             |
-| `memo`               | `VARCHAR(200)`                     | `NULL` 허용                 | 밥자리 메모 (고정 정보, 0~200자)                          |
+| `alias`              | `TEXT`                             | `NOT NULL`                  | 별칭 (1~20자)                                             |
+| `memo`               | `TEXT`                             | `NULL` 허용                 | 밥자리 메모 (고정 정보, 0~200자)                          |
 | `lat`                | `DOUBLE PRECISION`                 | `NOT NULL`                  | 상세 위치 위도                                            |
 | `lng`                | `DOUBLE PRECISION`                 | `NOT NULL`                  | 상세 위치 경도                                            |
 | `region_name`        | `VARCHAR(40)`                      | `NOT NULL`                  | 행정동 (`구+동`)                                          |
@@ -305,19 +309,23 @@ erDiagram
 
 #### 13) `care_memos` (날짜별 돌봄 메모 · 하루 1개)
 
+복합 이모지를 한 글자로 세기 위해 `content`는 `TEXT`에 저장한다. 서버 DTO에서 `countGraphemes`로 길이를 검사한다.
+
 | 컬럼         | 타입                               | 제약                                | 설명                                     |
 | ------------ | ---------------------------------- | ----------------------------------- | ---------------------------------------- |
 | `id`         | `INT GENERATED ALWAYS AS IDENTITY` | `PK`                                | 메모 ID                                  |
 | `spot_id`    | `INT`                              | `NOT NULL, FK -> feeding_spots(id)` | 밥자리 ID                                |
 | `author_id`  | `INT`                              | `NOT NULL, FK -> users(id)`         | 작성 수호집사 ID                         |
 | `memo_date`  | `DATE`                             | `NOT NULL`                          | 메모 날짜 (KST 오늘만 작성·수정 가능)    |
-| `content`    | `VARCHAR(200)`                     | `NOT NULL`                          | 본문 1~200자 (0자 저장 시 row 물리 삭제) |
+| `content`    | `TEXT`                             | `NOT NULL`                          | 본문 1~200자 (0자 저장 시 row 물리 삭제) |
 | `created_at` | `TIMESTAMPTZ`                      | `NOT NULL DEFAULT NOW()`            | 작성 일시                                |
 | `updated_at` | `TIMESTAMPTZ`                      | `NOT NULL DEFAULT NOW()`            | 수정 일시                                |
 
 - **유니크 인덱스**: `UNIQUE (spot_id, memo_date)`
 
 #### 14) `feeding_sos` (급식 SOS)
+
+복합 이모지를 한 글자로 세기 위해 `memo`는 `TEXT`에 저장한다. 서버 DTO에서 `countGraphemes`로 길이를 검사한다.
 
 | 컬럼                    | 타입                               | 제약                                | 설명                                                                       |
 | ----------------------- | ---------------------------------- | ----------------------------------- | -------------------------------------------------------------------------- |
@@ -326,7 +334,7 @@ erDiagram
 | `requester_id`          | `INT`                              | `NOT NULL, FK -> users(id)`         | 요청자(밥자리 작성자) ID                                                   |
 | `target_date`           | `DATE`                             | `NOT NULL`                          | 요청일 (오늘 ~ 다음 주 일요일)                                             |
 | `time_slot`             | `VARCHAR(20)`                      | `NOT NULL`                          | `'MORNING'` \| `'AFTERNOON'` \| `'EVENING'` \| `'ANY'`                     |
-| `memo`                  | `VARCHAR(200)`                     | `NOT NULL`                          | 이웃 수호집사에게 남길 메모 (10~200자)                                     |
+| `memo`                  | `TEXT`                             | `NOT NULL`                          | 이웃 수호집사에게 남길 메모 (10~200자)                                     |
 | `status`                | `VARCHAR(20)`                      | `NOT NULL DEFAULT 'OPEN'`           | `'OPEN'` \| `'ACCEPTED'` \| `'COMPLETED'` \| `'CLOSED'` \| `'EXPIRED'`     |
 | `close_reason`          | `VARCHAR(20)`                      | `NULL` 허용                         | `'OWNER_CLOSED'` \| `'SPOT_DELETED'` \| `'ADMIN_ACTION'` (`CLOSED`일 때만) |
 | `accepted_by_user_id`   | `INT`                              | `NULL, FK -> users(id)`             | 수락자 ID (포기/정지/탈퇴 복귀 시 `NULL`)                                  |
@@ -486,7 +494,7 @@ CREATE TABLE user_neighborhoods (
 CREATE TABLE guardian_applications (
     id                   INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id              INT          NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    intro                VARCHAR(200) NOT NULL,
+    intro                TEXT         NOT NULL,
     status               VARCHAR(20)  NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
     reviewed_by_admin_id INT          REFERENCES admins (id),
     reviewed_at          TIMESTAMPTZ,
@@ -610,8 +618,8 @@ CREATE TABLE cat_cares (
 CREATE TABLE feeding_spots (
     id                 INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     author_id          INT              NOT NULL REFERENCES users (id),
-    alias              VARCHAR(20)      NOT NULL,
-    memo               VARCHAR(200),
+    alias              TEXT             NOT NULL,
+    memo               TEXT,
     lat                DOUBLE PRECISION NOT NULL,
     lng                DOUBLE PRECISION NOT NULL,
     region_name        VARCHAR(40)      NOT NULL,
@@ -653,7 +661,7 @@ CREATE TABLE care_memos (
     spot_id    INT          NOT NULL REFERENCES feeding_spots (id) ON DELETE CASCADE,
     author_id  INT          NOT NULL REFERENCES users (id),
     memo_date  DATE         NOT NULL,
-    content    VARCHAR(200) NOT NULL,
+    content    TEXT         NOT NULL,
     created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     UNIQUE (spot_id, memo_date)
@@ -666,7 +674,7 @@ CREATE TABLE feeding_sos (
     requester_id        INT          NOT NULL REFERENCES users (id),
     target_date         DATE         NOT NULL,
     time_slot           VARCHAR(20)  NOT NULL CHECK (time_slot IN ('MORNING', 'AFTERNOON', 'EVENING', 'ANY')),
-    memo                VARCHAR(200) NOT NULL,
+    memo                TEXT         NOT NULL,
     status              VARCHAR(20)  NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'ACCEPTED', 'COMPLETED', 'CLOSED', 'EXPIRED')),
     close_reason        VARCHAR(20)  CHECK (close_reason IN ('OWNER_CLOSED', 'SPOT_DELETED', 'ADMIN_ACTION')),
     accepted_by_user_id   INT          REFERENCES users (id),
