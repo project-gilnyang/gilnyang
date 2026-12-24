@@ -1,13 +1,9 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 공개 export 진입점
 // 📍 이 파일: apps/admin/src/features/maintenance/index.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — 호출하는 모듈 및 담당 정책의 협업 계약 확인. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 구현(2026-12-24) — 어드민 `A5` 서비스 점검 설정 화면
+// 🔗 협력 및 연결 — app/(console)/maintenance/page.tsx가 MaintenancePage를 가져다 써요.
+// 📚 근거 — 01 §7.3(`A5`), Figma `646:811`
 //
-// 어드민 담당 화면: A5 — 서비스 점검
-// 사용자 GET 점검 및 어드민 전체는 점검 가드 예외.
-// GET /api/admin/v1/maintenance | 가드 Adm | 점검 설정
-// PUT /api/admin/v1/maintenance | 가드 Adm | 점검 저장 (즉시 적용)
-// 서버 상태 TanStack Query; Zustand 화면 상태만, persist 금지. 자동 생성 API 직접 수정 금지.
-export {};
+// 어드민 API: GET·PUT /api/admin/v1/maintenance (가드 Adm, 점검 가드 예외 — 점검 중에도 운영자는 쓸 수 있어요)
+export { MaintenancePage } from './components/MaintenancePage';

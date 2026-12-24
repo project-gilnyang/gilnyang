@@ -384,7 +384,30 @@ A 담당 사용자 요청·Claude 작성·테스트(브랜치 `feat/admin-mainte
 - **저장 방식:** `maintenance_settings`의 `id = 1` 행을 upsert로 저장한다(행이 없을 수 있음). `updated_by_admin_id`에 마지막으로 저장한 운영자 id를 남긴다. 변환은 사용자용 `MaintenanceService`를 `exports`로 열어 그대로 재사용했다.
 - **검사 규칙:** 시각은 시간대(`+09:00`·`Z`)가 붙은 ISO 문자열 또는 `null`이다(시간대가 없으면 서버가 UTC로 잘못 읽을 수 있어 400). 종료가 시작보다 앞서면 400이고 한쪽만 있는 것은 허용한다(화면의 시간 상자만 숨겨짐, 사용자 결정 2026-12-24, 정책 미개정). 안내 문구는 `GraphemeLength(0, 100)`로 이모지 1자로 세며 앞뒤 공백을 지우고 비면 `null`로 저장한다. `maintenance_settings.message`는 PR #182에서 TEXT가 되어 DB가 길이를 막지 않으므로 이 검사가 유일한 방어선이다.
 - **검증:** 새 HTTP 시험 14개(쿠키 없음 401, 조회 빈 상태·저장 후 조회, UTC 저장값·저장자 id 전달, 끄기, 한쪽만 있는 시각, 종료<시작·시간대 없음·잘못된 날짜 400, 문구 공백·이모지 100/101자, 필드 누락·잘못된 타입·모르는 필드 400)와 변이 시험 4종(순서 검사 제거·trim 제거·시간대 검사 제거·저장자 id 제거가 모두 실패함), server typecheck·lint·전체 시험 999개, `openapi`·`generate`로 어드민 훅(`useGetMaintenance`·`usePutMaintenance`)·zod(`PutMaintenanceBody`) 생성, api·admin·web typecheck를 확인했다.
-- **미검증:** 공용 개발 DB(SSM 터널)에서 실제 upsert(행이 없을 때·있을 때, `updated_at` 갱신)와 점검을 켠 뒤 사용자 API가 503이 되는 실제 흐름, 운영 환경. DB를 가짜로 둔 시험이다. **미구현:** `A5` 화면.
+- **미검증:** 점검을 켠 뒤 사용자 API가 503이 되는 실제 흐름, 운영 환경(공용 개발 DB의 실제 upsert는 2026-12-24 curl로 `login-as` → `PUT` → `GET`과 DB 행(UTC 저장값·`updated_by_admin_id`)을 확인했고 Swagger에서도 확인했으며, 확인용 행은 지워 0행으로 되돌렸다). 화면은 아래 절.
+
+### 어드민 점검 설정 화면 `A5` (2026-12-24)
+
+A 담당 사용자 요청·Claude 작성(브랜치 `feat/fe-admin-maintenance`, 정책 01 §7.3, Figma `A5` `646:811`)이다. 위 서버 API(`GET`·`PUT /maintenance`)에 연결했다.
+
+| 파일                                                     | 역할                                                                                                            |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `apps/admin/src/app/(console)/maintenance/page.tsx`      | 경로 연결(공통 셸은 `(console)/layout.tsx`)                                                                     |
+| `features/maintenance/components/MaintenancePage.tsx`    | 머리말, 불러오는 중(Skeleton)·실패(다시 시도)·성공 분기                                                         |
+| `.../MaintenanceForm.tsx`                                | 왼쪽 "점검 설정" 폼(안내·스위치·시작/종료·본문·저장)                                                            |
+| `.../MaintenancePreview.tsx`                             | 오른쪽 "미리보기 · 점검 화면"(사용자 `㊽-1` 축소판)                                                             |
+| `.../MaintenancePage.css.ts`                             | 스타일(theme 토큰, 새 색 없음)                                                                                  |
+| `hooks/useMaintenance.ts`                                | `useGetMaintenance` 조회(재시도 끔)                                                                             |
+| `hooks/useMaintenanceForm.ts`                            | 폼 상태, 입력 → `PUT` 본문 변환, 순서 검사, 저장·캐시 갱신·스낵바                                               |
+| `packages/shared/src/utils/maintenance-time.ts`          | `isoToKstInputValue`·`kstInputValueToIso`(입력칸 ↔ 서버 ISO, Vitest 추가)                                       |
+| `packages/shared/src/constants/maintenance.constants.ts` | 점검 화면 제목·기본 문구·이모지·시간 상자 제목(사용자 화면과 미리보기가 공유, web `constants.ts`가 다시 내보냄) |
+
+- **시각 처리:** 시작·종료는 브라우저 `datetime-local` 입력칸이며 값은 브라우저 시간대와 상관없이 항상 한국 시간이다. 저장할 때 `+09:00`을 붙이고, 불러올 때 `toKst`로 한국 시간으로 바꾼다. 한국은 서머타임이 없어 고정 오프셋이 안전하다. 없는 날짜(2월 30일)와 형식 오류는 `null`(= 시각 없음)로 본다. 좁은 폭에서 달력 아이콘이 날짜 글자를 가려서, `showPicker()`를 지원하는 브라우저에서는 아이콘을 숨기고 칸을 누르면 달력이 열리게 했다(지원하지 않으면 아이콘을 그대로 둠). 라벨(`시작`·`종료`) 글자를 눌렀을 때 브라우저가 입력칸에 전달하는 클릭으로는 달력을 열지 않는다(클릭 위치가 입력칸 안일 때만 열기). 날짜 칸 + 시·분 선택 목록(24시간)도 시험했으나 다른 입력칸과 통일성이 떨어지고 시·분이 한꺼번에 보이는 것이 과해서 되돌렸다(2026-12-24, 사용자 결정). 12시간 표기와 오전/오후 칸 순서는 브라우저가 정해 바꿀 수 없다.
+- **검사:** 종료가 시작보다 앞서면(날짜 포함 비교, 밤 10시 ~ 다음 날 새벽 2시는 정상) 시간 칸 아래 오류와 함께 저장 버튼을 막는다. 한쪽만 입력하면 "점검 화면에 시간이 보이지 않아요" 경고를 띄운다(저장은 허용, 서버 규칙과 같음). 본문은 `useCharLimit`으로 100자(이모지 1자)이며 비우면 기본 문구가 나간다.
+- **저장:** 확인 창 없이 즉시 적용한다(정책). 성공하면 서버가 돌려준 값으로 `GET` 캐시와 폼을 맞추고 스낵바로 알린다(켬/끔/그 밖). 400은 서버 문구를, 그 밖은 기본 문구를 보인다(401은 전역 처리).
+- **시안과 다른 점(사용자 확인 필요, 정책 미개정):** ① 시작·종료는 글자 입력이 아니라 브라우저 날짜·시간 선택칸(표시 모양은 브라우저 언어를 따름) ② 노란 안내 색은 시안 `#FFF6E0`·`#6F5210`과 같은 토큰이 없어 `bg.warningWeak`·`fg.warningContrast` ③ 스위치 꺼짐 색은 시안에 없어 `fg.disabled` ④ 시안 본문 설명의 `` ` `` 문자를 굵은 글씨로 ⑤ 한쪽만 입력했을 때 경고 문구 추가 ⑥ 시안의 2단 폭(640+456)은 1280 화면에서 줄어들도록 `minmax(0, …)`.
+- **검증:** shared Vitest 57개(새 변환 함수 5개, `TZ`가 서울·UTC·LA·오클랜드일 때 모두 통과), admin·web·shared typecheck·lint·Prettier, 개발 서버(3001)에서 `/maintenance` 컴파일(200)과 `login-as` → 같은 주소 `GET /api/admin/v1/maintenance` 응답을 확인했다.
+- **미검증:** 브라우저에서 시안 비교(미리보기 위치·간격 포함), 저장·스낵바·오류 표시 동작, 스위치 모양, Safari의 날짜·시간 선택칸과 칸을 눌렀을 때 달력이 열리는지(`showPicker`), 점검을 켠 뒤 사용자 앱이 `㊽-1`로 바뀌는 흐름. admin에는 테스트 도구가 없어 화면 단위 테스트는 없다.
 
 ### 토큰 갱신 `POST /auth/refresh`·로그아웃 `POST /auth/logout` (2026-12-21)
 

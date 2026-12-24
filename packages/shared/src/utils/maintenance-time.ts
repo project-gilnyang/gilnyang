@@ -26,6 +26,7 @@ export function formatMaintenancePeriod(
 ): string | null {
   if (!startAt || !endAt) return null;
 
+  //한국 시간으로 바꿔줌
   const start = toKst(startAt);
   const end = toKst(endAt);
   if (!start.isValid() || !end.isValid()) return null;
@@ -34,4 +35,39 @@ export function formatMaintenancePeriod(
   return isSameDay
     ? `${start.format(DATE_TIME_FORMAT)} ~ ${end.format(TIME_FORMAT)}`
     : `${start.format(DATE_TIME_FORMAT)} ~ ${end.format(DATE_TIME_FORMAT)}`;
+}
+
+// ──────────────────────────────────────────────────────────────
+// 어드민 A5 입력칸(`<input type="datetime-local">`) ↔ 서버 ISO 문자열 변환 (2026-12-24 추가)
+//
+// datetime-local 입력칸은 시간대 없이 `2026-12-03T02:00` 모양의 값만 다뤄요.
+// 서버(`PUT /maintenance`)는 시간대가 붙은 ISO 문자열(`2026-12-03T02:00:00+09:00`)만 받아요.
+// 브라우저 기기의 시간대와 상관없이 "입력칸의 값은 항상 한국 시간"으로 보려고 여기서 직접 바꿔요.
+// 한국은 서머타임이 없어서 `+09:00`을 고정으로 붙여도 안전해요.
+// ──────────────────────────────────────────────────────────────
+
+const INPUT_VALUE_FORMAT = 'YYYY-MM-DDTHH:mm';
+const INPUT_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
+
+/** 서버가 내려준 ISO 문자열을 입력칸 값(`2026-12-03T02:00`, 한국 시간)으로 바꾼다. 없거나 읽을 수 없으면 빈 문자열. */
+export function isoToKstInputValue(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const time = toKst(iso);
+  return time.isValid() ? time.format(INPUT_VALUE_FORMAT) : '';
+}
+
+/**
+ * 입력칸 값(한국 시간)을 서버로 보낼 ISO 문자열(`2026-12-03T02:00:00+09:00`)로 바꾼다.
+ * 비었거나 형식이 맞지 않거나 없는 날짜(2월 30일 등)면 `null`(= 시각 없음).
+ */
+export function kstInputValueToIso(value: string): string | null {
+  const trimmed = value.trim();
+  if (!INPUT_VALUE_PATTERN.test(trimmed)) return null;
+  const withSeconds = trimmed.length === INPUT_VALUE_FORMAT.length ? `${trimmed}:00` : trimmed;
+  const iso = `${withSeconds}+09:00`;
+  const time = toKst(iso);
+  // 2월 30일 같은 값은 dayjs가 다음 달로 넘겨 버려서, 되돌려 봤을 때 같은 날짜인지 한 번 더 확인해요.
+  return time.isValid() && time.format(INPUT_VALUE_FORMAT) === withSeconds.slice(0, 16)
+    ? iso
+    : null;
 }
