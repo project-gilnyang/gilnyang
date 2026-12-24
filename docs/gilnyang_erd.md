@@ -118,8 +118,8 @@ erDiagram
 | `id`           | `INT GENERATED ALWAYS AS IDENTITY` | `PK`                               | 동네 설정 ID                                    |
 | `user_id`      | `INT`                              | `NOT NULL, FK -> users(id)`        | 수호집사 회원 ID                                |
 | `slot`         | `SMALLINT`                         | `NOT NULL, CHECK (slot IN (1, 2))` | `1`: 동네 1(필수), `2`: 동네 2(선택, 삭제 불가) |
-| `region_code`  | `VARCHAR(20)`                      | `NOT NULL`                         | 행정동 코드 (중복 선택 방지용)                  |
-| `region_name`  | `VARCHAR(60)`                      | `NOT NULL`                         | 행정동명 (예: `마포구 연남동`)                  |
+| `region_code`  | `VARCHAR(20)`                      | `NOT NULL`                         | 법정동 코드 (중복 선택 방지용)                  |
+| `region_name`  | `VARCHAR(60)`                      | `NOT NULL`                         | 법정동명 (예: `마포구 연남동`)                  |
 | `lat`          | `DOUBLE PRECISION`                 | `NOT NULL`                         | 동네 중심 위도 (반경 3km 기준)                  |
 | `lng`          | `DOUBLE PRECISION`                 | `NOT NULL`                         | 동네 중심 경도                                  |
 | `locked_until` | `TIMESTAMPTZ`                      | `NOT NULL`                         | 설정/변경 직후 `+14일` (동네별 쿨타임)          |
@@ -162,8 +162,8 @@ erDiagram
 | `id`             | `INT GENERATED ALWAYS AS IDENTITY` | `PK`                                                          | 신청 동네 ID                         |
 | `application_id` | `INT`                              | `NOT NULL, FK -> guardian_applications(id) ON DELETE CASCADE` | 신청 ID                              |
 | `slot`           | `SMALLINT`                         | `NOT NULL, CHECK (slot IN (1, 2))`                            | `1`: 동네 1(필수), `2`: 동네 2(선택) |
-| `region_code`    | `VARCHAR(20)`                      | `NOT NULL`                                                    | 행정동 코드                          |
-| `region_name`    | `VARCHAR(60)`                      | `NOT NULL`                                                    | 행정동명                             |
+| `region_code`    | `VARCHAR(20)`                      | `NOT NULL`                                                    | 법정동 코드                          |
+| `region_name`    | `VARCHAR(60)`                      | `NOT NULL`                                                    | 법정동명                             |
 | `lat`            | `DOUBLE PRECISION`                 | `NOT NULL`                                                    | 동네 중심 위도                       |
 | `lng`            | `DOUBLE PRECISION`                 | `NOT NULL`                                                    | 동네 중심 경도                       |
 
@@ -226,7 +226,7 @@ erDiagram
 | `note`               | `VARCHAR(100)`                     | `NULL` 허용                    | 특징 & 한 줄 안부 (0~100자)                                                      |
 | `lat`                | `DOUBLE PRECISION`                 | `NOT NULL`                     | 마주친 위치 위도                                                                 |
 | `lng`                | `DOUBLE PRECISION`                 | `NOT NULL`                     | 마주친 위치 경도                                                                 |
-| `region_name`        | `VARCHAR(40)`                      | `NOT NULL`                     | 카드 표기용 행정동 (`구+동`, 예: `마포구 연남동`)                                |
+| `region_name`        | `VARCHAR(40)`                      | `NOT NULL`                     | 카드 표기용 법정동 (`구+동`, 예: `마포구 연남동`)                                |
 | `is_rare`            | `BOOLEAN`                          | `NOT NULL DEFAULT FALSE`       | 레어 여부 (기본 2%, 현장인증 4%, 동일 사진 0% 추첨)                              |
 | `is_field_verified`  | `BOOLEAN`                          | `NOT NULL DEFAULT FALSE`       | 현장인증 여부 (카메라 촬영 등록 시 `TRUE`)                                       |
 | `is_emergency`       | `BOOLEAN`                          | `NOT NULL DEFAULT FALSE`       | 긴급 체크 여부 (작성자 제외 반경 3km 수호집사 알림 발송용)                       |
@@ -274,7 +274,7 @@ erDiagram
 | `memo`               | `TEXT`                             | `NULL` 허용                 | 밥자리 메모 (고정 정보, 0~200자)                          |
 | `lat`                | `DOUBLE PRECISION`                 | `NOT NULL`                  | 상세 위치 위도                                            |
 | `lng`                | `DOUBLE PRECISION`                 | `NOT NULL`                  | 상세 위치 경도                                            |
-| `region_name`        | `VARCHAR(40)`                      | `NOT NULL`                  | 행정동 (`구+동`)                                          |
+| `region_name`        | `VARCHAR(40)`                      | `NOT NULL`                  | 법정동 (`구+동`)                                          |
 | `address`            | `VARCHAR(120)`                     | `NOT NULL`                  | 상세 주소 (본인 상세·어드민 `A6-3` 노출)                  |
 | `total_feed_count`   | `INTEGER`                          | `NOT NULL DEFAULT 0`        | 누적 급식 횟수 (일 단위 1회)                              |
 | `is_hidden_by_admin` | `BOOLEAN`                          | `NOT NULL DEFAULT FALSE`    | 운영자 숨김 여부 (`A6`)                                   |
