@@ -19,6 +19,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RequestUser } from '../common/decorators/req-user.decorator.js';
 import type { Tx } from '../common/transaction/transaction.types.js';
 import type { PrismaService } from '../database/prisma.service.js';
+import type { S3StorageService } from '../uploads/s3-storage.service.js';
 import type { InviteCodeService } from '../invite-codes/invite-codes.service.js';
 import type { NeighborhoodService } from '../neighborhoods/neighborhoods.service.js';
 import type { NeighborhoodSearchService } from '../neighborhoods/neighborhood-search.service.js';
@@ -88,6 +89,7 @@ function setup() {
     inviteCodeService as unknown as InviteCodeService,
     { db: { transaction } } as unknown as PrismaService,
     neighborhoodSearch as unknown as NeighborhoodSearchService,
+    {} as S3StorageService,
   );
   return {
     service,

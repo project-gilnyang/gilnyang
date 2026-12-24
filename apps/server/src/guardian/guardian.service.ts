@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/guardian/guardian.service.ts
-// 🔨 상태: reject·approve 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · 409 오류 문구(message) 추가(2026-12-21) · approve에 A promote 연결(2026-12-21, 실패하면 409 APPLICATION_STATE_CHANGED) · approve에 C setInitial 연결 · 승급 API 4개(코드 확인 · 코드 승급 · 승급 B 신청 · 내 심사 중 신청) 구현 · 동네 값을 C verifyRegion으로 확인(2026-12-23).
+// 🔨 상태: reject·approve 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · 409 오류 문구(message) 추가(2026-12-21) · approve에 A promote 연결(2026-12-21, 실패하면 409 APPLICATION_STATE_CHANGED) · approve에 C setInitial 연결 · 승급 API 4개(코드 확인 · 코드 승급 · 승급 B 신청 · 내 심사 중 신청) 구현 · 동네 값을 C verifyRegion으로 확인(2026-12-23) · 탈퇴 정리 removeAllByUser 구현(2026-12-24, 증빙 사진 파일은 커밋 후 S3 삭제).
 // 🔗 협력 및 연결 — guardian.controller.ts, guardian.module.ts, guardian.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.17 승급 심사 처리 — `GuardianApplicationService.approve` · `reject` (✅ 2026.12.04)
@@ -20,7 +20,7 @@
 // `GuardianApplicationService.approve` / `reject(tx, id, adminId)` | 승급 B 심사 처리 (승인 시 C `setInitial` + A `promote`) | **함수 안**: 신청자 `PROMOTION_RESULT` | E `A2`
 // `GuardianApplicationService.removeAllByUser(tx, userId)` | 탈퇴자의 승급 B 신청 · 증빙 사진 · 희망 동네 삭제, 사진 파일은 커밋 후 S3 삭제 | 없음 | A 탈퇴
 
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import type { Tx } from '../common/transaction/transaction.types.js';
 import type { RequestUser } from '../common/decorators/req-user.decorator.js';
 import { GuardianRepository } from './guardian.repository.js';
@@ -30,6 +30,7 @@ import { afterCommit } from '../common/transaction/after-commit.js';
 import { UsersService } from '../users/users.service.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { InviteCodeService } from '../invite-codes/invite-codes.service.js';
+import { S3StorageService } from '../uploads/s3-storage.service.js';
 import { NeighborhoodService } from '../neighborhoods/neighborhoods.service.js';
 import {
   NeighborhoodSearchService,
@@ -104,6 +105,8 @@ function toInitialRegions(regions: VerifiedRegion[]) {
 
 @Injectable()
 export class GuardianApplicationService {
+  readonly #logger = new Logger(GuardianApplicationService.name);
+
   constructor(
     private readonly guardianRepository: GuardianRepository,
     private readonly notificationService: NotificationService,
@@ -112,6 +115,7 @@ export class GuardianApplicationService {
     private readonly inviteCodeService: InviteCodeService,
     private readonly prismaService: PrismaService,
     private readonly neighborhoodSearch: NeighborhoodSearchService,
+    private readonly s3Storage: S3StorageService,
   ) {}
 
   // ── 승급 API (04 §8.3, 2026-12-23) ─────────────────────────
@@ -309,5 +313,35 @@ export class GuardianApplicationService {
         targetType: 'MY_HOME',
       }),
     );
+  }
+
+  // ── 탈퇴 정리 (A 탈퇴가 부름, 01 §6.7 · 04 §9.1) ─────────────
+
+  /**
+   * 탈퇴자의 승급 B 신청을 모두 지워요(심사 중 · 승인 · 반려 모두). 신청서 · 증빙 사진 행 · 희망 동네 행.
+   * 증빙 사진 파일은 **커밋된 뒤에만** 비공개 버킷에서 지워요. 롤백되면 파일은 그대로 남아요.
+   * 파일 삭제가 실패해도 탈퇴는 이미 커밋됐으니 되돌리지 않고, 지우지 못한 키를 로그로 남겨요.
+   * 알림은 없어요.
+   *
+   * ⚠️ 신청서에 들어간 사진만 지워요. 골랐다가 빼거나 신청하지 않은 업로드는 DB에 기록이 없어서
+   * 여기서 지울 수 없어요(공용 업로드 정리 규칙은 B · E와 따로 논의 중, 2026-12-24).
+   */
+  async removeAllByUser(tx: Tx, userId: number): Promise<void> {
+    const applicationIds = await this.guardianRepository.findApplicationIdsByUser(tx, userId);
+    if (applicationIds.length === 0) return;
+
+    // 행을 지우기 전에 키를 읽어요. 지운 뒤에는 파일 위치를 알 수 없어요.
+    const imageKeys = await this.guardianRepository.findApplicationImageKeys(tx, applicationIds);
+    await this.guardianRepository.deleteApplications(tx, applicationIds);
+    if (imageKeys.length === 0) return;
+
+    afterCommit(tx, async () => {
+      const failedKeys = await this.s3Storage.deleteObjects('private', imageKeys);
+      if (failedKeys.length > 0) {
+        this.#logger.warn(
+          `탈퇴자(userId ${userId}) 증빙 사진 ${failedKeys.length}개를 S3에서 지우지 못했어요: ${failedKeys.join(', ')}`,
+        );
+      }
+    });
   }
 }
