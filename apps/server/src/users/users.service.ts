@@ -9,6 +9,7 @@
 // 권한·상태·트랜잭션 처리. 남의 테이블 쓰기는 주인 함수에 tx 전달. 알림 afterCommit.
 // 탈퇴 익명화 및 14일 재가입 차단; 다른 담당의 삭제 함수 호출. Cron ③은 매일 03:00 KST.
 // DELETE /api/v1/users/me | 가드 M, A, S | 탈퇴 (익명화 · 14일 해시 · B · C · D · E 함수 호출)
+//   (2026-12-24 논의) 프로필 사진 파기 시 이전·미제출 업로드 포함을 위해 afterCommit에서 `private/profile/${userId}/` prefix 일괄 삭제(`deleteByPrefix`) 권장.
 // GET /api/v1/me | 가드 M, A, S | 내 정보 + 최근 승급 신청 상태 (`MY1`~`MY4`)
 // PATCH /api/v1/me/profile | 가드 M, A, S | 닉네임 2~10자 · 사진. 중복 · 금칙어 → `MY6`
 // 담당 간 계약 (해당 함수만 구현, 전체 담당 목록 참고):
