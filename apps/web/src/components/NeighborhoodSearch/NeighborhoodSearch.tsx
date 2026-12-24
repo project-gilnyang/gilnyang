@@ -2,7 +2,7 @@
 // 👤 담당: C — 동네 검색 공용 부품
 // 📍 이 파일: apps/web/src/components/NeighborhoodSearch/NeighborhoodSearch.tsx
 // 🔗 협력 및 연결 — D 승급 화면과 C 마이페이지 동네 화면이 사용. useGetNeighborhoodsSearch, RegionPreview.
-// 📚 근거 — 03 §6.12, Figma `92:2`~`92:96`. 동네 기준은 법정동(사용자 결정, 정책 미개정).
+// 📚 근거 — 03 §6.12, Figma `92:2`~`92:96`. 동네 기준은 법정동(2026-12-23 사용자 결정).
 // ══════════════════════════════════════════════════════════════
 // 제목 · 뒤로 가기는 쓰는 화면이 그린다. 한 번에 한 곳을 골라 onConfirm으로 돌려준다.
 'use client';

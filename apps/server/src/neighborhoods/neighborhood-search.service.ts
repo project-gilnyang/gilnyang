@@ -3,7 +3,7 @@
 // 📍 이 파일: apps/server/src/neighborhoods/neighborhood-search.service.ts
 // 🔨 상태: 구현(2026-12-23)
 // 🔗 협력 및 연결 — neighborhoods.controller.ts가 사용, kakao-local.client.ts를 호출.
-// 📚 근거 — 03 §6.12 (법정동 기준: 사용자 결정, 정책 미개정)
+// 📚 근거 — 03 §6.12 (법정동 기준)
 // ══════════════════════════════════════════════════════════════
 
 import { Injectable } from '@nestjs/common';

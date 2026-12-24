@@ -6,7 +6,7 @@
 // 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
 // GET /api/v1/neighborhoods/search | 가드 M, A, S
-// 법정동 검색 (위저드 · 마이 공용) — 사용자 결정, 정책 미개정(정책 03은 행정동)
+// 법정동 검색 (위저드 · 마이 공용) — 2026-12-23 사용자 결정, 03 §6.12
 // class-validator + Swagger @ApiProperty; 실제 필드/타입은 담당 정책 §8 확인. 이모지 길이는 GraphemeLength.
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';

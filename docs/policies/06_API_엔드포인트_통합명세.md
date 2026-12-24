@@ -144,7 +144,7 @@ flowchart LR
 | 4   | GET    | `/feeding-spots/:spotId`  | M, A, G, S | 상세 + `view`(D `getSpotSosView`). 이웃 응답에 `address` 없음                                                                |
 | 5   | PATCH  | `/feeding-spots/:spotId`  | M, A, G, S | 수정 (활성 SOS면 위치 변경 `400`)                                                                                            |
 | 6   | DELETE | `/feeding-spots/:spotId`  | M, A, G, S | 삭제 (쿼리 `expectedSosStatus=NONE\|OPEN\|ACCEPTED` → `409`, D 함수로 SOS 마감 · 오늘 기록 정리)                             |
-| 7   | GET    | `/neighborhoods/search`   | M, A, S    | 행정동 검색 (위저드 · 마이 공용)                                                                                             |
+| 7   | GET    | `/neighborhoods/search`   | M, A, S    | 법정동 검색 (위저드 · 마이 공용)                                                                                             |
 | 8   | GET    | `/me/neighborhoods`       | M, A, G, S | 활동 동네                                                                                                                    |
 | 9   | POST   | `/me/neighborhoods`       | M, A, G, S | 동네 2 추가 (+14일)                                                                                                          |
 | 10  | PATCH  | `/me/neighborhoods/:slot` | M, A, G, S | 동네 바꾸기 (14일 안이면 `400`)                                                                                              |

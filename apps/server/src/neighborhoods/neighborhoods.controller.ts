@@ -5,7 +5,7 @@
 // 🔗 협력 및 연결 — neighborhoods.module.ts가 등록, neighborhood-search.service.ts 호출, dto/get-neighborhoods-search.dto.ts 사용.
 // 📚 근거 — 00 공통, 03 §6.12, 06 API.
 //    관련 정책 절: 6.12 동네 검색 `NeighborhoodSearch` (1~3주차에 먼저 — D가 기다림)
-//    동네 기준은 법정동 (2026-12-23 사용자 결정, 정책·ERD의 "행정동" 표기는 미개정)
+//    동네 기준은 법정동 (2026-12-23 사용자 결정, 정책 03·06·ERD 반영)
 //
 // DTO 검증, Swagger, 가드 적용. 서비스 호출만; DB 직접 접근 금지.
 // 동네 1~2곳, 변경 14일 제한, 중심 반경 3km; PostGIS 사용.
