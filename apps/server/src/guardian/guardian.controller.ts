@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — HTTP 진입점
 // 📍 이 파일: apps/server/src/guardian/guardian.controller.ts
-// 🔨 상태: 구현(2026-12-23) — 승급 API 4개. `invite-codes/check`는 정책 04 · 06에 없는 API(Figma `인증하기`, 사용자 결정, 정책 미개정).
+// 🔨 상태: 구현(2026-12-23) — 승급 API 4개. `invite-codes/check`는 Figma `인증하기` 단계용(04 §8.3 16번 · 06, 2026-12-24 정책 반영 확인).
 // 🔗 협력 및 연결 — guardian.module.ts, guardian.repository.ts, guardian.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.17 승급 심사 처리 — `GuardianApplicationService.approve` · `reject` (✅ 2026.12.04)
