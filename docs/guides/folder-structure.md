@@ -32,7 +32,7 @@ docs/        정책, ERD, 개발 가이드, 약관 작업 공간
   - `(app)/` 바로 아래에 cats·me 하위 화면, feeding-sos·feeding-spots·guardian·login·maintenance·notices·notifications·privacy·suspended·terms를 둔다. B의 `cats/new/`는 page.tsx와 CatRegisterClient.tsx를 함께 둔다.
   - `ui-preview/`는 개발 전용이며 두 그룹 밖에 둔다(공통 미리보기 최대 960px).
   - **사용자 결정, 정책 미개정** — 정책 02·07의 경로 `app/cats/[catId]/opengraph-image.tsx`는 이 구조에서 `app/(app)/cats/[catId]/opengraph-image.tsx`에 해당한다. B가 구현한 공유 이미지와 상세 페이지를 같은 디렉터리에 두며, 상세 화면은 상위 그룹의 AppLayout을 사용한다.
-- `apps/admin/src/app`: Next.js App Router 진입점·레이아웃·경로. 사이드바가 있는 화면은 Route Group `(console)`에 두고 로그인은 밖에 둔다. 모달·빈 목록은 별도 URL을 만들지 않는다. 세부 URL은 2026-12-14 Figma 기준 제안이며 팀 확인 대상이다. 홈을 제외한 페이지 파일은 동작 구현이 아닌 스텁이다.
+- `apps/admin/src/app`: Next.js App Router 진입점·레이아웃·경로. 사이드바가 있는 화면은 Route Group `(console)`에 두고 로그인은 밖에 둔다. 모달·빈 목록은 별도 URL을 만들지 않는다. 공지 A4는 아래 경로를 사용한다. 아직 스텁인 화면의 URL은 담당자 확인 대상이다.
 - 프론트엔드 `src/features`: 화면 기능별 컴포넌트와 훅. `features/*`는 다른 `features/*`를 직접 import하지 않으며, 여러 담당이 함께 쓰는 웹 공용 컴포넌트(예: `PhotoUploader`)는 `src/components/`에 둔다. `components`, `hooks`, `providers` 등은 앱 공통 UI 기반이며 도메인 소유권을 바꾸지 않는다.
   - web `features/legal/content/`(E)에는 네이버 로그인 검수용 제출본에서 생성한 `terms.ts`와 `privacy.ts`를 둔다. `features/legal/components/LegalPage`는 이 데이터로 장·조 제목, 중첩 목록, 강조와 표를 그린다. 모바일에서 넓은 표는 표 영역 안에서만 가로로 스크롤한다. 앱 실행 중에 Markdown 파일을 읽지 않는다.
 - `apps/server/src/<domain>`: 도메인 모듈. 필요에 따라 controller(HTTP), service(정책·유스케이스), repository(저장소 접근), DTO(요청 검증), module(의존성 연결), 테스트(`*.test.ts`)를 둔다.
@@ -112,6 +112,14 @@ import { Skeleton } from '@gilnyang/ui';
 - 성공 시 `rows`에는 서버가 보낸 한 페이지, `totalCount`에는 조건에 맞는 전체 건수를 전달한다. `@gilnyang/ui`의 `ADMIN_PAGE_SIZE`는 20이다. 브라우저에서 행을 다시 자르지 않는다. 기본 표기는 `전체 N건`이며 `formatTotal`을 생략할 수 있다.
 - 최초 로딩에만 표 스켈레톤 10행을 표시한다. 성공 0건은 `emptyMessage`, 실패는 `ErrorState`와 `onRetry`를 사용한다. 재시도 중에는 `retrying`을 전달한다.
 - 페이지 번호가 두 개 이상 빠지는 구간에만 생략 부호를 표시한다. 루트에서 `pnpm --filter @gilnyang/ui test`로 검사한다.
+
+### 어드민 공지 A4
+
+- `apps/admin/src/app/(console)/notices`의 목록, `new`, `[noticeId]`, `[noticeId]/edit`가 `features/notices`의 화면을 연결한다. A4-3은 상세 안의 삭제 모달, A4-4는 목록 0건 상태다.
+- `?page=`는 1부터 시작한다. 새 공지는 1페이지 기준 상세로, 수정은 기존 페이지 기준 상세로, 삭제는 기존 목록으로 이동한다. 마지막 페이지가 사라지면 최신 응답의 `totalCount`로 공통 표가 보정한다. 목록은 상단에 `게시한 공지 N개`를 표시하고 하단 `formatTotal`에는 정렬 안내를 넣는다.
+- `NoticeForm`은 작성·수정에서 같은 입력을 쓰고, `NoticePreview`는 제목·본문과 KST 게시일(작성 중에는 오늘)을 받는다. 어드민 미리보기는 사용자 읽음 기록을 남기지 않는다. 생성된 Zod 스키마에 공백과 글자 수 검사를 추가한다. 공통 오류 코드 문구를 우선하고, 400은 정책 00 §5.2의 서버 문구, 404는 승인된 안내를 사용한다. 표시할 문구가 없는 네트워크·500 등의 오류에는 등록·수정 시 “저장하지 못했어요. 잠시 후 다시 시도해 주세요.”, 삭제 시 “삭제하지 못했어요. 잠시 후 다시 시도해 주세요.”를 Snackbar로 표시한다. 공지 변경 요청은 오프라인에서 재연결을 기다리지 않으며 실패해도 입력값과 삭제 모달을 유지한다.
+- 개발 전용 [오프라인 미리보기](http://localhost:3001/notices/ui-preview)는 메모리 데이터만 사용한다. 작성·수정·삭제는 새로고침하면 초기화된다. `?case=many&page=3`에서 마지막 1건 삭제, `?case=empty`·`loading`·`fetching`·`error`에서 목록 상태, `?case=fail`에서 변경 실패, `?view=detail&id=999`에서 404 안내를 확인한다. 운영 빌드에서는 개발용 모듈을 가져오지 않고 `notFound()`를 호출한다.
+- 루트에서 `PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=error pnpm --filter @gilnyang/admin test`로 입력 검증, URL과 오류 문구의 단위 테스트를 실행한다.
 
 ### A·C 목록 조회 예시
 
