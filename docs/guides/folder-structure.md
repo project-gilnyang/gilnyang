@@ -32,6 +32,7 @@ docs/        정책, ERD, 개발 가이드, 약관 작업 공간
   - `(app)/` 바로 아래에 cats·me 하위 화면, feeding-sos·feeding-spots·guardian·login·maintenance·notices·notifications·privacy·suspended·terms를 둔다. B의 `cats/new/`는 page.tsx와 CatRegisterClient.tsx를 함께 둔다.
   - 밥자리 등록(`㊷`·`㊸`)은 `(app)/feeding-spots/new`가 `features/feeding-spots`의 `SpotCreatePage`를 그린다. 저장 호출은 `hooks/useSpotCreate.ts`, 서버는 `feeding-spots/spot-create.service.ts`다.
   - 밥자리 삭제(`⑥-1`~`⑥-3`)는 상세의 `components/SpotOwnerMenu.tsx`와 `hooks/useSpotDelete.ts`, 서버는 `feeding-spots/spot-delete.service.ts`다.
+  - 밥자리 수정(`㊹`·`㊹-1`)은 `(app)/feeding-spots/[spotId]/edit`의 `SpotEditPage`와 `hooks/useSpotUpdate.ts`, 서버는 `feeding-spots/spot-update.service.ts`다. 등록과 수정은 `components/SpotForm.tsx`를 함께 쓴다.
   - `ui-preview/`는 개발 전용이며 두 그룹 밖에 둔다(공통 미리보기 최대 960px).
   - **사용자 결정, 정책 미개정** — 정책 02·07의 경로 `app/cats/[catId]/opengraph-image.tsx`는 이 구조에서 `app/(app)/cats/[catId]/opengraph-image.tsx`에 해당한다. B가 구현한 공유 이미지와 상세 페이지를 같은 디렉터리에 두며, 상세 화면은 상위 그룹의 AppLayout을 사용한다.
 - `apps/admin/src/app`: Next.js App Router 진입점·레이아웃·경로. 사이드바가 있는 화면은 Route Group `(console)`에 두고 로그인은 밖에 둔다. 모달·빈 목록은 별도 URL을 만들지 않는다. 공지 A4는 아래 경로를 사용한다. 아직 스텁인 화면의 URL은 담당자 확인 대상이다.
