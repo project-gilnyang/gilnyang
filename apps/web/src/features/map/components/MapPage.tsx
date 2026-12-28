@@ -6,7 +6,7 @@
 // 📚 근거 — 03 §4 화면 ①~③·①-1, §6.2 홈 지도, §6.3 카드 오버레이.
 //
 // 밥자리 핀은 열린 급식 SOS가 있으면 🚨, 없으면 🍚다 (수호집사 전용, 🍚 밥자리 칩으로 함께 끈다).
-// 이 파일에 아직 없는 것: 밥자리 핀 탭 → 상세(3주차).
+// 밥자리 핀을 누르면 그 밥자리 상세로 간다 (정책에 없어 C가 정함, 2026-12-28).
 // 핀은 🐱 이모지 (02 §6.x: 지도 핀에는 실사 사진을 쓰지 않는다).
 // 비로그인이 ♡ · ＋를 누르면 /login으로 보낸다 (♡ 동작은 정책에 없어 C가 정함, 팀 확인 필요).
 // 아이콘은 heroicons로 대체 (Figma 에셋과 모양이 다르면 교체).
@@ -92,6 +92,7 @@ export function MapPage() {
               type="button"
               className={pin.hasOpenSos ? styles.sosPin : styles.spotPin}
               aria-label={pin.hasOpenSos ? '급식 SOS가 열린 밥자리 핀' : '밥자리 핀'}
+              onClick={() => router.push(`/feeding-spots/${pin.id}`)}
             >
               {pin.hasOpenSos ? '🚨' : '🍚'}
             </button>
