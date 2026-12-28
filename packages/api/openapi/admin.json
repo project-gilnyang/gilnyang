@@ -405,6 +405,210 @@
         ]
       }
     },
+    "/api/admin/v1/guardian-applications": {
+      "get": {
+        "operationId": "AdminGuardianApplicationsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "페이지 번호 (20건 고정)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "default": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAdminGuardianApplicationsResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "심사 중인 승급 신청 목록 (접수순, 페이지당 20건)",
+        "tags": [
+          "GuardianApplications"
+        ]
+      }
+    },
+    "/api/admin/v1/guardian-applications/{id}": {
+      "get": {
+        "operationId": "AdminGuardianApplicationsController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAdminGuardianApplicationResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "없는 신청 또는 탈퇴로 삭제된 신청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "승급 신청 상세 (처리 완료 포함)",
+        "tags": [
+          "GuardianApplications"
+        ]
+      }
+    },
+    "/api/admin/v1/guardian-applications/{id}/approve": {
+      "post": {
+        "operationId": "AdminGuardianApplicationsController_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "409": {
+            "description": "이미 처리되었거나 상태가 바뀐 신청 또는 기존 활동 동네와의 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "승급 신청 즉시 승인",
+        "tags": [
+          "GuardianApplications"
+        ]
+      }
+    },
+    "/api/admin/v1/guardian-applications/{id}/reject": {
+      "post": {
+        "operationId": "AdminGuardianApplicationsController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "409": {
+            "description": "이미 처리되었거나 상태가 바뀐 신청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "승급 신청 즉시 반려 (사유 없음)",
+        "tags": [
+          "GuardianApplications"
+        ]
+      }
+    },
     "/api/admin/v1/notices": {
       "get": {
         "operationId": "AdminNoticesController_list",
@@ -1045,6 +1249,239 @@
           "rejoinAvailableAt"
         ]
       },
+      "AdminGuardianApplicationItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "승급 신청 ID"
+          },
+          "userId": {
+            "type": "number",
+            "description": "신청자 ID (A3 사용자 상세)"
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "신청 일시 (KST)"
+          },
+          "isAlreadyGuardian": {
+            "type": "boolean",
+            "description": "신청자가 현재 수호집사인지 여부. 표시 여부는 팀 결정 전, 승인 가능 여부는 D 함수가 판단"
+          },
+          "previousApplicationCount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "현재 신청보다 먼저 제출한 같은 사용자의 신청 수"
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "nickname",
+          "createdAt",
+          "isAlreadyGuardian",
+          "previousApplicationCount"
+        ]
+      },
+      "GetAdminGuardianApplicationsResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminGuardianApplicationItemDto"
+            }
+          },
+          "totalCount": {
+            "type": "number",
+            "description": "심사 중인 전체 신청 수"
+          }
+        },
+        "required": [
+          "items",
+          "totalCount"
+        ]
+      },
+      "AdminApplicationNeighborhoodDto": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "number",
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "regionName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot",
+          "regionName"
+        ]
+      },
+      "AdminApplicationImageDto": {
+        "type": "object",
+        "properties": {
+          "sortOrder": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "비공개 증빙 사진 서명 URL (5분 유효)"
+          }
+        },
+        "required": [
+          "sortOrder",
+          "url"
+        ]
+      },
+      "AdminPreviousApplicationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "신청 일시 (KST)"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "처리 일시 (KST)"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "createdAt",
+          "reviewedAt"
+        ]
+      },
+      "GetAdminGuardianApplicationResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "승급 신청 ID"
+          },
+          "userId": {
+            "type": "number",
+            "description": "신청자 ID (A3 사용자 상세)"
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "신청 일시 (KST)"
+          },
+          "isAlreadyGuardian": {
+            "type": "boolean",
+            "description": "신청자가 현재 수호집사인지 여부. 표시 여부는 팀 결정 전, 승인 가능 여부는 D 함수가 판단"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED"
+            ],
+            "description": "심사 중 · 승인 · 반려"
+          },
+          "intro": {
+            "type": "string"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "처리 일시 (KST)"
+          },
+          "neighborhoods": {
+            "description": "희망 동네 (slot 순)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminApplicationNeighborhoodDto"
+            }
+          },
+          "images": {
+            "description": "증빙 사진 (등록 순)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminApplicationImageDto"
+            }
+          },
+          "previousApplications": {
+            "description": "현재 신청보다 앞선 이력 (최신순)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminPreviousApplicationDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "nickname",
+          "createdAt",
+          "isAlreadyGuardian",
+          "status",
+          "intro",
+          "reviewedAt",
+          "neighborhoods",
+          "images",
+          "previousApplications"
+        ]
+      },
+      "ErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "STATE_CHANGED",
+            "description": "오류 종류. 프론트는 문구 대신 이 값으로 분기해요."
+          },
+          "message": {
+            "type": "string",
+            "example": "상태가 바뀌었어요. 다시 확인해 주세요.",
+            "description": "사용자에게 보여 줄 문구"
+          },
+          "errors": {
+            "description": "입력값 검증 실패(400 `VALIDATION_FAILED`)일 때만 있어요. 어떤 값이 틀렸는지 적혀 있어요.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
       "AdminNoticeItemDto": {
         "type": "object",
         "properties": {
@@ -1161,32 +1598,6 @@
         "required": [
           "title",
           "content"
-        ]
-      },
-      "ErrorResponseDto": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "example": "STATE_CHANGED",
-            "description": "오류 종류. 프론트는 문구 대신 이 값으로 분기해요."
-          },
-          "message": {
-            "type": "string",
-            "example": "상태가 바뀌었어요. 다시 확인해 주세요.",
-            "description": "사용자에게 보여 줄 문구"
-          },
-          "errors": {
-            "description": "입력값 검증 실패(400 `VALIDATION_FAILED`)일 때만 있어요. 어떤 값이 틀렸는지 적혀 있어요.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "code",
-          "message"
         ]
       },
       "MaintenanceErrorResponseDto": {

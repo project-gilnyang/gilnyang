@@ -821,11 +821,11 @@ flowchart TD
 | 심사 중 사용자가 정지                         | 같은 문구로 거절 (탈퇴하면 신청이 삭제돼요 — 아래 `removeAllByUser`)                                                                                                            |
 | ✅ 순서 `promote` → `setInitial` (2026-12-23) | 승급 A와 같은 순서예요. 승급 A와 승인이 동시에 들어와도 둘 다 `users` 행을 먼저 잠가 교착이 없고, 늦은 쪽은 `promote`가 `false`라 항상 `409 APPLICATION_STATE_CHANGED`로 끝나요 |
 
-| `reject(tx, applicationId, adminId)` | 내용                                                                                                   |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| 처리                                 | `status = 'REJECTED'`, `reviewed_by_admin_id`, `reviewed_at` (`WHERE status = 'PENDING'`, 0행이면 409) |
-| 알림                                 | 같은 `PROMOTION_RESULT` (커밋 후, D)                                                                   |
-| 사용자                               | `MY3` 반려 콜아웃, 쿨타임 없이 바로 재신청                                                             |
+| `reject(tx, applicationId, adminId)` | 내용                                                                                                                   |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| 처리                                 | `status = 'REJECTED'`, `reviewed_by_admin_id`, `reviewed_at` (`WHERE status = 'PENDING'`, 0행이면 409)                 |
+| 알림                                 | 같은 `PROMOTION_RESULT` (커밋 후, D). 신청자가 이미 수호집사(심사 중 승급 A로 먼저 승급)면 보내지 않음 (✅ 2026-12-28) |
+| 사용자                               | `MY3` 반려 콜아웃, 쿨타임 없이 바로 재신청                                                                             |
 
 ```sql
 -- 승인 · 반려의 첫 UPDATE는 항상 상태 조건 (경합 방지)
