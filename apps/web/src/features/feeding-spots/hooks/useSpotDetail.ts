@@ -10,10 +10,13 @@ import { useGetFeedingSosSosId, useGetFeedingSpotsSpotId } from '@gilnyang/api/u
 
 import { extractApiStatus } from '../api-error';
 
-export function useSpotDetail(spotId: number) {
+export function useSpotDetail(spotId: number, refetchOnMount?: 'always') {
   // 404(㉟)는 다시 물어도 같아서 재시도하지 않고 바로 보여 줘요.
   return useGetFeedingSpotsSpotId(spotId, {
-    query: { retry: (count, error) => extractApiStatus(error) !== 404 && count < 1 },
+    query: {
+      refetchOnMount,
+      retry: (count, error) => extractApiStatus(error) !== 404 && count < 1,
+    },
   });
 }
 
