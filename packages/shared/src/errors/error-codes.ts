@@ -39,6 +39,8 @@ export const ERROR_CODE = {
   NEIGHBORHOOD_LOCKED: 'NEIGHBORHOOD_LOCKED',
   NEIGHBORHOOD_DUPLICATE: 'NEIGHBORHOOD_DUPLICATE',
   NEIGHBORHOOD_NOT_ADDABLE: 'NEIGHBORHOOD_NOT_ADDABLE',
+  SPOT_OUT_OF_RANGE: 'SPOT_OUT_OF_RANGE',
+  SPOT_ADDRESS_NOT_FOUND: 'SPOT_ADDRESS_NOT_FOUND',
   // ── D SOS·돌봄 일지·승급 ──
   TIME_SLOT_PASSED: 'TIME_SLOT_PASSED',
   ALREADY_ACCEPTED: 'ALREADY_ACCEPTED',
@@ -127,6 +129,18 @@ export const ERROR_DEFINITIONS = {
     message: '동네를 추가할 수 없어요.',
     owner: 'C',
     note: '이미 2곳이거나 첫 동네가 없음(첫 동네는 승급 때만). 목록 새로고침. code · 문구는 C가 정함 (2026-12-24, 정책 미개정)',
+  },
+  SPOT_OUT_OF_RANGE: {
+    status: 400,
+    message: '활동 동네 3km 안에서만 고를 수 있어요',
+    owner: 'C',
+    note: '밥자리 위치가 3km 밖 (03 §6.5, 문구는 Figma ㊿-2). code는 C가 정함 (2026-12-28, 정책 미개정)',
+  },
+  SPOT_ADDRESS_NOT_FOUND: {
+    status: 400,
+    message: '위치를 다시 선택해 주세요',
+    owner: 'C',
+    note: '좌표에 카카오 주소가 없음. code · 문구는 C가 정함 (2026-12-28, 정책 미개정)',
   },
   TIME_SLOT_PASSED: {
     status: 400,
