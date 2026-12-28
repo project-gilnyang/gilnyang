@@ -3,7 +3,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 수호집사 인증 위저드 (Step 0 로그인 → 1 연대 안내 → 2 활동 동네 → 3 초대 코드 → 4 최종 확인)
 // 📍 이 파일: apps/web/src/features/guardian/components/GuardianWizard.tsx
-// 🔨 상태: 구현(2026-12-24) — `/guardian/verify`. 로그인 화면 `⓪`의 `수호집사 인증 시작하기`가 여기로 와요.
+// 🔨 상태: 구현(2026-12-24), Step 0 ✕를 사이트 안 기록 기준으로 수정(2026-12-28) — `/guardian/verify`. 로그인 화면 `⓪`의 `수호집사 인증 시작하기`가 여기로 와요.
 //
 // 단계와 주소 (Figma 위저드 메모 252:352 "단계 이동은 히스토리에 쌓여 뒤로 가기 = 직전 단계")
 //   /guardian/verify          비로그인 → Step 0, 로그인 → Step 1
@@ -94,7 +94,17 @@ export function GuardianWizard() {
     return (
       <WizardLoginStep
         // Step 0의 ✕: 직전 화면(보통 로그인 화면 ⓪), 기록이 없으면 로그인 화면으로 (정책 04 §6.14)
-        onClose={() => (window.history.length > 1 ? router.back() : router.replace(LOGIN_PATH))}
+        // 이 사이트 안의 기록만 세는 Navigation API의 canGoBack을 먼저 봐요(로그인 화면 `<`와 같은 방식).
+        // 새 탭에 주소를 입력했거나 다른 사이트에서 들어왔을 때 사이트 밖으로 나가지 않게 해요.
+        // 지원하지 않는 브라우저는 history.length로 대신 판단해요(다른 사이트 기록도 세어 덜 정확해요).
+        onClose={() => {
+          const canGoBack =
+            typeof window.navigation !== 'undefined'
+              ? window.navigation.canGoBack
+              : window.history.length > 1;
+          if (canGoBack) router.back();
+          else router.replace(LOGIN_PATH);
+        }}
       />
     );
   }
