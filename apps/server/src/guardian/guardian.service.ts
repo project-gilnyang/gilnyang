@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/guardian/guardian.service.ts
-// 🔨 상태: reject·approve 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · 409 오류 문구(message) 추가(2026-12-21) · approve에 A promote 연결(2026-12-21, 실패하면 409 APPLICATION_STATE_CHANGED) · approve에 C setInitial 연결 · 승급 API 4개(코드 확인 · 코드 승급 · 승급 B 신청 · 내 심사 중 신청) 구현 · 동네 값을 C verifyRegion으로 확인(2026-12-23) · 탈퇴 정리 removeAllByUser 구현(2026-12-24, 증빙 사진 파일은 커밋 후 S3 삭제).
+// 🔨 상태: reject·approve 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · 409 오류 문구(message) 추가(2026-12-21) · approve에 A promote 연결(2026-12-21, 실패하면 409 APPLICATION_STATE_CHANGED) · approve에 C setInitial 연결 · 승급 API 4개(코드 확인 · 코드 승급 · 승급 B 신청 · 내 심사 중 신청) 구현 · 동네 값을 C verifyRegion으로 확인(2026-12-23) · 탈퇴 정리 removeAllByUser 구현(2026-12-24, 증빙 사진 파일은 커밋 후 S3 삭제) · reject는 신청자가 이미 수호집사면 알림 없음(2026-12-28).
 // 🔗 협력 및 연결 — guardian.controller.ts, guardian.module.ts, guardian.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.17 승급 심사 처리 — `GuardianApplicationService.approve` · `reject` (✅ 2026.12.04)
@@ -302,6 +302,11 @@ export class GuardianApplicationService {
       });
     }
     const [application] = rejected; // 409를 지났으니 정확히 1건
+
+    // 심사 중에 승급 A(초대 코드)로 이미 수호집사가 된 사람은 운영자가 신청을 반려로 정리만 해요.
+    // 이 사람에게는 심사 결과 알림이 필요 없어서 보내지 않아요(2026-12-28 사용자 결정, 04 §6.17).
+    const applicant = await this.guardianRepository.findApplicantForReview(tx, application.userId);
+    if (!applicant || applicant.role === 'GUARDIAN_BUTLER') return;
 
     afterCommit(tx, () =>
       this.notificationService.notify({
