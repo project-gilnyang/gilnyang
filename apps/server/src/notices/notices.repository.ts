@@ -8,18 +8,26 @@ import { PrismaService } from '../database/prisma.service.js';
 export class NoticesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(
-    cursor: number | undefined,
-    limit: number,
-  ): Promise<{ id: number; title: string; createdAt: Date }[]> {
-    let query = this.prisma.db.orm.public.Notice.where((n) => n.deletedAt.isNull());
-    if (cursor !== undefined) query = query.where((n) => n.id.lt(cursor));
-
-    return query
-      .select('id', 'title', 'createdAt')
-      .orderBy((n) => n.id.desc())
-      .limit(limit + 1)
-      .all();
+  async list(userId: number, cursor: number | undefined, limit: number) {
+    // A의 countUnreadNotices와 같은 사용자별 조건을 한 SELECT에서 판정한다.
+    const lastId = cursor === undefined ? 2147483647 : cursor - 1;
+    const plan = this.prisma.db.raw.sql`
+      SELECT n.id, n.title, n.created_at AS "createdAt",
+             EXISTS (SELECT 1 FROM notice_reads r
+                     WHERE r.user_id = ${userId} AND r.notice_id = n.id) AS "isRead"
+      FROM notices n
+      WHERE n.deleted_at IS NULL AND n.id <= ${lastId}
+      ORDER BY n.id DESC
+      LIMIT ${limit + 1}
+    `
+      .returnsRow({
+        id: 'pg/int4@1',
+        title: 'pg/text@1',
+        createdAt: 'pg/timestamptz-date@1',
+        isRead: 'pg/bool@1',
+      })
+      .build();
+    return this.prisma.db.query(plan).toArray();
   }
 
   findAndMarkRead(userId: number, noticeId: number) {

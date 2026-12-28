@@ -32,6 +32,7 @@ docs/        정책, ERD, 개발 가이드, 약관 작업 공간
   - `(app)/` 바로 아래에 cats·me 하위 화면, feeding-sos·feeding-spots·guardian·login·maintenance·notices·notifications·privacy·suspended·terms를 둔다. B의 `cats/new/`는 page.tsx와 CatRegisterClient.tsx를 함께 둔다.
   - 밥자리 등록(`㊷`·`㊸`)은 `(app)/feeding-spots/new`가 `features/feeding-spots`의 `SpotCreatePage`를 그린다. 저장 호출은 `hooks/useSpotCreate.ts`, 서버는 `feeding-spots/spot-create.service.ts`다.
   - 밥자리 삭제(`⑥-1`~`⑥-3`)는 상세의 `components/SpotOwnerMenu.tsx`와 `hooks/useSpotDelete.ts`, 서버는 `feeding-spots/spot-delete.service.ts`다.
+  - 밥자리 수정(`㊹`·`㊹-1`)은 `(app)/feeding-spots/[spotId]/edit`의 `SpotEditPage`와 `hooks/useSpotUpdate.ts`, 서버는 `feeding-spots/spot-update.service.ts`다. 등록과 수정은 `components/SpotForm.tsx`를 함께 쓴다.
   - `ui-preview/`는 개발 전용이며 두 그룹 밖에 둔다(공통 미리보기 최대 960px).
   - **사용자 결정, 정책 미개정** — 정책 02·07의 경로 `app/cats/[catId]/opengraph-image.tsx`는 이 구조에서 `app/(app)/cats/[catId]/opengraph-image.tsx`에 해당한다. B가 구현한 공유 이미지와 상세 페이지를 같은 디렉터리에 두며, 상세 화면은 상위 그룹의 AppLayout을 사용한다.
 - `apps/admin/src/app`: Next.js App Router 진입점·레이아웃·경로. 사이드바가 있는 화면은 Route Group `(console)`에 두고 로그인은 밖에 둔다. 모달·빈 목록은 별도 URL을 만들지 않는다. 공지 A4는 아래 경로를 사용한다. 아직 스텁인 화면의 URL은 담당자 확인 대상이다.
@@ -39,6 +40,7 @@ docs/        정책, ERD, 개발 가이드, 약관 작업 공간
   - web `features/legal/content/`(E)에는 네이버 로그인 검수용 제출본에서 생성한 `terms.ts`와 `privacy.ts`를 둔다. `features/legal/components/LegalPage`는 이 데이터로 장·조 제목, 중첩 목록, 강조와 표를 그린다. 모바일에서 넓은 표는 표 영역 안에서만 가로로 스크롤한다. 앱 실행 중에 Markdown 파일을 읽지 않는다.
 - `apps/server/src/<domain>`: 도메인 모듈. 필요에 따라 controller(HTTP), service(정책·유스케이스), repository(저장소 접근), DTO(요청 검증), module(의존성 연결), 테스트(`*.test.ts`)를 둔다.
   - `notices/`(E)는 사용자 공지 목록(`items`·`nextCursor`, 기본 20건·최대 50건)과 상세를 제공한다. 상세를 열면 최초 읽음만 저장하므로 미리 읽기 요청을 보내지 않는다. A의 탈퇴 처리에서는 `NoticesModule`을 가져와 같은 트랜잭션으로 `NoticeService.removeReadsByUser(tx, userId)`를 호출한다.
+  - 웹 `features/notices/`(E)는 A의 알림함 공지 탭에 `<NoticeList />`를 제공한다. 상세는 `/notices/[noticeId]`, 개발 미리보기는 `/ui-preview/notices`다. 사용자 결정, 정책 미개정. 공지 본문은 신규 의존성 없이 HTTP(S) 주소만 자동 링크.
   - `admin/guardian-applications/`(E)는 A2 심사 목록(접수순 20건, `items`·`totalCount`)과 상세를 조회하고 승인·반려는 D에게 위임한다. A3 사용자 상세에서 `pendingApplicationId`로 `/guardian-applications/:applicationId`에 연결하는 방식을 A에게 제안한다(미확정). A2 상세의 `userId`로 `/users/:userId`에 연결한다. 상태 표기는 `PENDING` 심사 중, `APPROVED` 승인, `REJECTED` 반려다.
   - 어드민 `features/guardian-applications/`(E)는 `(console)/guardian-applications` 목록과 `[applicationId]` 상세에서 `?page=`를 유지한다. 목록은 이전 행을 유지하며 이동하고, 상세는 서명된 증빙 사진을 확대할 수 있다. 심사 중이면 이미 수호집사여도 두 버튼을 유지한다. 승인·반려 성공 또는 409 경합 시 해당 상세 캐시를 지우고 목록 전체를 갱신해 원래 페이지로 복귀한다.
   - `apps/admin/src/app/ui-preview/guardian-applications/`는 개발 전용이다. `(console)` 밖에서 샘플 계정과 공통 셸을 조합하고 메모리 데이터로 심사를 재현한다. 운영 빌드에서는 샘플을 불러오지 않고 `notFound()`로 차단한다.

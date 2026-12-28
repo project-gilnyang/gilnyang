@@ -21,7 +21,7 @@ export class GetNoticesQueryDto {
   limit?: number;
 }
 
-export class NoticeItemDto {
+export class NoticeSummaryDto {
   @ApiProperty()
   id: number;
 
@@ -30,6 +30,11 @@ export class NoticeItemDto {
 
   @ApiProperty({ format: 'date-time', description: '게시일시 (KST)' })
   createdAt: string;
+}
+
+export class NoticeItemDto extends NoticeSummaryDto {
+  @ApiProperty({ description: '현재 사용자의 공지 읽음 기록 존재 여부' })
+  isRead: boolean;
 }
 
 export class GetNoticesResponseDto {

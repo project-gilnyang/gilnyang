@@ -41,6 +41,7 @@ export const ERROR_CODE = {
   NEIGHBORHOOD_NOT_ADDABLE: 'NEIGHBORHOOD_NOT_ADDABLE',
   SPOT_OUT_OF_RANGE: 'SPOT_OUT_OF_RANGE',
   SPOT_ADDRESS_NOT_FOUND: 'SPOT_ADDRESS_NOT_FOUND',
+  SPOT_LOCATION_LOCKED: 'SPOT_LOCATION_LOCKED',
   // ── D SOS·돌봄 일지·승급 ──
   TIME_SLOT_PASSED: 'TIME_SLOT_PASSED',
   ALREADY_ACCEPTED: 'ALREADY_ACCEPTED',
@@ -141,6 +142,12 @@ export const ERROR_DEFINITIONS = {
     message: '위치를 다시 선택해 주세요',
     owner: 'C',
     note: '좌표에 카카오 주소가 없음. code · 문구는 C가 정함 (2026-12-28, 정책 미개정)',
+  },
+  SPOT_LOCATION_LOCKED: {
+    status: 400,
+    message: '진행 중인 SOS가 있어 위치는 바꿀 수 없어요.',
+    owner: 'C',
+    note: '진행 중 SOS(OPEN · ACCEPTED)가 있는 밥자리의 위치 변경 (03 §6.7). code · 문구는 C가 정함 (2026-12-28, 정책 미개정)',
   },
   TIME_SLOT_PASSED: {
     status: 400,

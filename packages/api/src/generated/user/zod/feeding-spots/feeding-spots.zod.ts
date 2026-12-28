@@ -73,6 +73,7 @@ export const GetFeedingSpotsSpotIdResponse = zod.object({
   "authorNickname": zod.string().describe('관리 집사(작성자) 닉네임'),
   "createdAt": zod.string().describe('등록 시각 (KST)'),
   "deletedAt": zod.string().nullable().describe('삭제 시각 (KST)'),
+  "imageKeys": zod.array(zod.string()).optional().describe('사진 S3 키(photos와 같은 순서). 작성자에게만 있어요.'),
   "photos": zod.array(zod.string()).describe('사진 서명 URL (5분), 첫 장이 대표'),
   "totalFeedCount": zod.number().describe('누적 급식 수'),
   "view": zod.union([zod.literal('OWNER_HIDDEN'),zod.literal('OWNER_NO_SOS'),zod.literal('OWNER_OPEN'),zod.literal('OWNER_ACCEPTED'),zod.literal('NEIGHBOR_OPEN'),zod.literal('NEIGHBOR_MINE_ACCEPTED'),zod.literal('NEIGHBOR_MINE_COMPLETED'),zod.literal('NEIGHBOR_OTHER'),zod.literal('NEIGHBOR_NO_SOS'),zod.literal(null)]).nullable().describe('아래 버튼을 정하는 값. 삭제한 밥자리면 null'),
@@ -83,6 +84,33 @@ export const GetFeedingSpotsSpotIdResponse = zod.object({
   "timeSlot": zod.enum(['MORNING', 'EVENING', 'ANY'])
 }).nullable()
 })
+
+/**
+ * @summary 내 밥자리 수정 (진행 중 SOS면 위치 변경 400 SPOT_LOCATION_LOCKED)
+ */
+export const PatchFeedingSpotsSpotIdParams = zod.object({
+  "spotId": zod.number()
+})
+
+export const patchFeedingSpotsSpotIdBodyAliasMin = 1;
+export const patchFeedingSpotsSpotIdBodyAliasMax = 20;
+
+export const patchFeedingSpotsSpotIdBodyMemoMax = 200;
+
+export const patchFeedingSpotsSpotIdBodyImageKeysMin = 1;
+export const patchFeedingSpotsSpotIdBodyImageKeysMax = 3;
+
+
+
+export const PatchFeedingSpotsSpotIdBody = zod.object({
+  "alias": zod.string().min(patchFeedingSpotsSpotIdBodyAliasMin).max(patchFeedingSpotsSpotIdBodyAliasMax),
+  "memo": zod.string().max(patchFeedingSpotsSpotIdBodyMemoMax).nullish().describe('보내지 않으면 그대로, 빈 값이면 지워요.'),
+  "lat": zod.number().optional(),
+  "lng": zod.number().optional(),
+  "imageKeys": zod.array(zod.string()).min(patchFeedingSpotsSpotIdBodyImageKeysMin).max(patchFeedingSpotsSpotIdBodyImageKeysMax).describe('남길 사진과 새 사진의 키(화면 순서, 첫 장이 대표). 빠진 사진은 지워요.')
+})
+
+export const PatchFeedingSpotsSpotIdResponse = zod.void()
 
 /**
  * @summary 내 밥자리 삭제 (SOS 상태가 화면과 다르면 409 STATE_CHANGED)

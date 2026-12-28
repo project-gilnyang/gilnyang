@@ -104,11 +104,30 @@ describe.runIf(process.env.RUN_E_DB_ITEST === '1')('E 공지 (로컬 임시 DB)'
     const { id } = await admin.create(adminId, { title: '읽음', content: '개별 읽음' });
     const counts = new NotificationsRepository(prisma);
     const before = await counts.countUnreadNotices(userId);
+    const listItem = async () =>
+      (await notices.list(userId, {})).items.find((item) => item.id === id);
+    expect(await listItem()).toMatchObject({ isRead: false });
+    expect(await counts.countUnreadNotices(userId)).toBe(before);
     const read = () => notices.detail(userId, id);
     await Promise.all([read(), read()]);
     const reads = () => prisma.db.orm.public.NoticeRead.where({ userId, noticeId: id }).all();
     const first = await reads();
     expect(first).toHaveLength(1);
+    expect(await listItem()).toMatchObject({ isRead: true });
+    const other = await prisma.db.orm.public.User.create({
+      provider: 'itest-notices',
+      socialId: randomUUID(),
+      nickname: randomUUID().slice(0, 10),
+      role: 'BUTLER',
+      status: 'ACTIVE',
+    });
+    try {
+      expect((await notices.list(other.id, {})).items.find((item) => item.id === id)).toMatchObject(
+        { isRead: false },
+      );
+    } finally {
+      await prisma.db.orm.public.User.where({ id: other.id }).deleteAndCount();
+    }
     await read();
     expect(await reads()).toEqual(first);
     expect(await counts.countUnreadNotices(userId)).toBe(before - 1);
@@ -125,7 +144,7 @@ describe.runIf(process.env.RUN_E_DB_ITEST === '1')('E 공지 (로컬 임시 DB)'
       NotFoundException,
     );
     expect(await prisma.db.orm.public.NoticeRead.where({ noticeId: id }).all()).toHaveLength(0);
-    expect((await notices.list({})).items.map((n) => n.id)).not.toContain(id);
+    expect((await notices.list(userId, {})).items.map((n) => n.id)).not.toContain(id);
     expect((await admin.list()).items.map((n) => n.id)).not.toContain(id);
   });
 
@@ -135,10 +154,10 @@ describe.runIf(process.env.RUN_E_DB_ITEST === '1')('E 공지 (로컬 임시 DB)'
       const { id } = await admin.create(adminId, { title: `목록 ${i}`, content: '본문' });
       ids.unshift(id);
     }
-    const first = await notices.list({});
+    const first = await notices.list(userId, {});
     expect(first.items.map((n) => n.id)).toEqual(ids.slice(0, 20));
     expect(first.nextCursor).toBe(ids[19]);
-    const next = await notices.list({ cursor: ids[19], limit: 1 });
+    const next = await notices.list(userId, { cursor: ids[19], limit: 1 });
     expect(next.items[0].id).toBe(ids[20]);
     const page = await admin.list();
     expect(page.items.map((n) => n.id)).toEqual(ids.slice(0, 20));

@@ -10,11 +10,15 @@ import { NoticesRepository } from './notices.repository.js';
 export class NoticeService {
   constructor(private readonly noticesRepository: NoticesRepository) {}
 
-  async list({ cursor, limit = 20 }: GetNoticesQueryDto): Promise<GetNoticesResponseDto> {
-    const rows = await this.noticesRepository.list(cursor, limit);
-    const items = rows.slice(0, limit).map(({ id, title, createdAt }) => ({
+  async list(
+    userId: number,
+    { cursor, limit = 20 }: GetNoticesQueryDto,
+  ): Promise<GetNoticesResponseDto> {
+    const rows = await this.noticesRepository.list(userId, cursor, limit);
+    const items = rows.slice(0, limit).map(({ id, title, createdAt, isRead }) => ({
       id,
       title,
+      isRead,
       createdAt: toKst(createdAt).format(),
     }));
     return { items, nextCursor: rows.length > limit ? (items.at(-1)?.id ?? null) : null };
