@@ -409,6 +409,28 @@ A 담당 사용자 요청·Claude 작성(브랜치 `feat/fe-admin-maintenance`, 
 - **검증:** shared Vitest 57개(새 변환 함수 5개, `TZ`가 서울·UTC·LA·오클랜드일 때 모두 통과), admin·web·shared typecheck·lint·Prettier, 개발 서버(3001)에서 `/maintenance` 컴파일(200)과 `login-as` → 같은 주소 `GET /api/admin/v1/maintenance` 응답을 확인했다.
 - **미검증:** 브라우저에서 시안 비교(미리보기 위치·간격 포함), 저장·스낵바·오류 표시 동작, 스위치 모양, Safari의 날짜·시간 선택칸과 칸을 눌렀을 때 달력이 열리는지(`showPicker`), 점검을 켠 뒤 사용자 앱이 `㊽-1`로 바뀌는 흐름. admin에는 테스트 도구가 없어 화면 단위 테스트는 없다.
 
+### 어드민 사용자 관리 `A3` 서버 — `GET /users`·`GET /users/:userId`·`POST /users/:userId/suspend`·`unsuspend` (2026-12-26)
+
+A 담당 사용자 요청·Claude 작성·테스트(브랜치 `feat/admin-user-manage`, 정책 01 §7.2, 06 어드민 사용자 API 4개, Figma 목록 `645:757`·상세 `645:906`·탈퇴 상세 `653:730`)이다. 가드는 `AdminAuthGuard`만 쓰고 점검 가드는 없다(어드민은 점검 중에도 쓴다).
+
+| 파일 (`apps/server/src/admin/users/`)              | 역할                                                                                                          |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `users.controller.ts`                              | 주소 4개, 정지·해제는 `@HttpCode(204)`                                                                        |
+| `users.service.ts`                                 | 응답 모양 만들기(탈퇴자 값 비우기·KST·승급 행·재가입 가능일), 정지·해제 트랜잭션                              |
+| `users.repository.ts`                              | 목록(필터·검색·20건 페이지·카드/밥자리 수)과 상세 조회. 둘 다 `RepeatableRead` 트랜잭션 한 번에 읽는다        |
+| `user-id.ts`                                       | 주소의 `:userId` 검사(양의 정수·INT 범위가 아니면 404)                                                        |
+| `dto/get-users.dto.ts`·`get-users-userid.dto.ts`   | 목록·상세 요청 쿼리와 응답 모양(`@ApiProperty`)                                                               |
+| `dto/post-users-userid-suspend.dto.ts`·`unsuspend` | 본문이 없어 스텁 주석만 둔다(폴더 구조 보존)                                                                  |
+| `users.module.ts`                                  | `UsersModule`(A 계약 함수)·`FeedingSosModule`(D 계약 함수) import, `app.module.ts` `ADMIN_API_MODULES`에 등록 |
+
+- **정지·해제:** 정지는 한 트랜잭션에서 `UsersService.suspend` → `SosService.closeActiveByRequester(tx, id, 'ADMIN_ACTION')` → `reopenByAcceptor(tx, id)` 순서다. 이미 탈퇴면 409 `ALREADY_WITHDRAWN`이 먼저 나서 SOS를 건드리지 않는다. 해제는 `unsuspend`만 부른다. 이미 정지·정상이어도 조용히 204(멱등)다.
+- **사용자 결정 5개(2026-12-26, 정책 미개정):** ① 냥이 카드·밥자리 수는 삭제(`deleted_at`)한 것을 빼고 운영자 숨김·정지로 인한 숨김은 센다 ② 정지·해제 응답은 204 ③ 닉네임 검색은 부분 일치·대소문자 무시이고 `%`·`_`·`\`는 글자 그대로 찾는다 ④ 상태=탈퇴를 고르고 검색어를 넣으면 0건 ⑤ `provider`는 DB 코드값 그대로(`naver`·`kakao`·시드 `dev`).
+- **보고할 불일치:** ERD의 `provider` 값은 대문자로 적혀 있으나 실제 코드는 소문자다(코드를 따름, ERD 미수정).
+- **제 판단(확인 필요, 정책 미개정):** 역할 필터(집사·수호집사)와 검색어는 탈퇴한 사용자를 뺀다(탈퇴 행은 역할·닉네임을 비우기 때문), 목록은 최근 가입순(id 내림차순), 탈퇴 계정의 정지 요청은 409, 재가입 가능일은 탈퇴일 + 14일 계산(재가입 차단 테이블이 해시 기반이라 사용자와 연결할 수 없음), 상세는 초대 코드를 쓴 사람 id를 내려보내지 않는다, 탈퇴한 사용자의 상세는 승급·동네·초대 코드를 읽지 않는다.
+- **검증:** 가짜 DB를 쓴 HTTP 시험 37개(`users.integration.test.ts`, 서울·UTC·LA·오클랜드 모두 통과)와 변이 시험 5종(재오픈을 마감보다 먼저·탈퇴 닉네임 노출·재가입일 +13일·204 제거·역할 검사 제거). 진짜 PostgreSQL(로컬 임시 클러스터 + `_itest` DB)에서 repository 시험 17개(`test/a-admin-users.itest.test.ts`, `RUN_A_DB_ITEST=1`·`ITEST_DATABASE_URL`, 로컬·`_itest`가 아니면 쓰기 전에 중단, 만든 행만 정리)가 통과했고 변이 4종(이스케이프 제거·역할 필터의 탈퇴 제외 제거·정렬 반전·삭제 제외 제거)이 실패로 잡혔다. server 전체 1065개·typecheck·lint·Prettier, `openapi`·`generate`(어드민 `useGetUsers`·`useGetUsersUserId`·`usePostUsersUserIdSuspend`·`usePostUsersUserIdUnsuspend`와 zod)와 api·admin typecheck를 확인했다.
+- **공용 개발 DB 확인(2026-12-28, 사용자 실행·확인):** Swagger에서 `login-as` 후 목록(필터·검색), 수호집사·집사 상세, 정지·해제 뒤 상세 상태, 없는 id·잘못된 id 404, 쿠키 없음 401을 확인했다.
+- **미검증:** 정지 때 진행 중인 SOS가 실제로 닫히고 수락자의 SOS가 다시 열리는 흐름(단위·가짜 DB로만 확인), 동시 정지 요청, 운영 환경. 화면은 아직 없다(`A3` 화면은 다음 작업).
+
 ### 토큰 갱신 `POST /auth/refresh`·로그아웃 `POST /auth/logout` (2026-12-21)
 
 A 담당 사용자가 코드를 작성하고 Claude가 TODO 뼈대·검토·Vitest·문서를 맡았다(정책 01 §6.3·§6.7, 06 §8.1 #2·#3).
