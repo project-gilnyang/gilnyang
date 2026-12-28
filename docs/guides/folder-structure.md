@@ -26,6 +26,7 @@ docs/        정책, ERD, 개발 가이드, 약관 작업 공간
 
 - `apps/web/src/app`의 두 Route Group은 URL에 포함되지 않는다. 위저드 단계·바텀시트·모달·카드 오버레이는 별도 URL을 만들지 않는다. 기존 세부 URL의 팀 확인 상태는 유지한다.
   - 루트 `layout.tsx`에서 테마·글꼴·메타데이터·AppProviders를 유지한다. `error.tsx`·`loading.tsx`·`not-found.tsx`는 하위 AppLayout 적용이 보장되지 않는다. `healthz/`·`manifest.ts`·`robots.ts`·`sitemap.ts`도 루트에 둔다.
+  - 웹 루트 `loading.tsx`는 AppLayout 안에서 200ms 후 스켈레톤을 표시한다. `manifest.ts`는 설치용 색과 시작 경로를 지정한다. 두 앱의 `global-error.tsx`는 루트 레이아웃·Provider 없이 직접 문서를 그린다.
   - 검색 노출(2026-12-23, 정책 05 §6.4·07): 루트 layout 기본 `noindex`는 유지하고 홈(`(tabs)/page.tsx`) 페이지 `metadata`만 `index`로 덮어쓴다(고양이 상세는 B의 `generateMetadata`). `terms`·`privacy`는 본문 공개 전까지 `noindex`이고 운영 빌드에서 준비 중 안내만 보여 준다(`features/legal/publish.ts`의 `LEGAL_CONTENT_PUBLISHED`, 2026-12-28 사용자 결정). 공개할 때 이 값과 두 페이지의 `robots`, sitemap의 두 주소를 되돌린다. 새 페이지는 따로 정하지 않으면 `noindex`다. `robots.ts`는 `/api/`와 비공개 경로를 막고, 로그인이 필요한 새 경로를 만들면 `DISALLOWED_PATHS`에 추가한다. `/cats/[catId]`를 열어 두려고 `cats`는 `/cats$`·`/cats/new`·`/cats/*/edit`만 막는다. `sitemap.ts`는 1단계로 지금은 홈만 내보내며(약관 두 주소는 공개 때 추가) `lastModified`는 약관 시행일 이후에 넣는다. 사이트 주소는 `src/lib/site-url.ts`(`NEXT_PUBLIC_SITE_URL` 확인)를 layout·robots·sitemap이 함께 쓴다.
   - `(app)/layout.tsx`에서 일반 사용자 화면에 AppLayout을 한 번 적용한다(최대 440px, 최소 100dvh, 중앙 정렬).
   - `(app)/(tabs)/layout.tsx`는 홈·`cats/`·`care-logs/`·`me/`의 네 페이지에만 TabBarNavigation을 추가한다.
@@ -35,6 +36,7 @@ docs/        정책, ERD, 개발 가이드, 약관 작업 공간
   - `ui-preview/`는 개발 전용이며 두 그룹 밖에 둔다(공통 미리보기 최대 960px).
   - **사용자 결정, 정책 미개정** — 정책 02·07의 경로 `app/cats/[catId]/opengraph-image.tsx`는 이 구조에서 `app/(app)/cats/[catId]/opengraph-image.tsx`에 해당한다. B가 구현한 공유 이미지와 상세 페이지를 같은 디렉터리에 두며, 상세 화면은 상위 그룹의 AppLayout을 사용한다.
 - `apps/admin/src/app`: Next.js App Router 진입점·레이아웃·경로. 사이드바가 있는 화면은 Route Group `(console)`에 두고 로그인은 밖에 둔다. 모달·빈 목록은 별도 URL을 만들지 않는다. 공지 A4는 아래 경로를 사용한다. 아직 스텁인 화면의 URL은 담당자 확인 대상이다.
+  - 루트 `page.tsx`는 `/guardian-applications`로 이동한다. `(console)`은 루트 `loading.tsx`·`error.tsx`를 재사용해 사이드바를 유지한다. 없는 경로는 셸 밖의 루트 `not-found.tsx`로 안내한다.
 - 프론트엔드 `src/features`: 화면 기능별 컴포넌트와 훅. `features/*`는 다른 `features/*`를 직접 import하지 않으며, 여러 담당이 함께 쓰는 웹 공용 컴포넌트(예: `PhotoUploader`)는 `src/components/`에 둔다. `components`, `hooks`, `providers` 등은 앱 공통 UI 기반이며 도메인 소유권을 바꾸지 않는다.
   - web `features/legal/content/`(E)에는 네이버 로그인 검수용 제출본에서 생성한 `terms.ts`와 `privacy.ts`를 둔다. `features/legal/components/LegalPage`는 이 데이터로 장·조 제목, 중첩 목록, 강조와 표를 그린다. 모바일에서 넓은 표는 표 영역 안에서만 가로로 스크롤한다. 앱 실행 중에 Markdown 파일을 읽지 않는다.
 - `apps/server/src/<domain>`: 도메인 모듈. 필요에 따라 controller(HTTP), service(정책·유스케이스), repository(저장소 접근), DTO(요청 검증), module(의존성 연결), 테스트(`*.test.ts`)를 둔다.
