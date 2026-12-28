@@ -48,12 +48,19 @@ beforeEach(() => vi.useFakeTimers({ now: NOW }));
 afterEach(() => vi.useRealTimers());
 
 describe('MyNeighborhoodsService.list', () => {
-  it('lockedUntil은 빼고 돌려준다', async () => {
-    const { service } = setup();
+  it('lockedUntil을 KST 문자열로 돌려준다', async () => {
+    const { service } = setup([row(1, 'old-1', IN_14_DAYS)]);
 
     await expect(service.list(7)).resolves.toEqual({
       neighborhoods: [
-        { slot: 1, regionCode: 'old-1', regionName: '마포구 합정동', lat: 37.55, lng: 126.91 },
+        {
+          slot: 1,
+          regionCode: 'old-1',
+          regionName: '마포구 합정동',
+          lat: 37.55,
+          lng: 126.91,
+          lockedUntil: '2027-01-07T12:00:00+09:00',
+        },
       ],
     });
   });

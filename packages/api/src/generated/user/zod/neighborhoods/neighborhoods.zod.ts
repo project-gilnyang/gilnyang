@@ -39,7 +39,8 @@ export const GetMeNeighborhoodsResponse = zod.object({
   "regionCode": zod.string().describe('법정동 코드(숫자 10자리)'),
   "regionName": zod.string(),
   "lat": zod.number().describe('동네 중심 위도'),
-  "lng": zod.number().describe('동네 중심 경도')
+  "lng": zod.number().describe('동네 중심 경도'),
+  "lockedUntil": zod.string().describe('다시 바꿀 수 있는 시각(KST). 지났으면 바로 바꿀 수 있어요.')
 })).describe('칸 번호순, 최대 2곳')
 })
 
@@ -57,7 +58,8 @@ export const PostMeNeighborhoodsResponse = zod.object({
   "regionCode": zod.string().describe('법정동 코드(숫자 10자리)'),
   "regionName": zod.string(),
   "lat": zod.number().describe('동네 중심 위도'),
-  "lng": zod.number().describe('동네 중심 경도')
+  "lng": zod.number().describe('동네 중심 경도'),
+  "lockedUntil": zod.string().describe('다시 바꿀 수 있는 시각(KST). 지났으면 바로 바꿀 수 있어요.')
 })).describe('칸 번호순, 최대 2곳')
 })
 
@@ -79,7 +81,8 @@ export const PatchMeNeighborhoodsSlotResponse = zod.object({
   "regionCode": zod.string().describe('법정동 코드(숫자 10자리)'),
   "regionName": zod.string(),
   "lat": zod.number().describe('동네 중심 위도'),
-  "lng": zod.number().describe('동네 중심 경도')
+  "lng": zod.number().describe('동네 중심 경도'),
+  "lockedUntil": zod.string().describe('다시 바꿀 수 있는 시각(KST). 지났으면 바로 바꿀 수 있어요.')
 })).describe('칸 번호순, 최대 2곳')
 })
 

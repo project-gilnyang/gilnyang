@@ -17,7 +17,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ERROR_CODE, ERROR_DEFINITIONS, PERIOD_DAYS, dayjs } from '@gilnyang/shared';
+import { ERROR_CODE, ERROR_DEFINITIONS, PERIOD_DAYS, dayjs, toKst } from '@gilnyang/shared';
 
 import { PrismaService } from '../database/prisma.service.js';
 import { NeighborhoodSearchService } from './neighborhood-search.service.js';
@@ -36,12 +36,13 @@ export class MyNeighborhoodsService {
   async list(userId: number): Promise<MeNeighborhoodsResponseDto> {
     const rows = await this.repository.findByUser(userId);
     return {
-      neighborhoods: rows.map(({ slot, regionCode, regionName, lat, lng }) => ({
+      neighborhoods: rows.map(({ slot, regionCode, regionName, lat, lng, lockedUntil }) => ({
         slot,
         regionCode,
         regionName,
         lat,
         lng,
+        lockedUntil: toKst(lockedUntil).format(),
       })),
     };
   }

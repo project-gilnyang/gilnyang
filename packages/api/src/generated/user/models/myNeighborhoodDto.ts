@@ -17,4 +17,6 @@ export interface MyNeighborhoodDto {
   lat: number;
   /** 동네 중심 경도 */
   lng: number;
+  /** 다시 바꿀 수 있는 시각(KST). 지났으면 바로 바꿀 수 있어요. */
+  lockedUntil: string;
 }

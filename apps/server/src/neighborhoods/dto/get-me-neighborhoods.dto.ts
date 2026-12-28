@@ -6,7 +6,8 @@
 // 📚 근거 — 03 §6.11 · §8, 06 API, ERD user_neighborhoods.
 //
 // GET /api/v1/me/neighborhoods | 가드 M, A, G, S | 활동 동네
-// POST · PATCH도 같은 모양을 돌려줘요. 남은 기간은 화면에 표시하지 않아서(03 §6.11) lockedUntil은 넣지 않아요.
+// POST · PATCH도 같은 모양을 돌려줘요. lockedUntil은 화면의 `D-3` 표시에 써요
+// (2026-12-28 사용자 결정, 정책 03 §6.11 '남은 기간 표시하지 않음'은 미개정).
 // ══════════════════════════════════════════════════════════════
 
 import { ApiProperty } from '@nestjs/swagger';
@@ -26,6 +27,12 @@ export class MyNeighborhoodDto {
 
   @ApiProperty({ example: 126.9255, description: '동네 중심 경도' })
   lng: number;
+
+  @ApiProperty({
+    example: '2027-01-11T09:00:00+09:00',
+    description: '다시 바꿀 수 있는 시각(KST). 지났으면 바로 바꿀 수 있어요.',
+  })
+  lockedUntil: string;
 }
 
 export class MeNeighborhoodsResponseDto {
