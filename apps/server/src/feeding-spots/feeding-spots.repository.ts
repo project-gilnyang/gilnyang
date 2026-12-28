@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — DB 접근
 // 📍 이 파일: apps/server/src/feeding-spots/feeding-spots.repository.ts
-// 🔨 상태: 일부 구현(2026-12-22) — canView · nearby · 상세 조회(2026-12-24)와 누적 급식 수 갱신 · 등록 저장 · 삭제(2026-12-28). 수정은 미구현. 조회 · 갱신은 공용 DB 통합 테스트 확인(2026-12-22).
+// 🔨 상태: 일부 구현(2026-12-22) — canView · nearby · 상세 조회(2026-12-24)와 누적 급식 수 갱신 · 등록 저장 · 삭제 · 수정(2026-12-28). 조회 · 갱신은 공용 DB 통합 테스트 확인(2026-12-22).
 // 🔗 협력 및 연결 — spot-core.service.ts, feeding-spots.service.ts, spot-core.module.ts(provider 등록 · export).
 // 📚 근거 — 03 §6.2(nearby) · §6.4(canView, PostGIS 3km) · §6.10(누적 급식 수), ERD feeding_spots · user_neighborhoods.
 //
@@ -26,7 +26,7 @@ import { DISTANCE, todayKst } from '@gilnyang/shared';
 
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { PrismaService } from '../database/prisma.service.js';
-import type { MapBounds, NewSpot, SpotPin, SpotRow } from './feeding-spots.types.js';
+import type { MapBounds, NewSpot, SpotPin, SpotRow, SpotLocation } from './feeding-spots.types.js';
 
 // 거리 조건은 PostGIS가 필요해 raw SQL로 써요. 좌표 식은 공간 인덱스와 같은 ST_MakePoint(lng, lat)::geography예요.
 // 작성자 상태(users)와 활동 동네(user_neighborhoods)는 읽기만 해요.
@@ -165,7 +165,37 @@ export class FeedingSpotsRepository {
     }
   }
 
-  /** 삭제 처리 전에 밥자리 행을 잠가요. */
+  async update(
+    tx: Tx,
+    spotId: number,
+    values: { alias: string; memo?: string | null } & Partial<SpotLocation>,
+  ): Promise<void> {
+    await tx.orm.public.FeedingSpot.where({ id: spotId }).updateAndCount(values);
+  }
+
+  /** 지우지 않은 사진의 id와 S3 키 */
+  async findImages(tx: Tx, spotId: number): Promise<{ id: number; key: string }[]> {
+    const rows = await tx.orm.public.FeedingSpotImage.where({ spotId, deletedAt: null })
+      .select('id', 'imageUrl')
+      .all();
+    return rows.map((r) => ({ id: r.id, key: r.imageUrl }));
+  }
+
+  async createImage(tx: Tx, spotId: number, key: string, sortOrder: number): Promise<void> {
+    await tx.orm.public.FeedingSpotImage.create({ spotId, imageUrl: key, sortOrder });
+  }
+
+  async orderImage(tx: Tx, imageId: number, sortOrder: number): Promise<void> {
+    await tx.orm.public.FeedingSpotImage.where({ id: imageId }).updateAndCount({ sortOrder });
+  }
+
+  async deleteImage(tx: Tx, imageId: number): Promise<void> {
+    await tx.orm.public.FeedingSpotImage.where({ id: imageId }).updateAndCount({
+      deletedAt: new Date(),
+    });
+  }
+
+  /** 삭제 · 수정 전에 밥자리 행을 잠가요. */
   async lockById(
     tx: Tx,
     spotId: number,

@@ -29,7 +29,7 @@ export class SpotDetailService {
 
   /**
    * 밥자리 상세. 볼 수 없으면(3km 밖, 남의 삭제 · 숨김 밥자리 등) 없는 밥자리와 똑같이 404예요.
-   * 작성자는 삭제 · 숨김이어도 볼 수 있어요. 상세 주소는 작성자에게만 담아요.
+   * 작성자는 삭제 · 숨김이어도 볼 수 있어요. 상세 주소 · 사진 키는 작성자에게만 담아요.
    */
   async getDetail(user: RequestUser, spotId: number): Promise<GetFeedingSpotsSpotidResponseDto> {
     if (spotId < 1 || spotId > MAX_INT) throw new NotFoundException();
@@ -56,7 +56,8 @@ export class SpotDetailService {
       alias: spot.alias,
       memo: spot.memo,
       regionName: spot.regionName,
-      ...(isMine ? { address: spot.address } : {}),
+      // 키는 수정 화면이 남길 사진을 알려 줄 때 써요. 작성자에게만 담아요.
+      ...(isMine ? { address: spot.address, imageKeys: keys } : {}),
       lat: spot.lat,
       lng: spot.lng,
       authorNickname: authorNickname ?? '',
