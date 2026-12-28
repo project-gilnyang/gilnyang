@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.ts
-// 🔨 상태: closeActiveBySpot·closeActiveByRequester·reopenByAcceptor·getSpotSosView 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · API 7개 구현(2026-12-21) · Cron ② 만료 · 알림 구현(2026-12-21) · 밥자리 삭제 · 운영 조치 마감 SOS를 3km 안 이웃에게도 공개(2026-12-22, Figma). · 상세 응답에 밥자리 카드(state · 구+동 · 요청자만 주소 · 좌표 · 첫 사진) · 수락자 닉네임 추가(2026-12-22, Figma) · 상세 주소를 이웃 · 수락자에게도 공개(2026-12-22, Figma ⑰). · Cron ① 시간대 지남 알림(notifyTimePassed) 구현(2026-12-23) · SOS 작성 시 3km 안 수호집사에게 SOS_CREATED 알림 · Cron ① 제목을 Figma 확정 문구로(2026-12-23).
+// 🔨 상태: closeActiveBySpot·closeActiveByRequester·reopenByAcceptor·getSpotSosView 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · API 7개 구현(2026-12-21) · Cron ② 만료 · 알림 구현(2026-12-21) · 밥자리 삭제 · 운영 조치 마감 SOS를 3km 안 이웃에게도 공개(2026-12-22, Figma). · 상세 응답에 밥자리 카드(state · 구+동 · 요청자만 주소 · 좌표 · 첫 사진) · 수락자 닉네임 추가(2026-12-22, Figma) · 상세 주소를 이웃 · 수락자에게도 공개(2026-12-22, Figma ⑰). · Cron ① 시간대 지남 알림(notifyTimePassed) 구현(2026-12-23) · SOS 작성 시 3km 안 수호집사에게 SOS_CREATED 알림 · Cron ① 제목을 Figma 확정 문구로(2026-12-23) · 작성 · 수락 · 완료 취소에서 요청자 상태를 트랜잭션 안에서 다시 확인(운영자 정지 경합, 2026-12-28).
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.module.ts, feeding-sos.repository.ts, feeding-sos.scheduler.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -31,6 +31,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
   DISTANCE,
@@ -171,6 +172,7 @@ export class SosService {
    * - 내 밥자리가 아니거나 삭제됐으면 404, 운영자 숨김이면 403
    * - 밥자리당 활성 SOS 1개: 있으면 409 SOS_ALREADY_ACTIVE
    * - 밥자리 행을 잠그고 확인하므로 연타해도 1개만 생겨요.
+   * - 트랜잭션 안에서 요청자 상태를 다시 봐요: 정지 403 USER_SUSPENDED (운영자 정지와 겹칠 때)
    */
   async create(
     userId: number,
@@ -196,6 +198,7 @@ export class SosService {
     }
 
     return this.prismaService.db.transaction(async (tx: Tx) => {
+      await this.assertActiveUser(tx, userId);
       const spot = await this.feedingSosRepository.lockSpot(tx, spotId);
       if (spot === null || spot.authorId !== userId || spot.deletedAt !== null) {
         throw new NotFoundException();
@@ -308,6 +311,7 @@ export class SosService {
   /**
    * 이웃 수락. (POST /feeding-sos/:sosId/accept, 정책 04 §6.8)
    * - 본인 SOS는 403, canView를 통과하지 못하면 404
+   * - 트랜잭션 안에서 수락자 상태를 다시 봐요: 정지 403 USER_SUSPENDED (운영자 정지와 겹칠 때)
    * - UPDATE ... WHERE status = 'OPEN' 한 번으로 정해서, 동시에 눌러도 한 명만 성공
    * - 남이 먼저 수락: 409 ALREADY_ACCEPTED + sos { id, status } (㉑)
    * - 마감 · 만료 · 자정 지남: 400 SOS_ENDED, 밥자리 삭제로 마감: 400 SOS_SPOT_DELETED (㉑-1)
@@ -315,6 +319,7 @@ export class SosService {
   async accept(user: RequestUser, sosId: number): Promise<SosDetail> {
     const today = todayKst();
     return this.prismaService.db.transaction(async (tx: Tx) => {
+      await this.assertActiveUser(tx, user.id);
       const sos = await this.feedingSosRepository.findSosById(tx, sosId);
       if (sos === null) {
         throw new NotFoundException();
@@ -406,11 +411,13 @@ export class SosService {
    * 완료 취소. (POST /feeding-sos/:sosId/cancel-complete, 정책 04 §6.9)
    * - 내가 완료한 COMPLETED만, 대상일 자정 전까지 → ACCEPTED
    * - 같은 밥자리에 새 활성 SOS가 있으면 409 NEW_SOS_EXISTS (⑳-2)
+   * - 트랜잭션 안에서 수락자 상태를 다시 봐요: 정지 403 USER_SUSPENDED (운영자 정지와 겹칠 때)
    * - 같은 날 다른 COMPLETED SOS가 없을 때만 SOS_NEIGHBOR 기록 삭제 + 누적 급식 수 -1 (OWNER 기록은 그대로)
    */
   async cancelComplete(userId: number, sosId: number): Promise<SosDetail> {
     const today = todayKst();
     return this.prismaService.db.transaction(async (tx: Tx) => {
+      await this.assertActiveUser(tx, userId);
       const sos = await this.readSosOrThrow(tx, sosId);
       await this.feedingSosRepository.lockSpot(tx, sos.spotId);
 
@@ -486,6 +493,20 @@ export class SosService {
       DISTANCE.activityRadiusKm,
     );
     return guardianIds.includes(user.id);
+  }
+
+  /**
+   * 트랜잭션 안에서 요청한 사람의 상태를 다시 확인해요. 정지면 403 USER_SUSPENDED, 탈퇴 · 없음은 401.
+   * 가드 확인 뒤 운영자 정지가 끼어들어 정지된 사람의 SOS가 남는 경합을 막아요(작성 · 수락 · 완료 취소).
+   * users 행을 잠그므로 밥자리 · SOS보다 먼저 불러요.
+   */
+  private async assertActiveUser(tx: Tx, userId: number): Promise<void> {
+    const status = await this.feedingSosRepository.lockUserStatus(tx, userId);
+    if (status === 'ACTIVE') return;
+    if (status === 'SUSPENDED') {
+      throw new ForbiddenException({ code: ERROR_CODE.USER_SUSPENDED });
+    }
+    throw new UnauthorizedException();
   }
 
   /** SOS를 읽어요. 없으면 404. */
