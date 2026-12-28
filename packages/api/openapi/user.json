@@ -1292,6 +1292,57 @@
         "tags": [
           "FeedingSpots"
         ]
+      },
+      "delete": {
+        "operationId": "FeedingSpotsController_delete",
+        "parameters": [
+          {
+            "name": "spotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "expectedSosStatus",
+            "required": true,
+            "in": "query",
+            "description": "화면이 알던 진행 중 SOS 상태. 없으면 NONE",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "NONE",
+                "OPEN",
+                "ACCEPTED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "내 밥자리 삭제 (SOS 상태가 화면과 다르면 409 STATE_CHANGED)",
+        "tags": [
+          "FeedingSpots"
+        ]
       }
     },
     "/api/v1/feeding-spots/{spotId}/sos": {

@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { RequestUser } from '../common/decorators/req-user.decorator.js';
 import type { FeedingSpotsRepository } from './feeding-spots.repository.js';
+import type { SpotDeleteService } from './spot-delete.service.js';
 import { SpotService } from './feeding-spots.service.js';
 import type { MapBounds } from './feeding-spots.types.js';
 
@@ -24,7 +25,10 @@ function createService(count: number) {
     hasOpenSos: i === 0,
   }));
   const repository = { findVisibleInBounds: vi.fn().mockResolvedValue(rows) };
-  const service = new SpotService(repository as unknown as FeedingSpotsRepository);
+  const service = new SpotService(
+    repository as unknown as FeedingSpotsRepository,
+    {} as unknown as SpotDeleteService,
+  );
   return { service, repository };
 }
 
