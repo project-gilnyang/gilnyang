@@ -184,33 +184,33 @@ flowchart LR
 
 ## 3. 어드민 API (25개, 앞에 `/api/admin/v1`, 점검 가드 제외)
 
-| 화면 | 주인 | Method | 주소                                 | 가드      | 하는 일                                                                 |
-| ---- | ---- | ------ | ------------------------------------ | --------- | ----------------------------------------------------------------------- |
-| `A1` | A    | POST   | `/auth/login`                        | 요청 제한 | 로그인 (`이메일 또는 비밀번호가 맞지 않아요.`)                          |
-| `A1` | A    | POST   | `/auth/logout`                       | Adm       | 로그아웃                                                                |
-| `A1` | A    | GET    | `/auth/me`                           | Adm       | `Account` 이메일                                                        |
-| `A3` | A    | GET    | `/users`                             | Adm       | 사용자 목록                                                             |
-| `A3` | A    | GET    | `/users/:userId`                     | Adm       | 상세                                                                    |
-| `A3` | A    | POST   | `/users/:userId/suspend`             | Adm       | 정지 (D 함수로 요청 SOS 마감 · 수락 SOS 재오픈)                         |
-| `A3` | A    | POST   | `/users/:userId/unsuspend`           | Adm       | 정지 해제                                                               |
-| `A5` | A    | GET    | `/maintenance`                       | Adm       | 점검 설정                                                               |
-| `A5` | A    | PUT    | `/maintenance`                       | Adm       | 점검 저장 (즉시 적용)                                                   |
-| `A6` | C    | GET    | `/contents/:type`                    | Adm       | 콘텐츠 목록 (`cats` · `feeding-spots`, `전체 N건`)                      |
-| `A6` | C    | GET    | `/contents/:type/:id`                | Adm       | 상세 (`A6-3` 주소 · 지도 바로 표시)                                     |
-| `A6` | C    | POST   | `/contents/:type/:id/hide`           | Adm       | 숨김 (B · C `setHidden` · 밥자리면 D `closeActiveBySpot` · 작성자 알림) |
-| `A6` | C    | POST   | `/contents/:type/:id/unhide`         | Adm       | 숨김 해제 (모달 없음)                                                   |
-| `A2` | E    | GET    | `/guardian-applications`             | Adm       | 심사 목록 (`PENDING` 오래된 순, 20건)                                   |
-| `A2` | E    | GET    | `/guardian-applications/:id`         | Adm       | 상세 (이전 신청 · 증빙 · 동네)                                          |
-| `A2` | E    | POST   | `/guardian-applications/:id/approve` | Adm       | 즉시 승인 → **D `approve`** (경합 → `409`)                              |
-| `A2` | E    | POST   | `/guardian-applications/:id/reject`  | Adm       | 즉시 반려 → **D `reject`** (사유 없음)                                  |
-| `A4` | E    | GET    | `/notices`                           | Adm       | 공지 목록                                                               |
-| `A4` | E    | GET    | `/notices/:id`                       | Adm       | 공지 상세                                                               |
-| `A4` | E    | POST   | `/notices`                           | Adm       | 등록 + 웹 푸시 (A `sendNoticePush`)                                     |
-| `A4` | E    | PATCH  | `/notices/:id`                       | Adm       | 수정 (게시일 유지 · 재알림 없음)                                        |
-| `A4` | E    | DELETE | `/notices/:id`                       | Adm       | 소프트 삭제                                                             |
-| `A7` | E    | GET    | `/invite-codes`                      | Adm       | 운영자 코드 목록                                                        |
-| `A7` | E    | POST   | `/invite-codes/batch`                | Adm       | 1~10개 발급 (메모 ≤30)                                                  |
-| `A7` | E    | POST   | `/invite-codes/:id/revoke`           | Adm       | 사용 전 코드 회수                                                       |
+| 화면 | 주인 | Method | 주소                                 | 가드      | 하는 일                                                                                                       |
+| ---- | ---- | ------ | ------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `A1` | A    | POST   | `/auth/login`                        | 요청 제한 | 로그인 (`이메일 또는 비밀번호가 맞지 않아요.`)                                                                |
+| `A1` | A    | POST   | `/auth/logout`                       | Adm       | 로그아웃                                                                                                      |
+| `A1` | A    | GET    | `/auth/me`                           | Adm       | `Account` 이메일                                                                                              |
+| `A3` | A    | GET    | `/users`                             | Adm       | 사용자 목록                                                                                                   |
+| `A3` | A    | GET    | `/users/:userId`                     | Adm       | 상세                                                                                                          |
+| `A3` | A    | POST   | `/users/:userId/suspend`             | Adm       | 정지 (D 함수로 요청 SOS 마감 · 수락 SOS 재오픈) · 성공 시 204 본문 없음 · 탈퇴 계정은 409 `ALREADY_WITHDRAWN` |
+| `A3` | A    | POST   | `/users/:userId/unsuspend`           | Adm       | 정지 해제 · 성공 시 204 본문 없음 · 탈퇴 계정은 409 `ALREADY_WITHDRAWN`                                       |
+| `A5` | A    | GET    | `/maintenance`                       | Adm       | 점검 설정                                                                                                     |
+| `A5` | A    | PUT    | `/maintenance`                       | Adm       | 점검 저장 (즉시 적용)                                                                                         |
+| `A6` | C    | GET    | `/contents/:type`                    | Adm       | 콘텐츠 목록 (`cats` · `feeding-spots`, `전체 N건`)                                                            |
+| `A6` | C    | GET    | `/contents/:type/:id`                | Adm       | 상세 (`A6-3` 주소 · 지도 바로 표시)                                                                           |
+| `A6` | C    | POST   | `/contents/:type/:id/hide`           | Adm       | 숨김 (B · C `setHidden` · 밥자리면 D `closeActiveBySpot` · 작성자 알림)                                       |
+| `A6` | C    | POST   | `/contents/:type/:id/unhide`         | Adm       | 숨김 해제 (모달 없음)                                                                                         |
+| `A2` | E    | GET    | `/guardian-applications`             | Adm       | 심사 목록 (`PENDING` 오래된 순, 20건)                                                                         |
+| `A2` | E    | GET    | `/guardian-applications/:id`         | Adm       | 상세 (이전 신청 · 증빙 · 동네)                                                                                |
+| `A2` | E    | POST   | `/guardian-applications/:id/approve` | Adm       | 즉시 승인 → **D `approve`** (경합 → `409`)                                                                    |
+| `A2` | E    | POST   | `/guardian-applications/:id/reject`  | Adm       | 즉시 반려 → **D `reject`** (사유 없음)                                                                        |
+| `A4` | E    | GET    | `/notices`                           | Adm       | 공지 목록                                                                                                     |
+| `A4` | E    | GET    | `/notices/:id`                       | Adm       | 공지 상세                                                                                                     |
+| `A4` | E    | POST   | `/notices`                           | Adm       | 등록 + 웹 푸시 (A `sendNoticePush`)                                                                           |
+| `A4` | E    | PATCH  | `/notices/:id`                       | Adm       | 수정 (게시일 유지 · 재알림 없음)                                                                              |
+| `A4` | E    | DELETE | `/notices/:id`                       | Adm       | 소프트 삭제                                                                                                   |
+| `A7` | E    | GET    | `/invite-codes`                      | Adm       | 운영자 코드 목록                                                                                              |
+| `A7` | E    | POST   | `/invite-codes/batch`                | Adm       | 1~10개 발급 (메모 ≤30)                                                                                        |
+| `A7` | E    | POST   | `/invite-codes/:id/revoke`           | Adm       | 사용 전 코드 회수                                                                                             |
 
 ---
 

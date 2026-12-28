@@ -45,7 +45,7 @@ export class AdminUsersRepository {
         let users = tx.orm.public.User;
 
         if (filter.status) users = users.where({ status: filter.status });
-        // 탈퇴한 사용자는 역할이 `-`라서 역할 필터(집사·수호집사)에 나오지 않아요.
+        // 탈퇴한 사용자는 `role` 값이 남아 있어도 화면에서 `-`로 보여 주므로, 역할 필터(집사·수호집사)에서는 상태로 걸러내요.
         if (filter.role) {
           users = users.where({ role: filter.role }).where((u) => u.status.neq('WITHDRAWN'));
         }
