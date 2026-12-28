@@ -1,15 +1,69 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — vanilla-extract 스타일
-// 📍 이 파일: apps/admin/src/features/guardian-applications/components/GuardianApplicationsPage.css.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — GuardianApplicationsPage.tsx. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 어드민 담당 화면: A2 — 승급 심사 조회 및 화면/API 연결; 실제 승인·반려는 D의 GuardianApplicationService 호출
-// E는 심사 조회와 화면, 승인/반려는 D 함수 호출; 경합 409.
-// GET /api/admin/v1/guardian-applications | 가드 Adm | 심사 목록 (`PENDING` 오래된 순, 20건)
-// GET /api/admin/v1/guardian-applications/:id | 가드 Adm | 상세 (이전 신청 · 증빙 · 동네)
-// POST /api/admin/v1/guardian-applications/:id/approve | 가드 Adm | 즉시 승인 → **D `approve`** (경합 → `409`)
-// POST /api/admin/v1/guardian-applications/:id/reject | 가드 Adm | 즉시 반려 → **D `reject`** (사유 없음)
-// 서버 상태 TanStack Query; Zustand 화면 상태만, persist 금지. 자동 생성 API 직접 수정 금지.
-export {};
+import { globalStyle, style, styleVariants } from '@vanilla-extract/css';
+import { vars } from '@gilnyang/theme';
+const { color, radius, dimension: space } = vars;
+export const header = style({
+  display: 'grid',
+  gap: space.x1_5,
+  minHeight: 56,
+  marginBottom: space.x10,
+  overflowWrap: 'anywhere',
+});
+export const title = style({ fontSize: 26, fontWeight: 700, lineHeight: '31px' });
+export const subtitle = style({ fontSize: 15, lineHeight: '18px', color: color.fg.neutralMuted });
+export const toolbar = style({
+  display: 'flex',
+  alignItems: 'center',
+  minHeight: space.x10,
+  marginBottom: space.x4,
+});
+export const count = style({
+  padding: `${space.x2} ${space.x3_5}`,
+  borderRadius: radius.full,
+  border: `1px solid ${color.stroke.brandSolid}`,
+  background: color.bg.brandWeak,
+  color: color.fg.brandContrast,
+  fontSize: 14,
+  fontWeight: 700,
+  lineHeight: '17px',
+});
+export const inline = style({
+  display: 'flex',
+  alignItems: 'center',
+  gap: space.x2,
+  flexWrap: 'wrap',
+  overflowWrap: 'anywhere',
+});
+const chip = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  height: space.x6,
+  paddingInline: space.x2_5,
+  borderRadius: radius.full,
+  fontSize: 13,
+  fontWeight: 700,
+  lineHeight: '16px',
+  whiteSpace: 'nowrap',
+});
+export const chips = styleVariants({
+  PENDING: [chip, { color: color.fg.warningContrast, background: color.bg.warningWeak }],
+  APPROVED: [chip, { color: color.fg.positiveContrast, background: color.bg.positiveWeak }],
+  REJECTED: [chip, { color: color.fg.criticalContrast, background: color.bg.criticalWeak }],
+  guardian: [chip, { color: color.fg.neutralMuted, background: color.bg.neutralWeak }],
+});
+export const list = style({});
+// 표의 한 행에 실제 링크 하나만 두고 클릭·포커스 영역을 전체 행으로 넓힌다.
+globalStyle(`${list} tbody tr`, { position: 'relative' });
+globalStyle(`${list} tbody tr:not([inert]):hover`, { background: color.bg.neutralMuted });
+export const viewLink = style({
+  color: color.fg.neutralMuted,
+  fontSize: 14,
+  fontWeight: 500,
+  whiteSpace: 'nowrap',
+  '::after': { content: '""', position: 'absolute', inset: 0 },
+  selectors: {
+    '&:focus-visible::after': {
+      outline: `2px solid ${color.stroke.brandSolid}`,
+      outlineOffset: -2,
+    },
+  },
+});
