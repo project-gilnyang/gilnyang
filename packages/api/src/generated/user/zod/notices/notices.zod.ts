@@ -29,7 +29,8 @@ export const GetNoticesResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.number(),
   "title": zod.string(),
-  "createdAt": zod.iso.datetime({"offset":true}).describe('게시일시 (KST)')
+  "createdAt": zod.iso.datetime({"offset":true}).describe('게시일시 (KST)'),
+  "isRead": zod.boolean().describe('현재 사용자의 공지 읽음 기록 존재 여부')
 })),
   "nextCursor": zod.number().nullable().describe('다음 묶음이 있으면 마지막 공지 ID')
 })

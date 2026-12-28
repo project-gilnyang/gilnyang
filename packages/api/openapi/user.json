@@ -4156,12 +4156,17 @@
             "type": "string",
             "format": "date-time",
             "description": "게시일시 (KST)"
+          },
+          "isRead": {
+            "type": "boolean",
+            "description": "현재 사용자의 공지 읽음 기록 존재 여부"
           }
         },
         "required": [
           "id",
           "title",
-          "createdAt"
+          "createdAt",
+          "isRead"
         ]
       },
       "GetNoticesResponseDto": {
