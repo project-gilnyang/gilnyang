@@ -29,6 +29,31 @@ export const GetFeedingSpotsNearbyResponse = zod.object({
 })
 
 /**
+ * @summary 밥자리 등록 (수호집사 전용, 내 동네 3km 안, 사진 1~3장)
+ */
+export const postFeedingSpotsBodyAliasMin = 1;
+export const postFeedingSpotsBodyAliasMax = 20;
+
+export const postFeedingSpotsBodyMemoMax = 200;
+
+export const postFeedingSpotsBodyImageKeysMin = 1;
+export const postFeedingSpotsBodyImageKeysMax = 3;
+
+
+
+export const PostFeedingSpotsBody = zod.object({
+  "alias": zod.string().min(postFeedingSpotsBodyAliasMin).max(postFeedingSpotsBodyAliasMax),
+  "memo": zod.string().max(postFeedingSpotsBodyMemoMax).nullish(),
+  "lat": zod.number(),
+  "lng": zod.number(),
+  "imageKeys": zod.array(zod.string()).min(postFeedingSpotsBodyImageKeysMin).max(postFeedingSpotsBodyImageKeysMax).describe('POST /uploads/images (purpose FEEDING_SPOT)가 돌려준 키. 첫 번째가 대표 사진')
+})
+
+export const PostFeedingSpotsResponse = zod.object({
+  "id": zod.number().describe('만든 밥자리 id')
+})
+
+/**
  * @summary 밥자리 상세 (수호집사 전용, 볼 수 없으면 404)
  */
 export const GetFeedingSpotsSpotIdParams = zod.object({

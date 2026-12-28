@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — DB 접근
 // 📍 이 파일: apps/server/src/feeding-spots/feeding-spots.repository.ts
-// 🔨 상태: 일부 구현(2026-12-22) — canView · nearby · 상세 조회(2026-12-24)와 누적 급식 수 갱신. 등록 · 수정 · 삭제는 미구현. 조회 · 갱신은 공용 DB 통합 테스트 확인(2026-12-22).
+// 🔨 상태: 일부 구현(2026-12-22) — canView · nearby · 상세 조회(2026-12-24)와 누적 급식 수 갱신 · 등록 저장(2026-12-28). 수정 · 삭제는 미구현. 조회 · 갱신은 공용 DB 통합 테스트 확인(2026-12-22).
 // 🔗 협력 및 연결 — spot-core.service.ts, feeding-spots.service.ts, spot-core.module.ts(provider 등록 · export).
 // 📚 근거 — 03 §6.2(nearby) · §6.4(canView, PostGIS 3km) · §6.10(누적 급식 수), ERD feeding_spots · user_neighborhoods.
 //
@@ -26,7 +26,7 @@ import { DISTANCE, todayKst } from '@gilnyang/shared';
 
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { PrismaService } from '../database/prisma.service.js';
-import type { MapBounds, SpotPin, SpotRow } from './feeding-spots.types.js';
+import type { MapBounds, NewSpot, SpotPin, SpotRow } from './feeding-spots.types.js';
 
 // 거리 조건은 PostGIS가 필요해 raw SQL로 써요. 좌표 식은 공간 인덱스와 같은 ST_MakePoint(lng, lat)::geography예요.
 // 작성자 상태(users)와 활동 동네(user_neighborhoods)는 읽기만 해요.
@@ -150,6 +150,19 @@ export class FeedingSpotsRepository {
       .select('imageUrl')
       .all();
     return rows.map((r) => r.imageUrl);
+  }
+
+  /** 밥자리 한 줄을 만들고 id를 돌려줘요. */
+  async create(tx: Tx, spot: NewSpot): Promise<number> {
+    const row = await tx.orm.public.FeedingSpot.create(spot);
+    return row.id;
+  }
+
+  /** 사진 키를 받은 순서대로 저장해요. sort_order 1이 대표 사진이에요. */
+  async createImages(tx: Tx, spotId: number, keys: string[]): Promise<void> {
+    for (const [index, imageUrl] of keys.entries()) {
+      await tx.orm.public.FeedingSpotImage.create({ spotId, imageUrl, sortOrder: index + 1 });
+    }
   }
 
   /** 누적 급식 수를 한 번의 UPDATE로 +1 · -1 한다(0 아래로 내려가지 않는다). */

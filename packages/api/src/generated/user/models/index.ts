@@ -92,6 +92,8 @@ export * from './postCatsResponseDtoAttribute';
 export * from './postCatsResponseDtoEarCut';
 export * from './postFeedingSosSosIdCloseDto';
 export * from './postFeedingSosSosIdCloseDtoExpectedStatus';
+export * from './postFeedingSpotsDto';
+export * from './postFeedingSpotsResponseDto';
 export * from './postFeedingSpotsSpotIdCareLogDto';
 export * from './postFeedingSpotsSpotIdSosDto';
 export * from './postFeedingSpotsSpotIdSosDtoTimeSlot';
