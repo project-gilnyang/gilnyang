@@ -30,6 +30,7 @@ import type {
   GetFeedingSpotsNearbyParams,
   GetFeedingSpotsNearbyResponseDto,
   GetFeedingSpotsSpotidResponseDto,
+  PatchFeedingSpotsSpotidDto,
   PostFeedingSpotsDto,
   PostFeedingSpotsResponseDto
 } from '../../models';
@@ -310,6 +311,72 @@ export function useGetFeedingSpotsSpotId<TData = Awaited<ReturnType<typeof getFe
 
 
 /**
+ * @summary 내 밥자리 수정 (진행 중 SOS면 위치 변경 400 SPOT_LOCATION_LOCKED)
+ */
+export const patchFeedingSpotsSpotId = (
+    spotId: number,
+    patchFeedingSpotsSpotidDto: BodyType<PatchFeedingSpotsSpotidDto>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/api/v1/feeding-spots/${spotId}`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: patchFeedingSpotsSpotidDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPatchFeedingSpotsSpotIdMutationKey = () => ['patchFeedingSpotsSpotId'] as const;
+
+export const getPatchFeedingSpotsSpotIdMutationOptions = <TError = ErrorType<ErrorResponseDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchFeedingSpotsSpotId>>, TError,PatchFeedingSpotsSpotIdMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof patchFeedingSpotsSpotId>>, TError,PatchFeedingSpotsSpotIdMutationVariables, TContext> => {
+
+const mutationKey = getPatchFeedingSpotsSpotIdMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof patchFeedingSpotsSpotId>>, PatchFeedingSpotsSpotIdMutationVariables> = (props) => {
+          const {spotId,data} = props ?? {};
+
+          return  patchFeedingSpotsSpotId(spotId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PatchFeedingSpotsSpotIdMutationResult = NonNullable<Awaited<ReturnType<typeof patchFeedingSpotsSpotId>>>
+    export type PatchFeedingSpotsSpotIdMutationBody = BodyType<PatchFeedingSpotsSpotidDto>
+    export type PatchFeedingSpotsSpotIdMutationError = ErrorType<ErrorResponseDto>
+    export type PatchFeedingSpotsSpotIdMutationVariables = {spotId: number;data: BodyType<PatchFeedingSpotsSpotidDto>}
+
+    /** @summary 내 밥자리 수정 (진행 중 SOS면 위치 변경 400 SPOT_LOCATION_LOCKED) */
+export const usePatchFeedingSpotsSpotId = <TError = ErrorType<ErrorResponseDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchFeedingSpotsSpotId>>, TError,PatchFeedingSpotsSpotIdMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof patchFeedingSpotsSpotId>>,
+        TError,
+        PatchFeedingSpotsSpotIdMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPatchFeedingSpotsSpotIdMutationOptions(options), queryClient);
+    }
+    /**
  * @summary 내 밥자리 삭제 (SOS 상태가 화면과 다르면 409 STATE_CHANGED)
  */
 export const deleteFeedingSpotsSpotId = (
