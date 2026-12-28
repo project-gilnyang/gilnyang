@@ -93,6 +93,29 @@ export class UsersRepository {
     });
   }
 
+  // 프로필 변경 전에 현재 값(예전 사진 키)을 읽으면서 그 행을 트랜잭션이 끝날 때까지 잠가요(FOR NO KEY UPDATE).
+  // 같은 사람의 프로필 변경 요청이 동시에 와도 "예전 사진"을 한 번씩만, 순서대로 읽게 하려는 거예요.
+  async lockProfile(tx: Tx, userId: number) {
+    return (
+      tx.orm.public.User.where({ id: userId })
+        .select('id', 'status', 'profileImageUrl')
+        //forNoKeyUpdate: 트랜잭션이 끝날 때 까지 행의 쓰기 잠금을 적용
+        //: forupdate() 도 있는데 이거는 강한 행잠금이어서 다른 테이블에서 users 테이블을 변경하려는 요청까지
+        //  막아버린다 따라서 그보다 약한 행잠금인 forNoKeyUpdate를 사용
+        .forNoKeyUpdate()
+        .first()
+    );
+  }
+
+  // 프로필 변경: 값이 있는 칸만 바꿔요. 닉네임이 UNIQUE에 걸리면 DB 오류를 그대로 던져요(서비스가 변환).
+  async updateProfile(
+    tx: Tx,
+    userId: number,
+    data: { nickname?: string; profileImageUrl?: string | null },
+  ) {
+    return tx.orm.public.User.where({ id: userId }).updateAndCount(data);
+  }
+
   async findByIdInTx(tx: Tx, userId: number) {
     return tx.orm.public.User.first({ id: userId });
   }

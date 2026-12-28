@@ -1,4 +1,4 @@
-import { TEXT_LENGTH } from '@gilnyang/shared';
+import { isForbiddenNickname, NICKNAME_PATTERN, TEXT_LENGTH } from '@gilnyang/shared';
 import { describe, expect, it, vi } from 'vitest';
 import {
   NICKNAME_CAT_WORDS,
@@ -160,6 +160,21 @@ describe('createAutoNickname', () => {
 
       expect(nickname).toMatch(/^[가-힣]{4,6}\d{4}$/);
       expect(nickname.length).toBeLessThanOrEqual(TEXT_LENGTH.nickname.max);
+    }
+  });
+});
+
+// 정책 01 §6.4: 자동 닉네임 단어도 금칙어 검사를 통과해야 해요(숫자를 붙여도 마찬가지).
+// 프로필 수정에서 이 닉네임을 그대로 다시 저장할 수 있어야 하니 허용 글자 규칙도 함께 확인해요.
+describe('자동 닉네임과 금칙어·허용 글자 규칙', () => {
+  it('모든 수식어 × 고양이 단어 조합이 금칙어에 걸리지 않고 허용 글자만 써요', () => {
+    for (const modifier of NICKNAME_MODIFIERS) {
+      for (const word of NICKNAME_CAT_WORDS) {
+        const nickname = `${modifier}${word}`;
+        expect(isForbiddenNickname(nickname), nickname).toBe(false);
+        expect(isForbiddenNickname(`${nickname}42`), `${nickname}42`).toBe(false);
+        expect(NICKNAME_PATTERN.test(`${nickname}4242`), `${nickname}4242`).toBe(true);
+      }
     }
   });
 });

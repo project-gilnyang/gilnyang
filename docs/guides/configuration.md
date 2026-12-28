@@ -454,6 +454,28 @@ A 담당 사용자 요청·Claude 작성(브랜치 `feat/fe-admin-user`, Figma �
 - **검증:** admin typecheck·ESLint·Prettier, admin `next build`(`/users`·`/users/[userId]` 동적 라우트)를 확인했다.
 - **미검증:** 브라우저에서 시안 비교, 공용 개발 DB로 화면의 정지·해제·필터·검색·페이지 이동, 빈 목록(`A3-6`), 열린 모달 중 상태 변경, Safari. admin에는 테스트 도구가 없어 단위 테스트는 없다.
 
+### 프로필 수정 `PATCH /me/profile` (2026-12-29)
+
+A 담당 사용자 요청·Claude 작성·테스트(브랜치 `feat/me-profile`, 정책 01 §3.5·§3.6·§6.4, 06 #6)이다. 가드는 점검·로그인·정지(M·A·S)다.
+
+| 파일                                                 | 역할                                                                                                 |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `apps/server/src/users/profile.service.ts`           | 입력 판단(금칙어·사진 키 소유), 트랜잭션(행 잠금 → UPDATE), 커밋 뒤 예전 사진 삭제, UNIQUE 위반 변환 |
+| `apps/server/src/users/dto/patch-me-profile.dto.ts`  | 요청 검증: 닉네임(`GraphemeLength` 2~10 + 허용 글자), 사진 키(문자열 또는 `null`), 둘 다 선택        |
+| `apps/server/src/users/users.repository.ts`          | `lockProfile`(`FOR NO KEY UPDATE`로 읽기), `updateProfile`(값이 있는 칸만 UPDATE)                    |
+| `apps/server/src/users/users.controller.ts`·`module` | `PATCH /me/profile` 연결, `ProfileService` 등록                                                      |
+| `packages/shared/src/utils/forbidden-nicknames.ts`   | `NICKNAME_PATTERN`, 금칙어 초안, `isForbiddenNickname`(프론트·서버 공용)                             |
+| `apps/server/src/users/profile.integration.test.ts`  | HTTP 시험 35개(가짜 DB·S3). 쿠키 → 가드 → 검증 → 서비스 → 오류 필터                                  |
+
+- **왜 `UsersService`와 분리했나:** 승급·초대 코드 등 다른 담당 코드가 `UsersService`를 만들어 쓰는 시험이 많아 생성자에 의존성을 더하면 그 시험이 깨진다. 프로필 수정만 `ProfileService`가 맡는다.
+- **요청·응답:** `{ nickname?, profileImageKey? }`(안 보낸 것은 그대로, `profileImageKey: null`은 사진 제거 → 기본 이미지). 둘 다 없으면 400. 응답은 `GET /me`와 같다. 정책 예시는 둘 다 보내는 모양이라 부분 수정은 사용자 결정(정책 미개정)이다.
+- **닉네임:** 2~10자, 한글(자모 포함)·영문·숫자·밑줄. 형식 오류는 400 `VALIDATION_FAILED`, 금칙어·중복은 400 `NICKNAME_UNAVAILABLE`. 중복은 미리 조회하지 않고 DB UNIQUE 위반을 받아 변환한다(동시 저장도 한 명만 성공). 자모 허용은 제 판단(확인 필요)이다.
+- **사진 키:** `private/profile/{내 userId}/{uuid}.webp`만 받는다(남의 사진·다른 폴더·`..` 거절). 탈퇴 때 `private/profile/{userId}/` 폴더째 지우는 팀 계획이 빠짐없이 통하게 하는 전제이기도 하다.
+- **예전 사진 파일:** 사진을 바꾸거나 지우면 **커밋 뒤에**(`afterCommit`) 직전 사진 1개를 S3에서 지운다. 같은 키 재전송·예전 사진 없음·내 폴더가 아닌 옛 키는 지우지 않는다. 지우기 실패는 경고 로그만 남기고 저장은 유지한다. 저장하지 않고 나간 업로드 등 나머지는 탈퇴 때의 폴더 삭제가 정리한다(탈퇴 API에서 `deleteByPrefix`를 만들 예정, 서버 IAM의 `s3:ListBucket` 권한은 E 확인 필요).
+- **금칙어 초안(팀 리뷰 필요):** 운영진 사칭(`운영자`·`관리자`·`어드민`·`공식` 등)과 욕설은 닉네임에 들어 있으면 막고, `길냥`은 정확히 같을 때만 막는다(부분 일치면 `길냥이` 같은 흔한 닉네임이 막힘). 숫자·밑줄·대소문자는 무시해서 `관리자_1`도 막는다. `한남`·`새끼`처럼 일반 단어와 겹치는 말은 오탐이 커서 뺐다. 자동 닉네임의 모든 조합이 이 검사를 통과하는지는 `auto-nickname.test.ts`가 확인한다.
+- **검증:** HTTP 시험 35개(401·403, 형식 오류 8종, 사진 키 7종, 금칙어·UNIQUE·롤백, 사진 교체·제거·재전송·S3 실패, 탈퇴 404, 잠금 순서)와 변이 6종(키 검사 제거·금칙어 제거·커밋 전 삭제·같은 키 삭제·UNIQUE 변환 제거·잠금 순서)이 모두 실패로 잡혔다. shared 시험 28개, server 전체 1180개·shared 85개, typecheck·lint·Prettier, `openapi`·`generate`(재생성 동일, `usePatchMeProfile`·zod)를 확인했다.
+- **미검증:** 공용 개발 DB의 실제 UNIQUE 위반 변환·행 잠금, 실제 S3 삭제(로컬 `S3_PRIVATE_BUCKET` 설정 필요), 사진 키가 S3에 실제로 있는지(키 모양만 검사), 저장은 됐는데 응답 서명이 실패해 500이 나가는 경우(`GET /me`와 같은 한계). 프로필 화면(`MY5`·`MY6`)은 아직 없다.
+
 ### 토큰 갱신 `POST /auth/refresh`·로그아웃 `POST /auth/logout` (2026-12-21)
 
 A 담당 사용자가 코드를 작성하고 Claude가 TODO 뼈대·검토·Vitest·문서를 맡았다(정책 01 §6.3·§6.7, 06 §8.1 #2·#3).

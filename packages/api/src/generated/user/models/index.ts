@@ -83,6 +83,7 @@ export * from './patchCatsCatIdDtoEarCut';
 export * from './patchCatsCatIdResponseDto';
 export * from './patchFeedingSpotsSpotidDto';
 export * from './patchMeNeighborhoodsSlotDto';
+export * from './patchMeProfileRequestDto';
 export * from './patchNotificationsIdReadResponseDto';
 export * from './postCatAnalysesBody';
 export * from './postCatAnalysesResponseDto';
