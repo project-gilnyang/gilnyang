@@ -54,6 +54,14 @@ describe('envSchema 인증 설정', () => {
     expect(result.AUTH_COOKIE_PREFIX_ENABLED).toBe(false);
   });
 
+  it("SIGNUP_ENABLED는 'true'·'false'를 불리언으로 바꾸고, 없거나 비면 undefined예요", () => {
+    expect(envSchema.parse({ ...validEnv, SIGNUP_ENABLED: 'true' }).SIGNUP_ENABLED).toBe(true);
+    expect(envSchema.parse({ ...validEnv, SIGNUP_ENABLED: 'false' }).SIGNUP_ENABLED).toBe(false);
+    expect(envSchema.parse(validEnv).SIGNUP_ENABLED).toBeUndefined();
+    expect(envSchema.parse({ ...validEnv, SIGNUP_ENABLED: '' }).SIGNUP_ENABLED).toBeUndefined();
+    expect(envSchema.safeParse({ ...validEnv, SIGNUP_ENABLED: 'yes' }).success).toBe(false);
+  });
+
   it("AUTH_COOKIE_PREFIX_ENABLED는 'true'·'false'만 받아요", () => {
     expect(envSchema.safeParse({ ...validEnv, AUTH_COOKIE_PREFIX_ENABLED: 'yes' }).success).toBe(
       false,

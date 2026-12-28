@@ -514,6 +514,15 @@ A 담당 사용자가 코드를 작성하고(TODO 틀 방식) Claude가 검토·
 - **실제 확인(2026-12-22, 사용자가 브라우저·개발자도구·DBeaver로 확인, 공용 개발 DB):** 로그인 주소 → 카카오 로그인 화면 이동, 로그인 뒤 홈 복귀, `gn_at` 발급(임시 쿠키 `gn_oauth_*`는 콜백 뒤 없음), 콘솔의 `POST /auth/refresh` 204, `GET /me`의 `provider: 'kakao'`·자동 닉네임, `users`에 `provider='kakao'` 행(`social_id`는 회원번호 문자열·`BUTLER`·`ACTIVE`), 길냥 쿠키만 지우고 재로그인하면 새 행 없이 같은 사용자(카카오 쪽 로그인 세션이 남아 있어 로그인·동의 화면 없이 바로 들어옴, 정상), 시크릿 창에서도 동의 화면이 없음(동의 항목을 켜지 않아 정상), 취소 주소 `callback?error=access_denied` → `/login`, 잘못된 `callback?code=abc&state=xyz` → `/login?error=LOGIN_FAILED`, 카카오 화면에서 뒤로가기 뒤 로그인 주소를 새로 열어 끝까지 로그인하면 성공. **이전에 시작한 오래된 카카오 화면으로 로그인하면 `/login?error=LOGIN_FAILED`가 나오는 것은 임시 쿠키(nonce)가 가장 최근 시작한 로그인만 인정하기 때문이라고 판단했다(깨끗한 순서가 성공해 간접 확인, 서버 로그로 원인을 구분하지는 않았다).** 지금은 state·쿠키 검증 실패 때 로그를 남기지 않아 원인 구분이 어렵다(개선 후보, 미적용).
 - **미검증:** 카카오 화면에서 직접 취소하는 경로(동의 화면이 없어 `access_denied` 주소로만 시험함), 정지 계정·재가입 차단의 실제 카카오 로그인, 운영 환경(도메인·쿠키 접두사 `__Secure-`·`__Host-`), Safari. 새 환경변수 3개가 필수라 **각자 `.env.development`에 값을 넣어야 서버가 시작된다**(팀 공지 필요, 값은 비공개 공유). **`main` 병합 전에 SSM에 `KAKAO_CLIENT_ID`·`KAKAO_CLIENT_SECRET`·`KAKAO_REDIRECT_URI` 운영 값을 등록해야 한다**(`DEPLOY_ENABLED=true`라 값이 없으면 병합 뒤 서버가 시작하지 못한다).
 
+### 신규 가입 막기 `SIGNUP_ENABLED` · `SIGNUP_CLOSED` (2026-12-28)
+
+시행일(2027-01-27) 전 운영에서 팀 밖 사람이 소셜 로그인으로 가입하지 못하게 막는다(브랜치 `feat/signup-gate`, 2026-12-28 사용자 결정, A 동의, D 작업). 약관 · 처리방침이 공개 전(#197)이라 가입이 열려 있으면 안 된다.
+
+- **동작:** 소셜 로그인 콜백(`oauth-login.service.ts`)에서 처음 보는 계정이고 가입이 닫혀 있으면 사용자를 만들지 않고 쿠키 없이 `/login?error=SIGNUP_CLOSED`로 보낸다. 웹 `features/auth/constants.ts`의 문구 `2027년 1월 27일부터 가입할 수 있어요.`를 기존 `useLoginErrorNotice`가 스낵바로 띄운다. 기존 회원 · 정지 계정 · 개발용 `login-as`는 그대로이며, 재가입 차단(`REJOIN_BLOCKED`)을 먼저 검사한다.
+- **`SIGNUP_ENABLED`(선택):** `'true'` 열림 · `'false'` 닫힘. 비우거나 없으면 운영(`NODE_ENV=production`)만 닫고 개발 · 테스트는 연다. 그래서 지금 배포에는 SSM에 등록할 값이 없다. `AUTH_COOKIE_PREFIX_ENABLED`처럼 `'true'`·`'false'`만 받고 빈 문자열은 없는 것으로 본다(`.env.example`을 그대로 복사해도 서버가 켜지게).
+- **시행일에 열기:** 운영 SSM에 `SIGNUP_ENABLED=true`를 넣고 재배포한다(E). 시행일이 미뤄지면 웹 문구의 날짜도 함께 바꾼다.
+- **검증:** Vitest `oauth-login.service` 7개 추가(닫힘 + 새 계정은 가입 · 쿠키 없음, 기존 회원 · 정지 계정 그대로, 재가입 차단 우선, `'true'`면 운영도 열림, 값이 없으면 운영 닫힘 · 개발 · 테스트 열림)와 `env.validation` 1개, 분기 삭제 · 기본값 반전 변이 시험 2종, server · web typecheck · lint, server 전체 테스트. **미검증:** 실제 소셜 로그인에서의 이동과 스낵바, 운영 환경.
+
 ### 점검 여부 조회 `GET /maintenance` (2026-12-22)
 
 앱을 다시 열 때 프론트가 "점검이 끝났나?"를 확인하는 API다(정책 01 §8 #13, §6.8 `㊽-1`). 브랜치 `feat/maintenance`.
