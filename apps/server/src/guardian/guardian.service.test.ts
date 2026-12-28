@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — GuardianApplicationService 단위 테스트
 // 📍 이 파일: apps/server/src/guardian/guardian.service.test.ts
-// 🔨 상태: reject · approve 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · 409 문구 확인 · promote 연결 · false면 409 확인(2026-12-21) · approve setInitial 연결 확인(2026-12-23) · 탈퇴 정리 removeAllByUser(2026-12-24) — 정책 04 §6.17 · 01 §6.5 기준.
+// 🔨 상태: reject · approve 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · 409 문구 확인 · promote 연결 · false면 409 확인(2026-12-21) · approve setInitial 연결 확인(2026-12-23) · 탈퇴 정리 removeAllByUser(2026-12-24) · reject 이미 수호집사면 알림 없음(2026-12-28) — 정책 04 §6.17 · 01 §6.5 기준.
 //          승급 API 4개 테스트는 guardian.service.api.test.ts.
 // ══════════════════════════════════════════════════════════════
 //
@@ -102,6 +102,8 @@ beforeEach(() => {
 function setup(rejected: RejectedApplication[]) {
   const repository = {
     rejectPending: vi.fn().mockResolvedValue(rejected),
+    // 기본은 심사 중인 일반 집사
+    findApplicantForReview: vi.fn().mockResolvedValue({ status: 'ACTIVE', role: 'BUTLER' }),
   };
   return { ...buildService(repository), repository };
 }
@@ -171,6 +173,40 @@ describe('GuardianApplicationService.reject', () => {
     await service.reject(tx, APPLICATION_ID, ADMIN_ID).catch(() => undefined);
 
     expect(scheduled).toHaveLength(0);
+  });
+
+  it('신청자를 같은 tx로 다시 읽어 알림 여부를 정해요', async () => {
+    const { service, repository } = setup([{ id: APPLICATION_ID, userId: USER_ID }]);
+
+    await service.reject(tx, APPLICATION_ID, ADMIN_ID);
+
+    expect(repository.findApplicantForReview).toHaveBeenCalledWith(tx, USER_ID);
+  });
+
+  it('신청자가 이미 수호집사(승급 A로 먼저 승급)면 반려는 하되 알림은 예약하지 않아요', async () => {
+    const { service, repository, notificationService } = setup([
+      { id: APPLICATION_ID, userId: USER_ID },
+    ]);
+    repository.findApplicantForReview.mockResolvedValue({
+      status: 'ACTIVE',
+      role: 'GUARDIAN_BUTLER',
+    });
+
+    await expect(service.reject(tx, APPLICATION_ID, ADMIN_ID)).resolves.toBeUndefined();
+
+    expect(repository.rejectPending).toHaveBeenCalledTimes(1);
+    expect(scheduled).toHaveLength(0);
+    await runScheduled();
+    expect(notificationService.notify).not.toHaveBeenCalled();
+  });
+
+  it('정지된 집사에게는 지금처럼 알림을 예약해요 (역할만 봐요)', async () => {
+    const { service, repository } = setup([{ id: APPLICATION_ID, userId: USER_ID }]);
+    repository.findApplicantForReview.mockResolvedValue({ status: 'SUSPENDED', role: 'BUTLER' });
+
+    await service.reject(tx, APPLICATION_ID, ADMIN_ID);
+
+    expect(scheduled).toHaveLength(1);
   });
 });
 
