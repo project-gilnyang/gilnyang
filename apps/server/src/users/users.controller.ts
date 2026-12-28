@@ -20,19 +20,24 @@
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
 
-import { Controller, Get, UseGuards } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, HttpCode, Patch, UseGuards } from '@nestjs/common';
+import { ApiBadRequestResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UsersService } from './users.service.js';
+import { ProfileService } from './profile.service.js';
 import { MaintenanceGuard } from '../common/guards/maintenance.guard.js';
 import { AuthGuard } from '../common/guards/auth.guard.js';
 import { SuspendedUserGuard } from '../common/guards/suspended-user.guard.js';
 import { GetMeResponseDto } from './dto/get-me.dto.js';
+import { PatchMeProfileRequestDto } from './dto/patch-me-profile.dto.js';
 import { type RequestUser, ReqUser } from '../common/decorators/req-user.decorator.js';
 
 @ApiTags('me')
 @Controller('me')
 export class UsersController {
-  constructor(private readonly userService: UsersService) {}
+  constructor(
+    private readonly userService: UsersService,
+    private readonly profileService: ProfileService,
+  ) {}
 
   //GET
   @Get()
@@ -41,5 +46,21 @@ export class UsersController {
   @ApiOkResponse({ type: GetMeResponseDto })
   async getMe(@ReqUser() user: RequestUser): Promise<GetMeResponseDto> {
     return this.userService.getMe(user.id);
+  }
+
+  //PATCH — 프로필(닉네임·사진) 부분 수정. 결과는 GET /me와 같은 모양
+  @Patch('profile')
+  @HttpCode(200)
+  @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
+  @ApiOperation({ summary: '프로필 수정 (닉네임·사진, 바뀐 것만 보내요)' })
+  @ApiOkResponse({ type: GetMeResponseDto })
+  @ApiBadRequestResponse({
+    description: '입력 오류. 닉네임 중복·금칙어는 code NICKNAME_UNAVAILABLE',
+  })
+  async updateProfile(
+    @ReqUser() user: RequestUser,
+    @Body() dto: PatchMeProfileRequestDto,
+  ): Promise<GetMeResponseDto> {
+    return this.profileService.update(user.id, dto);
   }
 }
