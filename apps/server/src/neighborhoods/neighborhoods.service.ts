@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — 비즈니스 정책
 // 📍 이 파일: apps/server/src/neighborhoods/neighborhoods.service.ts
-// 🔨 상태: setInitial · findGuardianIdsWithin · removeAllByUser 구현. 검색은 neighborhood-search.service.ts, 내 활동 동네 API는 my-neighborhoods.service.ts.
+// 🔨 상태: setInitial · findGuardianIdsWithin · removeAllByUser · isWithinActivityRange 구현. 검색은 neighborhood-search.service.ts, 내 활동 동네 API는 my-neighborhoods.service.ts.
 // 🔗 협력 및 연결 — neighborhoods.controller.ts, neighborhoods.module.ts, neighborhoods.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.12 동네 검색 `NeighborhoodSearch`, 6.13 `setInitial` (14일 제한)
@@ -87,6 +87,14 @@ export class NeighborhoodService {
     options: { excludeUserId?: number } = {},
   ): Promise<number[]> {
     return this.repository.findGuardianIdsWithin(lat, lng, km * 1000, options.excludeUserId);
+  }
+
+  /**
+   * 좌표가 내 활동 동네 중심 중 하나에서 3km 안인가. 동네가 없으면 false. (정책 03 §6.5)
+   * 부르는 곳: C 밥자리 등록
+   */
+  async isWithinActivityRange(userId: number, lat: number, lng: number): Promise<boolean> {
+    return this.repository.existsWithin(userId, lat, lng, DISTANCE.activityRadiusM);
   }
 
   /**

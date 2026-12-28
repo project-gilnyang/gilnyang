@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — HTTP 진입점
 // 📍 이 파일: apps/server/src/feeding-spots/feeding-spots.controller.ts
-// 🔨 상태: 일부 구현(2026-12-22) — GET nearby. 등록 · 상세 · 수정 · 삭제는 미구현.
+// 🔨 상태: 일부 구현(2026-12-22) — GET nearby · 상세(2026-12-24) · 등록 · 삭제(2026-12-28). 수정은 미구현.
 // 🔗 협력 및 연결 — feeding-spots.module.ts, feeding-spots.service.ts, dto/get-feeding-spots-nearby.dto.ts, A의 가드.
 // 📚 근거 — 03 §6.2 · §8.1, 01 §3(가드), 06 API.
 //
@@ -21,8 +21,26 @@
 // `NeighborhoodService.setInitial(tx, userId, regions)` | 동네 1~2곳 + 14일 제한 | 없음 | D 승급 A · D `approve`
 // `NeighborhoodService.findGuardianIdsWithin(lat, lng, km = 3, { excludeUserId })` | 반경 안 `ACTIVE` 수호집사 ID (PostGIS) | 없음 | B 응급 제보, D SOS
 // `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
-import { Controller, Get, Param, ParseIntPipe, Query, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseIntPipe,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiCookieAuth,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import { ReqUser, type RequestUser } from '../common/decorators/req-user.decorator.js';
 import { AuthGuard } from '../common/guards/auth.guard.js';
@@ -35,7 +53,11 @@ import {
   GetFeedingSpotsNearbyResponseDto,
 } from './dto/get-feeding-spots-nearby.dto.js';
 import { GetFeedingSpotsSpotidResponseDto } from './dto/get-feeding-spots-spotid.dto.js';
+import { DeleteFeedingSpotsSpotidQueryDto } from './dto/delete-feeding-spots-spotid.dto.js';
+import { PostFeedingSpotsDto, PostFeedingSpotsResponseDto } from './dto/post-feeding-spots.dto.js';
 import { SpotService } from './feeding-spots.service.js';
+import { SpotCreateService } from './spot-create.service.js';
+import { SpotDeleteService } from './spot-delete.service.js';
 import { SpotDetailService } from './spot-detail.service.js';
 
 @ApiTags('FeedingSpots')
@@ -44,6 +66,8 @@ export class FeedingSpotsController {
   constructor(
     private readonly spotService: SpotService,
     private readonly spotDetailService: SpotDetailService,
+    private readonly spotCreateService: SpotCreateService,
+    private readonly spotDeleteService: SpotDeleteService,
   ) {}
 
   // ⚠️ nearby는 :spotId 경로보다 먼저 등록해야 한다(03 §8.1).
@@ -61,6 +85,18 @@ export class FeedingSpotsController {
     return this.spotService.findVisibleNear(user, query);
   }
 
+  @Post()
+  @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
+  @ApiCookieAuth(USER_COOKIE_AUTH)
+  @ApiOperation({ summary: '밥자리 등록 (수호집사 전용, 내 동네 3km 안, 사진 1~3장)' })
+  @ApiCreatedResponse({ type: PostFeedingSpotsResponseDto })
+  async create(
+    @ReqUser() user: RequestUser,
+    @Body() body: PostFeedingSpotsDto,
+  ): Promise<PostFeedingSpotsResponseDto> {
+    return this.spotCreateService.create(user, body);
+  }
+
   @Get(':spotId')
   @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
   @ApiCookieAuth(USER_COOKIE_AUTH)
@@ -71,5 +107,19 @@ export class FeedingSpotsController {
     @Param('spotId', ParseIntPipe) spotId: number,
   ): Promise<GetFeedingSpotsSpotidResponseDto> {
     return this.spotDetailService.getDetail(user, spotId);
+  }
+
+  @Delete(':spotId')
+  @HttpCode(204)
+  @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
+  @ApiCookieAuth(USER_COOKIE_AUTH)
+  @ApiOperation({ summary: '내 밥자리 삭제 (SOS 상태가 화면과 다르면 409 STATE_CHANGED)' })
+  @ApiNoContentResponse()
+  async delete(
+    @ReqUser() user: RequestUser,
+    @Param('spotId', ParseIntPipe) spotId: number,
+    @Query() query: DeleteFeedingSpotsSpotidQueryDto,
+  ): Promise<void> {
+    await this.spotDeleteService.delete(user, spotId, query.expectedSosStatus);
   }
 }

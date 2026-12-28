@@ -27,13 +27,17 @@ import type { RequestUser } from '../common/decorators/req-user.decorator.js';
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { FeedingSpotsRepository } from './feeding-spots.repository.js';
 import type { MapBounds, NearbySpots } from './feeding-spots.types.js';
+import { SpotDeleteService } from './spot-delete.service.js';
 
 /** 지도 밥자리 핀 상한 (03 §6.2) */
 const SPOT_PIN_LIMIT = 300;
 
 @Injectable()
 export class SpotService {
-  constructor(private readonly repository: FeedingSpotsRepository) {}
+  constructor(
+    private readonly repository: FeedingSpotsRepository,
+    private readonly spotDelete: SpotDeleteService,
+  ) {}
 
   /**
    * 지도에 그릴 밥자리 목록. canView와 같은 기준이다. (정책 03 §6.2)
@@ -69,10 +73,8 @@ export class SpotService {
    * 탈퇴자의 밥자리를 모두 소프트 삭제한다. 밥자리마다 D의 closeActiveBySpot(SPOT_DELETED) ·
    * removeTodayBySpot을 부르고 누적 수를 조정해요. (정책 03 §6.8, 00 §6.2)
    * 부르는 곳: A 회원 탈퇴 (A가 넘긴 tx 안에서)
-   *
-   * 🚧 스텁: 아직 아무것도 지우지 않는다. A가 탈퇴 흐름을 먼저 연결할 수 있게 하려는 거다.
    */
-  async softDeleteAllByAuthor(_tx: Tx, _userId: number): Promise<void> {
-    return;
+  async softDeleteAllByAuthor(tx: Tx, userId: number): Promise<void> {
+    await this.spotDelete.deleteAllByAuthor(tx, userId);
   }
 }

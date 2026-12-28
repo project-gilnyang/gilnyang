@@ -1201,6 +1201,53 @@
         ]
       }
     },
+    "/api/v1/feeding-spots": {
+      "post": {
+        "operationId": "FeedingSpotsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostFeedingSpotsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostFeedingSpotsResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "밥자리 등록 (수호집사 전용, 내 동네 3km 안, 사진 1~3장)",
+        "tags": [
+          "FeedingSpots"
+        ]
+      }
+    },
     "/api/v1/feeding-spots/{spotId}": {
       "get": {
         "operationId": "FeedingSpotsController_getDetail",
@@ -1242,6 +1289,57 @@
           }
         ],
         "summary": "밥자리 상세 (수호집사 전용, 볼 수 없으면 404)",
+        "tags": [
+          "FeedingSpots"
+        ]
+      },
+      "delete": {
+        "operationId": "FeedingSpotsController_delete",
+        "parameters": [
+          {
+            "name": "spotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "expectedSosStatus",
+            "required": true,
+            "in": "query",
+            "description": "화면이 알던 진행 중 SOS 상태. 없으면 NONE",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "NONE",
+                "OPEN",
+                "ACCEPTED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "내 밥자리 삭제 (SOS 상태가 화면과 다르면 409 STATE_CHANGED)",
         "tags": [
           "FeedingSpots"
         ]
@@ -3224,6 +3322,62 @@
           "truncated"
         ]
       },
+      "PostFeedingSpotsDto": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "example": "연남동 놀이터 뒤",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "memo": {
+            "type": "string",
+            "nullable": true,
+            "example": "오후 6시쯤 자주 와요",
+            "maxLength": 200
+          },
+          "lat": {
+            "type": "number",
+            "example": 37.5612
+          },
+          "lng": {
+            "type": "number",
+            "example": 126.9237
+          },
+          "imageKeys": {
+            "minItems": 1,
+            "maxItems": 3,
+            "example": [
+              "private/spot/42/0b6f1c1e-6a8e-4c11-9a43-4f7d0c1d2e3f.webp"
+            ],
+            "description": "POST /uploads/images (purpose FEEDING_SPOT)가 돌려준 키. 첫 번째가 대표 사진",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "alias",
+          "lat",
+          "lng",
+          "imageKeys"
+        ]
+      },
+      "PostFeedingSpotsResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "만든 밥자리 id",
+            "example": 12
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
       "SpotDetailSosDto": {
         "type": "object",
         "properties": {
@@ -4002,12 +4156,17 @@
             "type": "string",
             "format": "date-time",
             "description": "게시일시 (KST)"
+          },
+          "isRead": {
+            "type": "boolean",
+            "description": "현재 사용자의 공지 읽음 기록 존재 여부"
           }
         },
         "required": [
           "id",
           "title",
-          "createdAt"
+          "createdAt",
+          "isRead"
         ]
       },
       "GetNoticesResponseDto": {
