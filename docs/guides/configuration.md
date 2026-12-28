@@ -424,12 +424,35 @@ A 담당 사용자 요청·Claude 작성·테스트(브랜치 `feat/admin-user-m
 | `users.module.ts`                                  | `UsersModule`(A 계약 함수)·`FeedingSosModule`(D 계약 함수) import, `app.module.ts` `ADMIN_API_MODULES`에 등록 |
 
 - **정지·해제:** 정지는 한 트랜잭션에서 `UsersService.suspend` → `SosService.closeActiveByRequester(tx, id, 'ADMIN_ACTION')` → `reopenByAcceptor(tx, id)` 순서다. 이미 탈퇴면 409 `ALREADY_WITHDRAWN`이 먼저 나서 SOS를 건드리지 않는다. 해제는 `unsuspend`만 부른다. 이미 정지·정상이어도 조용히 204(멱등)다.
-- **사용자 결정 5개(2026-12-26, 정책 미개정):** ① 냥이 카드·밥자리 수는 삭제(`deleted_at`)한 것을 빼고 운영자 숨김·정지로 인한 숨김은 센다 ② 정지·해제 응답은 204 ③ 닉네임 검색은 부분 일치·대소문자 무시이고 `%`·`_`·`\`는 글자 그대로 찾는다 ④ 상태=탈퇴를 고르고 검색어를 넣으면 0건 ⑤ `provider`는 DB 코드값 그대로(`naver`·`kakao`·시드 `dev`).
+- **사용자 결정 5개(2026-12-26, ①②③④는 2026-12-28 화면 PR에서 정책 01 §7.2·06 §8.2에 반영, ⑤는 정책 미개정):** ① 냥이 카드·밥자리 수는 삭제(`deleted_at`)한 것을 빼고 운영자 숨김·정지로 인한 숨김은 센다 ② 정지·해제 응답은 204 ③ 닉네임 검색은 부분 일치·대소문자 무시이고 `%`·`_`·`\`는 글자 그대로 찾는다 ④ 상태=탈퇴를 고르고 검색어를 넣으면 0건 ⑤ `provider`는 DB 코드값 그대로(`naver`·`kakao`·시드 `dev`).
 - **보고할 불일치:** ERD의 `provider` 값은 대문자로 적혀 있으나 실제 코드는 소문자다(코드를 따름, ERD 미수정).
-- **제 판단(확인 필요, 정책 미개정):** 역할 필터(집사·수호집사)와 검색어는 탈퇴한 사용자를 뺀다(탈퇴 행은 역할·닉네임을 비우기 때문), 목록은 최근 가입순(id 내림차순), 탈퇴 계정의 정지 요청은 409, 재가입 가능일은 탈퇴일 + 14일 계산(재가입 차단 테이블이 해시 기반이라 사용자와 연결할 수 없음), 상세는 초대 코드를 쓴 사람 id를 내려보내지 않는다, 탈퇴한 사용자의 상세는 승급·동네·초대 코드를 읽지 않는다.
+- **정책 반영(2026-12-28):** 역할 필터와 검색어는 탈퇴한 사용자를 뺀다(ERD상 `role`은 NOT NULL이라 탈퇴해도 값이 남지만 화면은 `-`로 보여 주므로, 필터는 `status <> 'WITHDRAWN'` 조건으로 뺀다. 공백만 넣은 검색어는 검색어 없음으로 본다), 재가입 가능일은 탈퇴일 + 14일 계산(재가입 차단 테이블이 해시 기반이라 사용자와 연결할 수 없음). 탈퇴 계정의 정지 요청 409는 정책에 이미 있다.
+- **제 판단(확인 필요, 정책 미개정):** 목록은 최근 가입순(id 내림차순), 상세는 초대 코드를 쓴 사람 id를 내려보내지 않는다, 탈퇴한 사용자의 상세는 승급·동네·초대 코드를 읽지 않는다.
 - **검증:** 가짜 DB를 쓴 HTTP 시험 37개(`users.integration.test.ts`, 서울·UTC·LA·오클랜드 모두 통과)와 변이 시험 5종(재오픈을 마감보다 먼저·탈퇴 닉네임 노출·재가입일 +13일·204 제거·역할 검사 제거). 진짜 PostgreSQL(로컬 임시 클러스터 + `_itest` DB)에서 repository 시험 17개(`test/a-admin-users.itest.test.ts`, `RUN_A_DB_ITEST=1`·`ITEST_DATABASE_URL`, 로컬·`_itest`가 아니면 쓰기 전에 중단, 만든 행만 정리)가 통과했고 변이 4종(이스케이프 제거·역할 필터의 탈퇴 제외 제거·정렬 반전·삭제 제외 제거)이 실패로 잡혔다. server 전체 1065개·typecheck·lint·Prettier, `openapi`·`generate`(어드민 `useGetUsers`·`useGetUsersUserId`·`usePostUsersUserIdSuspend`·`usePostUsersUserIdUnsuspend`와 zod)와 api·admin typecheck를 확인했다.
 - **공용 개발 DB 확인(2026-12-28, 사용자 실행·확인):** Swagger에서 `login-as` 후 목록(필터·검색), 수호집사·집사 상세, 정지·해제 뒤 상세 상태, 없는 id·잘못된 id 404, 쿠키 없음 401을 확인했다.
-- **미검증:** 정지 때 진행 중인 SOS가 실제로 닫히고 수락자의 SOS가 다시 열리는 흐름(단위·가짜 DB로만 확인), 동시 정지 요청, 운영 환경. 화면은 아직 없다(`A3` 화면은 다음 작업).
+- **미검증:** 정지 때 진행 중인 SOS가 실제로 닫히고 수락자의 SOS가 다시 열리는 흐름(단위·가짜 DB로만 확인), 동시 정지 요청, 운영 환경. 화면은 아래 절이다.
+
+### 어드민 사용자 관리 화면 `A3` (2026-12-28)
+
+A 담당 사용자 요청·Claude 작성(브랜치 `feat/fe-admin-user`, Figma 목록 `645:757`·상세 `645:906`·정지 모달 `645:971`·정지된 계정 `650:755`·해제 모달 `650:826`·탈퇴 상세 `653:730`)이다. 서버는 위 절을 따른다.
+
+| 파일 (`apps/admin/src/features/users/`)                 | 역할                                                                                      |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `components/UsersPage.tsx`·`.css.ts`                    | 목록: 머리말, 역할·상태 필터 칩, 닉네임 검색(300ms 디바운스), `AdminListTable`, 하단 안내 |
+| `components/UserDetailPage.tsx`                         | 상세 경계: 로딩 Skeleton, 401 `/login`, 404 `UserNotFound`, 그 밖 `ErrorState` 재시도     |
+| `components/UserDetail.tsx`·`.css.ts`                   | 머리말·브레드크럼, 기본 정보(정상·정지·탈퇴 별 표시), 오른쪽 계정 카드·초대 코드          |
+| `components/UserAccountCard.tsx`                        | 정지·해제 카드와 확인 모달(`key={status}`로 상태가 바뀌면 카드를 다시 만든다), 탈퇴 안내  |
+| `components/UserInviteCodes.tsx`                        | 수호집사 초대 코드 목록(`발급 n/3`, 상태 배지, 사용한 사람은 표시하지 않음)               |
+| `components/UserBadge.tsx`·`.css.ts`                    | 상태·역할·초대 코드 상태 배지(`vars.color.*`만 사용)                                      |
+| `components/UserNotFound.tsx`                           | 없는 사용자 안내(공통 `NotFoundPage` 문구, 목록 조건 복원)                                |
+| `hooks/useUsers.ts`·`useUserSuspension.ts`              | 목록 조회·주소 쿼리 갱신, 정지·해제 요청 후 스낵바와 상세·목록 갱신                       |
+| `utils/user-params.ts`·`user-labels.ts`·`user-error.ts` | 주소 쿼리 해석·만들기, 표시 문구(로그인 수단·날짜·승급), 정지·해제 오류 문구              |
+
+- **동작:** 필터·검색어·페이지는 주소 쿼리에 담는다(필터 변경은 `push`, 검색·범위 보정은 `replace`, 바뀌면 1쪽). 잘못된 쿼리 값은 기본값으로 돌린다. 이전 목록을 유지하며 다음 쪽을 불러온다(`keepPreviousData`).
+- **정책 변경(사용자 결정, 같은 PR):** 정책 01 §7.2에 닉네임 검색, 역할 필터의 탈퇴자 제외, 탈퇴+검색어 0건, 재가입 가능일(탈퇴일 + 14일), 냥이 카드·밥자리 수 기준 행을 추가하고, 06 §8.2 정지·해제에 204를 적었다.
+- **시안과 다르거나 시안에 없어 제가 정한 것(확인 필요, 정책 미개정):** 빈 목록 문구, 정지·해제 성공·실패 스낵바 문구, 초대 코드 `회수됨` 배지, 링크 색(`fg.informativeContrast`로 가정), `콘텐츠에서 보기 ›`의 `?userId=`(C `A6` 미구현이라 규칙 미확정).
+- **검증:** admin typecheck·ESLint·Prettier, admin `next build`(`/users`·`/users/[userId]` 동적 라우트)를 확인했다.
+- **미검증:** 브라우저에서 시안 비교, 공용 개발 DB로 화면의 정지·해제·필터·검색·페이지 이동, 빈 목록(`A3-6`), 열린 모달 중 상태 변경, Safari. admin에는 테스트 도구가 없어 단위 테스트는 없다.
 
 ### 토큰 갱신 `POST /auth/refresh`·로그아웃 `POST /auth/logout` (2026-12-21)
 
