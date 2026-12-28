@@ -22,8 +22,8 @@ export class NoticesController {
   @Header('Cache-Control', 'private, no-store')
   @ApiOperation({ summary: '공지 목록 (최신순)' })
   @ApiOkResponse({ type: GetNoticesResponseDto })
-  list(@Query() query: GetNoticesQueryDto) {
-    return this.notices.list(query);
+  list(@ReqUser() user: RequestUser, @Query() query: GetNoticesQueryDto) {
+    return this.notices.list(user.id, query);
   }
 
   @Get(':id')

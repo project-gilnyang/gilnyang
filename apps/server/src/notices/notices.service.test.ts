@@ -13,6 +13,7 @@ describe('사용자 공지', () => {
     title: '공지',
     content: '<b>안내</b>',
     createdAt: new Date('2026-11-26T15:00:00Z'),
+    isRead: false,
     authorEmail: 'private@example.invalid',
   };
   const item = { id: 8, title: '공지', createdAt: '2026-11-27T00:00:00+09:00' };
@@ -20,18 +21,24 @@ describe('사용자 공지', () => {
   it('기본 20건을 요청하고 마지막 묶음에는 다음 커서가 없다', async () => {
     const list = vi.fn().mockResolvedValue([row]);
     const service = new NoticeService({ list } as unknown as NoticesRepository);
-    await expect(service.list({})).resolves.toEqual({ items: [item], nextCursor: null });
-    expect(list).toHaveBeenCalledWith(undefined, 20);
+    await expect(service.list(7, {})).resolves.toEqual({
+      items: [{ ...item, isRead: false }],
+      nextCursor: null,
+    });
+    expect(list).toHaveBeenCalledWith(7, undefined, 20);
   });
 
   it('한 건 더 있으면 실제로 반환한 마지막 ID를 커서로 내려준다', async () => {
-    const list = vi.fn().mockResolvedValue([row, { ...row, id: 5 }]);
+    const list = vi.fn().mockResolvedValue([
+      { ...row, isRead: true },
+      { ...row, id: 5 },
+    ]);
     const service = new NoticeService({ list } as unknown as NoticesRepository);
-    await expect(service.list({ cursor: 10, limit: 1 })).resolves.toEqual({
-      items: [item],
+    await expect(service.list(7, { cursor: 10, limit: 1 })).resolves.toEqual({
+      items: [{ ...item, isRead: true }],
       nextCursor: 8,
     });
-    expect(list).toHaveBeenCalledWith(10, 1);
+    expect(list).toHaveBeenCalledWith(7, 10, 1);
   });
 
   it('현재 사용자의 읽음을 기록하고 작성자 없이 본문을 내려준다', async () => {

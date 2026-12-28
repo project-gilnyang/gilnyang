@@ -11,4 +11,6 @@ export interface NoticeItemDto {
   title: string;
   /** 게시일시 (KST) */
   createdAt: string;
+  /** 현재 사용자의 공지 읽음 기록 존재 여부 */
+  isRead: boolean;
 }
