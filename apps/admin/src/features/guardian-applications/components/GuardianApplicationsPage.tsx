@@ -1,15 +1,111 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — 화면 조합
-// 📍 이 파일: apps/admin/src/features/guardian-applications/components/GuardianApplicationsPage.tsx
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — GuardianApplicationsPage.css.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 어드민 담당 화면: A2 — 승급 심사 조회 및 화면/API 연결; 실제 승인·반려는 D의 GuardianApplicationService 호출
-// E는 심사 조회와 화면, 승인/반려는 D 함수 호출; 경합 409.
-// GET /api/admin/v1/guardian-applications | 가드 Adm | 심사 목록 (`PENDING` 오래된 순, 20건)
-// GET /api/admin/v1/guardian-applications/:id | 가드 Adm | 상세 (이전 신청 · 증빙 · 동네)
-// POST /api/admin/v1/guardian-applications/:id/approve | 가드 Adm | 즉시 승인 → **D `approve`** (경합 → `409`)
-// POST /api/admin/v1/guardian-applications/:id/reject | 가드 Adm | 즉시 반려 → **D `reject`** (사유 없음)
-// 서버 상태 TanStack Query; Zustand 화면 상태만, persist 금지. 자동 생성 API 직접 수정 금지.
-export {};
+'use client';
+
+// 담당 E · A2 목록. 공통 표가 페이지 이동 중 기존 행을 유지하고 조작을 막는다.
+import Link from 'next/link';
+import type { AdminGuardianApplicationItemDto as Item } from '@gilnyang/api/admin';
+import { toKst } from '@gilnyang/shared';
+import { AdminListTable, type AdminColumn, type AdminListState } from '@/components/AdminListTable';
+import { useGuardianApplications } from '../hooks/useGuardianApplications';
+import { applicationDetailUrl } from '../utils/application-params';
+import { applicationState, previousCountLabel } from '../utils/application-status';
+import { ApplicationStatusChip } from './ApplicationStatusChip';
+import * as styles from './GuardianApplicationsPage.css';
+
+export function GuardianApplicationsPage({ page }: { page: number }) {
+  const { state, onPageChange } = useGuardianApplications(page);
+  return (
+    <GuardianApplicationList
+      page={page}
+      state={state}
+      onPageChange={onPageChange}
+      detailHref={(id) => applicationDetailUrl(id, page)}
+    />
+  );
+}
+
+interface ListProps {
+  page: number;
+  state: AdminListState<Item>;
+  onPageChange: (page: number) => void;
+  detailHref: (id: number) => string;
+}
+
+export function GuardianApplicationList({ page, state, onPageChange, detailHref }: ListProps) {
+  const columns: AdminColumn<Item>[] = [
+    {
+      id: 'createdAt',
+      header: '신청일',
+      width: 180,
+      cell: ({ createdAt }) => (
+        <time dateTime={createdAt}>{toKst(createdAt).format('YYYY.MM.DD')}</time>
+      ),
+    },
+    {
+      id: 'nickname',
+      header: '닉네임',
+      cell: ({ nickname, isAlreadyGuardian }) => {
+        const { guardianLabel } = applicationState({ status: 'PENDING', isAlreadyGuardian });
+        return (
+          <div className={styles.inline}>
+            {nickname ?? '-'}
+            {guardianLabel && <span className={styles.chips.guardian}>{guardianLabel}</span>}
+          </div>
+        );
+      },
+    },
+    {
+      id: 'previousApplicationCount',
+      header: '이전 신청',
+      width: 160,
+      cell: (row) => previousCountLabel(row.previousApplicationCount),
+    },
+    {
+      id: 'status',
+      header: '상태',
+      width: 140,
+      cell: () => <ApplicationStatusChip status="PENDING" />,
+    },
+    {
+      id: 'detail',
+      header: '',
+      width: 100,
+      align: 'right',
+      cell: ({ id, nickname }) => (
+        <Link
+          href={detailHref(id)}
+          className={styles.viewLink}
+          aria-label={`${nickname ?? id} 신청 상세 보기`}
+        >
+          보기 ›
+        </Link>
+      ),
+    },
+  ];
+  return (
+    <>
+      <header className={styles.header}>
+        <h1 className={styles.title}>승급 심사</h1>
+        <p className={styles.subtitle}>
+          Track B · 돌봄 활동 증빙 신청을 확인하고 승인하거나 반려해요.
+        </p>
+      </header>
+      <div className={styles.toolbar}>
+        {state.status === 'success' && (
+          <span className={styles.count}>심사 중 {state.totalCount.toLocaleString('ko-KR')}</span>
+        )}
+      </div>
+      <div className={styles.list}>
+        <AdminListTable
+          caption="승급 심사"
+          columns={columns}
+          state={state}
+          getRowId={(row) => String(row.id)}
+          page={page}
+          onPageChange={onPageChange}
+          emptyMessage="심사 중인 승급 신청이 없어요."
+          formatTotal={() => '먼저 들어온 신청이 위에 있어요.'}
+        />
+      </div>
+    </>
+  );
+}

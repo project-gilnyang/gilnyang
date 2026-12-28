@@ -1,0 +1,94 @@
+// 담당 E · A2 화면 순수 규칙. API, 브라우저, DB 없이 실행한다.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  parseApplicationPage,
+  parseApplicationId,
+  applicationDetailUrl,
+  applicationListUrl,
+  applicantUrl,
+} from '../src/features/guardian-applications/utils/application-params.ts';
+import {
+  statusLabel,
+  applicationState,
+  previousCountLabel,
+} from '../src/features/guardian-applications/utils/application-status.ts';
+import { reviewFailure } from '../src/features/guardian-applications/utils/application-error.ts';
+
+test('페이지는 1부터 시작하고 잘못된 번호는 1로 복원한다', () => {
+  for (const value of [undefined, ['2'], '', '0', '-2', '2.1', '03', 'abc', '9007199254740992'])
+    assert.equal(parseApplicationPage(value), 1);
+  assert.equal(parseApplicationPage('12'), 12);
+});
+test('신청 ID는 양의 int4 범위만 허용한다', () => {
+  for (const value of ['', '0', '-1', '01', '2.2', '3e1', '2147483648'])
+    assert.equal(parseApplicationId(value), null);
+  assert.equal(parseApplicationId('2147483647'), 2147483647);
+});
+test('상세와 목록에는 같은 페이지, A3에는 신청자 ID를 전달한다', () => {
+  assert.equal(applicationDetailUrl(31, 2), '/guardian-applications/31?page=2');
+  assert.equal(applicationListUrl(2), '/guardian-applications?page=2');
+  assert.equal(applicantUrl(15), '/users/15');
+});
+test('이전 신청이 없으면 숨기고 있으면 건수 표시', () => {
+  assert.equal(previousCountLabel(0), null);
+  assert.equal(previousCountLabel(2), '2건');
+});
+for (const [status, label] of [
+  ['PENDING', '심사 중'],
+  ['APPROVED', '승인'],
+  ['REJECTED', '반려'],
+]) {
+  test(`${status} 칩과 처리 버튼은 현재 역할과 독립적이다`, () => {
+    assert.equal(statusLabel[status], label);
+    for (const isAlreadyGuardian of [false, true]) {
+      assert.deepEqual(applicationState({ status, isAlreadyGuardian }), {
+        showActions: status === 'PENDING',
+        guardianLabel: isAlreadyGuardian ? '이미 수호집사' : null,
+        role: isAlreadyGuardian ? '수호집사' : '집사',
+      });
+    }
+  });
+}
+const http = (status, code, message) => ({
+  isAxiosError: true,
+  response: { status, data: { code, message } },
+});
+test('신청 경합은 공통 안내로 목록 갱신', () => {
+  const expected = { kind: 'conflict', message: '이미 처리되었거나 상태가 바뀐 신청이에요.' };
+  assert.deepEqual(
+    reviewFailure(http(409, 'APPLICATION_STATE_CHANGED', '다른 값'), 'approve'),
+    expected,
+  );
+  assert.deepEqual(reviewFailure(http(409, 'CONFLICT', '  '), 'reject'), expected);
+});
+test('C 동네 경합은 서버의 409 문구를 그대로 유지', () => {
+  const message = '이미 활동 동네가 있어요.';
+  assert.deepEqual(reviewFailure(http(409, 'CONFLICT', message), 'approve'), {
+    kind: 'conflict',
+    message,
+  });
+});
+test('401·404는 일반 실패 안내와 분리한다', () => {
+  assert.deepEqual(reviewFailure(http(401), 'reject'), { kind: 'unauthorized' });
+  assert.deepEqual(reviewFailure(http(404), 'approve'), { kind: 'notFound' });
+});
+test('400은 서버 문구를 유지한다', () => {
+  assert.deepEqual(reviewFailure(http(400, 'BAD_REQUEST', '요청 오류'), 'reject'), {
+    kind: 'error',
+    message: '요청 오류',
+  });
+});
+for (const [action, verb] of [
+  ['approve', '승인'],
+  ['reject', '반려'],
+]) {
+  test(`${verb} 네트워크·500 실패 시 동작별 문구`, () => {
+    for (const error of [new Error(), http(500, 'INTERNAL_SERVER_ERROR', '내부 오류')]) {
+      assert.deepEqual(reviewFailure(error, action), {
+        kind: 'error',
+        message: `${verb}하지 못했어요. 잠시 후 다시 시도해 주세요.`,
+      });
+    }
+  });
+}
