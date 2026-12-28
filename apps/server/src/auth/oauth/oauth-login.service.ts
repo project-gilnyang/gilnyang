@@ -1,13 +1,15 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 소셜 로그인 서비스 (5단계)
 // 📍 이 파일: apps/server/src/auth/oauth/oauth-login.service.ts
-// 🔨 상태:  구현 26.12.22
+// 🔨 상태:  구현 26.12.22 · 신규 가입 막기(SIGNUP_ENABLED → /login?error=SIGNUP_CLOSED) 추가 26.12.28
 //
 // 역할: "네이버가 알려준 소셜 아이디(socialId)"를 받은 뒤부터의 일을 해요.
 //   (state 검증·네이버 호출은 6단계 컨트롤러가 먼저 끝내고 이 서비스를 불러요)
 //
 //   ① 재가입 차단 확인   → 막혀 있으면 쿠키 없이 /login?error=REJOIN_BLOCKED 로 보내요 (⓪-2)
 //   ② 사용자 찾기/만들기 → 없으면 자동 닉네임으로 가입, 있으면 그 사용자
+//      단, 가입이 닫혀 있으면(SIGNUP_ENABLED) 쿠키 없이 /login?error=SIGNUP_CLOSED 로 보내요
+//      (시행일 2027-01-27 전 운영에서 팀 밖 신규 가입을 막으려고, 2026-12-28 사용자 결정 · A 동의)
 //   ③ 쿠키 발급          → access·refresh 쿠키 2개
 //   ④ 어디로 보낼지      → 정지면 /suspended (㊽-2), 아니면 returnTo(없으면 홈)
 //
@@ -33,6 +35,7 @@ import { createAutoNickname } from '../auto-nickname.js';
 const HOME_PATH = '/';
 const SUSPENDED_PATH = '/suspended';
 const REJOIN_BLOCKED_PATH = '/login?error=REJOIN_BLOCKED';
+const SIGNUP_CLOSED_PATH = '/login?error=SIGNUP_CLOSED';
 
 // 가입할 때 닉네임이 겹쳐서 다시 만들어 보는 최대 횟수
 const MAX_NICKNAME_ATTEMPTS = 3;
@@ -68,6 +71,10 @@ export class OAuthLoginService {
     //동일한 소셜 로그인을 한 사용자를 찾고 없으면 로그인 계속 진행
     let user = await this.authRepository.findUserBySocial(provider, socialId);
     if (!user) {
+      // 처음 보는 계정인데 가입이 닫혀 있으면 만들지 않아요(기존 회원 · 정지 계정은 위에서 찾았으니 영향 없음)
+      if (!this.#isSignupEnabled()) {
+        return SIGNUP_CLOSED_PATH;
+      }
       user = await this.#signUp(provider, socialId);
     }
 
@@ -82,6 +89,15 @@ export class OAuthLoginService {
       return SUSPENDED_PATH;
     }
     return returnTo || HOME_PATH;
+  }
+
+  // 가입 허용 여부. SIGNUP_ENABLED가 없으면 운영만 닫고 개발 · 테스트는 열어 둬요.
+  #isSignupEnabled(): boolean {
+    const configured = this.config.get('SIGNUP_ENABLED', { infer: true });
+    if (configured !== undefined) {
+      return configured;
+    }
+    return this.config.get('NODE_ENV', { infer: true }) !== 'production';
   }
 
   // 신규 가입일 경우: 자동 닉네임 생성(중복인지 확인)
