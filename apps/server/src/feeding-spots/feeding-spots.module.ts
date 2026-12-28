@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — NestJS DI 연결
 // 📍 이 파일: apps/server/src/feeding-spots/feeding-spots.module.ts
-// 🔨 상태: FeedingSpotsController · SpotService 등록(2026-12-22) · SpotCreateService 등록(2026-12-28). setHidden · softDeleteAllByAuthor는 스텁.
+// 🔨 상태: FeedingSpotsController · SpotService 등록(2026-12-22) · SpotCreateService · SpotDeleteService 등록(2026-12-28). setHidden은 스텁.
 // 🔗 협력 및 연결 — feeding-spots.controller.ts, feeding-spots.service.ts, spot-core.module.ts(저장소 제공), app.module.ts.
 // 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -23,6 +23,7 @@
 // `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
 import { Module } from '@nestjs/common';
 
+import { CareLogsModule } from '../care-logs/care-logs.module.js';
 import { FeedingSosModule } from '../feeding-sos/feeding-sos.module.js';
 import { NeighborhoodsModule } from '../neighborhoods/neighborhoods.module.js';
 import { UploadsModule } from '../uploads/uploads.module.js';
@@ -30,14 +31,15 @@ import { FeedingSpotsController } from './feeding-spots.controller.js';
 import { SpotService } from './feeding-spots.service.js';
 import { SpotCoreModule } from './spot-core.module.js';
 import { SpotCreateService } from './spot-create.service.js';
+import { SpotDeleteService } from './spot-delete.service.js';
 import { SpotDetailService } from './spot-detail.service.js';
 
 // canView · changeFeedCount와 저장소는 leaf인 SpotCoreModule에 있다(00 §6.5). D는 SpotCoreModule만 import한다.
 // 이 module은 SpotService(findVisibleNear · setHidden · softDeleteAllByAuthor)를 export한다.
 @Module({
-  imports: [SpotCoreModule, FeedingSosModule, UploadsModule, NeighborhoodsModule],
+  imports: [SpotCoreModule, FeedingSosModule, CareLogsModule, UploadsModule, NeighborhoodsModule],
   controllers: [FeedingSpotsController],
-  providers: [SpotService, SpotDetailService, SpotCreateService],
+  providers: [SpotService, SpotDetailService, SpotCreateService, SpotDeleteService],
   exports: [SpotService],
 })
 export class FeedingSpotsModule {}
