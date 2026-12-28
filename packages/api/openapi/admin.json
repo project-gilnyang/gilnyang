@@ -193,6 +193,218 @@
         ]
       }
     },
+    "/api/admin/v1/users": {
+      "get": {
+        "description": "탈퇴한 사용자는 nickname·provider·role이 null이에요. 닉네임 검색과 역할 필터에는 탈퇴한 사용자가 나오지 않아요.",
+        "operationId": "AdminUsersController_list",
+        "parameters": [
+          {
+            "name": "role",
+            "required": false,
+            "in": "query",
+            "description": "역할 필터 (없으면 전체)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "BUTLER",
+                "GUARDIAN_BUTLER"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "상태 필터 (없으면 전체)",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "SUSPENDED",
+                "WITHDRAWN"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "닉네임 검색 (부분 일치, 대소문자 무시). 탈퇴한 사용자는 닉네임이 없어서 검색에 나오지 않아요.",
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "페이지 번호 (20건 고정)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "default": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAdminUsersResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "사용자 목록 (역할·상태 필터, 닉네임 검색, 최근 가입순, 페이지당 20건)",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/admin/v1/users/{userId}": {
+      "get": {
+        "operationId": "AdminUsersController_detail",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAdminUserResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "사용자 상세 (개인정보 없음, 수호집사는 초대 코드 목록 포함)",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/admin/v1/users/{userId}/suspend": {
+      "post": {
+        "operationId": "AdminUsersController_suspend",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "정지 성공 시 본문 없음. 이미 정지 상태여도 204"
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "계정 정지 (요청한 SOS 마감 · 수락한 SOS 재오픈, 기간·사유 없음)",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/admin/v1/users/{userId}/unsuspend": {
+      "post": {
+        "operationId": "AdminUsersController_unsuspend",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "해제 성공 시 본문 없음. 정지 상태가 아니어도 204"
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "정지 해제 (상태만 되돌림, SOS 복구 없음)",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
     "/api/admin/v1/notices": {
       "get": {
         "operationId": "AdminNoticesController_list",
@@ -547,6 +759,290 @@
           "startAt",
           "endAt",
           "message"
+        ]
+      },
+      "AdminUserListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true,
+            "description": "탈퇴한 사용자는 null"
+          },
+          "provider": {
+            "type": "string",
+            "nullable": true,
+            "example": "naver",
+            "description": "로그인 수단 코드(naver · kakao · 개발용 dev). 탈퇴하면 파기돼서 null"
+          },
+          "role": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "BUTLER",
+              "GUARDIAN_BUTLER"
+            ],
+            "description": "탈퇴한 사용자는 null"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "WITHDRAWN"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "가입일시 (KST)"
+          },
+          "catCount": {
+            "type": "number",
+            "description": "냥이 카드 수 (삭제한 것은 빼고, 운영자 숨김·정지로 숨김은 포함)"
+          },
+          "spotCount": {
+            "type": "number",
+            "description": "밥자리 수 (삭제한 것은 빼고, 운영자 숨김·정지로 숨김은 포함)"
+          }
+        },
+        "required": [
+          "id",
+          "nickname",
+          "provider",
+          "role",
+          "status",
+          "createdAt",
+          "catCount",
+          "spotCount"
+        ]
+      },
+      "GetAdminUsersResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "최근 가입순",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminUserListItemDto"
+            }
+          },
+          "totalCount": {
+            "type": "number",
+            "description": "필터·검색에 맞는 전체 건수"
+          }
+        },
+        "required": [
+          "items",
+          "totalCount"
+        ]
+      },
+      "AdminUserPromotionDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "PENDING",
+              "REJECTED",
+              "PROMOTED"
+            ],
+            "description": "집사: NONE(신청 없음) · PENDING(심사 중) · REJECTED(반려) / 수호집사: PROMOTED(승급 완료)"
+          },
+          "date": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "PENDING은 신청일, REJECTED는 반려일, PROMOTED는 승급일 (KST). NONE은 null"
+          },
+          "type": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "INVITE_CODE",
+              "EVIDENCE"
+            ],
+            "description": "PROMOTED일 때만 승급 방식(초대 코드 · 활동 증빙). 그 밖에는 null"
+          },
+          "applicationId": {
+            "type": "number",
+            "nullable": true,
+            "description": "PENDING일 때만 신청서 id(`승급 심사에서 보기` 링크용). 그 밖에는 null"
+          }
+        },
+        "required": [
+          "kind",
+          "date",
+          "type",
+          "applicationId"
+        ]
+      },
+      "AdminUserInviteCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "GN-4T9H-2WQA"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNUSED",
+              "USED",
+              "REVOKED"
+            ]
+          },
+          "issuedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "발급일 (KST)"
+          },
+          "usedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "사용일 (KST)"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "issuedAt",
+          "usedAt"
+        ]
+      },
+      "AdminUserInviteCodesDto": {
+        "type": "object",
+        "properties": {
+          "issuedCount": {
+            "type": "number",
+            "description": "평생 발급한 코드 수(화면의 `발급 n/3`의 n)"
+          },
+          "codes": {
+            "description": "발급한 순서대로",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminUserInviteCodeDto"
+            }
+          }
+        },
+        "required": [
+          "issuedCount",
+          "codes"
+        ]
+      },
+      "GetAdminUserResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "WITHDRAWN"
+            ]
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true,
+            "description": "탈퇴하면 해제되어 null"
+          },
+          "provider": {
+            "type": "string",
+            "nullable": true,
+            "example": "kakao",
+            "description": "로그인 수단 코드. 탈퇴하면 파기되어 null"
+          },
+          "role": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "BUTLER",
+              "GUARDIAN_BUTLER"
+            ],
+            "description": "탈퇴한 사용자는 null"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "가입일시 (KST)"
+          },
+          "promotion": {
+            "nullable": true,
+            "description": "승급 행. 탈퇴한 사용자는 null(화면은 `-`)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminUserPromotionDto"
+              }
+            ]
+          },
+          "neighborhoods": {
+            "description": "활동 동네 이름(칸 순서). 활동 동네가 없거나 탈퇴했으면 빈 배열",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "catCount": {
+            "type": "number",
+            "description": "냥이 카드 수 (삭제한 것은 빼고, 운영자 숨김·정지로 숨김은 포함)"
+          },
+          "spotCount": {
+            "type": "number",
+            "description": "밥자리 수 (삭제한 것은 빼고, 운영자 숨김·정지로 숨김은 포함)"
+          },
+          "inviteCodes": {
+            "nullable": true,
+            "description": "수호집사만 값이 있고, 그 밖에는 null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminUserInviteCodesDto"
+              }
+            ]
+          },
+          "suspendedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "정지일시 (KST)"
+          },
+          "withdrawnAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "탈퇴일시 (KST)"
+          },
+          "rejoinAvailableAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "재가입 가능일 = 탈퇴일 + 14일 (KST). 탈퇴한 사용자만 값이 있어요."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "nickname",
+          "provider",
+          "role",
+          "createdAt",
+          "promotion",
+          "neighborhoods",
+          "catCount",
+          "spotCount",
+          "inviteCodes",
+          "suspendedAt",
+          "withdrawnAt",
+          "rejoinAvailableAt"
         ]
       },
       "AdminNoticeItemDto": {
