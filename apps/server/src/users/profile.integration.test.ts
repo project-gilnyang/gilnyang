@@ -1,7 +1,7 @@
 // 👤 담당: A — 프로필 수정(PATCH /me/profile)을 "실제 서버처럼" 연결해서 시험 (DB·S3만 가짜)
 // 확인하는 것: 요청 → 점검·로그인·정지 가드 → 검증 파이프 → UsersController → ProfileService → 오류 필터 응답이 정책 01 §6.4 대로 나오는지
 //   - 로그인한 사용자만(쿠키 없음 401), 정지 사용자는 403
-//   - 입력 검증: 둘 다 없음·형식 오류(길이·허용 글자·null·이모지)는 400 VALIDATION_FAILED, 중복은 400 NICKNAME_UNAVAILABLE
+//   - 입력 검증: 둘 다 없음·형식 오류(길이·허용 글자·null·이모지)는 400 VALIDATION_FAILED, 금칙어·중복은 400 NICKNAME_UNAVAILABLE
 //   - 사진 키: 내 폴더(private/profile/{내 id}/{uuid}.webp)가 아니면 400
 //   - 사진을 바꾸거나 지우면 커밋 뒤에 예전 파일 1개만 S3에서 지우고, 롤백이면 지우지 않는다
 //   - 응답은 GET /me와 같은 모양
@@ -226,7 +226,20 @@ describe('입력 검증 (DB에 가기 전에 막아요)', () => {
   });
 });
 
-describe('닉네임 중복', () => {
+describe('닉네임 금칙어·중복', () => {
+  it.each(['운영자', '관리자_1', 'ADMIN', '길냥'])(
+    '금칙어 %s → 400 NICKNAME_UNAVAILABLE, 저장하지 않아요',
+    async (nickname) => {
+      const result = await patch({ nickname });
+      expect(result.status).toBe(400);
+      expect(result.body).toMatchObject({
+        code: 'NICKNAME_UNAVAILABLE',
+        message: '이미 사용 중이거나 쓸 수 없는 닉네임이에요.',
+      });
+      expect(rawTransaction).not.toHaveBeenCalled();
+    },
+  );
+
   it('이미 쓰는 닉네임(UNIQUE 위반) → 400 NICKNAME_UNAVAILABLE', async () => {
     repository.updateProfile.mockRejectedValue(uniqueViolation('uq_users_nickname_a1b2c3'));
     const result = await patch({ nickname: '남이쓰는닉네임' });

@@ -9,7 +9,7 @@
 // 만들어 쓰는 곳(승급·초대 코드 등)이 많아서, 생성자에 의존성을 더하지 않으려는 거예요.
 
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { ERROR_CODE, ERROR_DEFINITIONS } from '@gilnyang/shared';
+import { ERROR_CODE, ERROR_DEFINITIONS, isForbiddenNickname } from '@gilnyang/shared';
 import { afterCommit } from '../common/transaction/after-commit.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { S3StorageService } from '../uploads/s3-storage.service.js';
@@ -57,7 +57,7 @@ export class ProfileService {
   ) {}
 
   // 프로필(닉네임·사진) 수정. 바뀐 것만 보내는 부분 수정이고, 결과는 GET /me와 같은 모양으로 돌려줘요.
-  //   1) 입력 검사: 둘 다 없으면 400, 사진 키가 내 폴더가 아니면 400
+  //   1) 입력 검사: 둘 다 없으면 400, 금칙어면 400 NICKNAME_UNAVAILABLE, 사진 키가 내 폴더가 아니면 400
   //   2) 한 트랜잭션: 내 행을 잠그고 예전 사진 키를 읽은 뒤 → 값이 있는 칸만 UPDATE
   //   3) 커밋 뒤에 예전 사진 파일을 S3에서 지워요(실패해도 저장은 그대로, 로그만 남겨요).
   //      탈퇴 때 남은 파일을 폴더째 지우는 계획(팀 논의)과 겹치지 않고 보완해요: 평소에 한 장씩 정리해 두는 거예요.
@@ -68,6 +68,11 @@ export class ProfileService {
     //수정할 닉네임, 사진을 모두 선택 안했을 때
     if (nickname === undefined && profileImageKey === undefined) {
       throw new BadRequestException('바꿀 닉네임이나 사진을 보내 주세요.');
+    }
+
+    //닉네임이 없고 금칙어인 경우
+    if (nickname !== undefined && isForbiddenNickname(nickname)) {
+      throw nicknameUnavailable();
     }
 
     //profileImageKey키가 내 키가 아닌경우 (다른 사람이 내 계정의 프로필 사진을 올리는 경우 방어)
