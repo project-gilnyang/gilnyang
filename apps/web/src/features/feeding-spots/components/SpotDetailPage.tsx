@@ -3,7 +3,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — 밥자리 상세 화면
 // 📍 이 파일: apps/web/src/features/feeding-spots/components/SpotDetailPage.tsx
-// 🔨 상태: 구현(2026-12-24)
+// 🔨 상태: 구현(2026-12-24) · 작성자 ⋮ 삭제 메뉴(2026-12-28)
 // 📚 근거 — 03 §6.4 · §6.9, Figma ⑥ ~ ⑩-2 · ㉞ (83:2 · 83:29 · 83:56 · 83:106 · 156:230 · 662:720)
 // ══════════════════════════════════════════════════════════════
 import { notFound, useRouter } from 'next/navigation';
@@ -17,6 +17,7 @@ import { ErrorState, Skeleton } from '@gilnyang/ui';
 import { extractApiStatus } from '../api-error';
 import { useSpotDetail } from '../hooks/useSpotDetail';
 import { SpotBottomAction } from './SpotBottomAction';
+import { SpotOwnerMenu } from './SpotOwnerMenu';
 import * as styles from './SpotDetailPage.css';
 import { SpotPhotoSlider } from './SpotPhotoSlider';
 
@@ -58,6 +59,7 @@ function SpotDetailView({ spot }: { spot: GetFeedingSpotsSpotidResponseDto }) {
   return (
     <>
       <SpotPhotoSlider photos={spot.photos} alias={spot.alias} />
+      {spot.isMine && !spot.deletedAt && <SpotOwnerMenu spot={spot} />}
       <div className={styles.content}>
         {spot.deletedAt && <Banner>{formatDate(spot.deletedAt)} 삭제된 밥자리입니다.</Banner>}
         {spot.view === 'OWNER_HIDDEN' && (
