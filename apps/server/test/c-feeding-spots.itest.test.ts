@@ -1,9 +1,9 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: C — 밥자리 canView · nearby · 누적 급식 수 통합 테스트 (공용 개발 DB, SSM 터널 필요)
+// 👤 담당: C — 밥자리 canView · nearby · 누적 급식 수 · 등록 통합 테스트 (공용 개발 DB, SSM 터널 필요)
 // 📍 이 파일: apps/server/test/c-feeding-spots.itest.test.ts
-// 🔨 상태: 구현(2026-12-22) — 공용 개발 DB에서 5개 통과(2026-12-22).
-// 🔗 협력 및 연결 — feeding-spots/spot-core.service.ts, feeding-spots.service.ts, feeding-spots.repository.ts
-// 📚 근거 — 03 §6.2 · §6.4 · §6.10.
+// 🔨 상태: 구현(2026-12-22) · 등록 저장 시험 추가(2026-12-28). 실행 결과는 PR에 적어요.
+// 🔗 협력 및 연결 — feeding-spots/spot-core.service.ts, feeding-spots.service.ts, feeding-spots.repository.ts, spot-create.service.ts, neighborhoods(3km 확인)
+// 📚 근거 — 03 §6.2 · §6.4 · §6.5 · §6.10.
 // ══════════════════════════════════════════════════════════════
 // 실행: apps/server에서 RUN_DB_ITEST=1 pnpm exec vitest run test/c-feeding-spots.itest.test.ts
 // RUN_DB_ITEST가 없으면 건너뛰어요(CI에서는 실행하지 않음).
@@ -22,6 +22,10 @@ import { FeedingSpotsRepository } from '../src/feeding-spots/feeding-spots.repos
 import { SpotService } from '../src/feeding-spots/feeding-spots.service.js';
 import type { MapBounds } from '../src/feeding-spots/feeding-spots.types.js';
 import { SpotCoreService } from '../src/feeding-spots/spot-core.service.js';
+import { SpotCreateService } from '../src/feeding-spots/spot-create.service.js';
+import type { KakaoLocalClient } from '../src/neighborhoods/kakao-local.client.js';
+import { NeighborhoodRepository } from '../src/neighborhoods/neighborhoods.repository.js';
+import { NeighborhoodService } from '../src/neighborhoods/neighborhoods.service.js';
 
 const RUN = process.env.RUN_DB_ITEST === '1';
 const PROVIDER = 'itest-c';
@@ -44,7 +48,7 @@ function readDatabaseUrl(): string {
 /** 롤백하려고 일부러 던지는 오류 */
 class Rollback extends Error {}
 
-describe.runIf(RUN)('C 밥자리 canView · nearby · 누적 급식 수 (공용 개발 DB)', () => {
+describe.runIf(RUN)('C 밥자리 canView · nearby · 누적 급식 수 · 등록 (공용 개발 DB)', () => {
   let prisma: PrismaService;
   const runId = randomUUID().slice(0, 8);
   let userSeq = 0;
@@ -64,14 +68,43 @@ describe.runIf(RUN)('C 밥자리 canView · nearby · 누적 급식 수 (공용 
    * 저장소의 조회는 원래 트랜잭션 밖(db)에서 실행돼서, 넣은 데이터가 보이도록 조회만 tx로 연결해요.
    */
   async function inRollback(
-    run: (ctx: { tx: Tx; core: SpotCoreService; spots: SpotService }) => Promise<void>,
+    run: (ctx: {
+      tx: Tx;
+      core: SpotCoreService;
+      spots: SpotService;
+      creator: SpotCreateService;
+    }) => Promise<void>,
   ): Promise<void> {
     const promise = prisma.db.transaction(async (tx: Tx) => {
       const txPrisma = {
-        db: { raw: prisma.db.raw, query: (plan: Parameters<Tx['query']>[0]) => tx.query(plan) },
+        db: {
+          raw: prisma.db.raw,
+          query: (plan: Parameters<Tx['query']>[0]) => tx.query(plan),
+          // 등록 서비스의 트랜잭션도 이 tx를 그대로 써서 함께 롤백돼요.
+          transaction: (work: (t: Tx) => Promise<unknown>) => work(tx),
+        },
       } as unknown as PrismaService;
       const repository = new FeedingSpotsRepository(txPrisma);
-      await run({ tx, core: new SpotCoreService(repository), spots: new SpotService(repository) });
+      // 카카오는 부르지 않고 정해 둔 주소를 돌려줘요.
+      const kakao = {
+        coordToAddress: async () => ({
+          address_name: '서울 마포구 연남동 itest',
+          region_2depth_name: '마포구',
+          region_3depth_name: '연남동',
+        }),
+      } as unknown as KakaoLocalClient;
+      const creator = new SpotCreateService(
+        txPrisma,
+        repository,
+        new NeighborhoodService(new NeighborhoodRepository(txPrisma)),
+        kakao,
+      );
+      await run({
+        tx,
+        core: new SpotCoreService(repository),
+        spots: new SpotService(repository),
+        creator,
+      });
       throw new Rollback();
     });
     await expect(promise).rejects.toBeInstanceOf(Rollback);
@@ -275,6 +308,58 @@ describe.runIf(RUN)('C 밥자리 canView · nearby · 누적 급식 수 (공용 
       await core.changeFeedCount(tx, spot.id, -1);
       await core.changeFeedCount(tx, spot.id, -1);
       expect(await count()).toBe(0);
+    });
+  }, 60_000);
+
+  it('등록: 2,999m는 저장되고 3,001m는 거절된다 (사진 순서 포함)', async () => {
+    await inRollback(async ({ tx, creator }) => {
+      const viewer = await createUser(tx);
+      await addNeighborhood(tx, viewer.id, 1);
+      const imageKeys = [1, 2, 3].map((n) => `private/spot/${viewer.id}/${randomUUID()}-${n}.webp`);
+      const alias = '놀이터 뒤';
+      const near = await pointAway(tx, 2999);
+      const far = await pointAway(tx, 3001);
+
+      const { id } = await creator.create(viewer, { alias, ...near, imageKeys });
+
+      const spot = await tx.orm.public.FeedingSpot.where({ id }).first();
+      expect(spot).toMatchObject({
+        authorId: viewer.id,
+        alias,
+        memo: null,
+        regionName: '마포구 연남동',
+        address: '서울 마포구 연남동 itest',
+        totalFeedCount: 0,
+      });
+      const images = await tx.orm.public.FeedingSpotImage.where({ spotId: id })
+        .orderBy((i) => i.sortOrder.asc())
+        .all();
+      expect(images.map((i) => [i.sortOrder, i.imageUrl])).toEqual(
+        imageKeys.map((imageKey, i) => [i + 1, imageKey]),
+      );
+      await expect(creator.create(viewer, { alias, ...far, imageKeys })).rejects.toMatchObject({
+        response: { code: 'SPOT_OUT_OF_RANGE' },
+      });
+    });
+  }, 60_000);
+
+  // 별칭 · 메모 칸이 TEXT여야 통과해요(마이그레이션 20261224T0121_d_text_columns).
+  it('등록: 복합 이모지로 채운 별칭 20자 · 메모 200자가 저장된다', async () => {
+    await inRollback(async ({ tx, creator }) => {
+      const viewer = await createUser(tx);
+      await addNeighborhood(tx, viewer.id, 1);
+      const alias = '🐈‍⬛'.repeat(20);
+      const memo = '🐈‍⬛'.repeat(200);
+
+      const { id } = await creator.create(viewer, {
+        alias,
+        memo,
+        ...HOME,
+        imageKeys: [`private/spot/${viewer.id}/${randomUUID()}.webp`],
+      });
+
+      const spot = await tx.orm.public.FeedingSpot.where({ id }).first();
+      expect(spot).toMatchObject({ alias, memo });
     });
   }, 60_000);
 });
