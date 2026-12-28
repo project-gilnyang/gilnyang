@@ -3,7 +3,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — SOS 상세 화면 (요청자 ⑦-1 · ⑧-2 / 이웃 ⑰ · ⑱ / 수락자 ⑲ · ⑳ / 마감 ㊱ · ㊱-1)
 // 📍 이 파일: apps/web/src/features/feeding-sos/components/SosDetailPage.tsx
-// 🔨 상태: 구현(2026-12-22) — 보는 사람(viewerRole) · 상태별 화면, 확인 모달 ⑯ · ⑯-1 · ⑲-1 · ⑳-1, ㉑ 안내 모달. 로딩은 공용 Skeleton(㊻ 패턴) · 밥자리 사진은 SafeImage · 오류는 Figma ㊽ 문구(2026-12-23).
+// 🔨 상태: 구현(2026-12-22) — 보는 사람(viewerRole) · 상태별 화면, 확인 모달 ⑯ · ⑯-1 · ⑲-1 · ⑳-1, ㉑ 안내 모달. 로딩은 공용 Skeleton(㊻ 패턴) · 밥자리 사진은 SafeImage · 오류는 Figma ㊽ 문구(2026-12-23). 확인 모달 로딩 문구 `처리 중...`(2026-12-28, 시안 담당 확인).
 //    요청자가 끝난 SOS를 열면 밥자리 상세 ⑥으로 보내요(정책 04 §6.11). 404는 ㉟(not-found).
 // 📚 정책 04 §6.7 ~ §6.11 · Figma 메모 252:373
 // ══════════════════════════════════════════════════════════════
@@ -20,6 +20,9 @@ import { extractApiStatus } from '../api-error';
 import { useSosActions, useSosDetail } from '../hooks/useFeedingSos';
 import { formatSchedule } from '../sos-form';
 import * as styles from './SosDetailPage.css';
+
+/** 확인 모달 확정 버튼의 로딩 중 문구. 스피너가 붙어도 한 줄에 들어가게 짧게 둬요(2026-12-28, 시안 담당 확인). */
+const CONFIRM_LOADING_TEXT = '처리 중...';
 
 export interface SosDetailPageProps {
   sosId: number;
@@ -210,6 +213,7 @@ function SosDetailView({ sos, onBack, onClosed }: SosDetailViewProps) {
         confirmText="마감하기"
         confirmVariant="neutral"
         loading={actions.closePending}
+        loadingText={CONFIRM_LOADING_TEXT}
         onConfirm={actions.close}
       />
 
@@ -223,6 +227,7 @@ function SosDetailView({ sos, onBack, onClosed }: SosDetailViewProps) {
         confirmText="인계 포기하기"
         confirmVariant="neutral"
         loading={actions.giveUpPending}
+        loadingText={CONFIRM_LOADING_TEXT}
         onConfirm={actions.giveUp}
       />
 
@@ -236,6 +241,7 @@ function SosDetailView({ sos, onBack, onClosed }: SosDetailViewProps) {
         confirmText="완료 취소하기"
         confirmVariant="neutral"
         loading={actions.cancelCompletePending}
+        loadingText={CONFIRM_LOADING_TEXT}
         onConfirm={actions.cancelComplete}
       />
 
