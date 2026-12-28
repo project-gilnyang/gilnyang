@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — DB 접근
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.repository.ts
-// 🔨 상태: SOS 마감 함수 2개·reopenByAcceptor·밥자리 화면용 읽기 3개·알림용 밥자리 별칭 읽기 구현(2026-12-20) · API 7개용 함수 구현(2026-12-21) · Cron ② 만료 함수 구현(2026-12-21) · 상세 밥자리 카드 · 첫 사진 읽기 추가(2026-12-22) · Cron ① 후보 찾기 · 알림 표시 함수 구현(2026-12-23).
+// 🔨 상태: SOS 마감 함수 2개·reopenByAcceptor·밥자리 화면용 읽기 3개·알림용 밥자리 별칭 읽기 구현(2026-12-20) · API 7개용 함수 구현(2026-12-21) · Cron ② 만료 함수 구현(2026-12-21) · 상세 밥자리 카드 · 첫 사진 읽기 추가(2026-12-22) · Cron ① 후보 찾기 · 알림 표시 함수 구현(2026-12-23) · 요청자 users 행 잠금(lockUserStatus, 운영자 정지 경합, 2026-12-28).
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.module.ts, feeding-sos.scheduler.ts, feeding-sos.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -221,6 +221,19 @@ export class FeedingSosRepository {
       .select(...SPOT_FOR_SOS)
       .forNoKeyUpdate()
       .first();
+  }
+
+  /**
+   * 요청한 사람의 users 행을 트랜잭션이 끝날 때까지 FOR SHARE로 잠그고 상태를 읽어요. (A 테이블, 읽기만)
+   * 가드는 트랜잭션 전에 상태를 봐서, 그 사이 운영자 정지(A3)가 커밋되면 정지된 사람의 SOS가 남아요.
+   * 정지는 users 행을 UPDATE하므로 이 잠금과 서로 기다려요:
+   *   · 정지가 먼저 → 커밋을 기다렸다가 SUSPENDED를 읽어요(호출하는 쪽이 거절)
+   *   · 이쪽이 먼저 → 정지가 기다렸다가, 그 뒤 마감 · 다시 열기가 이번 SOS까지 정리해요
+   * 잠금 순서는 users → feeding_spots → feeding_sos예요(정지도 users → feeding_sos라 교착 없음).
+   */
+  async lockUserStatus(tx: Tx, userId: number): Promise<string | null> {
+    const row = await tx.orm.public.User.where({ id: userId }).select('status').forShare().first();
+    return row?.status ?? null;
   }
 
   /** 그 밥자리에 활성 SOS(OPEN · ACCEPTED)가 있나요? */
