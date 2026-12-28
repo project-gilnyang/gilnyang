@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — DB 접근
 // 📍 이 파일: apps/server/src/neighborhoods/neighborhoods.repository.ts
-// 🔨 상태: setInitial · findGuardianIdsWithin · removeAllByUser · 내 활동 동네 API(2026-12-24)용 접근 구현.
+// 🔨 상태: setInitial · findGuardianIdsWithin · removeAllByUser · 내 활동 동네 API(2026-12-24)용 접근 구현 · 3km 안 확인(existsWithin, 2026-12-28).
 // 🔗 협력 및 연결 — neighborhoods.service.ts가 사용. 테이블: user_neighborhoods(C 소유).
 // 📚 근거 — 00 공통, 03 §5.2·§6.13, ERD user_neighborhoods.
 //
@@ -73,6 +73,25 @@ export class NeighborhoodRepository {
 
     const rows = await this.prisma.db.query(plan);
     return rows.map((r) => r.user_id);
+  }
+
+  /** 좌표에서 radiusM(미터) 안에 내 활동 동네 중심이 하나라도 있는가. (03 §6.5) */
+  async existsWithin(userId: number, lat: number, lng: number, radiusM: number): Promise<boolean> {
+    const plan = this.prisma.db.raw.sql`
+      SELECT n.user_id
+      FROM user_neighborhoods n
+      WHERE n.user_id = ${userId}
+        AND ST_DWithin(
+          ST_MakePoint(n.lng, n.lat)::geography,
+          ST_MakePoint(${lng}::float8, ${lat}::float8)::geography,
+          ${radiusM}::float8
+        )
+      LIMIT 1`
+      .returnsRow({ user_id: 'pg/int4@1' })
+      .build();
+
+    const rows = await this.prisma.db.query(plan);
+    return rows.length > 0;
   }
 
   async existsByUser(tx: Tx, userId: number): Promise<boolean> {

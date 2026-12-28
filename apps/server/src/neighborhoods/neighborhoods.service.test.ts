@@ -89,3 +89,13 @@ describe('NeighborhoodService.findGuardianIdsWithin', () => {
     expect(repository.findGuardianIdsWithin).toHaveBeenCalledWith(37.55, 126.92, 3000, undefined);
   });
 });
+
+describe('NeighborhoodService.isWithinActivityRange', () => {
+  it('3km(m 단위)로 저장소에 묻고 결과를 그대로 돌려준다', async () => {
+    const repository = { existsWithin: vi.fn().mockResolvedValue(true) };
+    const service = new NeighborhoodService(repository as unknown as NeighborhoodRepository);
+
+    await expect(service.isWithinActivityRange(7, 37.56, 126.92)).resolves.toBe(true);
+    expect(repository.existsWithin).toHaveBeenCalledWith(7, 37.56, 126.92, 3000);
+  });
+});

@@ -1,16 +1,26 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: A — NestJS DI 연결
+// 👤 담당: A — NestJS DI 연결 (어드민 사용자 관리 `A3`)
 // 📍 이 파일: apps/server/src/admin/users/users.module.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — users.controller.ts, users.repository.ts, users.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//    관련 정책 절: 5.2 `users` — 회원
+// 🔨 상태: 구현(2026-12-26)
+// 🔗 협력 및 연결 — users.controller.ts, users.service.ts, users.repository.ts,
+//    users/users.module.ts(`UsersService.suspend`·`unsuspend`), feeding-sos/feeding-sos.module.ts(`SosService`)
+// 📚 근거 — 01 §7.2(`A3`), 00 §6.5
+// ══════════════════════════════════════════════════════════════
 //
-// 어드민 담당 화면: A3 — 사용자 관리
-// Controller와 Provider 등록, 필요한 서비스만 export. 순환 의존성 검토.
-// 탈퇴 익명화 및 14일 재가입 차단; 다른 담당의 삭제 함수 호출. Cron ③은 매일 03:00 KST.
-// GET /api/admin/v1/users | 가드 Adm | 사용자 목록
-// GET /api/admin/v1/users/:userId | 가드 Adm | 상세
-// POST /api/admin/v1/users/:userId/suspend | 가드 Adm | 정지 (D 함수로 요청 SOS 마감 · 수락 SOS 재오픈)
-// POST /api/admin/v1/users/:userId/unsuspend | 가드 Adm | 정지 해제
-export {};
+// 이 파일이 하는 일: 컨트롤러·서비스·repository를 묶고, 정지에 쓰는 다른 모듈의 서비스를 가져와요.
+//   - `UsersModule`(A): 정지·해제 함수
+//   - `FeedingSosModule`(D): 요청 SOS 마감·수락 SOS 재오픈 함수
+//   `PrismaService`는 전역 모듈이라 따로 가져오지 않아요.
+import { Module } from '@nestjs/common';
+import { FeedingSosModule } from '../../feeding-sos/feeding-sos.module.js';
+import { UsersModule } from '../../users/users.module.js';
+import { AdminUsersController } from './users.controller.js';
+import { AdminUsersRepository } from './users.repository.js';
+import { AdminUsersService } from './users.service.js';
+
+@Module({
+  imports: [UsersModule, FeedingSosModule],
+  controllers: [AdminUsersController],
+  providers: [AdminUsersService, AdminUsersRepository],
+})
+export class AdminUsersModule {}

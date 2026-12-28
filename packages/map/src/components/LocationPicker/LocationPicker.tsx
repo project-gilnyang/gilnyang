@@ -37,6 +37,8 @@ export interface LocationPickerResult {
   lng: number;
   /** `구 + 동` (시·도 제외). 예: `마포구 연남동` */
   regionName: string;
+  /** 시트에 보여 준 주소 문구. 예: `서울 마포구 연남동 224-12 인근` */
+  label: string;
 }
 
 export interface LocationPickerProps {
@@ -178,7 +180,7 @@ export function LocationPicker({
 
   const handleConfirm = () => {
     if (!canConfirm || !resolved) return;
-    onConfirm({ ...picked, regionName: resolved.regionName });
+    onConfirm({ ...picked, regionName: resolved.regionName, label: resolved.label });
   };
 
   return (
