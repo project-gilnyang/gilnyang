@@ -1,12 +1,52 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — 요청·응답 DTO
-// 📍 이 파일: apps/server/src/admin/guardian-applications/dto/get-guardian-applications.dto.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — get-guardian-applications-id.dto.ts, post-guardian-applications-id-approve.dto.ts, post-guardian-applications-id-reject.dto.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 어드민 담당 화면: A2 — 승급 심사 조회 및 화면/API 연결; 실제 승인·반려는 D의 GuardianApplicationService 호출
-// GET /api/admin/v1/guardian-applications | 가드 Adm
-// 심사 목록 (`PENDING` 오래된 순, 20건)
-// class-validator + Swagger @ApiProperty; 실제 필드/타입은 담당 정책 §8 확인. 이모지 길이는 GraphemeLength.
-export {};
+// 담당 E · A2 목록. PENDING과 페이지 크기 20은 서버에서 고정한다.
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { IsInt, IsOptional, Max, Min } from 'class-validator';
+
+export class GetAdminGuardianApplicationsQueryDto {
+  @ApiPropertyOptional({
+    default: 1,
+    minimum: 1,
+    maximum: Number.MAX_SAFE_INTEGER,
+    description: '페이지 번호 (20건 고정)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(Number.MAX_SAFE_INTEGER)
+  page?: number;
+}
+
+export class AdminGuardianApplicantDto {
+  @ApiProperty({ description: '승급 신청 ID' })
+  id: number;
+
+  @ApiProperty({ description: '신청자 ID (A3 사용자 상세)' })
+  userId: number;
+
+  @ApiProperty({ type: String, nullable: true })
+  nickname: string | null;
+
+  @ApiProperty({ format: 'date-time', description: '신청 일시 (KST)' })
+  createdAt: string;
+
+  @ApiProperty({
+    description:
+      '신청자가 현재 수호집사인지 여부. 표시 여부는 팀 결정 전, 승인 가능 여부는 D 함수가 판단',
+  })
+  isAlreadyGuardian: boolean;
+}
+
+export class AdminGuardianApplicationItemDto extends AdminGuardianApplicantDto {
+  @ApiProperty({ minimum: 0, description: '현재 신청보다 먼저 제출한 같은 사용자의 신청 수' })
+  previousApplicationCount: number;
+}
+
+export class GetAdminGuardianApplicationsResponseDto {
+  @ApiProperty({ type: [AdminGuardianApplicationItemDto] })
+  items: AdminGuardianApplicationItemDto[];
+
+  @ApiProperty({ description: '심사 중인 전체 신청 수' })
+  totalCount: number;
+}

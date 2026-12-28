@@ -35,6 +35,8 @@
 
 ## 현재 진행 상태
 
+- **어드민 승급 심사 API A2(2026-12-28, E)** `admin/guardian-applications`에 목록·상세·승인·반려를 연결했다. 목록은 `page`만 받고 `PENDING`으로 고정한다(정책 05의 `status=PENDING` 생략, 사용자 결정, 정책 미개정). 처리된 신청도 상세를 볼 수 있다. `isAlreadyGuardian` 표시는 팀 결정 전이며 승인 가능 여부는 D가 판단한다. D의 `approve`·`reject`가 심사와 커밋 후 알림을 맡는다. D의 경합은 409 `APPLICATION_STATE_CHANGED`, 승인 중 C의 `setInitial`에서 기존 동네가 발견되면 409 `CONFLICT` “이미 활동 동네가 있어요.”가 그대로 전달된다(**D·C 확인 중**).
+
 - **어드민 공지 A4(2026-12-24, E, `feat/admin-notices`)** `apps/admin/src/features/notices`에서 어드민 공지 API 5개를 목록·작성·상세·수정·삭제에 연결했다. 페이지는 `?page=`로 유지하고 작성·수정 폼과 상세의 오른쪽 미리보기는 사용자 API를 호출하지 않는다. A4의 `게시한 공지 N개`, 필수 표시 없는 라벨(입력은 필수), `N/2,000` 표기는 Figma를 따른다(사용자 결정, 정책 미개정). 작성 안내의 웹 푸시는 서버의 A 연동 전까지 발송되지 않는다. 네트워크 단절·500 등 기존 안내가 없는 변경 실패에는 사용자가 승인한 저장·삭제별 Snackbar 문구를 표시한다. 문구 보완 후 admin typecheck·lint·단위 테스트 25개를 확인했다. production build는 문구 보완 전 결과다. 개발 전용 `/notices/ui-preview`의 빌드 응답 메타데이터는 404다. 브라우저·실제 API·DB는 미검증이다. [폴더 구조 가이드](docs/guides/folder-structure.md)를 따른다.
 
 - **사용자 앱 robots·sitemap 1단계(2026-12-23, E, `feat/web-robots-sitemap`)** 홈·`/terms`·`/privacy`만 페이지 `metadata`로 `index`를 켜고 루트 기본 `noindex`는 유지한다(고양이 상세는 B 설정 그대로). 홈 `(tabs)/page.tsx`는 C 담당 파일이라 `metadata`만 추가했다(사용자 승인, C에 알림 필요). `robots.ts`는 `/api/`·비공개 경로를 막고 `cats`는 `/cats$`·`/cats/new`·`/cats/*/edit`만 막는다(`$`·`*`의 네이버 지원은 미확인). `sitemap.ts`는 3개만 내보내며 시행일이 미래라 `lastModified`는 넣지 않았다. 주소 확인 로직은 `src/lib/site-url.ts`로 옮겼다. robots·sitemap 캐시는 코드에서 할 일이 없고 Cloudflare 캐시 규칙 확인은 남아 있다. 상세는 [폴더 구조 가이드](docs/guides/folder-structure.md).
