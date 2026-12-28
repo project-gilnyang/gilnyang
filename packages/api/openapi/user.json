@@ -33,6 +33,51 @@
         ]
       }
     },
+    "/api/v1/me/profile": {
+      "patch": {
+        "operationId": "UsersController_updateProfile",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchMeProfileRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetMeResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 오류. 닉네임 중복·금칙어는 code NICKNAME_UNAVAILABLE"
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "프로필 수정 (닉네임·사진, 바뀐 것만 보내요)",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/v1/uploads/images": {
       "post": {
         "operationId": "UploadsController_uploadImage",
@@ -2276,6 +2321,24 @@
           "status",
           "latestApplication"
         ]
+      },
+      "PatchMeProfileRequestDto": {
+        "type": "object",
+        "properties": {
+          "nickname": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 10,
+            "example": "졸린고등어",
+            "description": "새 닉네임 (2~10자, 한글·영문·숫자·밑줄만). 안 보내면 그대로예요. 중복·금칙어는 400 NICKNAME_UNAVAILABLE"
+          },
+          "profileImageKey": {
+            "type": "string",
+            "nullable": true,
+            "example": "private/profile/42/0c9d8d7e-2f61-4d0b-9a55-6a8f2d8b1a11.webp",
+            "description": "업로드 API(POST /uploads/images, purpose=PROFILE)가 돌려준 내 사진 키. 안 보내면 그대로, null이면 사진을 지워요(기본 이미지 🐱)"
+          }
+        }
       },
       "PostUploadsImagesResponseDto": {
         "type": "object",

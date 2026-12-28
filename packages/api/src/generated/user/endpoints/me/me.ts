@@ -6,27 +6,32 @@
  * OpenAPI spec version: 1.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
   ErrorResponseDto,
-  GetMeResponseDto
+  GetMeResponseDto,
+  PatchMeProfileRequestDto
 } from '../../models';
 
 import { customInstance } from '../../../../client/axios-instance';
-import type { ErrorType } from '../../../../client/axios-instance';
+import type { ErrorType , BodyType } from '../../../../client/axios-instance';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -141,3 +146,68 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Err
 
 
 
+/**
+ * @summary 프로필 수정 (닉네임·사진, 바뀐 것만 보내요)
+ */
+export const patchMeProfile = (
+    patchMeProfileRequestDto: BodyType<PatchMeProfileRequestDto>,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<GetMeResponseDto>(
+      {url: `/api/v1/me/profile`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: patchMeProfileRequestDto, signal
+    },
+      options);
+    }
+
+
+
+
+export const getPatchMeProfileMutationKey = () => ['patchMeProfile'] as const;
+
+export const getPatchMeProfileMutationOptions = <TError = ErrorType<void | ErrorResponseDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchMeProfile>>, TError,PatchMeProfileMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof patchMeProfile>>, TError,PatchMeProfileMutationVariables, TContext> => {
+
+const mutationKey = getPatchMeProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof patchMeProfile>>, PatchMeProfileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  patchMeProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PatchMeProfileMutationResult = NonNullable<Awaited<ReturnType<typeof patchMeProfile>>>
+    export type PatchMeProfileMutationBody = BodyType<PatchMeProfileRequestDto>
+    export type PatchMeProfileMutationError = ErrorType<void | ErrorResponseDto>
+    export type PatchMeProfileMutationVariables = {data: BodyType<PatchMeProfileRequestDto>}
+
+    /** @summary 프로필 수정 (닉네임·사진, 바뀐 것만 보내요) */
+export const usePatchMeProfile = <TError = ErrorType<void | ErrorResponseDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchMeProfile>>, TError,PatchMeProfileMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof patchMeProfile>>,
+        TError,
+        PatchMeProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPatchMeProfileMutationOptions(options), queryClient);
+    }
