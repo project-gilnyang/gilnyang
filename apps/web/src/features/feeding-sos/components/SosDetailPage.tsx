@@ -3,7 +3,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — SOS 상세 화면 (요청자 ⑦-1 · ⑧-2 / 이웃 ⑰ · ⑱ / 수락자 ⑲ · ⑳ / 마감 ㊱ · ㊱-1)
 // 📍 이 파일: apps/web/src/features/feeding-sos/components/SosDetailPage.tsx
-// 🔨 상태: 구현(2026-12-22) — 보는 사람(viewerRole) · 상태별 화면, 확인 모달 ⑯ · ⑯-1 · ⑲-1 · ⑳-1, ㉑ 안내 모달. 로딩은 공용 Skeleton(㊻ 패턴) · 밥자리 사진은 SafeImage · 오류는 Figma ㊽ 문구(2026-12-23). 확인 모달 로딩 문구 `처리 중...`(2026-12-28, 시안 담당 확인).
+// 🔨 상태: 구현(2026-12-22) — 보는 사람(viewerRole) · 상태별 화면, 확인 모달 ⑯ · ⑯-1 · ⑲-1 · ⑳-1, ㉑ 안내 모달. 로딩은 공용 Skeleton(㊻ 패턴) · 밥자리 사진은 SafeImage · 오류는 Figma ㊽ 문구(2026-12-23). 확인 모달 로딩 문구 `처리 중...`(2026-12-28, 시안 담당 확인). 동작 중 SOS_ENDED면 보던 화면을 ㉑-1 마감 모양으로(2026-12-28 사용자 결정).
 //    요청자가 끝난 SOS를 열면 밥자리 상세 ⑥으로 보내요(정책 04 §6.11). 404는 ㉟(not-found).
 // 📚 정책 04 §6.7 ~ §6.11 · Figma 메모 252:373
 // ══════════════════════════════════════════════════════════════
@@ -14,6 +14,7 @@ import { ChevronLeftIcon, InformationCircleIcon } from '@heroicons/react/24/outl
 
 import type { SosDetailResponseDto } from '@gilnyang/api/user';
 import { StaticMap } from '@gilnyang/map';
+import { ERROR_DEFINITIONS } from '@gilnyang/shared';
 import { Button, Modal, SafeImage, Skeleton } from '@gilnyang/ui';
 
 import { extractApiStatus } from '../api-error';
@@ -129,6 +130,9 @@ function DetailHeader({ title, onBack }: { title: string; onBack: () => void }) 
   );
 }
 
+/** 동작 중 SOS_ENDED를 받았을 때의 배지 (㉑-1과 같은 모양) */
+const ENDED_BADGE = { tone: 'neutral', label: '마감된 요청' } as const;
+
 /** 상단 배지 (Figma 각 화면의 작은 상태 표시) */
 function badgeOf(sos: SosDetailResponseDto): {
   tone: 'critical' | 'positive' | 'neutral';
@@ -158,7 +162,8 @@ interface SosDetailViewProps {
 function SosDetailView({ sos, onBack, onClosed }: SosDetailViewProps) {
   const actions = useSosActions(sos, { onClosed });
   const isRequester = sos.viewerRole === 'REQUESTER';
-  const badge = badgeOf(sos);
+  // ㉑-1: 동작 중 마감을 확인했으면 배지도 마감으로 (useSosActions의 ended)
+  const badge = actions.ended ? ENDED_BADGE : badgeOf(sos);
 
   return (
     <div className={styles.page}>
@@ -321,6 +326,16 @@ type SosActions = ReturnType<typeof useSosActions>;
 
 /** 아래 고정 영역: 보는 사람 · 상태에 따라 버튼 또는 안내 */
 function BottomArea({ sos, actions }: { sos: SosDetailResponseDto; actions: SosActions }) {
+  // ㉑-1: 동작 중 작성자 마감 · 만료 · 자정 지남을 확인함 → 버튼 대신 안내 줄 (정책 04 §6.8)
+  if (actions.ended) {
+    return (
+      <p className={styles.infoBar}>
+        <InformationCircleIcon className={styles.infoIcon} aria-hidden />
+        {ERROR_DEFINITIONS.SOS_ENDED.message}
+      </p>
+    );
+  }
+
   // ㊱ · ㊱-1: 밥자리 삭제 · 운영자 조치로 마감
   if (sos.status === 'CLOSED' && sos.closeReason !== 'OWNER_CLOSED') {
     return (
