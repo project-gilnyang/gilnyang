@@ -16,6 +16,8 @@ export * from './careMemoDto';
 export * from './deleteCatsCatIdCareResponseDto';
 export * from './deleteCatsCatIdResponseDto';
 export * from './deleteFeedingSpotsSpotIdCareLogParams';
+export * from './deleteFeedingSpotsSpotIdExpectedSosStatus';
+export * from './deleteFeedingSpotsSpotIdParams';
 export * from './errorResponseDto';
 export * from './feedingSpotPinDto';
 export * from './getCareLogsCalendarRangeDto';

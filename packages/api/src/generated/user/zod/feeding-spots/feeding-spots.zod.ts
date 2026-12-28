@@ -84,3 +84,16 @@ export const GetFeedingSpotsSpotIdResponse = zod.object({
 }).nullable()
 })
 
+/**
+ * @summary 내 밥자리 삭제 (SOS 상태가 화면과 다르면 409 STATE_CHANGED)
+ */
+export const DeleteFeedingSpotsSpotIdParams = zod.object({
+  "spotId": zod.number()
+})
+
+export const DeleteFeedingSpotsSpotIdQueryParams = zod.object({
+  "expectedSosStatus": zod.enum(['NONE', 'OPEN', 'ACCEPTED']).describe('화면이 알던 진행 중 SOS 상태. 없으면 NONE')
+})
+
+export const DeleteFeedingSpotsSpotIdResponse = zod.void()
+

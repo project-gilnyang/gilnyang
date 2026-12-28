@@ -25,6 +25,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  DeleteFeedingSpotsSpotIdParams,
   ErrorResponseDto,
   GetFeedingSpotsNearbyParams,
   GetFeedingSpotsNearbyResponseDto,
@@ -308,3 +309,68 @@ export function useGetFeedingSpotsSpotId<TData = Awaited<ReturnType<typeof getFe
 
 
 
+/**
+ * @summary 내 밥자리 삭제 (SOS 상태가 화면과 다르면 409 STATE_CHANGED)
+ */
+export const deleteFeedingSpotsSpotId = (
+    spotId: number,
+    params: DeleteFeedingSpotsSpotIdParams,
+ options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
+) => {
+
+
+      return customInstance<void>(
+      {url: `/api/v1/feeding-spots/${spotId}`, method: 'DELETE',
+        params, signal
+    },
+      options);
+    }
+
+
+
+
+export const getDeleteFeedingSpotsSpotIdMutationKey = () => ['deleteFeedingSpotsSpotId'] as const;
+
+export const getDeleteFeedingSpotsSpotIdMutationOptions = <TError = ErrorType<ErrorResponseDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFeedingSpotsSpotId>>, TError,DeleteFeedingSpotsSpotIdMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteFeedingSpotsSpotId>>, TError,DeleteFeedingSpotsSpotIdMutationVariables, TContext> => {
+
+const mutationKey = getDeleteFeedingSpotsSpotIdMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteFeedingSpotsSpotId>>, DeleteFeedingSpotsSpotIdMutationVariables> = (props) => {
+          const {spotId,params} = props ?? {};
+
+          return  deleteFeedingSpotsSpotId(spotId,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteFeedingSpotsSpotIdMutationResult = NonNullable<Awaited<ReturnType<typeof deleteFeedingSpotsSpotId>>>
+
+    export type DeleteFeedingSpotsSpotIdMutationError = ErrorType<ErrorResponseDto>
+    export type DeleteFeedingSpotsSpotIdMutationVariables = {spotId: number;params: DeleteFeedingSpotsSpotIdParams}
+
+    /** @summary 내 밥자리 삭제 (SOS 상태가 화면과 다르면 409 STATE_CHANGED) */
+export const useDeleteFeedingSpotsSpotId = <TError = ErrorType<ErrorResponseDto>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteFeedingSpotsSpotId>>, TError,DeleteFeedingSpotsSpotIdMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteFeedingSpotsSpotId>>,
+        TError,
+        DeleteFeedingSpotsSpotIdMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteFeedingSpotsSpotIdMutationOptions(options), queryClient);
+    }
