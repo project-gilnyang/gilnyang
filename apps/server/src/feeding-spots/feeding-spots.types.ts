@@ -59,3 +59,11 @@ export interface NewSpot {
   regionName: string;
   address: string;
 }
+
+/** 위치를 옮길 때 함께 바뀌는 칸 */
+export interface SpotLocation {
+  lat: number;
+  lng: number;
+  regionName: string;
+  address: string;
+}

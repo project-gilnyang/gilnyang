@@ -1,8 +1,8 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: C — 밥자리 등록 화면 스타일
-// 📍 이 파일: apps/web/src/features/feeding-spots/components/SpotCreatePage.css.ts
+// 👤 담당: C — 밥자리 등록 · 수정 폼 스타일
+// 📍 이 파일: apps/web/src/features/feeding-spots/components/SpotForm.css.ts
 // 🔨 상태: 구현(2026-12-28)
-// 📚 근거 — Figma ㊷ `178:274` · ㊸ `178:324`
+// 📚 근거 — Figma ㊷ `178:274` · ㊸ `178:324` · ㊹ `178:383` · ㊹-1 `180:303`
 // ══════════════════════════════════════════════════════════════
 import { style } from '@vanilla-extract/css';
 
@@ -188,3 +188,8 @@ export const pickerOverlay = style({
   zIndex: 50,
   background: vars.color.bg.layerDefault,
 });
+
+/** ㊹-1 위치 잠금 */
+export const lockedMap = style([map, { opacity: 0.45, pointerEvents: 'none' }]);
+
+export const lockedAddress = style([address, { opacity: 0.6 }]);

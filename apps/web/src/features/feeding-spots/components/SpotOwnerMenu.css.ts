@@ -29,7 +29,7 @@ export const menuButton = style({
 
 export const menuIcon = style({ width: 20, height: 20 });
 
-export const deleteItem = style({
+export const item = style({
   display: 'flex',
   alignItems: 'center',
   width: '100%',
@@ -37,9 +37,11 @@ export const deleteItem = style({
   padding: 0,
   border: 'none',
   background: 'none',
-  color: vars.color.fg.critical,
+  color: vars.color.fg.neutral,
   fontFamily: vars.typography.fontFamily,
   fontSize: 17,
   fontWeight: 500,
   cursor: 'pointer',
 });
+
+export const deleteItem = style([item, { color: vars.color.fg.critical }]);

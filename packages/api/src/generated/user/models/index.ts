@@ -81,6 +81,7 @@ export * from './notificationItemDtoType';
 export * from './patchCatsCatIdDto';
 export * from './patchCatsCatIdDtoEarCut';
 export * from './patchCatsCatIdResponseDto';
+export * from './patchFeedingSpotsSpotidDto';
 export * from './patchMeNeighborhoodsSlotDto';
 export * from './patchNotificationsIdReadResponseDto';
 export * from './postCatAnalysesBody';

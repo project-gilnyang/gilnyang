@@ -32,6 +32,8 @@ export interface GetFeedingSpotsSpotidResponseDto {
      * @nullable
      */
   deletedAt: string | null;
+  /** 사진 S3 키(photos와 같은 순서). 작성자에게만 있어요. */
+  imageKeys?: string[];
   /** 사진 서명 URL (5분), 첫 장이 대표 */
   photos: string[];
   /** 누적 급식 수 */

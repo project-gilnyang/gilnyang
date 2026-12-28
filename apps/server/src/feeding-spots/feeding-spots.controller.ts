@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — HTTP 진입점
 // 📍 이 파일: apps/server/src/feeding-spots/feeding-spots.controller.ts
-// 🔨 상태: 일부 구현(2026-12-22) — GET nearby · 상세(2026-12-24) · 등록 · 삭제(2026-12-28). 수정은 미구현.
+// 🔨 상태: 일부 구현(2026-12-22) — GET nearby · 상세(2026-12-24) · 등록 · 삭제 · 수정(2026-12-28).
 // 🔗 협력 및 연결 — feeding-spots.module.ts, feeding-spots.service.ts, dto/get-feeding-spots-nearby.dto.ts, A의 가드.
 // 📚 근거 — 03 §6.2 · §8.1, 01 §3(가드), 06 API.
 //
@@ -27,6 +27,7 @@ import {
   Delete,
   Get,
   HttpCode,
+  Patch,
   Param,
   ParseIntPipe,
   Post,
@@ -54,11 +55,13 @@ import {
 } from './dto/get-feeding-spots-nearby.dto.js';
 import { GetFeedingSpotsSpotidResponseDto } from './dto/get-feeding-spots-spotid.dto.js';
 import { DeleteFeedingSpotsSpotidQueryDto } from './dto/delete-feeding-spots-spotid.dto.js';
+import { PatchFeedingSpotsSpotidDto } from './dto/patch-feeding-spots-spotid.dto.js';
 import { PostFeedingSpotsDto, PostFeedingSpotsResponseDto } from './dto/post-feeding-spots.dto.js';
 import { SpotService } from './feeding-spots.service.js';
 import { SpotCreateService } from './spot-create.service.js';
 import { SpotDeleteService } from './spot-delete.service.js';
 import { SpotDetailService } from './spot-detail.service.js';
+import { SpotUpdateService } from './spot-update.service.js';
 
 @ApiTags('FeedingSpots')
 @Controller('feeding-spots')
@@ -68,6 +71,7 @@ export class FeedingSpotsController {
     private readonly spotDetailService: SpotDetailService,
     private readonly spotCreateService: SpotCreateService,
     private readonly spotDeleteService: SpotDeleteService,
+    private readonly spotUpdateService: SpotUpdateService,
   ) {}
 
   // ⚠️ nearby는 :spotId 경로보다 먼저 등록해야 한다(03 §8.1).
@@ -107,6 +111,20 @@ export class FeedingSpotsController {
     @Param('spotId', ParseIntPipe) spotId: number,
   ): Promise<GetFeedingSpotsSpotidResponseDto> {
     return this.spotDetailService.getDetail(user, spotId);
+  }
+
+  @Patch(':spotId')
+  @HttpCode(204)
+  @UseGuards(MaintenanceGuard, AuthGuard, GuardianGuard, SuspendedUserGuard)
+  @ApiCookieAuth(USER_COOKIE_AUTH)
+  @ApiOperation({ summary: '내 밥자리 수정 (진행 중 SOS면 위치 변경 400 SPOT_LOCATION_LOCKED)' })
+  @ApiNoContentResponse()
+  async update(
+    @ReqUser() user: RequestUser,
+    @Param('spotId', ParseIntPipe) spotId: number,
+    @Body() dto: PatchFeedingSpotsSpotidDto,
+  ): Promise<void> {
+    await this.spotUpdateService.update(user, spotId, dto);
   }
 
   @Delete(':spotId')

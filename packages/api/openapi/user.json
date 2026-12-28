@@ -1293,6 +1293,53 @@
           "FeedingSpots"
         ]
       },
+      "patch": {
+        "operationId": "FeedingSpotsController_update",
+        "parameters": [
+          {
+            "name": "spotId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchFeedingSpotsSpotidDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "내 밥자리 수정 (진행 중 SOS면 위치 변경 400 SPOT_LOCATION_LOCKED)",
+        "tags": [
+          "FeedingSpots"
+        ]
+      },
       "delete": {
         "operationId": "FeedingSpotsController_delete",
         "parameters": [
@@ -3474,6 +3521,13 @@
             "nullable": true,
             "description": "삭제 시각 (KST)"
           },
+          "imageKeys": {
+            "description": "사진 S3 키(photos와 같은 순서). 작성자에게만 있어요.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "photos": {
             "description": "사진 서명 URL (5분), 첫 장이 대표",
             "type": "array",
@@ -3528,6 +3582,44 @@
           "totalFeedCount",
           "view",
           "sos"
+        ]
+      },
+      "PatchFeedingSpotsSpotidDto": {
+        "type": "object",
+        "properties": {
+          "alias": {
+            "type": "string",
+            "example": "연남동 놀이터 뒤",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "memo": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "보내지 않으면 그대로, 빈 값이면 지워요."
+          },
+          "lat": {
+            "type": "number",
+            "example": 37.5612
+          },
+          "lng": {
+            "type": "number",
+            "example": 126.9237
+          },
+          "imageKeys": {
+            "minItems": 1,
+            "maxItems": 3,
+            "description": "남길 사진과 새 사진의 키(화면 순서, 첫 장이 대표). 빠진 사진은 지워요.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "alias",
+          "imageKeys"
         ]
       },
       "PostFeedingSpotsSpotIdSosDto": {

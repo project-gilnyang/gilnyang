@@ -77,6 +77,12 @@ export class GetFeedingSpotsSpotidResponseDto {
   @ApiProperty({ type: String, nullable: true, description: '삭제 시각 (KST)' })
   deletedAt!: string | null;
 
+  @ApiPropertyOptional({
+    type: [String],
+    description: '사진 S3 키(photos와 같은 순서). 작성자에게만 있어요.',
+  })
+  imageKeys?: string[];
+
   @ApiProperty({ type: [String], description: '사진 서명 URL (5분), 첫 장이 대표' })
   photos!: string[];
 
