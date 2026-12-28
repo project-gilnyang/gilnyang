@@ -1,15 +1,89 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — HTTP 진입점
-// 📍 이 파일: apps/server/src/admin/guardian-applications/guardian-applications.controller.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — guardian-applications.module.ts, guardian-applications.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 어드민 담당 화면: A2 — 승급 심사 조회 및 화면/API 연결; 실제 승인·반려는 D의 GuardianApplicationService 호출
-// DTO 검증, Swagger, 가드 적용. 서비스 호출만; DB 직접 접근 금지.
-// E는 심사 조회와 화면, 승인/반려는 D 함수 호출; 경합 409.
-// GET /api/admin/v1/guardian-applications | 가드 Adm | 심사 목록 (`PENDING` 오래된 순, 20건)
-// GET /api/admin/v1/guardian-applications/:id | 가드 Adm | 상세 (이전 신청 · 증빙 · 동네)
-// POST /api/admin/v1/guardian-applications/:id/approve | 가드 Adm | 즉시 승인 → **D `approve`** (경합 → `409`)
-// POST /api/admin/v1/guardian-applications/:id/reject | 가드 Adm | 즉시 반려 → **D `reject`** (사유 없음)
-export {};
+// 담당 E · 정책 05 §7.1, 06 §3. 어드민 인증만 적용하므로 점검 중에도 심사할 수 있다.
+import {
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+  Req,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiConflictResponse,
+  ApiCookieAuth,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
+import type { AuthRequest } from '../../common/decorators/req-user.decorator.js';
+import { AdminAuthGuard } from '../../common/guards/admin-auth.guard.js';
+import { ErrorResponseDto } from '../../common/swagger/error-response.dto.js';
+import { ADMIN_COOKIE_AUTH } from '../../common/swagger/swagger.js';
+import { GetAdminGuardianApplicationResponseDto } from './dto/get-guardian-applications-id.dto.js';
+import {
+  GetAdminGuardianApplicationsQueryDto,
+  GetAdminGuardianApplicationsResponseDto,
+} from './dto/get-guardian-applications.dto.js';
+import { parseApplicationId } from './guardian-application-id.js';
+import { AdminGuardianApplicationsService } from './guardian-applications.service.js';
+
+@ApiTags('GuardianApplications')
+@ApiCookieAuth(ADMIN_COOKIE_AUTH)
+@UseGuards(AdminAuthGuard)
+@Controller('guardian-applications')
+export class AdminGuardianApplicationsController {
+  constructor(private readonly applications: AdminGuardianApplicationsService) {}
+
+  @Get()
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: '심사 중인 승급 신청 목록 (접수순, 페이지당 20건)' })
+  @ApiOkResponse({ type: GetAdminGuardianApplicationsResponseDto })
+  list(@Query() query: GetAdminGuardianApplicationsQueryDto) {
+    return this.applications.list(query.page);
+  }
+
+  @Get(':id')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: '승급 신청 상세 (처리 완료 포함)' })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiOkResponse({ type: GetAdminGuardianApplicationResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto, description: '없는 신청 또는 탈퇴로 삭제된 신청' })
+  detail(@Param('id') id: string) {
+    return this.applications.detail(parseApplicationId(id));
+  }
+
+  @Post(':id/approve')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: '승급 신청 즉시 승인' })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiNoContentResponse()
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    description: '이미 처리되었거나 상태가 바뀐 신청 또는 기존 활동 동네와의 충돌',
+  })
+  approve(@Param('id') id: string, @Req() request: AuthRequest) {
+    if (!request.admin) throw new UnauthorizedException();
+    return this.applications.approve(parseApplicationId(id), request.admin.id);
+  }
+
+  @Post(':id/reject')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: '승급 신청 즉시 반려 (사유 없음)' })
+  @ApiParam({ name: 'id', type: Number })
+  @ApiNoContentResponse()
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    description: '이미 처리되었거나 상태가 바뀐 신청',
+  })
+  reject(@Param('id') id: string, @Req() request: AuthRequest) {
+    if (!request.admin) throw new UnauthorizedException();
+    return this.applications.reject(parseApplicationId(id), request.admin.id);
+  }
+}

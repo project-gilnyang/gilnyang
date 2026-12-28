@@ -1,12 +1,69 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — 요청·응답 DTO
-// 📍 이 파일: apps/server/src/admin/guardian-applications/dto/get-guardian-applications-id.dto.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — get-guardian-applications.dto.ts, post-guardian-applications-id-approve.dto.ts, post-guardian-applications-id-reject.dto.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 어드민 담당 화면: A2 — 승급 심사 조회 및 화면/API 연결; 실제 승인·반려는 D의 GuardianApplicationService 호출
-// GET /api/admin/v1/guardian-applications/:id | 가드 Adm
-// 상세 (이전 신청 · 증빙 · 동네)
-// class-validator + Swagger @ApiProperty; 실제 필드/타입은 담당 정책 §8 확인. 이모지 길이는 GraphemeLength.
-export {};
+// 담당 E · A2-1. A3에서 연결된 신청이 처리된 뒤에도 상태와 이력을 확인할 수 있다.
+import { ApiProperty } from '@nestjs/swagger';
+import { AdminGuardianApplicantDto } from './get-guardian-applications.dto.js';
+
+const statuses = ['PENDING', 'APPROVED', 'REJECTED'] as const;
+type ApplicationStatus = (typeof statuses)[number];
+
+class AdminApplicationNeighborhoodDto {
+  @ApiProperty({ enum: [1, 2] })
+  slot: number;
+
+  @ApiProperty()
+  regionName: string;
+}
+
+class AdminApplicationImageDto {
+  @ApiProperty({ minimum: 1, maximum: 5 })
+  sortOrder: number;
+
+  @ApiProperty({ format: 'uri', description: '비공개 증빙 사진 서명 URL (5분 유효)' })
+  url: string;
+}
+
+class AdminPreviousApplicationDto {
+  @ApiProperty()
+  id: number;
+
+  @ApiProperty({ enum: statuses })
+  status: ApplicationStatus;
+
+  @ApiProperty({ format: 'date-time', description: '신청 일시 (KST)' })
+  createdAt: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: '처리 일시 (KST)',
+  })
+  reviewedAt: string | null;
+}
+
+export class GetAdminGuardianApplicationResponseDto extends AdminGuardianApplicantDto {
+  @ApiProperty({ enum: statuses, description: '심사 중 · 승인 · 반려' })
+  status: ApplicationStatus;
+
+  @ApiProperty()
+  intro: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: '처리 일시 (KST)',
+  })
+  reviewedAt: string | null;
+
+  @ApiProperty({ type: [AdminApplicationNeighborhoodDto], description: '희망 동네 (slot 순)' })
+  neighborhoods: AdminApplicationNeighborhoodDto[];
+
+  @ApiProperty({ type: [AdminApplicationImageDto], description: '증빙 사진 (등록 순)' })
+  images: AdminApplicationImageDto[];
+
+  @ApiProperty({
+    type: [AdminPreviousApplicationDto],
+    description: '현재 신청보다 앞선 이력 (최신순)',
+  })
+  previousApplications: AdminPreviousApplicationDto[];
+}
