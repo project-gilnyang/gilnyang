@@ -162,3 +162,17 @@ export function LegalPage({ document }: LegalPageProps) {
     </article>
   );
 }
+
+// 운영 빌드에서 본문 공개 전(publish.ts)에 보여 주는 안내. 본문 데이터는 그리지 않는다.
+export function LegalPreparingPage({ title }: { title: string }) {
+  return (
+    <article className={styles.root}>
+      <header className={styles.header}>
+        <h1 className={styles.title}>{title}</h1>
+      </header>
+      <p className={styles.paragraph}>
+        내용을 준비하고 있어요. 서비스 시작 전에 이 페이지에 게시할게요.
+      </p>
+    </article>
+  );
+}
