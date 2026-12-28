@@ -48,3 +48,14 @@ export interface NearbySpots {
   pins: SpotPin[];
   truncated: boolean;
 }
+
+/** 새로 저장할 밥자리. feeding_spots의 칸과 같아요. */
+export interface NewSpot {
+  authorId: number;
+  alias: string;
+  memo: string | null;
+  lat: number;
+  lng: number;
+  regionName: string;
+  address: string;
+}
