@@ -405,6 +405,264 @@
         ]
       }
     },
+    "/api/admin/v1/contents/{type}": {
+      "get": {
+        "operationId": "AdminContentsController_list",
+        "parameters": [
+          {
+            "name": "type",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "cats",
+                "feeding-spots"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "상태 필터 (없으면 전체). DELETED는 feeding-spots에서만 쓸 수 있어요.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "VISIBLE",
+                "HIDDEN",
+                "SUSPENDED_HIDDEN",
+                "DELETED"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "이름(밥자리는 별칭) · 작성자 닉네임 · 동네 검색 (부분 일치, 대소문자 무시)",
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": false,
+            "in": "query",
+            "description": "작성자 필터 (A3의 `콘텐츠에서 보기`)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 2147483647,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "페이지 번호 (20건 고정)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "default": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAdminContentsResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "콘텐츠 목록 (상태 필터, 검색, 최근 등록순, 페이지당 20건)",
+        "tags": [
+          "Contents"
+        ]
+      }
+    },
+    "/api/admin/v1/contents/{type}/{id}": {
+      "get": {
+        "operationId": "AdminContentsController_detail",
+        "parameters": [
+          {
+            "name": "type",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "cats",
+                "feeding-spots"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAdminContentResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "콘텐츠 상세 (밥자리는 상세 주소 · 좌표 · 사진 포함)",
+        "tags": [
+          "Contents"
+        ]
+      }
+    },
+    "/api/admin/v1/contents/{type}/{id}/hide": {
+      "post": {
+        "operationId": "AdminContentsController_hide",
+        "parameters": [
+          {
+            "name": "type",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "cats",
+                "feeding-spots"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "성공 시 본문 없음"
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "숨김 (밥자리면 진행 중 SOS 마감, 작성자 알림)",
+        "tags": [
+          "Contents"
+        ]
+      }
+    },
+    "/api/admin/v1/contents/{type}/{id}/unhide": {
+      "post": {
+        "operationId": "AdminContentsController_unhide",
+        "parameters": [
+          {
+            "name": "type",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "cats",
+                "feeding-spots"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "성공 시 본문 없음"
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "숨김 해제 (작성자 알림, 마감된 SOS는 되돌리지 않음)",
+        "tags": [
+          "Contents"
+        ]
+      }
+    },
     "/api/admin/v1/guardian-applications": {
       "get": {
         "operationId": "AdminGuardianApplicationsController_list",
@@ -1247,6 +1505,329 @@
           "suspendedAt",
           "withdrawnAt",
           "rejoinAvailableAt"
+        ]
+      },
+      "AdminContentListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string",
+            "description": "냥이 이름 또는 밥자리 별칭"
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "냥이는 누끼 사진, 밥자리는 대표 사진의 서명 URL(5분)"
+          },
+          "authorId": {
+            "type": "number"
+          },
+          "authorNickname": {
+            "type": "string",
+            "nullable": true,
+            "description": "탈퇴한 사용자는 null"
+          },
+          "regionName": {
+            "type": "string",
+            "description": "동네 (동 단위)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "등록일시 (KST)"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "VISIBLE",
+              "HIDDEN",
+              "SUSPENDED_HIDDEN",
+              "DELETED"
+            ]
+          },
+          "careCount": {
+            "type": "number",
+            "nullable": true,
+            "description": "안부 챙김 수 (냥이만)"
+          },
+          "openSosStatus": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "ACCEPTED"
+            ],
+            "nullable": true,
+            "description": "진행 중 SOS (밥자리만, 없으면 null)"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "thumbnailUrl",
+          "authorId",
+          "authorNickname",
+          "regionName",
+          "createdAt",
+          "status",
+          "careCount",
+          "openSosStatus"
+        ]
+      },
+      "GetAdminContentsResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminContentListItemDto"
+            }
+          },
+          "totalCount": {
+            "type": "number",
+            "description": "필터를 적용한 전체 건수"
+          }
+        },
+        "required": [
+          "items",
+          "totalCount"
+        ]
+      },
+      "AdminCatContentDto": {
+        "type": "object",
+        "properties": {
+          "catalogNo": {
+            "type": "number"
+          },
+          "coatCode": {
+            "type": "string"
+          },
+          "attribute": {
+            "type": "string"
+          },
+          "earCut": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "isRare": {
+            "type": "boolean"
+          },
+          "isFieldVerified": {
+            "type": "boolean"
+          },
+          "cutoutImageUrl": {
+            "type": "string"
+          },
+          "artBgUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "bodyBgUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "careCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "catalogNo",
+          "coatCode",
+          "attribute",
+          "earCut",
+          "note",
+          "isRare",
+          "isFieldVerified",
+          "cutoutImageUrl",
+          "artBgUrl",
+          "bodyBgUrl",
+          "careCount"
+        ]
+      },
+      "AdminSpotSosDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "ACCEPTED"
+            ]
+          },
+          "targetDate": {
+            "type": "string",
+            "format": "date",
+            "description": "급식 대상일"
+          }
+        },
+        "required": [
+          "status",
+          "targetDate"
+        ]
+      },
+      "AdminSpotContentDto": {
+        "type": "object",
+        "properties": {
+          "memo": {
+            "type": "string",
+            "nullable": true
+          },
+          "address": {
+            "type": "string",
+            "description": "상세 주소 (A6-3은 잠금 없이 바로 표시)"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lng": {
+            "type": "number"
+          },
+          "imageUrls": {
+            "description": "사진 서명 URL(5분), 대표 사진부터",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "totalFeedCount": {
+            "type": "number"
+          },
+          "openSos": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminSpotSosDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "memo",
+          "address",
+          "lat",
+          "lng",
+          "imageUrls",
+          "totalFeedCount",
+          "openSos"
+        ]
+      },
+      "GetAdminContentResponseDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "cats",
+              "feeding-spots"
+            ]
+          },
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string",
+            "description": "냥이 이름 또는 밥자리 별칭"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "VISIBLE",
+              "HIDDEN",
+              "SUSPENDED_HIDDEN",
+              "DELETED"
+            ]
+          },
+          "authorId": {
+            "type": "number"
+          },
+          "authorNickname": {
+            "type": "string",
+            "nullable": true,
+            "description": "탈퇴한 사용자는 null"
+          },
+          "authorRole": {
+            "type": "string",
+            "enum": [
+              "BUTLER",
+              "GUARDIAN_BUTLER"
+            ],
+            "nullable": true,
+            "description": "탈퇴한 사용자는 null"
+          },
+          "regionName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "등록일시 (KST)"
+          },
+          "hiddenAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "운영자가 숨긴 시각"
+          },
+          "hiddenByAdminEmail": {
+            "type": "string",
+            "nullable": true,
+            "description": "숨긴 운영자 이메일"
+          },
+          "authorSuspendedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "작성자가 정지된 시각 (정지 중일 때만)"
+          },
+          "deletedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "삭제 시각"
+          },
+          "cat": {
+            "nullable": true,
+            "description": "type이 cats일 때만",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminCatContentDto"
+              }
+            ]
+          },
+          "spot": {
+            "nullable": true,
+            "description": "type이 feeding-spots일 때만",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminSpotContentDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "name",
+          "status",
+          "authorId",
+          "authorNickname",
+          "authorRole",
+          "regionName",
+          "createdAt",
+          "hiddenAt",
+          "hiddenByAdminEmail",
+          "authorSuspendedAt",
+          "deletedAt",
+          "cat",
+          "spot"
         ]
       },
       "AdminGuardianApplicationItemDto": {
