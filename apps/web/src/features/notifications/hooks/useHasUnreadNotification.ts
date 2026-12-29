@@ -16,7 +16,16 @@ import { useGetMe, useGetNotificationsUnreadCount } from '@gilnyang/api/user';
  * 점 조회가 실패해도 화면은 그대로 두고 점만 안 보여요.
  */
 export function useHasUnreadNotification(enabled = true): boolean {
-  const me = useGetMe({ query: { enabled, staleTime: 60_000 } });
+  const me = useGetMe({
+    query: {
+      enabled,
+      staleTime: 60_000,
+      // 로그인하지 않아 401로 실패한 뒤에는 창을 다시 보거나 화면을 옮길 때마다 `/me`·`/auth/refresh`가 또 나가지 않게 해요.
+      // 로그인은 서버에서 화면을 새로 열어 들어오고, 로그아웃은 캐시를 비우므로 다시 확인해야 할 일이 없어요.
+      retryOnMount: false,
+      refetchOnWindowFocus: (query) => query.state.status !== 'error',
+    },
+  });
   const unread = useGetNotificationsUnreadCount({
     query: { enabled: enabled && me.isSuccess, staleTime: 30_000 },
   });
