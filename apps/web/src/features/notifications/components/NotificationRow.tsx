@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 활동 알림 한 줄 (`MY9`)
 // 📍 이 파일: apps/web/src/features/notifications/components/NotificationRow.tsx
-// 🔨 상태: 구현(2026-12-30)
+// 🔨 상태: 구현(2026-12-29)
 // 🔗 협력 및 연결 — ActivityNotificationList.tsx가 그려요. 표시 규칙은 notification-display.ts.
 // 📚 근거 — 정책 01 §6.5, Figma `MY9` 351:561
 // ══════════════════════════════════════════════════════════════

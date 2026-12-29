@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — vanilla-extract 스타일 (알림함 `MY9`·`MY10`)
 // 📍 이 파일: apps/web/src/features/notifications/components/NotificationsPage.css.ts
-// 🔨 상태: 구현(2026-12-30) — Figma `MY9` 351:561 · `MY10` 351:595 값. 새 색 없음.
+// 🔨 상태: 구현(2026-12-29) — Figma `MY9` 351:561 · `MY10` 351:595 값. 새 색 없음.
 //    행 크기·아이콘 원·점은 E의 공지 목록(`NoticesPage.css.ts`)과 같게 맞췄어요(탭을 바꿔도 모양이 같도록).
 //    안 읽음 아이콘 원 색은 시안 색에 가장 가까운 기존 `bg.*Weak` 토큰이에요(사용자 승인, 정책 미개정).
 // 🔗 협력 및 연결 — NotificationsPage.tsx · NotificationRow.tsx

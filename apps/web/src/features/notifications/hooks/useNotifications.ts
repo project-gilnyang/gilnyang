@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 알림함 Orval 훅 조합 및 화면 로직
 // 📍 이 파일: apps/web/src/features/notifications/hooks/useNotifications.ts
-// 🔨 상태: 구현(2026-12-30) — 알림함 `MY9`·`MY9-2`·`MY10`.
+// 🔨 상태: 구현(2026-12-29) — 알림함 `MY9`·`MY9-2`·`MY10`.
 // 🔗 협력 및 연결 — components/NotificationsPage.tsx · ActivityNotificationList.tsx가 부르고,
 //    자동 생성 함수 getNotifications · usePatchNotificationsIdRead · useGetNotificationsUnreadCount · getFeedingSosSosId를 써요.
 // 📚 근거 — 01 §6.5(최신순 커서 무한 스크롤, 항목을 눌렀을 때만 읽음, 빨간 점은 화면 이동·탭 전환·브라우저 복귀 때 갱신 — 실시간 아님),
