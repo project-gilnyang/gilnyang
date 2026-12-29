@@ -54,6 +54,7 @@ import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { NoticesModule } from './notices/notices.module.js';
 import { AdminMaintenanceModule } from './admin/maintenance/maintenance.module.js';
 import { AdminUsersModule } from './admin/users/users.module.js';
+import { AdminContentsModule } from './admin/contents/contents.module.js';
 import { AdminInviteCodesModule } from './admin/invite-codes/invite-codes.module.js';
 import { AdminGuardianApplicationsModule } from './admin/guardian-applications/guardian-applications.module.js';
 import { AdminNoticesModule } from './admin/notices/notices.module.js';
@@ -100,7 +101,7 @@ const ADMIN_API_MODULES: Type[] = [
   AdminMaintenanceModule,
   AdminUsersModule,
   // ── C: 콘텐츠 관리(A6)
-  // AdminContentsModule,
+  AdminContentsModule,
   // ── D·E: 승급 신청(A2 — 화면 E, 승인/반려 D)
   AdminGuardianApplicationsModule,
   // ── E: 공지(A4) · 초대 코드(A7)

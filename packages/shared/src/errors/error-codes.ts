@@ -42,6 +42,7 @@ export const ERROR_CODE = {
   SPOT_OUT_OF_RANGE: 'SPOT_OUT_OF_RANGE',
   SPOT_ADDRESS_NOT_FOUND: 'SPOT_ADDRESS_NOT_FOUND',
   SPOT_LOCATION_LOCKED: 'SPOT_LOCATION_LOCKED',
+  CONTENT_DELETED: 'CONTENT_DELETED',
   // ── D SOS·돌봄 일지·승급 ──
   TIME_SLOT_PASSED: 'TIME_SLOT_PASSED',
   ALREADY_ACCEPTED: 'ALREADY_ACCEPTED',
@@ -143,6 +144,12 @@ export const ERROR_DEFINITIONS = {
     message: '위치를 다시 선택해 주세요',
     owner: 'C',
     note: '좌표에 카카오 주소가 없음. code · 문구는 C가 정함 (2026-12-28, 정책 미개정)',
+  },
+  CONTENT_DELETED: {
+    status: 409,
+    message: '이미 삭제된 콘텐츠예요.',
+    owner: 'C',
+    note: '어드민 A6 숨김·해제 직전에 작성자가 삭제함. 문구는 03 §7, code는 C가 정함 (2026-12-29, 정책 미개정)',
   },
   SPOT_LOCATION_LOCKED: {
     status: 400,

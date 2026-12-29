@@ -617,6 +617,23 @@ A 담당 사용자가 코드를 작성하고(TODO 틀 방식) Claude가 검토·
 - **Figma에 없는 경우(제가 정함, 미확인):** 점검이 날짜를 넘길 때는 `12월 3일 (목) 22:00 ~ 12월 4일 (금) 02:00`처럼 종료에도 날짜를 붙인다.
 - **검증:** shared 테스트 6개(서울·UTC·LA·오클랜드 시간대 모두 통과), shared·web typecheck·lint·Prettier, web `next build`(`/maintenance` 정적 생성)를 마쳤다. **미검증:** 실제 화면과 Figma 비교, 점검 중 상태(DB `maintenance_settings`에 `is_active=true` 행이 있을 때)의 실제 표시·홈 이동, 모바일 Safari. web에는 테스트 도구가 없어 훅·화면 단위 테스트는 없다.
 
+### 어드민 콘텐츠 관리 `A6` 서버 (2026-12-29)
+
+`admin/contents/`(C)에 목록·상세·숨김·해제 4개를 구현하고 `ADMIN_API_MODULES`에 등록했다. 숨김 칸은 B `CatsService.setHidden`·C `SpotService.setHidden`으로 바꾸고, 밥자리를 숨기면 D `closeActiveBySpot(..., 'ADMIN_ACTION')`를 같은 트랜잭션에서 부른다. 작성자 알림은 커밋 뒤에 보낸다.
+
+**정한 규칙 (정책 미개정):**
+
+- 상태는 `VISIBLE`·`HIDDEN`·`SUSPENDED_HIDDEN`·`DELETED`(밥자리만)이고, 겹치면 삭제됨 → 정지로 숨김 → 숨김 순서다. 냥이 목록에서 삭제한 카드는 뺀다.
+- 목록 쿼리: `status`·`q`(이름·별칭, 작성자 닉네임, 동네 / 40자)·`userId`(`A3`의 `콘텐츠에서 보기`)·`page`(20건, 최근 등록순). `status`·`q`는 Figma에서 `[제안·확인 전]`이다.
+- 작성자가 삭제한 콘텐츠의 숨김·해제는 409 `CONTENT_DELETED`(`이미 삭제된 콘텐츠예요.`, code는 C가 정함). 상세는 냥이·밥자리 모두 삭제한 것도 `DELETED`로 돌려준다.
+- 작성자 정지 중이거나 이미 원하는 상태면 409 `STATE_CHANGED`(알림이 두 번 가지 않게 대상 행을 잠그고 확인).
+
+**확인:** server 단위·HTTP 시험(`contents.integration.test.ts`, 가짜 DB)과 전체 테스트, shared 테스트, 전체 typecheck·lint, `openapi`·`generate`(어드민 경로 18개, 사용자 생성물 변화 없음).
+
+**DB 확인(2026-12-29):** 공용 개발 DB(SSM 터널)에서 `RUN_DB_ITEST=1 pnpm exec vitest run test/c-admin-contents.itest.test.ts`가 통과했다(롤백 방식). 냥이·밥자리의 상태 필터·검색·상세·행 잠금과 밥자리 `setHidden`을 확인했다. 냥이 숨김 값은 시험에서 직접 넣었고 진행 중 SOS가 있는 밥자리는 넣지 않았다.
+
+**미검증:** 실제 HTTP 호출, 동시 처리, SOS가 있는 밥자리, 화면 연결.
+
 ### 회원 탈퇴 `DELETE /users/me` + Cron ③ (2026-12-29)
 
 A 담당 사용자 요청, Claude 작성·테스트, 브랜치 `feat/withdrawal`. 정책 01 §6.7·§10, 06 #4를 따른다.

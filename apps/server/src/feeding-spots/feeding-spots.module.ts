@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — NestJS DI 연결
 // 📍 이 파일: apps/server/src/feeding-spots/feeding-spots.module.ts
-// 🔨 상태: FeedingSpotsController · SpotService 등록(2026-12-22) · SpotCreateService · SpotDeleteService · SpotUpdateService 등록(2026-12-28). setHidden은 스텁.
+// 🔨 상태: FeedingSpotsController · SpotService 등록(2026-12-22) · SpotCreateService · SpotDeleteService · SpotUpdateService 등록(2026-12-28). setHidden 구현(2026-12-29).
 // 🔗 협력 및 연결 — feeding-spots.controller.ts, feeding-spots.service.ts, spot-core.module.ts(저장소 제공), app.module.ts.
 // 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //

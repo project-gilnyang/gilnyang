@@ -5,7 +5,7 @@
 // 📚 근거 — 03 §6.2 · §8.1.
 // ══════════════════════════════════════════════════════════════
 
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { RequestUser } from '../common/decorators/req-user.decorator.js';
@@ -68,5 +68,30 @@ describe('SpotService.findVisibleNear', () => {
 
     await expect(service.findVisibleNear(VIEWER, bounds)).rejects.toThrow(BadRequestException);
     expect(repository.findVisibleInBounds).not.toHaveBeenCalled();
+  });
+});
+
+describe('SpotService.setHidden', () => {
+  const tx = {} as never;
+
+  it('tx와 값을 그대로 repository에 넘긴다', async () => {
+    const repository = { setHidden: vi.fn().mockResolvedValue(true) };
+    const service = new SpotService(
+      repository as unknown as FeedingSpotsRepository,
+      {} as unknown as SpotDeleteService,
+    );
+
+    await expect(service.setHidden(tx, 5, true, 7)).resolves.toBeUndefined();
+    expect(repository.setHidden).toHaveBeenCalledWith(tx, 5, true, 7);
+  });
+
+  it('없거나 삭제된 밥자리면 404다', async () => {
+    const repository = { setHidden: vi.fn().mockResolvedValue(false) };
+    const service = new SpotService(
+      repository as unknown as FeedingSpotsRepository,
+      {} as unknown as SpotDeleteService,
+    );
+
+    await expect(service.setHidden(tx, 999, false, 7)).rejects.toThrow(NotFoundException);
   });
 });
