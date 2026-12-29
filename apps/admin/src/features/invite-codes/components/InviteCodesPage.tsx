@@ -177,7 +177,11 @@ export function InviteCodeList({
         const user = userDisplay(usedBy);
         return user.href && usedBy ? (
           <Link className={styles.link} href={userHref?.(usedBy.userId) ?? user.href}>
-            {user.label}
+            {usedBy.nickname === null ? (
+              <span className={styles.withdrawn}>{user.label}</span>
+            ) : (
+              user.label
+            )}
           </Link>
         ) : (
           <span className={styles.withdrawn}>{user.label}</span>

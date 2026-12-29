@@ -38,11 +38,11 @@ test('상태와 폐기 버튼 노출', () => {
   assert.deepEqual(labels, { UNUSED: '사용 전', USED: '사용됨', REVOKED: '폐기' });
   for (const status of Object.keys(labels)) assert.equal(canRevoke(status), status === 'UNUSED');
 });
-test('사용한 회원만 링크, 탈퇴 회원은 링크 없음', () => {
+test('사용자가 없으면 링크 없이 표시하고, 탈퇴 회원도 A3 상세로 연결한다', () => {
   assert.deepEqual(userDisplay(null), { label: '-', href: null });
-  assert.deepEqual(userDisplay({ userId: 5, nickname: null }), {
+  assert.deepEqual(userDisplay({ userId: 44, nickname: null }), {
     label: '탈퇴한 사용자',
-    href: null,
+    href: '/users/44',
   });
   assert.deepEqual(userDisplay({ userId: 5, nickname: '길냥' }), {
     label: '길냥',

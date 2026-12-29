@@ -91,7 +91,7 @@ function PreviewContent({ scenario }: { scenario: string }) {
     <InviteCodeList
       params={params}
       navigate={navigate}
-      userHref={(id) => '#user-' + id}
+      userHref={(id) => `#/users/${id}`}
       onRefresh={() => {}}
       onUnauthorized={() => {}}
       state={
