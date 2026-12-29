@@ -56,7 +56,7 @@ export class NotificationItemDto {
   @ApiProperty({ enum: NOTIFICATION_TARGET_TYPE, nullable: true })
   targetType: NotificationTargetType | null;
 
-  @ApiProperty({ example: 1, nullable: true })
+  @ApiProperty({ type: Number, example: 1, nullable: true })
   targetId: number | null;
 
   @ApiProperty({ example: true })
@@ -75,6 +75,7 @@ export class GetNotificationsResponseDto {
   items: NotificationItemDto[];
 
   @ApiProperty({
+    type: Number,
     example: 31,
     nullable: true,
     description: '다음 페이지가 있으면 마지막 알림 ID, 없으면 null',

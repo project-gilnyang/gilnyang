@@ -2530,7 +2530,7 @@
             "nullable": true
           },
           "targetId": {
-            "type": "object",
+            "type": "number",
             "example": 1,
             "nullable": true
           },
@@ -2564,7 +2564,7 @@
             }
           },
           "nextCursor": {
-            "type": "object",
+            "type": "number",
             "example": 31,
             "nullable": true,
             "description": "다음 페이지가 있으면 마지막 알림 ID, 없으면 null"
