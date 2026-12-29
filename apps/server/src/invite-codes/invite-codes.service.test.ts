@@ -208,3 +208,39 @@ describe('InviteCodeService.check', () => {
     expect(notificationService.notify).not.toHaveBeenCalled();
   });
 });
+
+describe('InviteCodeService.generate', () => {
+  const tx = {} as Tx;
+  const issuer = { issuerType: 'ADMIN' as const, adminId: 3, memo: null };
+  function generator() {
+    const tryInsert = vi.fn();
+    return { tryInsert, service: new InviteCodeService({ tryInsert } as never, {} as never) };
+  }
+  it('같은 tx에서 충돌만 다시 시도하고 성공한 코드를 돌려준다', async () => {
+    const { tryInsert, service } = generator();
+    tryInsert.mockResolvedValueOnce(undefined).mockResolvedValueOnce(42);
+    const result = await service.generate(tx, issuer);
+    expect(tryInsert).toHaveBeenCalledTimes(2);
+    expect(tryInsert).toHaveBeenLastCalledWith(tx, result.code, issuer);
+    expect(result.id).toBe(42);
+  });
+  it('MY15 발급자도 전달할 수 있다', async () => {
+    const { tryInsert, service } = generator();
+    tryInsert.mockResolvedValue(99);
+    const user = { issuerType: 'USER' as const, userId: 5 };
+    const result = await service.generate(tx, user);
+    expect(tryInsert).toHaveBeenCalledWith(tx, result.code, user);
+  });
+  it('5회 충돌하면 500', async () => {
+    const { tryInsert, service } = generator();
+    await expect(service.generate(tx, issuer)).rejects.toMatchObject({ status: 500 });
+    expect(tryInsert).toHaveBeenCalledTimes(5);
+  });
+  it('다른 오류는 재시도하지 않는다', async () => {
+    const { tryInsert, service } = generator();
+    const error = new Error('FK');
+    tryInsert.mockRejectedValue(error);
+    await expect(service.generate(tx, issuer)).rejects.toBe(error);
+    expect(tryInsert).toHaveBeenCalledTimes(1);
+  });
+});

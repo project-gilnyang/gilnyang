@@ -240,6 +240,8 @@ export function CatList(props: ListProps<Cat>) {
 
 어드민 A2의 화면·조회는 E가 맡고 승인·반려 로직은 D의 `GuardianApplicationService` 계약을 호출한다. 공용 업로드는 B 소유다. 나머지 담당 간 테이블 소유권, 함수 계약, Cron 시간·동작은 정책 원문을 따른다.
 
+어드민 A7 서버는 `apps/server/src/admin/invite-codes/`에서 운영자 코드만 최근 발급순으로 조회한다(`page`·`status`·`q`, 20건, `items`·`totalCount`). 일괄 발급은 같은 트랜잭션에서 `apps/server/src/invite-codes/`의 `InviteCodeService.generate(tx, issuer)`를 1~10번 호출한다. 폐기는 사용 전 코드만 변경하며 재폐기는 204, 이미 사용된 코드는 409 `INVITE_CODE_ALREADY_USED`다.
+
 자세한 책임 표는 [담당자 가이드](role-assignment.md)와 `docs/policies/00~05`를 참조한다. 기존 정책 원문은 요약본으로 대체하지 않는다.
 
 ## 패키지 의존 원칙

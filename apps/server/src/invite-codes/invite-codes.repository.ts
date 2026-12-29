@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — DB 접근
 // 📍 이 파일: apps/server/src/invite-codes/invite-codes.repository.ts
-// 🔨 상태: 계약 함수 consume용 쿼리 구현(2026-12-22) · check용 읽기 쿼리 추가(2026-12-23, D 작성 — 정책에 없던 코드 확인 단계, 기존 consume은 그대로). 발급 · 목록 · 어드민 쿼리는 미구현.
+// 🔨 상태: generate(발급 및 저장) · check(D 작성) · consume 구현. MY14·MY15 API는 후속.
 // 🔗 협력 및 연결 — invite-codes.service.ts, invite-codes.module.ts, database/prisma.service.ts
 // 📚 근거 — 05 §6.8(`consume`), 00 §6.5(남의 테이블은 읽기만), 01 §6.7(탈퇴한 발급자 코드).
 //
@@ -14,9 +14,28 @@
 import { Injectable } from '@nestjs/common';
 
 import type { Tx } from '../common/transaction/transaction.types.js';
+import type { InviteCodeIssuer } from './invite-code-generator.js';
 
 @Injectable()
 export class InviteCodesRepository {
+  async tryInsert(tx: Tx, code: string, issuer: InviteCodeIssuer) {
+    const insert =
+      issuer.issuerType === 'ADMIN'
+        ? tx.raw.sql`
+        INSERT INTO invite_codes (code, issuer_type, issuer_admin_id, memo)
+        VALUES (${code}, 'ADMIN', ${issuer.adminId}, NULLIF(${issuer.memo ?? ''}::text, ''))
+        ON CONFLICT (code) DO NOTHING RETURNING id
+      `
+        : tx.raw.sql`
+        INSERT INTO invite_codes (code, issuer_type, issuer_user_id)
+        VALUES (${code}, 'USER', ${issuer.userId})
+        ON CONFLICT (code) DO NOTHING RETURNING id
+      `;
+    const plan = insert.returnsRow({ id: 'pg/int4@1' }).build();
+    const [row] = await tx.query(plan);
+    return row?.id;
+  }
+
   /**
    * 코드 1개를 USED로 바꾸는 한 문장 UPDATE예요. 바뀐 행의 발급 정보를 돌려줘요(0행이면 빈 배열).
    * - `status = 'UNUSED'`인 코드만 바꿔요. 동시에 두 명이 같은 코드를 쓰면 PostgreSQL이 행을 잠그고

@@ -53,6 +53,7 @@ import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { NoticesModule } from './notices/notices.module.js';
 import { AdminMaintenanceModule } from './admin/maintenance/maintenance.module.js';
 import { AdminUsersModule } from './admin/users/users.module.js';
+import { AdminInviteCodesModule } from './admin/invite-codes/invite-codes.module.js';
 import { AdminGuardianApplicationsModule } from './admin/guardian-applications/guardian-applications.module.js';
 import { AdminNoticesModule } from './admin/notices/notices.module.js';
 
@@ -101,7 +102,7 @@ const ADMIN_API_MODULES: Type[] = [
   AdminGuardianApplicationsModule,
   // ── E: 공지(A4) · 초대 코드(A7)
   AdminNoticesModule,
-  // AdminInviteCodesModule,
+  AdminInviteCodesModule,
 ];
 
 // 개발용 로그인 모듈은 운영(NODE_ENV=production)이 아닐 때만 등록, 운영에서는 라우트 생성 X (01 §6.1).
