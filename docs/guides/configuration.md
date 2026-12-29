@@ -716,6 +716,21 @@ A 담당 사용자 요청으로 Claude가 작성했다(브랜치 `feat/fe-profil
 - **검증:** web typecheck·lint·Prettier 통과(흔들림 추가 뒤 다시 확인). 순수 판단 함수 임시 Vitest 24개(허용 문자·글자 수, 사진을 올렸다가 되돌린 경우, 바뀐 필드만 담기, 저장 버튼 조건)를 통과했고 시험 파일은 web에 테스트 도구가 없어 커밋하지 않았다. 사용자가 브라우저(개발 서버)에서 확인했다(2026-12-29): 화면 스타일과 닉네임 오류 흔들림이 적용됨, 금칙어 닉네임이 막힘(`MY6`), 사진 시트에 `기본 이미지로 바꾸기`가 있음, 사진을 바꿔 저장하면 MY 홈으로 이동하고 MY 홈의 프로필 사진·닉네임이 새 값으로 바뀜. 이어서 네트워크 단절 때의 `MY5-3` 스낵바, 있던 사진을 기본 이미지로 바꿔 저장(`null` 전달), 사진을 올렸다 되돌릴 때 저장 버튼 상태, 다른 화면의 새 닉네임 반영도 확인했다.
 - **미검증:** 시안과의 간격·색 눈 비교, 모바일 Safari, production build(배포 뒤 확인 예정, 개발 서버가 같은 폴더에서 실행 중이라 돌리지 않음). 저장하지 않은 업로드가 S3에 남는 문제는 기존 팀 논의 항목 그대로다.
 
+### web 알림함 `MY9`·`MY9-2`·`MY10` + 탭바 알림 점 (2026-12-30)
+
+| 항목      | 내용                                                                                                                                                                               |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 화면      | `features/notifications`: `NotificationsPage`(머리말·탭) → 활동 탭 `ActivityNotificationList`(스켈레톤·오류·빈 화면·무한 스크롤) / 공지 탭 E의 `NoticeList`                        |
+| 탭 주소   | 활동 `/notifications`, 공지 `/notifications?tab=notice`(`router.replace`). 공지 상세에서 뒤로 오면 공지 탭 유지                                                                    |
+| 읽음      | 항목을 눌렀을 때만. 화면 캐시(목록·`unread-count`)를 먼저 바꾸고 `PATCH /notifications/:id/read`는 뒤에서 보낸다(낙관적 처리). 끝나면 `unread-count`를 다시 불러온다               |
+| SOS 알림  | 이동 전 `GET /feeding-sos/:id`로 확인. 정책 01 §6.5 표대로 마감·만료면 이동하지 않고 스낵바 `이미 마감된 요청이에요.`, 조회 실패·삭제·운영자 조치 마감은 이동                      |
+| 탭바 점   | `TabBarNavigation`(E 파일)이 `useHasUnreadNotification(enabled)`로 `GET /me` 성공 뒤 `unread-count`의 `totalCount > 0`을 `TabBar`에 전달                                           |
+| 서버 변경 | `countUnreadNotices`: 사용자 가입 시각 이후 공지만 센다(사용자 결정, 정책 01 §6.5 제안 확정·정책 미개정). DTO `targetId`·`nextCursor`에 `type: Number` 추가 → `openapi`·`generate` |
+| 제 판단   | 7일 넘은 알림 시간 `YYYY.MM.DD`, 아이콘 원 색은 기존 `bg.*Weak` 토큰, 제목 앞 이모지 분리                                                                                          |
+| E 전달    | `TabBarNavigation.tsx` 수정, 공지 `isRead` 기준 맞춤 요청, 공지 푸시 처리(`/notices/:id`, 아이콘 `/icons/icon-192.png`)는 알림 설정 `MY11` 작업 때 반영                            |
+| 확인      | 서버 시험 42개·변이 시험, 순수 함수 임시 Vitest 17개(4개 시간대)                                                                                                                   |
+| 미검증    | web typecheck·lint, 브라우저, 실제 DB SQL, 신규 가입자 점, 모바일 Safari                                                                                                           |
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
