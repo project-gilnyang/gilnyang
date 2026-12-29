@@ -58,6 +58,7 @@ export const ERROR_CODE = {
   ALREADY_GUARDIAN: 'ALREADY_GUARDIAN',
   APPLICATION_ALREADY_PENDING: 'APPLICATION_ALREADY_PENDING',
   // ── E 초대 코드 ──
+  INVITE_CODE_ALREADY_USED: 'INVITE_CODE_ALREADY_USED',
   INVITE_LIMIT_REACHED: 'INVITE_LIMIT_REACHED',
 } as const;
 
@@ -232,6 +233,12 @@ export const ERROR_DEFINITIONS = {
     message: '이미 심사 중인 신청이 있어요.',
     owner: 'D',
     note: '승급 B 심사 중에 또 신청(동시에 두 번 누름 등). 정상 흐름은 접수 완료 화면이라 거의 없음. 문구는 D가 정함 (2026-12-23, 04 §3.2 오류 표)',
+  },
+  INVITE_CODE_ALREADY_USED: {
+    status: 409,
+    message: '이미 사용된 코드예요.',
+    owner: 'E',
+    note: '운영자 초대 코드 폐기 전에 사용된 경우 (05, A7)',
   },
   INVITE_LIMIT_REACHED: {
     status: 400,

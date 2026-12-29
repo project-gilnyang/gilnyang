@@ -634,6 +634,28 @@ A 담당 사용자가 코드를 작성하고(TODO 틀 방식) Claude가 검토·
 
 **미검증:** 실제 HTTP 호출, 동시 처리, SOS가 있는 밥자리, 화면 연결.
 
+### 회원 탈퇴 `DELETE /users/me` + Cron ③ (2026-12-29)
+
+A 담당 사용자 요청, Claude 작성·테스트, 브랜치 `feat/withdrawal`. 정책 01 §6.7·§10, 06 #4를 따른다.
+
+| 파일                                  | 역할                                                                                                                                                                                          |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `withdrawal/withdrawal.module.ts`     | 탈퇴 전용 module. B·C·D·E의 module이 내보낸 서비스를 가져다 쓰고, 다른 module은 이 module을 import하지 않는다(순환 방지, 정책 00 §6.5). `app.module.ts`의 `USER_API_MODULES` A 목록 끝에 등록 |
+| `withdrawal/withdrawal.controller.ts` | `DELETE /users/me`(가드 M·A·S), 성공하면 **204 본문 없음 + 쿠키 2개 삭제**(삭제는 서비스가 끝난 뒤에만)                                                                                       |
+| `withdrawal/withdrawal.service.ts`    | 한 트랜잭션에서 정책 순서대로 처리, 커밋 뒤 프로필 사진 삭제 등록(`afterCommit`)                                                                                                              |
+| `withdrawal/withdrawal.repository.ts` | A 소유 테이블만 변경: users 잠금·익명화, 차단 해시 upsert, 알림·웹 푸시 구독 삭제                                                                                                             |
+| `uploads/s3-storage.service.ts`       | **B 파일에 함수 하나 추가**: `deleteByPrefix(visibility, prefix)`(목록 조회 → `deleteObjects`, `/`로 끝나는 접두사만 허용)                                                                    |
+| `users/users.scheduler.ts`            | Cron ③: 매일 03:00 KST에 만료된 `withdrawn_rejoin_blocks` 삭제(스텁 구현), `users.repository.ts`에 `removeExpiredRejoinBlocks`                                                                |
+
+처리 순서(트랜잭션 안): 내 행 잠금(`FOR NO KEY UPDATE`)과 상태 확인 → **users 익명화** → 재가입 차단 해시 → B `CareService.removeAllByUser` → C `SpotService.softDeleteAllByAuthor`(C가 2026-12-28 구현, AGENTS.md의 "스텁" 표기는 지난 기록) → D `SosService.reopenByAcceptor` → E `NoticeService.removeReadsByUser` → C `NeighborhoodService.removeAllByUser` → D `GuardianApplicationService.removeAllByUser` → **알림·웹 푸시 구독 삭제(마지막)**. 익명화를 먼저, 알림 삭제를 마지막에 하는 이유는 `NotificationsRepository.create`가 받는 사람 행을 `FOR SHARE`로 잠그고 `WITHDRAWN`이면 저장하지 않는 보호(2026-12-22)가 이 순서에서만 성립하기 때문이다.
+
+- **재가입 차단 해시:** `SHA-256(provider:socialId + WITHDRAWAL_HASH_SALT)`(로그인 쪽 `createRejoinBlockHash`와 같은 함수), 만료는 14일 뒤(`PERIOD_DAYS.rejoinBlockAfterWithdrawal`). 같은 해시가 이미 있으면(Cron ③이 아직 안 지운 경우) 오류 없이 만료일만 새로 잡는다(upsert). 소셜 정보가 비어 있으면 차단 기록을 만들지 않는다.
+- **프로필 사진:** 커밋 뒤에 지금 쓰던 사진 1개를 먼저 지우고, `private/profile/{내 id}/` 폴더도 한 번 더 정리한다(올리고 저장하지 않은 남은 파일용). 폴더 정리는 서버 역할에 **`s3:ListBucket` 권한**이 있어야 하며(E 확인 필요), 없으면 정리만 실패하고 **탈퇴는 성공**하고 로그만 남긴다. 롤백·커밋 실패면 S3를 건드리지 않는다.
+- **오류:** 가드를 지난 뒤 이미 탈퇴했으면 409 `ALREADY_WITHDRAWN`, 그새 정지됐으면 403 `USER_SUSPENDED`, 사용자 행이 없으면 404. 정지 사용자는 정책대로(가드 S) 탈퇴할 수 없다.
+- **사용자 결정(2026-12-29, 정책 미개정):** 성공 응답은 204 본문 없음 + 쿠키 삭제(정책에 응답 형태가 없어 로그아웃과 같게), 프로필 사진은 "현재 사진 + 폴더 정리"(폴더 정리 실패는 탈퇴를 막지 않음), 차단 해시 upsert.
+- **검증:** HTTP 시험 18개(가짜 DB·S3·다른 담당 함수: 가드 401·403, 호출 순서, 같은 tx·내 id, 해시·14일, 쿠키 삭제, 롤백·커밋 실패 시 S3·쿠키 그대로, 폴더 정리 실패해도 204, 이미 탈퇴·익명화 0행·정지 경합·없는 사용자), Cron ③ 시험 3개(등록 `0 3 * * *`·`Asia/Seoul`·오류를 삼킴), S3 `deleteByPrefix` 시험 8개(여러 쪽 목록·실패한 키·위험한 접두사 거절), 변이 시험 5종(알림 삭제 앞당김·S3 커밋 전 삭제·익명화 순서·쿠키 삭제 누락·salt 누락)이 모두 실패로 잡힘, **로컬 임시 PostgreSQL에서 실제 DB 시험 6개**(`test/a-withdrawal.itest.test.ts`, 익명화·해시 14일·알림 푸시 삭제는 그 사람 것만·동시 탈퇴 한 번만 성공·탈퇴와 겹친 알림 12개 저장 뒤에도 0개·롤백 시 그대로·upsert·Cron ③, 5번 반복해 모두 통과, 잠금을 빼고 익명화를 마지막으로 옮기는 변이는 6번 모두 실패), server 전체 1225개·typecheck·lint·Prettier, `openapi`·`generate`(`useDeleteUsersMe`, 기존 경로 내용 변화 없음)를 확인했다. 실행 방법은 `RUN_A_DB_ITEST=1 ITEST_DATABASE_URL=<로컬 _itest URL> ./node_modules/.bin/vitest run test/a-withdrawal.itest.test.ts`이며 이번에는 `withdrawal_itest`라는 임시 DB를 만들어 마이그레이션 후 실행하고 지웠다.
+- **미검증:** B·C·D·E의 **진짜 함수를 함께 부른 전체 흐름**(시험에서는 가짜), 공용 개발 DB(SSM 터널)·실제 S3 삭제, 서버 IAM 역할의 `s3:ListBucket` 권한, 탈퇴 화면(`MY12·13`)과 A3 탈퇴 상세 표시.
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
