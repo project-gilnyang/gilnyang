@@ -840,6 +840,184 @@
           "Notices"
         ]
       }
+    },
+    "/api/admin/v1/invite-codes": {
+      "get": {
+        "operationId": "AdminInviteCodesController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "페이지 번호 (20건 고정)",
+            "schema": {
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "UNUSED",
+                "USED",
+                "REVOKED"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "코드·메모·사용한 사람 닉네임 부분 검색 (앞뒤 공백 제외 최대 40자)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetAdminInviteCodesResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "운영자 초대 코드 목록 (최근 발급순, 페이지당 20건)",
+        "tags": [
+          "InviteCodes"
+        ]
+      }
+    },
+    "/api/admin/v1/invite-codes/batch": {
+      "post": {
+        "operationId": "AdminInviteCodesController_batch",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostAdminInviteCodesBatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostAdminInviteCodesBatchResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "운영자 초대 코드 일괄 발급",
+        "tags": [
+          "InviteCodes"
+        ]
+      }
+    },
+    "/api/admin/v1/invite-codes/{id}/revoke": {
+      "post": {
+        "operationId": "AdminInviteCodesController_revoke",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "폐기 완료 또는 이미 폐기됨"
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "이미 사용된 코드예요.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin-cookie": []
+          }
+        ],
+        "summary": "사용 전 운영자 초대 코드 폐기",
+        "tags": [
+          "InviteCodes"
+        ]
+      }
     }
   },
   "info": {
@@ -1598,6 +1776,122 @@
         "required": [
           "title",
           "content"
+        ]
+      },
+      "AdminInviteCodeUserDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "number"
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true,
+            "description": "탈퇴한 사용자는 null"
+          }
+        },
+        "required": [
+          "userId",
+          "nickname"
+        ]
+      },
+      "AdminInviteCodeItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "code": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNUSED",
+              "USED",
+              "REVOKED"
+            ]
+          },
+          "memo": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "usedBy": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminInviteCodeUserDto"
+              }
+            ]
+          },
+          "usedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "status",
+          "memo",
+          "createdAt",
+          "usedBy",
+          "usedAt"
+        ]
+      },
+      "GetAdminInviteCodesResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminInviteCodeItemDto"
+            }
+          },
+          "totalCount": {
+            "type": "number",
+            "description": "검색·필터 적용 후 전체 건수"
+          }
+        },
+        "required": [
+          "items",
+          "totalCount"
+        ]
+      },
+      "PostAdminInviteCodesBatchDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "memo": {
+            "type": "string",
+            "description": "발급 대상 메모 (최대 30자, 공백만 입력하면 미지정)"
+          }
+        },
+        "required": [
+          "count"
+        ]
+      },
+      "PostAdminInviteCodesBatchResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10
+          }
+        },
+        "required": [
+          "count"
         ]
       },
       "MaintenanceErrorResponseDto": {

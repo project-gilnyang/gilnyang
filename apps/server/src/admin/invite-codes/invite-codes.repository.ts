@@ -1,14 +1,64 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — DB 접근
-// 📍 이 파일: apps/server/src/admin/invite-codes/invite-codes.repository.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — invite-codes.controller.ts, invite-codes.module.ts, invite-codes.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 어드민 담당 화면: A7 — 운영자 초대 코드 관리
-// Prisma 사용. 소유 테이블만 변경; 트랜잭션 클라이언트 전달.
-// 수호집사 평생 3개; A incrementInviteIssued 호출; 원자 consume; 발급자 알림 커밋 후.
-// GET /api/admin/v1/invite-codes | 가드 Adm | 운영자 코드 목록
-// POST /api/admin/v1/invite-codes/batch | 가드 Adm | 1~10개 발급 (메모 ≤30)
-// POST /api/admin/v1/invite-codes/:id/revoke | 가드 Adm | 사용 전 코드 회수
-export {};
+// 담당 E · A7 운영자 초대 코드
+import { Injectable } from '@nestjs/common';
+import type { Tx } from '../../common/transaction/transaction.types.js';
+import { PrismaService } from '../../database/prisma.service.js';
+import type { GetAdminInviteCodesQueryDto } from './dto/get-invite-codes.dto.js';
+
+const PAGE_SIZE = 20;
+
+// A3와 동일하게 ILIKE의 특수 문자는 문자 그대로 찾는다.
+export function searchPattern(q: string) {
+  return '%' + q.replace(/[\\%_]/g, '\\$&') + '%';
+}
+
+@Injectable()
+export class AdminInviteCodesRepository {
+  constructor(private readonly prisma: PrismaService) {}
+  list({ page = 1, status, q }: GetAdminInviteCodesQueryDto) {
+    return this.prisma.db.transaction(
+      async (tx) => {
+        let codes = tx.orm.public.InviteCode.where({ issuerType: 'ADMIN' });
+        if (status) codes = codes.where({ status });
+        if (q) {
+          const pattern = searchPattern(q);
+          codes = codes.where((c, { fns: f }) =>
+            f.or(
+              c.code.ilike(pattern),
+              c.memo.ilike(pattern),
+              c.usedByUser.some((u) => f.and(u.status.neq('WITHDRAWN'), u.nickname.ilike(pattern))),
+            ),
+          );
+        }
+        const { totalCount } = await codes.aggregate((a) => ({ totalCount: a.count() }));
+        const offset = (page - 1) * PAGE_SIZE;
+        if (offset >= totalCount) return { items: [], totalCount };
+        const items = await codes
+          .select('id', 'code', 'memo', 'status', 'createdAt', 'usedAt', 'usedByUserId')
+          .include('usedByUser', (u) => u.select('nickname', 'status'))
+          .orderBy([(c) => c.createdAt.desc(), (c) => c.id.desc()])
+          .offset(offset)
+          .limit(PAGE_SIZE)
+          .all();
+        return { items, totalCount };
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
+  }
+
+  async revoke(tx: Tx, id: number) {
+    const plan = tx.raw.sql`
+     UPDATE invite_codes SET status = 'REVOKED', revoked_at = NOW()
+     WHERE id = ${id} AND status = 'UNUSED' AND issuer_type = 'ADMIN'
+     RETURNING id
+   `
+      .returnsRow({ id: 'pg/int4@1' })
+      .build();
+    const [updated] = await tx.query(plan);
+    if (updated) return 'REVOKED' as const;
+    // 경합에서 먼저 커밋된 사용·폐기 결과를 새 스냅샷으로 확인한다.
+    const row = await tx.orm.public.InviteCode.where({ id, issuerType: 'ADMIN' })
+      .select('status')
+      .first();
+    return row?.status;
+  }
+}
