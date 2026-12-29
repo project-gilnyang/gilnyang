@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — 비즈니스 정책
 // 📍 이 파일: apps/server/src/feeding-spots/feeding-spots.service.ts
-// 🔨 상태: findVisibleNear(nearby) 구현(2026-12-22). setHidden · softDeleteAllByAuthor는 스텁, 등록 · 상세 · 수정 · 삭제는 미구현.
+// 🔨 상태: findVisibleNear(nearby) 구현(2026-12-22) · softDeleteAllByAuthor(2026-12-28) · setHidden(2026-12-29).
 // 🔗 협력 및 연결 — feeding-spots.controller.ts, feeding-spots.module.ts, feeding-spots.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 03 §6.2(지도 밥자리 핀) · §6.8 · §6.14, 06 API.
 //
@@ -21,7 +21,7 @@
 // `NeighborhoodService.setInitial(tx, userId, regions)` | 동네 1~2곳 + 14일 제한 | 없음 | D 승급 A · D `approve`
 // `NeighborhoodService.findGuardianIdsWithin(lat, lng, km = 3, { excludeUserId })` | 반경 안 `ACTIVE` 수호집사 ID (PostGIS) | 없음 | B 응급 제보, D SOS
 // `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 
 import type { RequestUser } from '../common/decorators/req-user.decorator.js';
 import type { Tx } from '../common/transaction/transaction.types.js';
@@ -61,12 +61,11 @@ export class SpotService {
 
   /**
    * 운영자 숨김 칸(is_hidden_by_admin 등)을 바꾼다. 알림·SOS 마감은 부르는 쪽(A6)이 한다. (정책 03 §6.14)
-   * 부르는 곳: C 어드민 `A6` (실구현 5주차)
-   *
-   * 🚧 스텁: 아직 아무것도 바꾸지 않는다.
+   * 없거나 삭제된 밥자리면 404다. 부르는 곳: C 어드민 `A6`
    */
-  async setHidden(_tx: Tx, _spotId: number, _hidden: boolean, _adminId: number): Promise<void> {
-    return;
+  async setHidden(tx: Tx, spotId: number, hidden: boolean, adminId: number): Promise<void> {
+    const updated = await this.repository.setHidden(tx, spotId, hidden, adminId);
+    if (!updated) throw new NotFoundException('밥자리를 찾을 수 없어요.');
   }
 
   /**

@@ -226,6 +226,18 @@ export class FeedingSpotsRepository {
     return (sos?.status as 'OPEN' | 'ACCEPTED' | undefined) ?? null;
   }
 
+  /** 운영자 숨김 칸을 바꿔요. 삭제한 밥자리는 바꾸지 않고 false예요. */
+  async setHidden(tx: Tx, spotId: number, hidden: boolean, adminId: number): Promise<boolean> {
+    const count = await tx.orm.public.FeedingSpot.where({ id: spotId })
+      .where((s) => s.deletedAt.isNull())
+      .updateAndCount({
+        isHiddenByAdmin: hidden,
+        hiddenByAdminId: hidden ? adminId : null,
+        hiddenAt: hidden ? new Date() : null,
+      });
+    return count > 0;
+  }
+
   async markDeleted(tx: Tx, spotId: number): Promise<void> {
     await tx.orm.public.FeedingSpot.where({ id: spotId }).updateAndCount({ deletedAt: new Date() });
   }
