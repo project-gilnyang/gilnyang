@@ -51,6 +51,7 @@ import { NeighborhoodsModule } from './neighborhoods/neighborhoods.module.js';
 import { FeedingSosModule } from './feeding-sos/feeding-sos.module.js';
 import { GuardianModule } from './guardian/guardian.module.js';
 import { MaintenanceModule } from './maintenance/maintenance.module.js';
+import { InviteCodesModule } from './invite-codes/invite-codes.module.js';
 import { NoticesModule } from './notices/notices.module.js';
 import { AdminMaintenanceModule } from './admin/maintenance/maintenance.module.js';
 import { AdminUsersModule } from './admin/users/users.module.js';
@@ -86,7 +87,7 @@ const USER_API_MODULES: Type[] = [
   GuardianModule,
   // ── E: 공지 · 초대 코드
   NoticesModule,
-  // InviteCodesModule,
+  InviteCodesModule,
 ];
 
 /**

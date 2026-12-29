@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — NestJS DI 연결
 // 📍 이 파일: apps/server/src/invite-codes/invite-codes.module.ts
-// 🔨 상태: InviteCodeService(consume) 등록 · export(2026-12-22). 컨트롤러는 아직 없어 app.module.ts에 등록하지 않음.
+// 🔨 상태: MY14·MY15 API 등록, D·A7에서 쓰는 InviteCodeService는 그대로 내보낸다.
 // 🔗 협력 및 연결 — invite-codes.service.ts, invite-codes.repository.ts, notifications/notifications.module.ts
 // 📚 근거 — 05 §6.8, 00 §6.5(계약 함수 표 — D 승급 A가 consume 호출).
 //
@@ -14,12 +14,16 @@
 import { Module } from '@nestjs/common';
 
 import { NotificationsModule } from '../notifications/notifications.module.js';
+import { UsersModule } from '../users/users.module.js';
+import { InviteCodesController } from './invite-codes.controller.js';
+import { MyInviteCodesService } from './my-invite-codes.service.js';
 import { InviteCodesRepository } from './invite-codes.repository.js';
 import { InviteCodeService } from './invite-codes.service.js';
 
 @Module({
-  imports: [NotificationsModule],
-  providers: [InviteCodeService, InviteCodesRepository],
+  imports: [NotificationsModule, UsersModule],
+  controllers: [InviteCodesController],
+  providers: [InviteCodeService, InviteCodesRepository, MyInviteCodesService],
   exports: [InviteCodeService],
 })
 export class InviteCodesModule {}

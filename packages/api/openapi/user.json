@@ -2089,6 +2089,108 @@
         ]
       }
     },
+    "/api/v1/me/invite-codes": {
+      "get": {
+        "operationId": "InviteCodesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetMeInviteCodesResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "수호집사 권한 없음 또는 정지 계정",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "내 초대 코드와 누적 발급 수",
+        "tags": [
+          "InviteCodes"
+        ]
+      },
+      "post": {
+        "operationId": "InviteCodesController_issue",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostMeInviteCodesResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVITE_LIMIT_REACHED · 더 이상 발급할 수 없어요.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "수호집사 권한 없음 또는 정지 계정",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "수호집사 초대 코드 1개 발급 (평생 최대 3개)",
+        "tags": [
+          "InviteCodes"
+        ]
+      }
+    },
     "/api/v1/map/pins": {
       "get": {
         "operationId": "MapController_getPins",
@@ -4285,6 +4387,109 @@
           "neighborhoods"
         ]
       },
+      "ErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "STATE_CHANGED",
+            "description": "오류 종류. 프론트는 문구 대신 이 값으로 분기해요."
+          },
+          "message": {
+            "type": "string",
+            "example": "상태가 바뀌었어요. 다시 확인해 주세요.",
+            "description": "사용자에게 보여 줄 문구"
+          },
+          "errors": {
+            "description": "입력값 검증 실패(400 `VALIDATION_FAILED`)일 때만 있어요. 어떤 값이 틀렸는지 적혀 있어요.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "MyInviteCodeItemDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNUSED",
+              "USED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "발급 시각 (KST)"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "createdAt"
+        ]
+      },
+      "GetMeInviteCodesResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "본인이 발급한 순서. 사용한 회원 정보는 제공하지 않는다.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyInviteCodeItemDto"
+            }
+          },
+          "issuedCount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3,
+            "description": "사용된 코드를 포함한 평생 누적 발급 수"
+          }
+        },
+        "required": [
+          "items",
+          "issuedCount"
+        ]
+      },
+      "PostMeInviteCodesResponseDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNUSED"
+            ]
+          },
+          "issuedCount": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 3
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "발급 시각 (KST)"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "issuedCount",
+          "createdAt"
+        ]
+      },
       "MapPinDto": {
         "type": "object",
         "properties": {
@@ -4404,32 +4609,6 @@
         },
         "required": [
           "cats"
-        ]
-      },
-      "ErrorResponseDto": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "example": "STATE_CHANGED",
-            "description": "오류 종류. 프론트는 문구 대신 이 값으로 분기해요."
-          },
-          "message": {
-            "type": "string",
-            "example": "상태가 바뀌었어요. 다시 확인해 주세요.",
-            "description": "사용자에게 보여 줄 문구"
-          },
-          "errors": {
-            "description": "입력값 검증 실패(400 `VALIDATION_FAILED`)일 때만 있어요. 어떤 값이 틀렸는지 적혀 있어요.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "code",
-          "message"
         ]
       },
       "MaintenanceErrorResponseDto": {
