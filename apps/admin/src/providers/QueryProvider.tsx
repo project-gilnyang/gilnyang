@@ -2,6 +2,7 @@
 // 👤 담당: A — TanStack Query 설정
 // 📍 이 파일: apps/admin/src/providers/QueryProvider.tsx
 // 🔨 상태: 기본값만 작성(2026-12-16, D 담당 요청 — 공통 설정 누락분). 세부 조정은 A가 해요.
+//         (2026-12-29, networkMode: 'always' 추가)
 // 🔗 협력 및 연결 — AppProviders.tsx.
 // 📚 근거 — 07 기술(TanStack Query 기본값 표).
 // ══════════════════════════════════════════════════════════════
@@ -31,6 +32,7 @@ function createQueryClient(): QueryClient {
       },
       mutations: {
         retry: false, // 중복 처리 방지 (07)
+        networkMode: 'always', //오프라인 상태에서 API 요청 시 실패 응답 + 스낵바 오류 띄움
       },
     },
   });
