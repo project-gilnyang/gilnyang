@@ -48,6 +48,7 @@ export const title = style({ margin: 0, fontSize: 18, fontWeight: 700, lineHeigh
 /* ───────── 탭 ───────── */
 
 export const tabs = style({
+  position: 'relative',
   display: 'grid',
   gridTemplateColumns: '1fr 1fr',
   height: 48,
@@ -69,18 +70,30 @@ export const tab = style({
   cursor: 'pointer',
   selectors: {
     '&[aria-selected="true"]': { fontWeight: 700, color: color.fg.neutral },
-    // 활성 탭 아래 2px 막대(아래 1px 선 위에 겹쳐요)
-    '&[aria-selected="true"]::after': {
-      content: '""',
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      bottom: -1,
-      height: 2,
-      background: color.fg.neutral,
+  },
+});
+
+/**
+ * 활성 탭 아래 2px 막대예요(아래 1px 선 위에 겹쳐요). 탭마다 만들지 않고 하나만 두고,
+ * 탭을 바꾸면 옆으로 미끄러져 움직여요(움직임 줄이기 설정이면 바로 바뀌어요).
+ */
+export const tabIndicator = style({
+  position: 'absolute',
+  left: 0,
+  bottom: -1,
+  width: '50%',
+  height: 2,
+  background: color.fg.neutral,
+  pointerEvents: 'none',
+  '@media': {
+    '(prefers-reduced-motion: no-preference)': {
+      transition: 'transform 0.1s ease',
     },
   },
 });
+
+/** 두 번째 탭(공지)이 선택됐을 때 막대를 한 칸(자기 너비만큼) 옮겨요. */
+export const tabIndicatorSecond = style({ transform: 'translateX(100%)' });
 
 /** 탭 글자 오른쪽 위의 6px 점(안 읽은 알림이 있을 때) */
 export const tabLabel = style({ position: 'relative' });
@@ -115,7 +128,16 @@ export const row = style({
   font: 'inherit',
   color: 'inherit',
   cursor: 'pointer',
-  selectors: { '&:disabled': { cursor: 'default' } },
+  selectors: {
+    '&:disabled': { cursor: 'default' },
+    // 누르는 동안 살짝 작아져요. transform은 자리를 차지하지 않아서 이웃한 줄은 움직이지 않아요.
+    '&:active:not(:disabled)': { transform: 'scale(0.97)' },
+  },
+  '@media': {
+    '(prefers-reduced-motion: no-preference)': {
+      transition: 'transform 0.12s ease',
+    },
+  },
 });
 
 export const icon = styleVariants({

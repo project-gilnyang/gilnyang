@@ -63,6 +63,10 @@ export function NotificationsPage() {
             </span>
           </button>
         ))}
+        <span
+          aria-hidden
+          className={`${styles.tabIndicator} ${tab === TABS[1] ? styles.tabIndicatorSecond : ''}`}
+        />
       </div>
 
       <div id="notifications-panel" role="tabpanel" aria-labelledby={`notifications-tab-${tab}`}>
