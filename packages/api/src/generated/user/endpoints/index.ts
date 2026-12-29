@@ -12,3 +12,4 @@ export * from './neighborhoods/neighborhoods';
 export * from './notices/notices';
 export * from './notifications/notifications';
 export * from './uploads/uploads';
+export * from './users/users';
