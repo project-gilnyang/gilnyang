@@ -242,6 +242,8 @@ export function CatList(props: ListProps<Cat>) {
 
 어드민 A7 서버는 `apps/server/src/admin/invite-codes/`에서 운영자 코드만 최근 발급순으로 조회한다(`page`·`status`·`q`, 20건, `items`·`totalCount`). 일괄 발급은 같은 트랜잭션에서 `apps/server/src/invite-codes/`의 `InviteCodeService.generate(tx, issuer)`를 1~10번 호출한다. 폐기는 사용 전 코드만 변경하며 재폐기는 204, 이미 사용된 코드는 409 `INVITE_CODE_ALREADY_USED`다.
 
+어드민 A7 화면은 `apps/admin/src/app/(console)/invite-codes/page.tsx`와 `features/invite-codes/`에 둔다. `/invite-codes`에서 상태·검색·페이지를 URL에 유지하고 발급 후 전체 목록 첫 페이지로 돌아간다. 개발 전용 `/ui-preview/invite-codes`는 셸 그룹 밖에서 샘플 데이터로 동작한다.
+
 자세한 책임 표는 [담당자 가이드](role-assignment.md)와 `docs/policies/00~05`를 참조한다. 기존 정책 원문은 요약본으로 대체하지 않는다.
 
 ## 패키지 의존 원칙

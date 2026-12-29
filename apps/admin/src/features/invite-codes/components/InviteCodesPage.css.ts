@@ -1,14 +1,94 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — vanilla-extract 스타일
-// 📍 이 파일: apps/admin/src/features/invite-codes/components/InviteCodesPage.css.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — InviteCodesPage.tsx. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 어드민 담당 화면: A7 — 운영자 초대 코드 관리
-// 수호집사 평생 3개; A incrementInviteIssued 호출; 원자 consume; 발급자 알림 커밋 후.
-// GET /api/admin/v1/invite-codes | 가드 Adm | 운영자 코드 목록
-// POST /api/admin/v1/invite-codes/batch | 가드 Adm | 1~10개 발급 (메모 ≤30)
-// POST /api/admin/v1/invite-codes/:id/revoke | 가드 Adm | 사용 전 코드 회수
-// 서버 상태 TanStack Query; Zustand 화면 상태만, persist 금지. 자동 생성 API 직접 수정 금지.
-export {};
+// 담당 E · A7 운영자 초대 코드
+import { style, styleVariants } from '@vanilla-extract/css';
+import { vars } from '@gilnyang/theme';
+const { color, radius, dimension: space } = vars;
+export const header = style({
+  display: 'grid',
+  gap: space.x1_5,
+  minHeight: 56,
+  marginBottom: space.x10,
+});
+export const title = style({ margin: 0, fontSize: 26, fontWeight: 700, lineHeight: '31px' });
+export const muted = style({
+  margin: 0,
+  fontSize: 15,
+  lineHeight: '18px',
+  color: color.fg.neutralMuted,
+});
+export const toolbar = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: space.x4,
+  marginBottom: space.x4,
+});
+export const group = style({ display: 'flex', gap: space.x2, alignItems: 'center' });
+export const groupTitle = style({ fontSize: 14, fontWeight: 700, marginRight: space.x1 });
+export const actions = style({ display: 'flex', alignItems: 'center', gap: space.x3 });
+export const filter = style({
+  fontSize: 14,
+  lineHeight: '17px',
+  height: 35,
+  borderRadius: radius.full,
+  paddingInline: space.x4,
+  border: `1px solid ${color.stroke.neutralWeak}`,
+  background: color.bg.layerDefault,
+  color: color.fg.neutralMuted,
+  fontWeight: 500,
+  cursor: 'pointer',
+  ':hover': { background: color.bg.neutralMuted },
+  selectors: {
+    '&[aria-pressed="true"]': {
+      fontWeight: 700,
+      background: color.bg.brandWeak,
+      borderColor: color.stroke.brandSolid,
+      color: color.fg.brandContrast,
+    },
+  },
+});
+export const search = style({
+  width: 260,
+  height: 40,
+  borderRadius: radius.r2_5,
+  border: `1px solid ${color.stroke.neutralWeak}`,
+  paddingInline: space.x3_5,
+  fontSize: 14,
+  background: color.bg.layerDefault,
+  '::placeholder': { color: color.fg.placeholder },
+  ':focus': { borderColor: color.stroke.neutralContrast },
+});
+export const issue = style({ minWidth: 99 });
+const chip = style({
+  display: 'inline-flex',
+  alignItems: 'center',
+  height: space.x6,
+  paddingInline: space.x2_5,
+  borderRadius: radius.full,
+  fontSize: 13,
+  fontWeight: 700,
+  lineHeight: '16px',
+  whiteSpace: 'nowrap',
+});
+export const chips = styleVariants({
+  UNUSED: [chip, { color: color.fg.positiveContrast, background: color.bg.positiveWeak }],
+  USED: [chip, { color: color.fg.neutralMuted, background: color.bg.neutralWeak }],
+  REVOKED: [chip, { color: color.fg.criticalContrast, background: color.bg.criticalWeak }],
+});
+export const revoked = style({ color: color.fg.placeholder });
+export const withdrawn = style({ color: color.fg.neutralSubtle });
+export const memo = style({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
+export const link = style({
+  color: color.fg.neutral,
+  overflowWrap: 'anywhere',
+  ':hover': { textDecoration: 'underline' },
+});
+export const revoke = style({
+  padding: 0,
+  border: 0,
+  cursor: 'pointer',
+  fontSize: 14,
+  fontWeight: 700,
+  color: color.fg.critical,
+  background: 'transparent',
+  ':hover': { textDecoration: 'underline' },
+});
