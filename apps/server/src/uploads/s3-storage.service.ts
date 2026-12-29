@@ -9,6 +9,7 @@
 import {
   DeleteObjectsCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -100,6 +101,47 @@ export class S3StorageService {
         failedKeys.push(...errors.flatMap((error) => (error.Key ? [error.Key] : [])));
       }
     }
+
+    return failedKeys;
+  }
+
+  /**
+   * 폴더처럼 쓰는 접두사(prefix) 아래 파일을 모두 지우고 **지우지 못한 키**를 돌려준다(A 탈퇴가 사용).
+   * S3에는 폴더가 없어서 목록을 조회(ListObjectsV2)한 뒤 deleteObjects로 지운다.
+   * - 실수로 버킷 전체나 넓은 범위를 지우지 않도록 `/`로 끝나는 접두사만 받는다.
+   * - 목록 조회에 `s3:ListBucket` 권한이 필요하다. 권한이 없으면 AWS 오류를 그대로 던진다(호출하는 쪽이 처리).
+   */
+  async deleteByPrefix(visibility: BucketVisibility, prefix: string): Promise<string[]> {
+    if (!prefix.endsWith('/') || prefix.length < 2) {
+      throw new Error('deleteByPrefix의 prefix는 "폴더/" 모양이어야 해요.');
+    }
+
+    const bucket = this.getBucketName(visibility);
+    const failedKeys: string[] = [];
+    let continuationToken: string | undefined;
+
+    do {
+      //this.client.send(): s3 client 객체로 aws와 통신하는 도구, await를 붙여야됨
+      const listed = await this.client.send(
+        //ListObjectsV2Command: 파일 목록을 보여달라는 요청 커맨드
+        //ContinuationToken: s3가 넣어주는 값을 받는 변수, 책갈피 같은 역할
+        new ListObjectsV2Command({
+          Bucket: bucket,
+          Prefix: prefix,
+          ContinuationToken: continuationToken,
+        }),
+      );
+
+      //listed.Contents: s3가 돌려주는 정보로 [] 형태로 들어있다
+      //이를 flatMap으로 안에 데이터를 꺼낸다 -> 꺼낸 데이터 하나가 objecct가 됨
+      //object에 key가 있으면 []안에 추가로 쭉쭉 담음 -> 결과는 사진파일이 있는 키만 쭉 담김
+      //예) keys = ['private/profile/42/a.webp', 'private/profile/42/b.webp']
+      const keys = (listed.Contents ?? []).flatMap((object) => (object.Key ? [object.Key] : []));
+      failedKeys.push(...(await this.deleteObjects(visibility, keys)));
+
+      //책갈피 다음 쪽이 더있나?  있으면 다음 책갈피로 저장  : 없으면 비움
+      continuationToken = listed.IsTruncated ? listed.NextContinuationToken : undefined;
+    } while (continuationToken); //책갈피가 있으면 진행, 없으면 끝
 
     return failedKeys;
   }

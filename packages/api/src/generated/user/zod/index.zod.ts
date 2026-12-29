@@ -12,3 +12,4 @@ export * from './neighborhoods/neighborhoods.zod';
 export * from './notices/notices.zod';
 export * from './notifications/notifications.zod';
 export * from './uploads/uploads.zod';
+export * from './users/users.zod';

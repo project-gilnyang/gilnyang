@@ -353,51 +353,13 @@
         ]
       }
     },
-    "/api/v1/cat-analyses": {
-      "post": {
-        "operationId": "CatAnalysesController_startAnalysis",
+    "/api/v1/users/me": {
+      "delete": {
+        "operationId": "WithdrawalController_withdraw",
         "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "file",
-                  "isFieldVerified"
-                ],
-                "properties": {
-                  "file": {
-                    "type": "string",
-                    "format": "binary",
-                    "description": "고양이 사진 파일 (최대 20MB)"
-                  },
-                  "isFieldVerified": {
-                    "type": "boolean",
-                    "description": "현장인증 여부 (카메라 직접 촬영이면 true)"
-                  },
-                  "takenMonth": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 12,
-                    "description": "EXIF에서 추출한 촬영 월(1~12). 미저장, AI 배경 계절 프롬프트에만 사용"
-                  }
-                }
-              }
-            }
-          }
-        },
         "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PostCatAnalysesResponseDto"
-                }
-              }
-            }
+          "204": {
+            "description": "탈퇴 성공. 본문 없음, 쿠키 2개 삭제"
           },
           "default": {
             "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
@@ -410,91 +372,14 @@
             }
           }
         },
-        "summary": "도감 사진 AI 분석 시작 (1시간 유효, 파일 필드 file, 20MB 초과 413)",
-        "tags": [
-          "CatAnalyses"
-        ]
-      }
-    },
-    "/api/v1/cat-analyses/{analysisId}": {
-      "get": {
-        "operationId": "CatAnalysesController_getAnalysis",
-        "parameters": [
+        "security": [
           {
-            "name": "analysisId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
+            "user-cookie": []
           }
         ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GetCatAnalysisResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "AI 분석 진행 상태 및 결과 폴링",
+        "summary": "회원 탈퇴 (익명화 · 14일 재가입 차단 · 내 데이터 정리)",
         "tags": [
-          "CatAnalyses"
-        ]
-      }
-    },
-    "/api/v1/cat-analyses/{analysisId}/cancel": {
-      "post": {
-        "operationId": "CatAnalysesController_cancelAnalysis",
-        "parameters": [
-          {
-            "name": "analysisId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PostCatAnalysisCancelResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "AI 분석 취소하고 돌아가기",
-        "tags": [
-          "CatAnalyses"
+          "users"
         ]
       }
     },
@@ -815,6 +700,151 @@
         ]
       }
     },
+    "/api/v1/cat-analyses": {
+      "post": {
+        "operationId": "CatAnalysesController_startAnalysis",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "isFieldVerified"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "고양이 사진 파일 (최대 20MB)"
+                  },
+                  "isFieldVerified": {
+                    "type": "boolean",
+                    "description": "현장인증 여부 (카메라 직접 촬영이면 true)"
+                  },
+                  "takenMonth": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "EXIF에서 추출한 촬영 월(1~12). 미저장, AI 배경 계절 프롬프트에만 사용"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostCatAnalysesResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "도감 사진 AI 분석 시작 (1시간 유효, 파일 필드 file, 20MB 초과 413)",
+        "tags": [
+          "CatAnalyses"
+        ]
+      }
+    },
+    "/api/v1/cat-analyses/{analysisId}": {
+      "get": {
+        "operationId": "CatAnalysesController_getAnalysis",
+        "parameters": [
+          {
+            "name": "analysisId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetCatAnalysisResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "AI 분석 진행 상태 및 결과 폴링",
+        "tags": [
+          "CatAnalyses"
+        ]
+      }
+    },
+    "/api/v1/cat-analyses/{analysisId}/cancel": {
+      "post": {
+        "operationId": "CatAnalysesController_cancelAnalysis",
+        "parameters": [
+          {
+            "name": "analysisId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostCatAnalysisCancelResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "AI 분석 취소하고 돌아가기",
+        "tags": [
+          "CatAnalyses"
+        ]
+      }
+    },
     "/api/v1/neighborhoods/search": {
       "get": {
         "operationId": "NeighborhoodsController_search",
@@ -999,172 +1029,6 @@
         "summary": "동네 바꾸기 (14일 안이면 400)",
         "tags": [
           "Neighborhoods"
-        ]
-      }
-    },
-    "/api/v1/map/pins": {
-      "get": {
-        "operationId": "MapController_getPins",
-        "parameters": [
-          {
-            "name": "swLat",
-            "required": true,
-            "in": "query",
-            "description": "화면 남서쪽 위도",
-            "schema": {
-              "example": 37.55,
-              "type": "number"
-            }
-          },
-          {
-            "name": "swLng",
-            "required": true,
-            "in": "query",
-            "description": "화면 남서쪽 경도",
-            "schema": {
-              "example": 126.91,
-              "type": "number"
-            }
-          },
-          {
-            "name": "neLat",
-            "required": true,
-            "in": "query",
-            "description": "화면 북동쪽 위도",
-            "schema": {
-              "example": 37.57,
-              "type": "number"
-            }
-          },
-          {
-            "name": "neLng",
-            "required": true,
-            "in": "query",
-            "description": "화면 북동쪽 경도",
-            "schema": {
-              "example": 126.93,
-              "type": "number"
-            }
-          },
-          {
-            "name": "caredOnly",
-            "required": false,
-            "in": "query",
-            "description": "♡ 필터. 내가 안부 챙기는 고양이만(로그인한 경우). 비로그인이면 무시해요.",
-            "schema": {
-              "example": false,
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GetMapPinsResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "지도 고양이 핀 조회 (비로그인 허용, 최대 300 + truncated)",
-        "tags": [
-          "Map"
-        ]
-      }
-    },
-    "/api/v1/map/cats": {
-      "get": {
-        "operationId": "MapController_getCats",
-        "parameters": [
-          {
-            "name": "swLat",
-            "required": true,
-            "in": "query",
-            "description": "화면 남서쪽 위도",
-            "schema": {
-              "example": 37.55,
-              "type": "number"
-            }
-          },
-          {
-            "name": "swLng",
-            "required": true,
-            "in": "query",
-            "description": "화면 남서쪽 경도",
-            "schema": {
-              "example": 126.91,
-              "type": "number"
-            }
-          },
-          {
-            "name": "neLat",
-            "required": true,
-            "in": "query",
-            "description": "화면 북동쪽 위도",
-            "schema": {
-              "example": 37.57,
-              "type": "number"
-            }
-          },
-          {
-            "name": "neLng",
-            "required": true,
-            "in": "query",
-            "description": "화면 북동쪽 경도",
-            "schema": {
-              "example": 126.93,
-              "type": "number"
-            }
-          },
-          {
-            "name": "caredOnly",
-            "required": false,
-            "in": "query",
-            "description": "♡ 필터. 내가 안부 챙기는 고양이만(로그인한 경우). 비로그인이면 무시해요.",
-            "schema": {
-              "example": false,
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GetMapCatsResponseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "지도 하단 목록 시트용 고양이 요약 (화면 중심에서 가까운 순, 최대 20마리)",
-        "tags": [
-          "Map"
         ]
       }
     },
@@ -1968,6 +1832,112 @@
         ]
       }
     },
+    "/api/v1/notices": {
+      "get": {
+        "operationId": "NoticesController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "이전 응답의 nextCursor",
+            "schema": {
+              "minimum": 1,
+              "maximum": 2147483647,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetNoticesResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "공지 목록 (최신순)",
+        "tags": [
+          "Notices"
+        ]
+      }
+    },
+    "/api/v1/notices/{id}": {
+      "get": {
+        "operationId": "NoticesController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetNoticeResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "공지 상세 조회 및 첫 읽음 기록",
+        "tags": [
+          "Notices"
+        ]
+      }
+    },
     "/api/v1/guardian/invite-codes/check": {
       "post": {
         "operationId": "GuardianController_checkInviteCode",
@@ -2119,30 +2089,58 @@
         ]
       }
     },
-    "/api/v1/notices": {
+    "/api/v1/map/pins": {
       "get": {
-        "operationId": "NoticesController_list",
+        "operationId": "MapController_getPins",
         "parameters": [
           {
-            "name": "cursor",
-            "required": false,
+            "name": "swLat",
+            "required": true,
             "in": "query",
-            "description": "이전 응답의 nextCursor",
+            "description": "화면 남서쪽 위도",
             "schema": {
-              "minimum": 1,
-              "maximum": 2147483647,
+              "example": 37.55,
               "type": "number"
             }
           },
           {
-            "name": "limit",
+            "name": "swLng",
+            "required": true,
+            "in": "query",
+            "description": "화면 남서쪽 경도",
+            "schema": {
+              "example": 126.91,
+              "type": "number"
+            }
+          },
+          {
+            "name": "neLat",
+            "required": true,
+            "in": "query",
+            "description": "화면 북동쪽 위도",
+            "schema": {
+              "example": 37.57,
+              "type": "number"
+            }
+          },
+          {
+            "name": "neLng",
+            "required": true,
+            "in": "query",
+            "description": "화면 북동쪽 경도",
+            "schema": {
+              "example": 126.93,
+              "type": "number"
+            }
+          },
+          {
+            "name": "caredOnly",
             "required": false,
             "in": "query",
+            "description": "♡ 필터. 내가 안부 챙기는 고양이만(로그인한 경우). 비로그인이면 무시해요.",
             "schema": {
-              "minimum": 1,
-              "maximum": 50,
-              "default": 20,
-              "type": "number"
+              "example": false,
+              "type": "boolean"
             }
           }
         ],
@@ -2152,7 +2150,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GetNoticesResponseDto"
+                  "$ref": "#/components/schemas/GetMapPinsResponseDto"
                 }
               }
             }
@@ -2168,27 +2166,64 @@
             }
           }
         },
-        "security": [
-          {
-            "user-cookie": []
-          }
-        ],
-        "summary": "공지 목록 (최신순)",
+        "summary": "지도 고양이 핀 조회 (비로그인 허용, 최대 300 + truncated)",
         "tags": [
-          "Notices"
+          "Map"
         ]
       }
     },
-    "/api/v1/notices/{id}": {
+    "/api/v1/map/cats": {
       "get": {
-        "operationId": "NoticesController_detail",
+        "operationId": "MapController_getCats",
         "parameters": [
           {
-            "name": "id",
+            "name": "swLat",
             "required": true,
-            "in": "path",
+            "in": "query",
+            "description": "화면 남서쪽 위도",
             "schema": {
+              "example": 37.55,
               "type": "number"
+            }
+          },
+          {
+            "name": "swLng",
+            "required": true,
+            "in": "query",
+            "description": "화면 남서쪽 경도",
+            "schema": {
+              "example": 126.91,
+              "type": "number"
+            }
+          },
+          {
+            "name": "neLat",
+            "required": true,
+            "in": "query",
+            "description": "화면 북동쪽 위도",
+            "schema": {
+              "example": 37.57,
+              "type": "number"
+            }
+          },
+          {
+            "name": "neLng",
+            "required": true,
+            "in": "query",
+            "description": "화면 북동쪽 경도",
+            "schema": {
+              "example": 126.93,
+              "type": "number"
+            }
+          },
+          {
+            "name": "caredOnly",
+            "required": false,
+            "in": "query",
+            "description": "♡ 필터. 내가 안부 챙기는 고양이만(로그인한 경우). 비로그인이면 무시해요.",
+            "schema": {
+              "example": false,
+              "type": "boolean"
             }
           }
         ],
@@ -2198,7 +2233,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GetNoticeResponseDto"
+                  "$ref": "#/components/schemas/GetMapCatsResponseDto"
                 }
               }
             }
@@ -2214,14 +2249,9 @@
             }
           }
         },
-        "security": [
-          {
-            "user-cookie": []
-          }
-        ],
-        "summary": "공지 상세 조회 및 첫 읽음 기록",
+        "summary": "지도 하단 목록 시트용 고양이 요약 (화면 중심에서 가까운 순, 최대 20마리)",
         "tags": [
-          "Notices"
+          "Map"
         ]
       }
     }
@@ -2510,125 +2540,6 @@
           "startAt",
           "endAt",
           "message"
-        ]
-      },
-      "PostCatAnalysesResponseDto": {
-        "type": "object",
-        "properties": {
-          "analysisId": {
-            "type": "string",
-            "description": "생성된 분석 작업 UUID (1시간 유효)",
-            "example": "6d3f1a2b-4c5d-6e7f-8a9b-0c1d2e3f4a5b"
-          }
-        },
-        "required": [
-          "analysisId"
-        ]
-      },
-      "SuggestedCatInfoDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "example": "치즈",
-            "nullable": true
-          },
-          "coatCode": {
-            "type": "string",
-            "example": "CHEESE",
-            "nullable": true
-          },
-          "attribute": {
-            "type": "string",
-            "example": "SUN",
-            "nullable": true
-          },
-          "earCut": {
-            "type": "string",
-            "example": "YES",
-            "nullable": true
-          },
-          "note": {
-            "type": "string",
-            "example": "연남동 골목 대장",
-            "nullable": true
-          }
-        }
-      },
-      "GetCatAnalysisResponseDto": {
-        "type": "object",
-        "properties": {
-          "analysisId": {
-            "type": "string",
-            "example": "6d3f1a2b-4c5d-6e7f-8a9b-0c1d2e3f4a5b"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "PROCESSING",
-              "SUCCEEDED",
-              "FAILED_RECOGNITION",
-              "FAILED_ERROR"
-            ],
-            "example": "SUCCEEDED"
-          },
-          "stage": {
-            "type": "string",
-            "enum": [
-              "CHECKING",
-              "CUTOUT",
-              "COAT",
-              "NAMING"
-            ],
-            "nullable": true,
-            "example": null
-          },
-          "cutoutImageUrl": {
-            "type": "string",
-            "example": "https://img.gilnyang.com/cutout/6d3f.webp",
-            "nullable": true
-          },
-          "artBgUrl": {
-            "type": "string",
-            "example": null,
-            "nullable": true
-          },
-          "bodyBgUrl": {
-            "type": "string",
-            "example": null,
-            "nullable": true
-          },
-          "suggested": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SuggestedCatInfoDto"
-              }
-            ]
-          },
-          "expiresAt": {
-            "type": "string",
-            "description": "분석 결과 만료 시각 (ISO 8601)",
-            "example": "2026-12-03T15:12:00+09:00"
-          }
-        },
-        "required": [
-          "analysisId",
-          "status",
-          "expiresAt"
-        ]
-      },
-      "PostCatAnalysisCancelResponseDto": {
-        "type": "object",
-        "properties": {
-          "cancelled": {
-            "type": "boolean",
-            "example": true
-          }
-        },
-        "required": [
-          "cancelled"
         ]
       },
       "PostCatsDto": {
@@ -3123,6 +3034,125 @@
           "isCared"
         ]
       },
+      "PostCatAnalysesResponseDto": {
+        "type": "object",
+        "properties": {
+          "analysisId": {
+            "type": "string",
+            "description": "생성된 분석 작업 UUID (1시간 유효)",
+            "example": "6d3f1a2b-4c5d-6e7f-8a9b-0c1d2e3f4a5b"
+          }
+        },
+        "required": [
+          "analysisId"
+        ]
+      },
+      "SuggestedCatInfoDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "치즈",
+            "nullable": true
+          },
+          "coatCode": {
+            "type": "string",
+            "example": "CHEESE",
+            "nullable": true
+          },
+          "attribute": {
+            "type": "string",
+            "example": "SUN",
+            "nullable": true
+          },
+          "earCut": {
+            "type": "string",
+            "example": "YES",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "example": "연남동 골목 대장",
+            "nullable": true
+          }
+        }
+      },
+      "GetCatAnalysisResponseDto": {
+        "type": "object",
+        "properties": {
+          "analysisId": {
+            "type": "string",
+            "example": "6d3f1a2b-4c5d-6e7f-8a9b-0c1d2e3f4a5b"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PROCESSING",
+              "SUCCEEDED",
+              "FAILED_RECOGNITION",
+              "FAILED_ERROR"
+            ],
+            "example": "SUCCEEDED"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "CHECKING",
+              "CUTOUT",
+              "COAT",
+              "NAMING"
+            ],
+            "nullable": true,
+            "example": null
+          },
+          "cutoutImageUrl": {
+            "type": "string",
+            "example": "https://img.gilnyang.com/cutout/6d3f.webp",
+            "nullable": true
+          },
+          "artBgUrl": {
+            "type": "string",
+            "example": null,
+            "nullable": true
+          },
+          "bodyBgUrl": {
+            "type": "string",
+            "example": null,
+            "nullable": true
+          },
+          "suggested": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestedCatInfoDto"
+              }
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "분석 결과 만료 시각 (ISO 8601)",
+            "example": "2026-12-03T15:12:00+09:00"
+          }
+        },
+        "required": [
+          "analysisId",
+          "status",
+          "expiresAt"
+        ]
+      },
+      "PostCatAnalysisCancelResponseDto": {
+        "type": "object",
+        "properties": {
+          "cancelled": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "cancelled"
+        ]
+      },
       "NeighborhoodSearchItemDto": {
         "type": "object",
         "properties": {
@@ -3267,127 +3297,6 @@
         "required": [
           "regionCode",
           "regionName"
-        ]
-      },
-      "MapPinDto": {
-        "type": "object",
-        "properties": {
-          "catId": {
-            "type": "number",
-            "example": 101
-          },
-          "lat": {
-            "type": "number",
-            "example": 37.561,
-            "description": "위도. 약 500m 칸 안의 흐린 값"
-          },
-          "lng": {
-            "type": "number",
-            "example": 126.924,
-            "description": "경도. 약 500m 칸 안의 흐린 값"
-          },
-          "isCared": {
-            "type": "boolean",
-            "description": "내가 안부 챙기는 고양이인가요? (비로그인은 항상 false)"
-          }
-        },
-        "required": [
-          "catId",
-          "lat",
-          "lng",
-          "isCared"
-        ]
-      },
-      "GetMapPinsResponseDto": {
-        "type": "object",
-        "properties": {
-          "pins": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MapPinDto"
-            }
-          },
-          "truncated": {
-            "type": "boolean",
-            "description": "화면 안에 300개보다 많아서 잘렸나요?"
-          }
-        },
-        "required": [
-          "pins",
-          "truncated"
-        ]
-      },
-      "MapCatSummaryDto": {
-        "type": "object",
-        "properties": {
-          "catId": {
-            "type": "number",
-            "example": 101
-          },
-          "name": {
-            "type": "string",
-            "example": "치즈"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true,
-            "example": "화단 뒤에서 식빵 굽는 중"
-          },
-          "attribute": {
-            "type": "string",
-            "enum": [
-              "SUN",
-              "FOREST",
-              "WATER",
-              "MOON"
-            ],
-            "example": "SUN"
-          },
-          "earCut": {
-            "type": "string",
-            "enum": [
-              "YES",
-              "NONE",
-              "UNKNOWN"
-            ],
-            "example": "YES"
-          },
-          "isRare": {
-            "type": "boolean",
-            "example": false
-          },
-          "cutoutImageUrl": {
-            "type": "string",
-            "example": "https://img.gilnyang.com/cutout/101.webp"
-          },
-          "artBgUrl": {
-            "type": "string",
-            "nullable": true,
-            "example": null
-          }
-        },
-        "required": [
-          "catId",
-          "name",
-          "attribute",
-          "earCut",
-          "isRare",
-          "cutoutImageUrl"
-        ]
-      },
-      "GetMapCatsResponseDto": {
-        "type": "object",
-        "properties": {
-          "cats": {
-            "description": "화면 중심에서 가까운 순, 최대 20마리",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MapCatSummaryDto"
-            }
-          }
-        },
-        "required": [
-          "cats"
         ]
       },
       "FeedingSpotPinDto": {
@@ -4103,6 +4012,78 @@
           "memo"
         ]
       },
+      "NoticeItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "게시일시 (KST)"
+          },
+          "isRead": {
+            "type": "boolean",
+            "description": "현재 사용자의 공지 읽음 기록 존재 여부"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "createdAt",
+          "isRead"
+        ]
+      },
+      "GetNoticesResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NoticeItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": "number",
+            "nullable": true,
+            "description": "다음 묶음이 있으면 마지막 공지 ID"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "GetNoticeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "게시일시 (KST)"
+          },
+          "content": {
+            "type": "string",
+            "description": "HTML로 해석하지 않는 원문"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "createdAt",
+          "content"
+        ]
+      },
       "PostGuardianInviteCodesCheckDto": {
         "type": "object",
         "properties": {
@@ -4304,76 +4285,125 @@
           "neighborhoods"
         ]
       },
-      "NoticeItemDto": {
+      "MapPinDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "number"
+          "catId": {
+            "type": "number",
+            "example": 101
           },
-          "title": {
-            "type": "string"
+          "lat": {
+            "type": "number",
+            "example": 37.561,
+            "description": "위도. 약 500m 칸 안의 흐린 값"
           },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "게시일시 (KST)"
+          "lng": {
+            "type": "number",
+            "example": 126.924,
+            "description": "경도. 약 500m 칸 안의 흐린 값"
           },
-          "isRead": {
+          "isCared": {
             "type": "boolean",
-            "description": "현재 사용자의 공지 읽음 기록 존재 여부"
+            "description": "내가 안부 챙기는 고양이인가요? (비로그인은 항상 false)"
           }
         },
         "required": [
-          "id",
-          "title",
-          "createdAt",
-          "isRead"
+          "catId",
+          "lat",
+          "lng",
+          "isCared"
         ]
       },
-      "GetNoticesResponseDto": {
+      "GetMapPinsResponseDto": {
         "type": "object",
         "properties": {
-          "items": {
+          "pins": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/NoticeItemDto"
+              "$ref": "#/components/schemas/MapPinDto"
             }
           },
-          "nextCursor": {
-            "type": "number",
-            "nullable": true,
-            "description": "다음 묶음이 있으면 마지막 공지 ID"
+          "truncated": {
+            "type": "boolean",
+            "description": "화면 안에 300개보다 많아서 잘렸나요?"
           }
         },
         "required": [
-          "items",
-          "nextCursor"
+          "pins",
+          "truncated"
         ]
       },
-      "GetNoticeResponseDto": {
+      "MapCatSummaryDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "number"
+          "catId": {
+            "type": "number",
+            "example": 101
           },
-          "title": {
-            "type": "string"
-          },
-          "createdAt": {
+          "name": {
             "type": "string",
-            "format": "date-time",
-            "description": "게시일시 (KST)"
+            "example": "치즈"
           },
-          "content": {
+          "note": {
             "type": "string",
-            "description": "HTML로 해석하지 않는 원문"
+            "nullable": true,
+            "example": "화단 뒤에서 식빵 굽는 중"
+          },
+          "attribute": {
+            "type": "string",
+            "enum": [
+              "SUN",
+              "FOREST",
+              "WATER",
+              "MOON"
+            ],
+            "example": "SUN"
+          },
+          "earCut": {
+            "type": "string",
+            "enum": [
+              "YES",
+              "NONE",
+              "UNKNOWN"
+            ],
+            "example": "YES"
+          },
+          "isRare": {
+            "type": "boolean",
+            "example": false
+          },
+          "cutoutImageUrl": {
+            "type": "string",
+            "example": "https://img.gilnyang.com/cutout/101.webp"
+          },
+          "artBgUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": null
           }
         },
         "required": [
-          "id",
-          "title",
-          "createdAt",
-          "content"
+          "catId",
+          "name",
+          "attribute",
+          "earCut",
+          "isRare",
+          "cutoutImageUrl"
+        ]
+      },
+      "GetMapCatsResponseDto": {
+        "type": "object",
+        "properties": {
+          "cats": {
+            "description": "화면 중심에서 가까운 순, 최대 20마리",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapCatSummaryDto"
+            }
+          }
+        },
+        "required": [
+          "cats"
         ]
       },
       "ErrorResponseDto": {
