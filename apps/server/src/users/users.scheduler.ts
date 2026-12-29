@@ -24,6 +24,8 @@ export class UsersScheduler {
 
   //Cron: 정해진 시각에 정해진 일을 자동으로 시켜주는 도구
   //시간 읽는 법: 왼쪽 부터 분, 시, 일, 월, 요일 로 숫자가 들어감. * 는 아무때나 매번이라는 뜻
+  //timeZone: UTC를 기준으로 하기 때문에 서비스를 사용할 지역으로 맞춰줘야함
+  //logger는 CloudWatch에서 '만료된 재가입 차단 기록'을 검색하면 찾을 수 있다
   @Cron('0 3 * * *', { timeZone: SERVICE_TIME_ZONE })
   //크론 데코레이터 밑에 함수가 해당 시각에 자동으로 수행하는 일
   async removeExpiredRejoinBlocks(): Promise<void> {

@@ -121,6 +121,8 @@ export class UsersRepository {
   }
 
   // Cron ③: 14일이 지난(만료된) 재가입 차단 기록을 지우고 지운 개수를 돌려줘요.
+  //'14일이 지났다': WithdrawnRejoinBlock 테이블의 expiresAt 컬럼이 지금 날짜보다 작은 것(lte: less than)
+  //반환값: 실행된 행 개수 반환 ->  다른 메서드와 동일하게 행 개수를 반환
   async removeExpiredRejoinBlocks(now: Date): Promise<number> {
     return this.prisma.db.orm.public.WithdrawnRejoinBlock.where((b) =>
       b.expiresAt.lte(now),

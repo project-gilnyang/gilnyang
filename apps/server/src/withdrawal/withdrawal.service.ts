@@ -59,6 +59,7 @@ export class WithdrawalService {
   async withdraw(userId: number): Promise<void> {
     const salt = this.config.get('WITHDRAWAL_HASH_SALT', { infer: true });
 
+    //트랜잭션 열기
     await this.prisma.db.transaction(async (tx: Tx) => {
       // 1) 내 행을 잠그고 상태 확인. 익명화하면 소셜 정보가 사라지므로 해시에 쓸 값을 먼저 읽어 둬요.
       const user = await this.repository.lockUser(tx, userId);
@@ -110,6 +111,7 @@ export class WithdrawalService {
     const prefix = `private/profile/${userId}/`;
 
     if (currentKey?.startsWith(prefix)) {
+      //currentKey에 해당하는 파일 1개를 찾아 삭제
       try {
         const failed = await this.s3Storage.deleteObjects('private', [currentKey]);
         if (failed.length > 0) {
@@ -120,6 +122,7 @@ export class WithdrawalService {
       }
     }
 
+    //prefix에 해당하는 경로의 폴더 째로 삭제
     try {
       const failed = await this.s3Storage.deleteByPrefix('private', prefix);
       if (failed.length > 0) {

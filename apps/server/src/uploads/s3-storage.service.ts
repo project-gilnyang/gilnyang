@@ -121,7 +121,10 @@ export class S3StorageService {
     let continuationToken: string | undefined;
 
     do {
+      //this.client.send(): s3 client 객체로 aws와 통신하는 도구, await를 붙여야됨
       const listed = await this.client.send(
+        //ListObjectsV2Command: 파일 목록을 보여달라는 요청 커맨드
+        //ContinuationToken: s3가 넣어주는 값을 받는 변수, 책갈피 같은 역할
         new ListObjectsV2Command({
           Bucket: bucket,
           Prefix: prefix,
@@ -129,11 +132,16 @@ export class S3StorageService {
         }),
       );
 
+      //listed.Contents: s3가 돌려주는 정보로 [] 형태로 들어있다
+      //이를 flatMap으로 안에 데이터를 꺼낸다 -> 꺼낸 데이터 하나가 objecct가 됨
+      //object에 key가 있으면 []안에 추가로 쭉쭉 담음 -> 결과는 사진파일이 있는 키만 쭉 담김
+      //예) keys = ['private/profile/42/a.webp', 'private/profile/42/b.webp']
       const keys = (listed.Contents ?? []).flatMap((object) => (object.Key ? [object.Key] : []));
       failedKeys.push(...(await this.deleteObjects(visibility, keys)));
 
+      //책갈피 다음 쪽이 더있나?  있으면 다음 책갈피로 저장  : 없으면 비움
       continuationToken = listed.IsTruncated ? listed.NextContinuationToken : undefined;
-    } while (continuationToken);
+    } while (continuationToken); //책갈피가 있으면 진행, 없으면 끝
 
     return failedKeys;
   }

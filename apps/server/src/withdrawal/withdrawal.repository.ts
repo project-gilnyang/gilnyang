@@ -23,7 +23,7 @@ export class WithdrawalRepository {
       .first();
   }
 
-  // users 익명화: 개인정보 칸을 비우고 행은 남겨요(정책 01 §6.7 표).
+  // users 익명화: 개인정보 칸을 비우고(null로 변경) 행은 남겨요(정책 01 §6.7 표).
   // ACTIVE일 때만 바꾸고, 바뀐 행 수를 돌려줘요(0이면 그새 상태가 바뀐 거예요).
   anonymize(tx: Tx, userId: number) {
     return tx.orm.public.User.where({ id: userId, status: 'ACTIVE' }).updateAndCount({
@@ -36,11 +36,13 @@ export class WithdrawalRepository {
     });
   }
 
-  // 재가입 차단 기록: 같은 해시가 이미 있으면(예전 기록이 아직 안 지워진 경우) 만료일만 새로 잡아요.
+  // 재가입 차단 기록 저장: 같은 해시가 이미 있으면(예전 기록이 아직 안 지워진 경우) 만료일 expiresAt 값만 바꿈
   saveRejoinBlock(tx: Tx, rejoinBlockHash: string, expiresAt: Date) {
     return tx.orm.public.WithdrawnRejoinBlock.upsert({
       create: { rejoinBlockHash, expiresAt },
       update: { expiresAt },
+      //conflictOn: {}안에 들어가는 컬럼의 값과 동일한 데이터가 들어오는지 확인하는 옵션
+      //여기에는 DB의 UNIQUE 제약으로 정해진 컬럼을 정확히 넣어야된다. (틀리면 DB 유니크 오류)
       conflictOn: { rejoinBlockHash },
     });
   }
