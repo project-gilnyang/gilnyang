@@ -9,6 +9,7 @@
 import {
   DeleteObjectsCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -100,6 +101,39 @@ export class S3StorageService {
         failedKeys.push(...errors.flatMap((error) => (error.Key ? [error.Key] : [])));
       }
     }
+
+    return failedKeys;
+  }
+
+  /**
+   * 폴더처럼 쓰는 접두사(prefix) 아래 파일을 모두 지우고 **지우지 못한 키**를 돌려준다(A 탈퇴가 사용).
+   * S3에는 폴더가 없어서 목록을 조회(ListObjectsV2)한 뒤 deleteObjects로 지운다.
+   * - 실수로 버킷 전체나 넓은 범위를 지우지 않도록 `/`로 끝나는 접두사만 받는다.
+   * - 목록 조회에 `s3:ListBucket` 권한이 필요하다. 권한이 없으면 AWS 오류를 그대로 던진다(호출하는 쪽이 처리).
+   */
+  async deleteByPrefix(visibility: BucketVisibility, prefix: string): Promise<string[]> {
+    if (!prefix.endsWith('/') || prefix.length < 2) {
+      throw new Error('deleteByPrefix의 prefix는 "폴더/" 모양이어야 해요.');
+    }
+
+    const bucket = this.getBucketName(visibility);
+    const failedKeys: string[] = [];
+    let continuationToken: string | undefined;
+
+    do {
+      const listed = await this.client.send(
+        new ListObjectsV2Command({
+          Bucket: bucket,
+          Prefix: prefix,
+          ContinuationToken: continuationToken,
+        }),
+      );
+
+      const keys = (listed.Contents ?? []).flatMap((object) => (object.Key ? [object.Key] : []));
+      failedKeys.push(...(await this.deleteObjects(visibility, keys)));
+
+      continuationToken = listed.IsTruncated ? listed.NextContinuationToken : undefined;
+    } while (continuationToken);
 
     return failedKeys;
   }
