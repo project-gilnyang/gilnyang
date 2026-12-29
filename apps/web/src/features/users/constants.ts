@@ -8,7 +8,9 @@
 /** MY 홈에서 이동하는 주소예요. 다른 담당 화면은 주소로만 연결해요(features끼리 import하지 않음). */
 export const MY_HREF = {
   home: '/',
-  /** 프로필 수정 `MY5`(A, 다음 단계) */
+  /** MY 홈(`MY1`~`MY4`). 프로필 수정에서 돌아갈 때 써요. */
+  me: '/me',
+  /** 프로필 수정 `MY5`~`MY6`(A) */
   profile: '/me/profile',
   /** 알림함 `MY9`(A) */
   notifications: '/notifications',
@@ -101,3 +103,16 @@ export const WITHDRAW_MODAL = {
 export const LOGOUT_FAILED_MESSAGE = '로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요.';
 export const WITHDRAW_FAILED_MESSAGE = '탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.';
 export const PROFILE_LOAD_FAILED = '내 정보를 불러오지 못했어요';
+
+/** 프로필 수정(`MY5`~`MY6`) 문구예요. 시안(Figma `351:508` · `360:590` · `351:520` · `402:617`) 그대로예요. */
+export const PROFILE_EDIT = {
+  title: '프로필 수정',
+  photoLabel: '프로필 사진',
+  nicknameLabel: '닉네임',
+  helper: '한글·영문·숫자·밑줄(_)로 2~10자까지 쓸 수 있어요.',
+  /** 서버가 400 `NICKNAME_UNAVAILABLE`로 거절했을 때(중복 · 금칙어) */
+  unavailable: '이미 사용 중이거나 쓸 수 없는 닉네임이에요.',
+  save: '저장',
+  /** 네트워크 오류 등 그 밖의 저장 실패(`MY5-3`) */
+  saveFailed: '저장하지 못했어요. 다시 시도해 주세요.',
+} as const;

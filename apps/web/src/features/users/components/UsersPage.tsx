@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — MY 홈 화면 조합 (`MY1`~`MY4` · 로그아웃 `MY12` · 탈퇴 `MY13`)
 // 📍 이 파일: apps/web/src/features/users/components/UsersPage.tsx
-// 🔨 상태: 구현(2026-12-29) — API 연결(useMyHome) + 화면(MyHomeView) + 확인 모달(AccountModals). 프로필 수정(`MY5`)은 다음 단계.
+// 🔨 상태: 구현(2026-12-29) — API 연결(useMyHome) + 화면(MyHomeView) + 확인 모달(AccountModals).
 // 🔗 협력 및 연결 — hooks/useUsers.ts, MyHomeView.tsx, AccountModals.tsx
 // 📚 근거 — 정책 01 §6.4 · §6.7
 // ══════════════════════════════════════════════════════════════
