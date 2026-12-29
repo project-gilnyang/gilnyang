@@ -119,4 +119,11 @@ export class UsersRepository {
   async findByIdInTx(tx: Tx, userId: number) {
     return tx.orm.public.User.first({ id: userId });
   }
+
+  // Cron ③: 14일이 지난(만료된) 재가입 차단 기록을 지우고 지운 개수를 돌려줘요.
+  async removeExpiredRejoinBlocks(now: Date): Promise<number> {
+    return this.prisma.db.orm.public.WithdrawnRejoinBlock.where((b) =>
+      b.expiresAt.lte(now),
+    ).deleteAndCount();
+  }
 }
