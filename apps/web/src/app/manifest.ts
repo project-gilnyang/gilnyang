@@ -14,6 +14,15 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: 'ko-KR',
     theme_color: colors.bg.brandSolid,
     background_color: colors.bg.layerDefault,
-    // 전용 앱 아이콘(192·512·maskable·apple-touch) 준비 후 연결
+    icons: [
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      {
+        src: '/icons/icon-maskable-512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'maskable',
+      },
+    ],
   };
 }
