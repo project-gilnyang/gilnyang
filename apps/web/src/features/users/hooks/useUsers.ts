@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — Orval 훅 조합 및 화면 로직
 // 📍 이 파일: apps/web/src/features/users/hooks/useUsers.ts
-// 🔨 상태: 구현(2026-12-29) — MY 홈(`MY1`~`MY4`) · 로그아웃(`MY12`) · 탈퇴(`MY13`). 프로필 수정(`MY5`)은 다음 단계.
+// 🔨 상태: 구현(2026-12-29) — MY 홈(`MY1`~`MY4`) · 로그아웃(`MY12`) · 탈퇴(`MY13`).
 // 🔗 협력 및 연결 — components/UsersPage.tsx가 부르고, 자동 생성 훅 useGetMe(`GET /me`)·
 //    useGetNotificationsUnreadCount(`GET /notifications/unread-count`)·usePostAuthLogout·useDeleteUsersMe를 써요.
 // 📚 근거 — 01 §6.7(로그아웃: 캐시를 비우고 비로그인 홈 `①`, 스낵바 없음 / 탈퇴: 커밋 → 쿠키 삭제 → 비로그인 홈 `①`),
