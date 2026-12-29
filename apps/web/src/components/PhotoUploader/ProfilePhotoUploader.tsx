@@ -18,11 +18,13 @@ import { CameraIcon } from '@heroicons/react/24/solid';
 import { BottomSheet, Button } from '@gilnyang/ui';
 
 import * as s from './ProfilePhotoUploader.css';
-import { PHOTO_ACCEPT, usePhotoUpload, type ExistingPhoto } from './usePhotoUpload';
+import { PHOTO_ACCEPT, usePhotoUpload } from './usePhotoUpload'; //A: ExistingPhoto 타입을 사용하지 않아 지웠습니다
 
 export interface ProfilePhotoUploaderProps {
-  /** 지금 프로필 사진. 없으면 기본 이미지 🐱. 처음 그릴 때만 읽는다 */
-  initialPhoto?: ExistingPhoto | null;
+  /** 지금 프로필 사진. 없으면 기본 이미지 🐱. 처음 그릴 때만 읽는다
+   * A: `key`를 옵셔널로 변경했습니다. `GET /me`가 S3 키 없이 서명 URL만 줘서, 없으면 url을 키 이름표로 씁니다
+   */
+  initialPhoto?: { key?: string; url: string } | null;
   /** 사진이 바뀌면 새 S3 키, `기본 이미지로 바꾸기`면 `null` */
   onChange: (key: string | null) => void;
   /** 업로드 중이면 true. `저장` 버튼 비활성에 쓴다 */
@@ -39,7 +41,7 @@ export interface ProfilePhotoUploaderProps {
  * @example 프로필 수정 (`MY5`)
  * ```tsx
  * <ProfilePhotoUploader
- *   initialPhoto={me.profileImage ? { key: me.profileImageKey, url: me.profileImage } : null}
+ *   initialPhoto={me.profileImageUrl ? { url: me.profileImageUrl } : null} // `GET /me`는 키 없이 서명 URL만 줘요
  *   onChange={(key) => setValue('profileImageKey', key, { shouldDirty: true })}
  *   onUploadingChange={setUploading}
  *   onError={showSnackbar}
@@ -60,7 +62,10 @@ export function ProfilePhotoUploader({
   const { items, uploading, select, clear } = usePhotoUpload({
     maxCount: 1,
     purpose: 'PROFILE',
-    initialPhotos: initialPhoto ? [initialPhoto] : undefined,
+    //A: `GET /me`는 키 없이 서명 주소만 줘서, 키가 없으면 주소를 이름표로 쓴다(비어 있으면 삭제를 알아채지 못함)
+    initialPhotos: initialPhoto
+      ? [{ ...initialPhoto, key: initialPhoto.key ?? initialPhoto.url }]
+      : undefined,
     onChange: (keys) => onChange(keys[0] ?? null),
     onUploadingChange,
     onError,
