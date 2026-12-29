@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 공개 export 진입점
 // 📍 이 파일: apps/web/src/features/notifications/index.ts
-// 🔨 상태: 구현(2026-12-30) — 알림함 `MY9`·`MY9-2`·`MY10`, 탭바 알림 점.
+// 🔨 상태: 구현(2026-12-29) — 알림함 `MY9`·`MY9-2`·`MY10`, 탭바 알림 점.
 // 🔗 협력 및 연결 — app/(app)/notifications/page.tsx, components/TabBarNavigation.tsx(E)가 불러요.
 // 📚 근거 — 00 공통, 01 담당 정책(§6.5), 06 API, 07 기술
 //
