@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — 비즈니스 정책
 // 📍 이 파일: apps/server/src/invite-codes/invite-codes.service.ts
-// 🔨 상태: generate(발급 및 저장) · check(D 작성) · consume 구현. MY14·MY15 API는 후속.
+// 🔨 상태: generate(발급 및 저장) · check(D 작성) · consume 구현. MY14·MY15 API는 MyInviteCodesService에서 연결.
 // 🔗 협력 및 연결 — invite-codes.repository.ts, invite-codes.module.ts, notifications/notifications.service.ts, common/transaction/after-commit.ts
 // 📚 근거 — 05 §6.8(`consume`), 00 §6.5(계약 함수 표), 01 §6.5(`INVITE_USED` 문구 · 이동), 01 §6.7, 04 §6.15(승급 A).
 //

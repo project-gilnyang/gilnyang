@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — DB 접근
 // 📍 이 파일: apps/server/src/invite-codes/invite-codes.repository.ts
-// 🔨 상태: generate(발급 및 저장) · check(D 작성) · consume 구현. MY14·MY15 API는 후속.
+// 🔨 상태: generate(발급 및 저장) · check(D 작성) · consume 구현. MY14·MY15 조회 연결.
 // 🔗 협력 및 연결 — invite-codes.service.ts, invite-codes.module.ts, database/prisma.service.ts
 // 📚 근거 — 05 §6.8(`consume`), 00 §6.5(남의 테이블은 읽기만), 01 §6.7(탈퇴한 발급자 코드).
 //
@@ -18,6 +18,21 @@ import type { InviteCodeIssuer } from './invite-code-generator.js';
 
 @Injectable()
 export class InviteCodesRepository {
+  issuedCount(tx: Tx, userId: number) {
+    return tx.orm.public.User.where({ id: userId }).select('inviteCodeIssuedCount').first();
+  }
+
+  async listMine(tx: Tx, userId: number) {
+    return await tx.orm.public.InviteCode.where({ issuerType: 'USER', issuerUserId: userId })
+      .select('code', 'status', 'createdAt')
+      .orderBy([(c) => c.createdAt.asc(), (c) => c.id.asc()])
+      .all();
+  }
+
+  issuedAt(tx: Tx, id: number) {
+    return tx.orm.public.InviteCode.where({ id }).select('createdAt').first();
+  }
+
   async tryInsert(tx: Tx, code: string, issuer: InviteCodeIssuer) {
     const insert =
       issuer.issuerType === 'ADMIN'

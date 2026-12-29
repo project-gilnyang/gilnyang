@@ -5,6 +5,7 @@ export * from './cats/cats.zod';
 export * from './feeding-sos/feeding-sos.zod';
 export * from './feeding-spots/feeding-spots.zod';
 export * from './guardian/guardian.zod';
+export * from './invite-codes/invite-codes.zod';
 export * from './maintenance/maintenance.zod';
 export * from './map/map.zod';
 export * from './me/me.zod';

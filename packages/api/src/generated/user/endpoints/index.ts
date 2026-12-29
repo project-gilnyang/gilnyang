@@ -5,6 +5,7 @@ export * from './cats/cats';
 export * from './feeding-sos/feeding-sos';
 export * from './feeding-spots/feeding-spots';
 export * from './guardian/guardian';
+export * from './invite-codes/invite-codes';
 export * from './maintenance/maintenance';
 export * from './map/map';
 export * from './me/me';

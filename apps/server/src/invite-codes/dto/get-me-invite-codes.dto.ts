@@ -1,11 +1,18 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — 요청·응답 DTO
-// 📍 이 파일: apps/server/src/invite-codes/dto/get-me-invite-codes.dto.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — post-me-invite-codes.dto.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// GET /api/v1/me/invite-codes | 가드 M, A, G, S
-// 내 코드 + 발급 수 (사용자 비공개)
-// class-validator + Swagger @ApiProperty; 실제 필드/타입은 담당 정책 §8 확인. 이모지 길이는 GraphemeLength.
-export {};
+// 담당 E · MY14·MY15 수호집사 초대 코드 (정책 05 §6.8)
+import { ApiProperty } from '@nestjs/swagger';
+
+export class MyInviteCodeItemDto {
+  @ApiProperty() code: string;
+  @ApiProperty({ enum: ['UNUSED', 'USED'] }) status: 'UNUSED' | 'USED';
+  @ApiProperty({ format: 'date-time', description: '발급 시각 (KST)' }) createdAt: string;
+}
+
+export class GetMeInviteCodesResponseDto {
+  @ApiProperty({
+    type: [MyInviteCodeItemDto],
+    description: '본인이 발급한 순서. 사용한 회원 정보는 제공하지 않는다.',
+  })
+  items: MyInviteCodeItemDto[];
+  @ApiProperty({ minimum: 0, maximum: 3, description: '사용된 코드를 포함한 평생 누적 발급 수' })
+  issuedCount: number;
+}
