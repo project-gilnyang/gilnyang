@@ -1,13 +1,53 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: A — 화면 조합
+// 👤 담당: A — MY 홈 화면 조합 (`MY1`~`MY4` · 로그아웃 `MY12` · 탈퇴 `MY13`)
 // 📍 이 파일: apps/web/src/features/users/components/UsersPage.tsx
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — UsersPage.css.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 탈퇴 익명화 및 14일 재가입 차단; 다른 담당의 삭제 함수 호출. Cron ③은 매일 03:00 KST.
-// DELETE /api/v1/users/me | 가드 M, A, S | 탈퇴 (익명화 · 14일 해시 · B · C · D · E 함수 호출)
-// GET /api/v1/me | 가드 M, A, S | 내 정보 + 최근 승급 신청 상태 (`MY1`~`MY4`)
-// PATCH /api/v1/me/profile | 가드 M, A, S | 닉네임 2~10자 · 사진. 중복 · 금칙어 → `MY6`
-// 서버 상태 TanStack Query; Zustand 화면 상태만, persist 금지. 자동 생성 API 직접 수정 금지.
-export {};
+// 🔨 상태: 구현(2026-12-29) — API 연결(useMyHome) + 화면(MyHomeView) + 확인 모달(AccountModals). 프로필 수정(`MY5`)은 다음 단계.
+// 🔗 협력 및 연결 — hooks/useUsers.ts, MyHomeView.tsx, AccountModals.tsx
+// 📚 근거 — 정책 01 §6.4 · §6.7
+// ══════════════════════════════════════════════════════════════
+'use client';
+
+import { useState } from 'react';
+
+import { enqueueSnackbar } from '@gilnyang/ui';
+
+import { LOGOUT_FAILED_MESSAGE, WITHDRAW_FAILED_MESSAGE } from '../constants';
+import { useMyHome } from '../hooks/useUsers';
+import type { MyHomeUser } from '../my-home';
+import { LogoutModal, WithdrawModal } from './AccountModals';
+import { MyHomeView, type MyHomeStatus } from './MyHomeView';
+
+export function UsersPage() {
+  const { me, hasUnread, logout, withdraw } = useMyHome();
+  const [modal, setModal] = useState<'logout' | 'withdraw' | null>(null);
+
+  // 처음 불러오는 중이면 loading, 데이터가 없는데 오류면 error예요(이미 받은 값이 있으면 다시 불러오다 실패해도 그대로 보여요).
+  const status: MyHomeStatus = me.data ? 'ready' : me.isError ? 'error' : 'loading';
+  const user: MyHomeUser | undefined = me.data;
+
+  return (
+    <>
+      <MyHomeView
+        status={status}
+        user={user}
+        hasUnread={hasUnread}
+        onRetry={() => void me.refetch()}
+        retrying={me.isFetching}
+        onLogout={() => setModal('logout')}
+        onWithdraw={() => setModal('withdraw')}
+      />
+      <LogoutModal
+        open={modal === 'logout'}
+        onOpenChange={(open) => !open && setModal(null)}
+        onConfirm={logout}
+        onError={() => enqueueSnackbar(LOGOUT_FAILED_MESSAGE)}
+      />
+      <WithdrawModal
+        open={modal === 'withdraw'}
+        onOpenChange={(open) => !open && setModal(null)}
+        onConfirm={withdraw}
+        onError={() => enqueueSnackbar(WITHDRAW_FAILED_MESSAGE)}
+      />
+    </>
+  );
+}

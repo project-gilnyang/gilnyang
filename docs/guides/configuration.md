@@ -666,6 +666,29 @@ A 담당 사용자 요청, Claude 작성·테스트, 브랜치 `feat/withdrawal`
 - **확인:** admin typecheck·lint·`next build`, 로컬 서버와 공용 개발 DB(SSM 터널)에 `login-as`로 들어가 브라우저(1440×900)에서 냥이·밥자리 목록, 검색, 작성자 필터, 냥이 상세, 삭제됨·숨김 밥자리 상세(지도 표시), 숨기기 모달 열고 닫기를 확인했다.
 - **미검증:** 실제 숨기기·숨김 풀기(공용 DB의 작성자에게 알림이 가서 실행하지 않음), 정지로 숨김 상세, 진행 중 SOS가 있는 밥자리, 좁은 화면, Safari. admin 화면 단위 테스트는 추가하지 않았다.
 
+### web MY 홈 `MY1`~`MY4` · 로그아웃 `MY12` · 탈퇴 확인 `MY13` (2026-12-29)
+
+A 담당 사용자 요청으로 Claude가 작성했다(브랜치 `feat/fe-my-home`). 서버 API는 모두 있어서 새 API 없이 화면만 만든다.
+
+| 파일                                          | 역할                                                                                    |
+| --------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `features/users/constants.ts`                 | 이동 주소, 승급 콜아웃 3종 문구, 로그아웃·탈퇴 모달 문구, 시안에 없는 실패 문구(제안값) |
+| `features/users/my-home.ts`                   | 표시 규칙(순수 함수): `pickCallout`(역할·최근 신청 상태 → 콜아웃), `providerLine`       |
+| `features/users/hooks/useUsers.ts`            | `useMyHome`: `GET /me`, `GET /notifications/unread-count`, 로그아웃·탈퇴 요청           |
+| `features/users/components/MyHomeView.tsx`    | 화면 모양(API 없이 받은 값만 그림). 실제 화면과 미리보기가 함께 씀                      |
+| `features/users/components/AccountModals.tsx` | `MY12`·`MY13` 확인 모달(공통 `Modal`에 문구·버튼 색만 정함)                             |
+| `features/users/components/UsersPage.tsx`     | API 연결 + 화면 + 모달 조합                                                             |
+| `features/users/components/UsersPage.css.ts`  | 스타일(Figma 값, 새 색 없음)                                                            |
+| `app/(app)/(tabs)/me/page.tsx`                | 라우트 연결                                                                             |
+| `app/ui-preview/my-home/*`                    | 개발 전용 미리보기(`/ui-preview/my-home`, development에서만)                            |
+
+- **콜아웃 규칙(정책 01 §6.4):** 수호집사는 없음. 집사는 최근 신청이 `PENDING`이면 `MY2`(노랑, 이동 `/guardian/apply`), `REJECTED`면 `MY3`(회색, `/care-logs`), 그 밖에는 `MY1`(초록, `/care-logs`). `/guardian/apply`는 D의 `PromotionBFlow`가 `GET /guardian/applications/me`로 심사 중인 신청을 찾으면 서약 단계를 건너뛰고 접수 완료 화면을 보여 준다(코드로 확인, 브라우저 미확인).
+- **로딩·오류:** 프로필·콜아웃 자리만 스켈레톤 또는 `내 정보를 불러오지 못했어요` + `다시 시도`. 고정 메뉴는 항상 보인다. 이미 받은 값이 있으면 다시 불러오다 실패해도 그대로 보여 준다.
+- **로그아웃·탈퇴 성공 처리:** 순서가 중요하다. ① `enabled: false`로 `GET /me`·`unread-count`를 더 부르지 않게 하고 ② `queryClient.clear()` ③ 홈으로 `replace`. 캐시를 비우자마자 이 화면이 다시 그려지면 `GET /me`가 401로 실패해 `ApiErrorHandlerBridge`가 로그인 안내와 `/login` 이동을 잘못 띄울 수 있어서다. 요청이 실패하면 오류를 그대로 던지고 공통 `Modal`이 `onError`로 알리며, 모달은 열린 채 남는다(다시 누를 수 있음).
+- **시안과 다른 점(사용자 확인 필요, 정책 미개정):** ① 노랑 콜아웃은 시안(`#FFF6E0`·`#6F5210`) 대신 `bg.warningWeak`·`fg.warningContrast`(새 색 추가 금지, 정책 00 §4.1), ② 메뉴 줄 높이 59px로 통일(시안의 `활동 동네`→`초대 코드`만 56px), ③ 탈퇴 모달 본문은 문단 4개(공통 `Modal`의 `description`은 줄바꿈이 안 되어서)이고 제목과의 간격 8px을 맞추려고 위로 8px 당김, ④ 벨 터치 영역 40px(아이콘은 24px, 시안 위치), ⑤ 소셜 제공사를 모르면 `로그인 중` 줄을 숨김(`dev` 시드 계정은 `개발용 계정으로 로그인 중`), ⑥ 실패 스낵바 문구 2개는 제안값.
+- **검증:** web typecheck·lint·Prettier 통과. 사용자가 실행 중인 개발 서버에서 `/ui-preview/my-home`(문구 10개 렌더링)·`/me`가 HTTP 200임을 확인했다(`next build`는 같은 폴더에서 개발 서버가 돌고 있어 실행하지 않음).
+- **미검증:** 브라우저에서 시안 비교(간격·색), 실제 로그인 상태의 집사·수호집사 화면과 심사 중·반려 화면(시드에 신청 기록이 없어 미리보기로 대체), 로그아웃·탈퇴의 실제 동작, 모바일 Safari, production build. 벨(`/notifications`)과 프로필 줄(`/me/profile`)이 가는 화면은 아직 없다(`MY9`·`MY5` 다음 작업).
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
