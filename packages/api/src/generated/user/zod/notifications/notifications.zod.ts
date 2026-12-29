@@ -31,15 +31,11 @@ export const GetNotificationsResponse = zod.object({
   "title": zod.string(),
   "targetName": zod.string(),
   "targetType": zod.union([zod.literal('SOS'),zod.literal('SPOT'),zod.literal('CAT'),zod.literal('MY_HOME'),zod.literal('INVITE_CODES'),zod.literal(null)]).nullable(),
-  "targetId": zod.looseObject({
-
-}).nullable(),
+  "targetId": zod.number().nullable(),
   "isRead": zod.boolean(),
   "createdAt": zod.string()
 })),
-  "nextCursor": zod.looseObject({
-
-}).nullable().describe('다음 페이지가 있으면 마지막 알림 ID, 없으면 null')
+  "nextCursor": zod.number().nullable().describe('다음 페이지가 있으면 마지막 알림 ID, 없으면 null')
 })
 
 /**

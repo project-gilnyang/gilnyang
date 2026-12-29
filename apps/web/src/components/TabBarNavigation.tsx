@@ -13,6 +13,8 @@ import { usePathname } from 'next/navigation';
 import { TabBar, type TabBarItemId } from '@gilnyang/ui';
 import { HomeIcon, SparklesIcon, UserIcon } from '@heroicons/react/24/solid';
 
+import { useHasUnreadNotification } from '@/features/notifications';
+
 import * as styles from './TabBarNavigation.css';
 
 /** B·D 협의에 따라 안부·돌봄 메뉴의 href와 활성 경로를 여기서 조정한다. */
@@ -38,6 +40,8 @@ function findActiveItem(pathname: string): TabBarItemId | undefined {
 export function TabBarNavigation() {
   const pathname = usePathname();
   const activeItem = findActiveItem(pathname);
+  // 훅은 조건문보다 먼저 불러야 해요. 안 읽은 알림(활동 + 공지)이 있으면 MY 탭에 빨간 점이 떠요.
+  const hasUnread = useHasUnreadNotification(activeItem !== undefined);
 
   if (!activeItem) return null;
 
@@ -52,7 +56,7 @@ export function TabBarNavigation() {
             care: { href: TAB_ROUTES.care.href, icon: <SparklesIcon /> },
             my: { href: TAB_ROUTES.my.href, icon: <UserIcon /> },
           }}
-          // A 담당 unread-count 구현이 연결되면 여기서 실제 상태를 전달한다. 현재는 기본값 false.
+          hasUnreadNotification={hasUnread}
           renderLink={(props) => <Link {...props} />}
           className={styles.bar}
         />

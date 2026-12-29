@@ -104,8 +104,20 @@ export class NotificationsRepository {
     return result.count;
   }
 
+  /**
+   * 안 읽은 공지 수. **내가 가입한 시각 이후에 올라온 공지만** 세요(사용자 결정, 정책 01 §6.5의 제안을 따름).
+   * 공지 목록에는 예전 공지도 보이지만, 새로 가입한 사람에게 예전 공지가 전부 "안 읽음"으로 잡혀
+   * 빨간 점이 계속 떠 있는 일을 막으려는 거예요. 가입 시각은 같은 시각의 공지까지 포함해요(>=).
+   * 삭제된 공지와 내가 이미 읽은 공지는 제외해요.
+   */
   async countUnreadNotices(userId: number): Promise<number> {
+    const user = await this.prisma.db.orm.public.User.where({ id: userId })
+      .select('createdAt')
+      .first();
+    if (!user) return 0; // 가드를 지난 사용자라 거의 없는 경우예요. 공지를 세지 않고 0으로 둬요.
+
     const result = await this.prisma.db.orm.public.Notice.where((n) => n.deletedAt.isNull())
+      .where((n) => n.createdAt.gte(user.createdAt))
       .where((n) => n.reads.none((r) => r.userId.eq(userId)))
       .aggregate((agg) => ({ count: agg.count() }));
 
