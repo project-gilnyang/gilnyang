@@ -8,8 +8,7 @@ import {
   type PostAdminInviteCodesBatchDto,
 } from '@gilnyang/api/admin';
 
-// 네트워크 단절 시 발급·폐기 요청이 대기열에 남지 않게 한다.
-const options = { mutation: { networkMode: 'always', retry: false } } as const;
+const options = { mutation: { retry: false } } as const;
 export function useInviteCodeMutations() {
   const router = useRouter();
   const client = useQueryClient();

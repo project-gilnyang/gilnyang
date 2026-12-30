@@ -1,4 +1,4 @@
-// 담당 E · A2 심사 요청만 오프라인에서도 대기열에 남기지 않는다.
+// 담당 E · A2 승급 심사 승인·반려 및 캐시 갱신.
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetGuardianApplicationsIdQueryKey,
@@ -8,12 +8,10 @@ import {
 } from '@gilnyang/api/admin';
 import { reviewFailure, type ReviewAction, type ReviewFailure } from '../utils/application-error';
 
-const options = { mutation: { networkMode: 'always' } } as const;
-
 export function useGuardianApplicationMutations(id: number) {
   const client = useQueryClient();
-  const approve = usePostGuardianApplicationsIdApprove(options);
-  const reject = usePostGuardianApplicationsIdReject(options);
+  const approve = usePostGuardianApplicationsIdApprove();
+  const reject = usePostGuardianApplicationsIdReject();
 
   async function review(action: ReviewAction): Promise<ReviewFailure | null> {
     let failure: ReviewFailure | null = null;

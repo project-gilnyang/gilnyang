@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — 앱 레이아웃 및 공통 Provider
 // 📍 이 파일: apps/admin/src/app/layout.tsx
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: 구현 완료 — 공통 테마·Noto Sans KR·AppProviders 적용 및 관리자 검색 차단(noindex, nofollow).
 // 🔗 협력 및 연결 — error.tsx, loading.tsx, not-found.tsx, page.tsx. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
