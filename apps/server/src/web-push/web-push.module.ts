@@ -22,13 +22,14 @@
 import { Module } from '@nestjs/common';
 import { WebPushController } from './web-push.controller.js';
 import { WebPushRepository } from './web-push.repository.js';
+import { WebPushSender } from './web-push.sender.js';
 import { WebPushService } from './web-push.service.js';
 
 // 🧭 이 모듈이 하는 일: web-push 폴더의 부품을 NestJS에 등록해요. 참고: notifications.module.ts
 
 @Module({
   controllers: [WebPushController],
-  providers: [WebPushRepository, WebPushService],
+  providers: [WebPushRepository, WebPushSender, WebPushService],
   exports: [WebPushService],
 })
 export class WebPushModule {}

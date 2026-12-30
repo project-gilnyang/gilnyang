@@ -1,10 +1,10 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 비즈니스 정책
 // 📍 이 파일: apps/server/src/notifications/notifications.service.ts
-// 🔨 상태: notify 구현(2026-12-18) — 알림함 저장만. 웹 푸시는 폴리싱 단계에 연결(미구현).
+// 🔨 상태: notify 구현(2026-12-18) — 알림함 저장. 웹 푸시 발송 연결(2026-12-30, 브랜치 feat/web-push-send).
 //          알림함 API용 list · markRead · getUnreadCount 구현(2026-12-19).
-//          sendNoticePush는 미구현이에요. 실제 DB 조회·저장은 아직 확인하지 않았어요(미검증).
-// 🔗 협력 및 연결 — notification.types.ts, notifications.repository.ts, common/transaction/after-commit.ts.
+//          sendNoticePush(공지 웹 푸시만) 구현(2026-12-30). 실제 푸시 서버 전송은 아직 확인하지 않았어요(미검증).
+// 🔗 협력 및 연결 — notification.types.ts, notifications.repository.ts, notification-push-payload.ts, web-push/web-push.service.ts, common/transaction/after-commit.ts.
 // 📚 근거 — 01 §3.8, §6.5(NotificationService), 00 §6.5.
 // ══════════════════════════════════════════════════════════════
 //
@@ -33,6 +33,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 import { toKst } from '@gilnyang/shared';
 
+import { WebPushService } from '../web-push/web-push.service.js';
 import type { GetNotificationsUnreadCountResponseDto } from './dto/get-notifications-unread-count.dto.js';
 import type {
   GetNotificationsQueryDto,
@@ -45,6 +46,7 @@ import type {
   NotificationType,
   NotifyInput,
 } from './notification.types.js';
+import { buildActivityPushPayload, buildNoticePushPayload } from './notification-push-payload.js';
 import { type NotificationRecord, NotificationsRepository } from './notifications.repository.js';
 
 /** 알림 목록 한 번에 주는 개수의 기본값 (안부 탭과 같은 20, 최대 50은 DTO가 검사해요) */
@@ -54,10 +56,13 @@ const DEFAULT_LIMIT = 20;
 export class NotificationService {
   readonly #logger = new Logger(NotificationService.name);
 
-  constructor(private readonly notificationsRepository: NotificationsRepository) {}
+  constructor(
+    private readonly notificationsRepository: NotificationsRepository,
+    private readonly webPushService: WebPushService,
+  ) {}
 
   /**
-   * 알림함(notifications)에 저장해요. 웹 푸시는 보내지 않아요.
+   * 알림함(notifications)에 저장하고, 저장했으면 웹 푸시도 이어서 보내요(알림을 켠 사용자만).
    * 받는 사람이 탈퇴했으면 조용히 건너뛰어요(정책 01 §6.7, PR #125 동시성 검토). 호출하는 쪽에는 알리지 않아요.
    * 호출하는 곳은 모두 afterCommit 안이라 건너뛰든 실패하든 이미 커밋된 작업은 되돌리지 않아요.
    */
@@ -70,7 +75,30 @@ export class NotificationService {
       );
       return;
     }
-    // TODO(A 폴리싱 단계): 여기서 웹 푸시를 이어서 보냄(01 §6.5). 저장했을 때(saved === true)만 보내요. 푸시 실패가 저장을 막지 않게 해요.
+    // 저장했을 때(saved === true)만 푸시를 보내요(탈퇴자는 푸시도 없어요). 푸시가 실패해도 저장은 이미 끝났어요.
+    try {
+      await this.webPushService.sendToUser(input.userId, buildActivityPushPayload(input));
+    } catch (error) {
+      this.#logger.error(
+        `웹 푸시 발송에 실패했어요 (userId=${input.userId}, type=${input.type})`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
+  }
+
+  /**
+   * 공지 웹 푸시만 보내요(알림함에는 넣지 않아요, 정책 01 §6.5). E의 어드민 공지 `A4`가 afterCommit 안에서 불러요.
+   * 알림을 켠 모든 활동 사용자에게 가며, 실패해도 공지 작성에는 영향이 없어요(로그만 남겨요).
+   */
+  async sendNoticePush(input: { noticeId: number; title: string }): Promise<void> {
+    try {
+      await this.webPushService.sendToAll(buildNoticePushPayload(input));
+    } catch (error) {
+      this.#logger.error(
+        `공지 웹 푸시 발송에 실패했어요 (noticeId=${input.noticeId})`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
   }
 
   /** 내 활동 알림 목록 (최신순, 커서). 리포지토리가 limit+1개를 주면 1개는 "다음 페이지가 있다"는 신호로만 써요. */

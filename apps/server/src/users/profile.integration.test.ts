@@ -262,6 +262,15 @@ describe('닉네임 금칙어·중복', () => {
   });
 });
 
+describe('GET /me는 응답을 캐시하지 않아요 (뒤로 가기에서 옛 값이 보이던 문제, 2026-12-30)', () => {
+  it('Cache-Control: private, no-store 헤더를 줘요', async () => {
+    const response = await fetch(`${baseUrl}/api/v1/me`, { headers: { cookie } });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+  });
+});
+
 describe('저장 성공', () => {
   it('닉네임만 바꾸면 닉네임만 UPDATE하고 S3는 건드리지 않아요, 응답은 GET /me와 같은 모양', async () => {
     const result = await patch({ nickname: '새닉네임' });

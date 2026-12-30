@@ -20,7 +20,7 @@
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
 
-import { Body, Controller, Get, HttpCode, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Patch, UseGuards } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UsersService } from './users.service.js';
 import { ProfileService } from './profile.service.js';
@@ -42,6 +42,8 @@ export class UsersController {
   //GET
   @Get()
   @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
+  // 내 정보는 바뀌는 값(알림 설정 등)이라 브라우저가 예전 응답을 다시 쓰지 않게 해요(뒤로 가기에서 옛 값이 보이던 문제, 2026-12-30)
+  @Header('Cache-Control', 'private, no-store')
   @ApiOperation({ summary: '내 정보 + 최근 승급 신청 상태' })
   @ApiOkResponse({ type: GetMeResponseDto })
   async getMe(@ReqUser() user: RequestUser): Promise<GetMeResponseDto> {

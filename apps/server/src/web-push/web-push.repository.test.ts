@@ -125,3 +125,132 @@ describe('WebPushRepository.setPushEnabled', () => {
     await expect(repository.setPushEnabled(tx, 7, true)).resolves.toBe(0);
   });
 });
+
+// ── 발송용 조회 (2026-12-30) ───────────────────────────────────────────────
+// 가짜 Prisma로는 SQL이 맞는지 못 봐요. 어떤 조건이 Prisma에 넘어가는지만 확인해요(미검증: 실제 SQL).
+
+/** 읽기 체인(where → select/orderBy/limit → first/all)을 흉내 내는 가짜예요. 모든 호출을 calls에 기록해요. */
+function makeChain(result: unknown) {
+  const calls: Array<[string, unknown[]]> = [];
+  const chain: Record<string, unknown> = {};
+  for (const name of ['where', 'select', 'orderBy', 'limit']) {
+    chain[name] = (...args: unknown[]) => {
+      calls.push([name, args]);
+      return chain;
+    };
+  }
+  chain.first = async () => result;
+  chain.all = async () => result;
+  return { chain, calls };
+}
+
+function repositoryWith(models: { User?: unknown; WebPushSubscription?: unknown }) {
+  const prisma = {
+    db: { orm: { public: models } },
+  } as unknown as PrismaService;
+  return new WebPushRepository(prisma);
+}
+
+describe('WebPushRepository.findTargetsByUser', () => {
+  it('푸시를 켠 ACTIVE 사용자면 그 사용자의 구독(endpoint·p256dh·auth)을 돌려줘요', async () => {
+    const user = makeChain({ pushEnabled: true, status: 'ACTIVE' });
+    const subs = makeChain([{ endpoint: 'e', p256dh: 'p', auth: 'a' }]);
+    const repository = repositoryWith({
+      User: { where: (...a: unknown[]) => (user.calls.push(['where', a]), user.chain) },
+      WebPushSubscription: {
+        where: (...a: unknown[]) => (subs.calls.push(['where', a]), subs.chain),
+      },
+    });
+
+    const targets = await repository.findTargetsByUser(7);
+
+    expect(targets).toEqual([{ endpoint: 'e', p256dh: 'p', auth: 'a' }]);
+    expect(user.calls[0]).toEqual(['where', [{ id: 7 }]]);
+    expect(subs.calls[0]).toEqual(['where', [{ userId: 7 }]]);
+  });
+
+  it('푸시를 끈 사용자면 구독이 있어도 빈 배열이고 구독 테이블은 조회하지 않아요', async () => {
+    const user = makeChain({ pushEnabled: false, status: 'ACTIVE' });
+    const subWhere = vi.fn();
+    const repository = repositoryWith({
+      User: { where: () => user.chain },
+      WebPushSubscription: { where: subWhere },
+    });
+
+    await expect(repository.findTargetsByUser(7)).resolves.toEqual([]);
+    expect(subWhere).not.toHaveBeenCalled();
+  });
+
+  it.each(['SUSPENDED', 'WITHDRAWN'])(
+    '푸시를 켜 뒀어도 %s 사용자면 빈 배열이고 구독 테이블은 조회하지 않아요',
+    async (status) => {
+      const user = makeChain({ pushEnabled: true, status });
+      const subWhere = vi.fn();
+      const repository = repositoryWith({
+        User: { where: () => user.chain },
+        WebPushSubscription: { where: subWhere },
+      });
+
+      await expect(repository.findTargetsByUser(7)).resolves.toEqual([]);
+      expect(subWhere).not.toHaveBeenCalled();
+    },
+  );
+
+  it('사용자가 없으면 빈 배열이에요', async () => {
+    const user = makeChain(undefined);
+    const repository = repositoryWith({
+      User: { where: () => user.chain },
+      WebPushSubscription: { where: vi.fn() },
+    });
+
+    await expect(repository.findTargetsByUser(7)).resolves.toEqual([]);
+  });
+});
+
+describe('WebPushRepository.findNoticeTargetsBatch', () => {
+  it('push_enabled=TRUE이고 ACTIVE인 사용자를 id 순서로 묶음만큼 읽어요', async () => {
+    const users = makeChain([{ id: 3 }, { id: 9 }]);
+    const subs = makeChain([{ endpoint: 'e', p256dh: 'p', auth: 'a' }]);
+    const repository = repositoryWith({
+      User: { where: (...a: unknown[]) => (users.calls.push(['where', a]), users.chain) },
+      WebPushSubscription: {
+        where: (...a: unknown[]) => (subs.calls.push(['where', a]), subs.chain),
+      },
+    });
+
+    const result = await repository.findNoticeTargetsBatch(2);
+
+    expect(users.calls[0]).toEqual(['where', [{ pushEnabled: true, status: 'ACTIVE' }]]);
+    expect(users.calls.find(([name]) => name === 'limit')?.[1]).toEqual([500]);
+    expect(result).toEqual({
+      targets: [{ endpoint: 'e', p256dh: 'p', auth: 'a' }],
+      lastUserId: 9,
+    });
+  });
+
+  it('읽을 사용자가 없으면 구독을 조회하지 않고 lastUserId는 null이에요', async () => {
+    const users = makeChain([]);
+    const subWhere = vi.fn();
+    const repository = repositoryWith({
+      User: { where: () => users.chain },
+      WebPushSubscription: { where: subWhere },
+    });
+
+    await expect(repository.findNoticeTargetsBatch(0)).resolves.toEqual({
+      targets: [],
+      lastUserId: null,
+    });
+    expect(subWhere).not.toHaveBeenCalled();
+  });
+});
+
+describe('WebPushRepository.deleteByEndpoint', () => {
+  it('endpoint 하나만 조건으로 걸어 지워요 (사용자 조건 없이, 푸시 서버가 알려 준 만료 구독)', async () => {
+    const deleteAndCount = vi.fn().mockResolvedValue(1);
+    const where = vi.fn().mockReturnValue({ deleteAndCount });
+    const repository = repositoryWith({ WebPushSubscription: { where } });
+
+    await expect(repository.deleteByEndpoint('https://push.example/x')).resolves.toBe(1);
+    expect(where).toHaveBeenCalledWith({ endpoint: 'https://push.example/x' });
+  });
+});
