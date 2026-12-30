@@ -28,6 +28,7 @@ function makeUser(overrides: Record<string, unknown> = {}) {
     role: 'BUTLER',
     status: 'ACTIVE',
     profileImageUrl: null,
+    pushEnabled: true,
     ...overrides,
   };
 }
@@ -131,6 +132,14 @@ describe('UsersService.getMe', () => {
       role: 'GUARDIAN_BUTLER',
       status: 'SUSPENDED',
     });
+  });
+
+  it('pushEnabled는 DB의 push_enabled 값 그대로 내려줘요(true·false 모두)', async () => {
+    const on = await setup({ user: makeUser({ pushEnabled: true }) }).service.getMe(USER_ID);
+    const off = await setup({ user: makeUser({ pushEnabled: false }) }).service.getMe(USER_ID);
+
+    expect(on.pushEnabled).toBe(true);
+    expect(off.pushEnabled).toBe(false);
   });
 
   it('nickname·provider가 null이면 빈 문자열로 맞춰요', async () => {

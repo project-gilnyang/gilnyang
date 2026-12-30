@@ -2618,6 +2618,10 @@
                 "$ref": "#/components/schemas/LatestApplicationDto"
               }
             ]
+          },
+          "pushEnabled": {
+            "type": "boolean",
+            "example": true
           }
         },
         "required": [
@@ -2627,7 +2631,8 @@
           "provider",
           "role",
           "status",
-          "latestApplication"
+          "latestApplication",
+          "pushEnabled"
         ]
       },
       "PatchMeProfileRequestDto": {

@@ -63,6 +63,7 @@ export class UsersService {
       latestApplication: application
         ? { status: application.status, createdAt: toKst(application.createdAt).format() }
         : null,
+      pushEnabled: user.pushEnabled,
     };
   }
 

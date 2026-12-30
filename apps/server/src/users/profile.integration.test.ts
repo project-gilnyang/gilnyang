@@ -140,6 +140,7 @@ beforeEach(() => {
     provider: 'naver',
     role: 'BUTLER',
     status: 'ACTIVE',
+    pushEnabled: true,
   });
   repository.findLatestApplication.mockResolvedValue(null);
   repository.lockProfile.mockResolvedValue({
@@ -277,6 +278,7 @@ describe('저장 성공', () => {
       role: 'BUTLER',
       status: 'ACTIVE',
       latestApplication: null,
+      pushEnabled: true,
     });
   });
 
