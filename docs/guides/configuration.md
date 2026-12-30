@@ -767,6 +767,13 @@ A 담당 사용자 요청으로 Claude가 작성했다(브랜치 `feat/fe-profil
 
 **거리 계산 테스트:** `packages/map`에 `vitest 5.1.2`·`vite 8.4.2`를 설치하고 `test` script를 추가했다(`packages/shared`와 같은 버전). `LocationPicker/distance.test.ts` 10개가 통과한다. 서버(PostGIS) 거리 계산과의 경계 차이는 다루지 않는다.
 
+### 홈 지도 로딩·오류 처리 (2026-12-30, C)
+
+브랜치 `fix/home-map-error-state`. `apps/web/src/features/map`만 바꿨고 서버·새 의존성·새 색은 없다. 다시 검색 실패는 마지막 성공 조건(범위·♡)으로 되돌리고 스낵바를, 첫 조회 실패는 스낵바 모양의 검은 막대에 `다시 시도`를 붙여 보인다(지도를 덜 가리도록 정책 05의 공통 `😿` 오류 화면 대신 씀, 2026-12-30 C 결정, 정책 미개정). 조회 3개에만 `networkMode: 'always'`를 줬다(기본값은 오프라인이면 조회를 멈춰 실패가 뜨지 않음). 내 위치는 `timeout` 10초를 넣고 권한 거부가 아닌 실패를 안내한다.
+
+- **확인:** web typecheck·lint·Prettier, 로컬 브라우저(375px)에서 XHR 실패를 흉내 내 다시 검색 실패(핀·목록·버튼 유지, 스낵바)와 재검색 성공, 첫 조회 중 표시, 첫 조회 실패 막대와 `다시 시도` 성공, 위치 실패 스낵바(`geolocation` 흉내).
+- **미검증:** 실제 오프라인, ♡ 필터 실패, 밥자리 조회만 실패, 실제 위치 시간 초과, 모바일 Safari. web에는 테스트 도구가 없어 단위 테스트는 없다.
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
