@@ -1,16 +1,48 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — vanilla-extract 스타일
-// 📍 이 파일: apps/admin/src/features/notices/components/NoticesPage.css.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — NoticesPage.tsx. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 어드민 담당 화면: A4 — 공지 관리
-// 상세 읽음 기록; 소프트 삭제; 등록 시 A sendNoticePush, 수정 시 재알림 없음.
-// GET /api/admin/v1/notices | 가드 Adm | 공지 목록
-// GET /api/admin/v1/notices/:id | 가드 Adm | 공지 상세
-// POST /api/admin/v1/notices | 가드 Adm | 등록 + 웹 푸시 (A `sendNoticePush`)
-// PATCH /api/admin/v1/notices/:id | 가드 Adm | 수정 (게시일 유지 · 재알림 없음)
-// DELETE /api/admin/v1/notices/:id | 가드 Adm | 소프트 삭제
-// 서버 상태 TanStack Query; Zustand 화면 상태만, persist 금지. 자동 생성 API 직접 수정 금지.
-export {};
+// 담당 E · A4 시안. 공통 표의 행 높이와 페이지네이션은 그대로 쓴다.
+import { style } from '@vanilla-extract/css';
+import { vars } from '@gilnyang/theme';
+
+export const header = style({
+  display: 'grid',
+  gap: vars.dimension.x1_5,
+  minHeight: 56,
+  marginBottom: vars.dimension.x10,
+  overflowWrap: 'anywhere',
+});
+
+export const title = style({ fontSize: 26, fontWeight: 700, lineHeight: '31px' });
+
+export const subtitle = style({
+  fontSize: 15,
+  lineHeight: '18px',
+  color: vars.color.fg.neutralMuted,
+});
+
+export const toolbar = style([
+  subtitle,
+  {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: vars.dimension.x4,
+    fontWeight: 500,
+  },
+]);
+
+export const writeButton = style({ minWidth: 116 });
+
+export const titleLink = style({
+  overflowWrap: 'anywhere',
+  whiteSpace: 'pre-wrap',
+  ':hover': { textDecoration: 'underline' },
+});
+
+export const email = style({ overflowWrap: 'anywhere' });
+
+export const viewLink = style({
+  color: vars.color.fg.neutralMuted,
+  fontSize: 14,
+  fontWeight: 500,
+  whiteSpace: 'nowrap',
+  ':hover': { textDecoration: 'underline' },
+});

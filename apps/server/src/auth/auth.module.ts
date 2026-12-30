@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — NestJS DI 연결
 // 📍 이 파일: apps/server/src/auth/auth.module.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: 구현. WebPushModule import 추가(2026-12-30, 로그아웃 때 웹 푸시 구독 삭제)
 // 🔗 협력 및 연결 — auth.controller.ts, auth.repository.ts, auth.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 7.1 어드민 로그인 `A1` · `adminAuthGuard`
@@ -33,12 +33,13 @@ import { OAuthStateService } from './oauth/oauth-state.service.js';
 import { OAuthLoginService } from './oauth/oauth-login.service.js';
 import { OAuthService } from './oauth/oauth.service.js';
 import { OAuthController } from './oauth/oauth.controller.js';
+import { WebPushModule } from '../web-push/web-push.module.js';
 
 // @Global: 가드(AuthGuard 등)가 TokenService·CookieService를 쓰기 때문이에요. 가드는 "가드를 붙인 컨트롤러의 모듈" 안에서
 // 만들어져서, 전역이 아니면 cats·uploads 같은 모든 모듈이 `imports: [AuthModule]`을 넣어야 해요(PrismaModule과 같은 이유).
 @Global()
 @Module({
-  imports: [JwtModule.register({})],
+  imports: [JwtModule.register({}), WebPushModule],
   controllers: [AuthController, OAuthController],
   providers: [
     TokenService,

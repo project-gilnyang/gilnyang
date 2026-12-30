@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — 라우팅 페이지 (제안 경로)
 // 📍 이 파일: apps/web/src/app/(app)/feeding-spots/[spotId]/page.tsx
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: 구현(2026-12-24) — 상세 화면 연결
 // 🔗 협력 및 연결 — 호출하는 모듈 및 담당 정책의 협업 계약 확인. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -12,7 +12,25 @@
 // PATCH /api/v1/feeding-spots/:spotId | 가드 M, A, G, S | 수정 (활성 SOS면 위치 변경 `400`)
 // DELETE /api/v1/feeding-spots/:spotId | 가드 M, A, G, S | 삭제 (쿼리 `expectedSosStatus=NONE\|OPEN\|ACCEPTED` → `409`, D 함수로 SOS 마감 · 오늘 기록 정리)
 // 화면: ⑥~⑩ · ㉞ 밥자리 상세
-// 실제 URL은 Figma 및 팀 확인 후 확정. 페이지에서 기능 컴포넌트 조합.
-export default function Page() {
-  return null;
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+
+import { SpotDetailPage } from '@/features/feeding-spots';
+
+export const metadata: Metadata = {
+  title: '밥자리 상세 | 길냥',
+};
+
+interface PageProps {
+  params: Promise<{ spotId: string }>;
+}
+
+export default async function Page({ params }: PageProps) {
+  const { spotId } = await params;
+  const id = Number(spotId);
+  if (!Number.isInteger(id) || id < 1) {
+    notFound();
+  }
+
+  return <SpotDetailPage spotId={id} />;
 }

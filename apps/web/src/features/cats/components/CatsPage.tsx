@@ -9,11 +9,12 @@
 // ══════════════════════════════════════════════════════════════
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { isAxiosError } from 'axios';
 
-import { GetCatsMineSort, type MyCatItemDto } from '@gilnyang/api/user';
+import { GetCatsMineSort, useGetMe, type MyCatItemDto } from '@gilnyang/api/user';
 import { CatCardArt } from '@gilnyang/cat-card';
 import { toKst } from '@gilnyang/shared';
-import { Button, EmptyState, ErrorState } from '@gilnyang/ui';
+import { Button, EmptyState, ErrorState, Skeleton } from '@gilnyang/ui';
 
 import { useMyCats } from '../hooks/useCats';
 import { clearPendingRevealCat, usePendingRevealCat } from '../stores/cat-reveal.store';
@@ -51,6 +52,9 @@ export function CatsPage() {
       onClose={clearPendingRevealCat}
     />
   ) : null;
+  const me = useGetMe({ query: { retry: false, staleTime: 60_000 } });
+  const isAuthenticated = Boolean(me.data);
+
   const {
     data,
     isError,
@@ -61,7 +65,7 @@ export function CatsPage() {
     isFetchNextPageError,
     fetchNextPage,
     refetch,
-  } = useMyCats(sort);
+  } = useMyCats(sort, isAuthenticated);
 
   const sentinelRef = useRef<HTMLDivElement>(null);
   const canLoadMore = hasNextPage && !isFetching && !isFetchNextPageError && !isPlaceholderData;
@@ -81,18 +85,51 @@ export function CatsPage() {
     return () => observer.disconnect();
   }, [canLoadMore, fetchNextPage]);
 
-  if (!data) {
+  if (me.isPending) {
+    return (
+      <>
+        <CatsLoadingSkeleton />
+        {revealOverlay}
+      </>
+    );
+  }
+
+  if (!isAuthenticated) {
+    const isUnauthenticated =
+      !me.isError || (isAxiosError(me.error) && me.error.response?.status === 401);
     return (
       <>
         <div className={styles.centerState}>
-          {isError ? (
-            <ErrorState onRetry={() => void refetch()} retrying={isFetching} />
+          {isUnauthenticated ? (
+            <div className={styles.loginPrompt}>
+              <span className={styles.loginIcon} aria-hidden="true">
+                🔒
+              </span>
+              <h2 className={styles.loginTitle}>로그인이 필요해요</h2>
+              <p className={styles.loginDesc}>로그인하면 내가 등록한 고양이 도감을 볼 수 있어요.</p>
+              <Link href="/login" className={styles.loginButton}>
+                로그인하기
+              </Link>
+            </div>
           ) : (
-            <p className={styles.stateText} role="status">
-              고양이 목록을 불러오는 중이에요...
-            </p>
+            <ErrorState onRetry={() => void me.refetch()} retrying={me.isFetching} />
           )}
         </div>
+        {revealOverlay}
+      </>
+    );
+  }
+
+  if (!data) {
+    return (
+      <>
+        {isError ? (
+          <div className={styles.centerState}>
+            <ErrorState onRetry={() => void refetch()} retrying={isFetching} />
+          </div>
+        ) : (
+          <CatsLoadingSkeleton />
+        )}
         {revealOverlay}
       </>
     );
@@ -213,5 +250,41 @@ function CatTile({ cat, onSelect }: { cat: MyCatItemDto; onSelect: () => void })
       <p className={styles.region}>{cat.regionName}</p>
       <p className={styles.date}>{toKst(cat.createdAt).format('YY.MM.DD')}</p>
     </button>
+  );
+}
+
+const SKELETON_TILE_KEYS = [0, 1, 2, 3] as const;
+
+function CatsLoadingSkeleton() {
+  return (
+    <div
+      className={styles.content}
+      role="status"
+      aria-busy="true"
+      aria-label="고양이 목록을 불러오는 중이에요"
+    >
+      <Skeleton width="100%" height={84} radius="r4" />
+      <div className={styles.skeletonRow}>
+        <Skeleton variant="text" width={72} height={19} />
+        <div className={styles.skeletonChips}>
+          <Skeleton width={65} height={33} radius="full" />
+          <Skeleton width={78} height={33} radius="full" />
+        </div>
+      </div>
+      <ul className={styles.grid} aria-hidden="true">
+        {SKELETON_TILE_KEYS.map((key) => (
+          <li key={key} className={styles.gridItem}>
+            <div className={styles.tile}>
+              <div className={styles.art}>
+                <Skeleton width="100%" height="100%" radius="r3_5" />
+              </div>
+              <Skeleton variant="text" width="75%" height={20} />
+              <Skeleton variant="text" width="55%" height={16} />
+              <Skeleton variant="text" width="45%" height={14} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

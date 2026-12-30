@@ -1,13 +1,89 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: A — 화면 조합
+// 👤 담당: A — 알림 설정 화면 조합 (`MY11`)
 // 📍 이 파일: apps/web/src/features/web-push/components/WebPushPage.tsx
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — WebPushPage.css.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// endpoint UPSERT; 로그아웃 시 해당 브라우저 구독 삭제.
-// POST /api/v1/me/push-subscriptions | 가드 M, A, S | 웹 푸시 구독 (`endpoint` UPSERT)
-// DELETE /api/v1/me/push-subscriptions | 가드 M, A | 구독 삭제
-// PATCH /api/v1/me/push-setting | 가드 M, A, S | 알림 받기 켜기 · 끄기
-// 서버 상태 TanStack Query; Zustand 화면 상태만, persist 금지. 자동 생성 API 직접 수정 금지.
-export {};
+// 🔨 상태: 구현(2026-12-30) — 머리말 + `알림 받기` 스위치 + 거부 안내 시트. 불러오는 중·오류도 여기서 그려요.
+// 🔗 협력 및 연결 — hooks/useWebPush.ts, WebPushPage.css.ts. 시트는 E의 `BottomSheet`를 써요.
+// 📚 근거 — 정책 01 §6.6, Figma `MY11` 351:603
+// ══════════════════════════════════════════════════════════════
+'use client';
+
+import { ChevronLeftIcon } from '@heroicons/react/24/outline';
+
+import { BottomSheet, Button, ErrorState, Skeleton } from '@gilnyang/ui';
+
+import { PERMISSION_SHEET, WEB_PUSH_TEXT } from '../constants';
+import { useWebPush } from '../hooks/useWebPush';
+import * as styles from './WebPushPage.css';
+
+export function WebPushPage() {
+  const { me, ready, checked, busy, iosHint, sheetOpen, closeSheet, toggle, goBack } = useWebPush();
+
+  return (
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <button type="button" className={styles.backButton} aria-label="뒤로 가기" onClick={goBack}>
+          <ChevronLeftIcon className={styles.backIcon} />
+        </button>
+        <h1 className={styles.title}>{WEB_PUSH_TEXT.title}</h1>
+      </header>
+
+      {me.isError ? (
+        <div className={styles.errorWrap}>
+          <ErrorState onRetry={() => void me.refetch()} retrying={me.isFetching} />
+        </div>
+      ) : (
+        <div className={styles.body}>
+          {ready ? (
+            <div className={styles.row}>
+              <div className={styles.labels}>
+                <p className={styles.label} id="web-push-label">
+                  {WEB_PUSH_TEXT.switchLabel}
+                </p>
+                <p className={styles.description} id="web-push-description">
+                  {WEB_PUSH_TEXT.switchDescription}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={checked}
+                aria-labelledby="web-push-label"
+                aria-describedby="web-push-description"
+                className={styles.switchTrack}
+                disabled={busy}
+                onClick={() => void toggle()}
+              >
+                <span className={styles.switchKnob} />
+              </button>
+            </div>
+          ) : (
+            <div className={styles.skeletonRow} aria-busy="true">
+              <div className={styles.skeletonLabels}>
+                <Skeleton variant="text" width={72} height={19} />
+                <Skeleton variant="text" width={260} height={16} />
+              </div>
+              <Skeleton width={48} height={28} radius="full" />
+            </div>
+          )}
+
+          <p className={styles.note}>{WEB_PUSH_TEXT.note}</p>
+          {iosHint ? <p className={styles.iosHint}>{WEB_PUSH_TEXT.iosHint}</p> : null}
+        </div>
+      )}
+
+      <BottomSheet
+        open={sheetOpen}
+        onOpenChange={closeSheet}
+        title={PERMISSION_SHEET.title}
+        description={PERMISSION_SHEET.description}
+        footer={
+          <Button fullWidth onClick={closeSheet}>
+            {PERMISSION_SHEET.confirm}
+          </Button>
+        }
+      >
+        <p className={styles.hint}>{PERMISSION_SHEET.hint}</p>
+      </BottomSheet>
+    </div>
+  );
+}

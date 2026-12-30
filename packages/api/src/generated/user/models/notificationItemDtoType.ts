@@ -10,6 +10,7 @@ export type NotificationItemDtoType = typeof NotificationItemDtoType[keyof typeo
 
 
 export const NotificationItemDtoType = {
+  SOS_CREATED: 'SOS_CREATED',
   SOS_ACCEPTED: 'SOS_ACCEPTED',
   SOS_REOPENED: 'SOS_REOPENED',
   SOS_TIME_PASSED: 'SOS_TIME_PASSED',

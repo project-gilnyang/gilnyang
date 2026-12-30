@@ -1,13 +1,29 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: A — Orval 훅 조합 및 화면 로직
+// 👤 담당: A — 어드민 `A5` 점검 설정 조회(Orval 훅 조합)
 // 📍 이 파일: apps/admin/src/features/maintenance/hooks/useMaintenance.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — 호출하는 모듈 및 담당 정책의 협업 계약 확인. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 구현(2026-12-24)
+// 🔗 협력 및 연결 — components/MaintenancePage.tsx(화면 조합), hooks/useMaintenanceForm.ts(폼·저장)
+// 📚 근거 — 01 §7.3(`A5`), 07 §4(서버 상태는 TanStack Query)
 //
-// 어드민 담당 화면: A5 — 서비스 점검
-// 사용자 GET 점검 및 어드민 전체는 점검 가드 예외.
-// GET /api/admin/v1/maintenance | 가드 Adm | 점검 설정
-// PUT /api/admin/v1/maintenance | 가드 Adm | 점검 저장 (즉시 적용)
-// 서버 상태 TanStack Query; Zustand 화면 상태만, persist 금지. 자동 생성 API 직접 수정 금지.
-export {};
+// 이 파일이 하는 일
+//   `GET /api/admin/v1/maintenance`로 현재 점검 설정을 불러와요(폼의 초기값, 맨 위 "점검 중" 안내에 써요).
+//   저장에 성공하면 useMaintenanceForm이 같은 캐시를 새 값으로 바꿔서 이 값도 함께 바뀌어요.
+'use client';
+
+import { useGetMaintenance } from '@gilnyang/api/admin';
+
+export function useMaintenance() {
+  // retry를 끈 이유: 기본값(3번 재시도)이면 서버가 응답하지 않을 때 화면이 한참 "불러오는 중"으로 남아요.
+  //여기서 data는 현재 서버의 상태를 조회한 값
+  const { data, isPending, isError, isFetching, refetch } = useGetMaintenance({
+    query: { retry: false },
+  });
+
+  return {
+    saved: data ?? null,
+    isLoading: isPending,
+    isError: isError && !data,
+    isRetrying: isFetching,
+    retry: () => void refetch(),
+  };
+}

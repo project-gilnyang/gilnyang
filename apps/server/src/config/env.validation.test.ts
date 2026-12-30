@@ -16,6 +16,9 @@ const validEnv = {
   NAVER_REDIRECT_URI: 'http://localhost:3000/api/v1/auth/oauth/naver/callback',
   OAUTH_STATE_SECRET: 'd'.repeat(32),
   WITHDRAWAL_HASH_SALT: 'w'.repeat(32),
+  VAPID_PUBLIC_KEY: 'test-vapid-public-key',
+  VAPID_PRIVATE_KEY: 'test-vapid-private-key',
+  VAPID_SUBJECT: 'mailto:test@example.com',
 };
 
 // validEnv에서 이름 하나만 뺀 값이에요.
@@ -52,6 +55,14 @@ describe('envSchema 인증 설정', () => {
     const result = envSchema.parse({ ...validEnv, AUTH_COOKIE_PREFIX_ENABLED: 'false' });
 
     expect(result.AUTH_COOKIE_PREFIX_ENABLED).toBe(false);
+  });
+
+  it("SIGNUP_ENABLED는 'true'·'false'를 불리언으로 바꾸고, 없거나 비면 undefined예요", () => {
+    expect(envSchema.parse({ ...validEnv, SIGNUP_ENABLED: 'true' }).SIGNUP_ENABLED).toBe(true);
+    expect(envSchema.parse({ ...validEnv, SIGNUP_ENABLED: 'false' }).SIGNUP_ENABLED).toBe(false);
+    expect(envSchema.parse(validEnv).SIGNUP_ENABLED).toBeUndefined();
+    expect(envSchema.parse({ ...validEnv, SIGNUP_ENABLED: '' }).SIGNUP_ENABLED).toBeUndefined();
+    expect(envSchema.safeParse({ ...validEnv, SIGNUP_ENABLED: 'yes' }).success).toBe(false);
   });
 
   it("AUTH_COOKIE_PREFIX_ENABLED는 'true'·'false'만 받아요", () => {
@@ -188,5 +199,39 @@ describe('envSchema 재가입 차단 해시 salt', () => {
 
   it('WITHDRAWAL_HASH_SALT가 비어 있으면 거절해요', () => {
     expect(envSchema.safeParse({ ...validEnv, WITHDRAWAL_HASH_SALT: '' }).success).toBe(false);
+  });
+});
+
+describe('envSchema 웹 푸시 VAPID 설정', () => {
+  it('VAPID 값 3개가 있으면 그대로 읽어요', () => {
+    const result = envSchema.parse(validEnv);
+
+    expect(result.VAPID_PUBLIC_KEY).toBe(validEnv.VAPID_PUBLIC_KEY);
+    expect(result.VAPID_PRIVATE_KEY).toBe(validEnv.VAPID_PRIVATE_KEY);
+    expect(result.VAPID_SUBJECT).toBe(validEnv.VAPID_SUBJECT);
+  });
+
+  it.each(['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'])(
+    '%s가 없으면 거절해요',
+    (name) => {
+      expect(envSchema.safeParse(withoutKey(name)).success).toBe(false);
+    },
+  );
+
+  it('VAPID 공개키·비밀키가 비어 있거나 공백뿐이면 거절해요', () => {
+    expect(envSchema.safeParse({ ...validEnv, VAPID_PUBLIC_KEY: '' }).success).toBe(false);
+    expect(envSchema.safeParse({ ...validEnv, VAPID_PRIVATE_KEY: '   ' }).success).toBe(false);
+  });
+
+  it('VAPID_SUBJECT는 mailto: 또는 https://로 시작해야 해요', () => {
+    expect(
+      envSchema.safeParse({ ...validEnv, VAPID_SUBJECT: 'https://gilnyang.com' }).success,
+    ).toBe(true);
+    expect(envSchema.safeParse({ ...validEnv, VAPID_SUBJECT: 'test@example.com' }).success).toBe(
+      false,
+    );
+    expect(envSchema.safeParse({ ...validEnv, VAPID_SUBJECT: 'http://gilnyang.com' }).success).toBe(
+      false,
+    );
   });
 });

@@ -1,12 +1,89 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — 요청·응답 DTO
-// 📍 이 파일: apps/server/src/admin/guardian-applications/dto/get-guardian-applications.dto.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — get-guardian-applications-id.dto.ts, post-guardian-applications-id-approve.dto.ts, post-guardian-applications-id-reject.dto.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 어드민 담당 화면: A2 — 승급 심사 조회 및 화면/API 연결; 실제 승인·반려는 D의 GuardianApplicationService 호출
-// GET /api/admin/v1/guardian-applications | 가드 Adm
-// 심사 목록 (`PENDING` 오래된 순, 20건)
-// class-validator + Swagger @ApiProperty; 실제 필드/타입은 담당 정책 §8 확인. 이모지 길이는 GraphemeLength.
-export {};
+// 담당 E · A2 목록. 기본값은 심사 중, 페이지 크기는 20건 고정.
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+
+import { GraphemeLength } from '../../../common/decorators/grapheme-length.decorator.js';
+
+export const statuses = ['PENDING', 'APPROVED', 'REJECTED'] as const;
+const filters = [...statuses, 'ALL'] as const;
+
+export class GetAdminGuardianApplicationsQueryDto {
+  @ApiPropertyOptional({ enum: filters, default: 'PENDING' })
+  @IsOptional()
+  @IsIn(filters)
+  status?: (typeof filters)[number];
+
+  @ApiPropertyOptional({ description: '닉네임 부분 검색 (앞뒤 공백 제외 최대 40자)' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @GraphemeLength(0, 40)
+  q?: string;
+
+  @ApiPropertyOptional({
+    default: 1,
+    minimum: 1,
+    maximum: Number.MAX_SAFE_INTEGER,
+    description: '페이지 번호 (20건 고정)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(Number.MAX_SAFE_INTEGER)
+  page?: number;
+}
+
+export class AdminGuardianApplicantDto {
+  @ApiProperty({ description: '승급 신청 ID' })
+  id: number;
+
+  @ApiProperty({ description: '신청자 ID (A3 사용자 상세)' })
+  userId: number;
+
+  @ApiProperty({ type: String, nullable: true })
+  nickname: string | null;
+
+  @ApiProperty({ format: 'date-time', description: '신청 일시 (KST)' })
+  createdAt: string;
+
+  @ApiProperty({
+    description:
+      '신청자가 현재 수호집사인지 여부. 목록에서는 심사 중인 신청에만 표시, 승인 가능 여부는 D 함수가 판단',
+  })
+  isAlreadyGuardian: boolean;
+}
+
+export class AdminGuardianApplicationItemDto extends AdminGuardianApplicantDto {
+  @ApiProperty({ minimum: 0, description: '현재 신청보다 먼저 제출한 같은 사용자의 신청 수' })
+  previousApplicationCount: number;
+
+  @ApiProperty({ enum: statuses })
+  status: (typeof statuses)[number];
+
+  @ApiProperty({ type: [String], description: '신청 당시 활동 동네 이름 (slot 순)' })
+  neighborhoods: string[];
+
+  @ApiProperty({ minimum: 0, description: '증빙 사진 수' })
+  imageCount: number;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: '처리 일시 (KST)',
+  })
+  reviewedAt: string | null;
+}
+
+export class GetAdminGuardianApplicationsResponseDto {
+  @ApiProperty({ type: [AdminGuardianApplicationItemDto] })
+  items: AdminGuardianApplicationItemDto[];
+
+  @ApiProperty({ description: '필터와 검색에 맞는 전체 건수' })
+  totalCount: number;
+
+  @ApiProperty({ description: '필터와 검색에 관계없는 전체 심사 대기 건수' })
+  pendingCount: number;
+}

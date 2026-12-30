@@ -1,0 +1,352 @@
+[
+  {
+    "id": "alterType.cat_analyses.suggested_name",
+    "label": "Alter type of \"cat_analyses\".\"suggested_name\" to text",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "suggested_name",
+        "table": "cat_analyses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"suggested_name\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "cat_analyses",
+          "suggested_name"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"suggested_name\" on \"cat_analyses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"suggested_name\" to text",
+        "sql": "ALTER TABLE \"public\".\"cat_analyses\" ALTER COLUMN \"suggested_name\" TYPE text USING \"suggested_name\"::text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"suggested_name\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "cat_analyses",
+          "suggested_name",
+          "text"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.cat_analyses.suggested_note",
+    "label": "Alter type of \"cat_analyses\".\"suggested_note\" to text",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "suggested_note",
+        "table": "cat_analyses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"suggested_note\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "cat_analyses",
+          "suggested_note"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"suggested_note\" on \"cat_analyses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"suggested_note\" to text",
+        "sql": "ALTER TABLE \"public\".\"cat_analyses\" ALTER COLUMN \"suggested_note\" TYPE text USING \"suggested_note\"::text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"suggested_note\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "cat_analyses",
+          "suggested_note",
+          "text"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.cats.name",
+    "label": "Alter type of \"cats\".\"name\" to text",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "name",
+        "table": "cats"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"name\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "cats",
+          "name"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"name\" on \"cats\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"name\" to text",
+        "sql": "ALTER TABLE \"public\".\"cats\" ALTER COLUMN \"name\" TYPE text USING \"name\"::text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"name\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "cats",
+          "name",
+          "text"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.cats.note",
+    "label": "Alter type of \"cats\".\"note\" to text",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "note",
+        "table": "cats"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"note\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "cats",
+          "note"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"note\" on \"cats\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"note\" to text",
+        "sql": "ALTER TABLE \"public\".\"cats\" ALTER COLUMN \"note\" TYPE text USING \"note\"::text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"note\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "cats",
+          "note",
+          "text"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.invite_codes.memo",
+    "label": "Alter type of \"invite_codes\".\"memo\" to text",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "memo",
+        "table": "invite_codes"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"memo\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "invite_codes",
+          "memo"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"memo\" on \"invite_codes\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"memo\" to text",
+        "sql": "ALTER TABLE \"public\".\"invite_codes\" ALTER COLUMN \"memo\" TYPE text USING \"memo\"::text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"memo\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "invite_codes",
+          "memo",
+          "text"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.maintenance_settings.message",
+    "label": "Alter type of \"maintenance_settings\".\"message\" to text",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "message",
+        "table": "maintenance_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"message\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "maintenance_settings",
+          "message"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"message\" on \"maintenance_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"message\" to text",
+        "sql": "ALTER TABLE \"public\".\"maintenance_settings\" ALTER COLUMN \"message\" TYPE text USING \"message\"::text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"message\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "maintenance_settings",
+          "message",
+          "text"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.notifications.target_name",
+    "label": "Alter type of \"notifications\".\"target_name\" to text",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "target_name",
+        "table": "notifications"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"target_name\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "notifications",
+          "target_name"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"target_name\" on \"notifications\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"target_name\" to text",
+        "sql": "ALTER TABLE \"public\".\"notifications\" ALTER COLUMN \"target_name\" TYPE text USING \"target_name\"::text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"target_name\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "notifications",
+          "target_name",
+          "text"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  }
+]

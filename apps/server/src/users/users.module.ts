@@ -24,12 +24,14 @@ import { Module } from '@nestjs/common';
 import { UploadsModule } from '../uploads/uploads.module.js';
 import { UsersController } from './users.controller.js';
 import { UsersService } from './users.service.js';
+import { ProfileService } from './profile.service.js';
 import { UsersRepository } from './users.repository.js';
+import { UsersScheduler } from './users.scheduler.js';
 
 @Module({
   imports: [UploadsModule],
   controllers: [UsersController],
-  providers: [UsersService, UsersRepository],
+  providers: [UsersService, ProfileService, UsersRepository, UsersScheduler],
   exports: [UsersService],
 })
 export class UsersModule {}

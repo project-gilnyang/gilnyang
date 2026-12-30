@@ -1,14 +1,125 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: C — vanilla-extract 스타일
+// 👤 담당: C — 활동 동네 화면 스타일 (목록 · 바꾸기 · 추가)
 // 📍 이 파일: apps/web/src/features/neighborhoods/components/NeighborhoodsPage.css.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — NeighborhoodsPage.tsx. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 동네 1~2곳, 변경 14일 제한, 중심 반경 3km; PostGIS 사용.
-// GET /api/v1/neighborhoods/search | 가드 M, A, S | 행정동 검색 (위저드 · 마이 공용)
-// GET /api/v1/me/neighborhoods | 가드 M, A, G, S | 활동 동네
-// POST /api/v1/me/neighborhoods | 가드 M, A, G, S | 동네 2 추가 (+14일)
-// PATCH /api/v1/me/neighborhoods/:slot | 가드 M, A, G, S | 동네 바꾸기 (14일 안이면 `400`)
-// 서버 상태 TanStack Query; Zustand 화면 상태만, persist 금지. 자동 생성 API 직접 수정 금지.
-export {};
+// 🔨 상태: 구현(2026-12-28)
+// 📚 근거 — Figma MY7 `351:532` · MY8-1 `356:650`
+// ══════════════════════════════════════════════════════════════
+import { style } from '@vanilla-extract/css';
+
+import { vars } from '@gilnyang/theme';
+
+export const page = style({
+  display: 'flex',
+  flexDirection: 'column',
+  minHeight: '100dvh',
+  background: vars.color.bg.layerDefault,
+  color: vars.color.fg.neutral,
+});
+
+export const header = style({
+  position: 'relative',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  height: 56,
+});
+
+export const backButton = style({
+  position: 'absolute',
+  left: 12,
+  display: 'flex',
+  padding: 0,
+  border: 'none',
+  background: 'none',
+  color: vars.color.fg.neutral,
+  cursor: 'pointer',
+});
+
+export const backIcon = style({ width: 28, height: 28 });
+
+export const title = style({ margin: 0, fontSize: 18, fontWeight: 700 });
+
+export const body = style({
+  display: 'flex',
+  flexDirection: 'column',
+  padding: `28px ${vars.spacingX.globalGutter}`,
+});
+
+export const description = style({
+  margin: 0,
+  fontSize: 14,
+  lineHeight: '26px',
+  color: vars.color.fg.neutralMuted,
+});
+
+export const cards = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 12,
+  margin: '20px 0 24px',
+  padding: 0,
+  listStyle: 'none',
+});
+
+export const card = style({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: vars.dimension.x3,
+  minHeight: 88,
+  padding: '14px 16px',
+  borderRadius: 16,
+  background: vars.color.bg.neutralWeak,
+});
+
+export const cardTexts = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  minWidth: 0,
+});
+
+export const slotName = style({
+  fontSize: 13,
+  fontWeight: 500,
+  color: vars.color.fg.neutralMuted,
+});
+
+export const regionName = style({ fontSize: 17, fontWeight: 700 });
+
+export const emptyName = style({ fontSize: 16, color: vars.color.fg.neutralMuted });
+
+const action = {
+  flexShrink: 0,
+  height: 36,
+  minWidth: 72,
+  padding: '0 14px',
+  border: 'none',
+  borderRadius: 10,
+  fontSize: 14,
+  cursor: 'pointer',
+};
+
+export const changeButton = style({
+  ...action,
+  background: vars.color.bg.layerDefault,
+  color: vars.color.fg.neutral,
+  fontWeight: 500,
+});
+
+export const lockedButton = style({
+  ...action,
+  background: vars.color.bg.layerDefault,
+  color: vars.color.fg.placeholder,
+  fontWeight: 700,
+});
+
+export const addButton = style({
+  ...action,
+  minWidth: 84,
+  background: vars.color.bg.brandWeak,
+  color: vars.color.fg.brandContrast,
+  fontWeight: 700,
+});
+
+export const skeleton = style({ height: 88, borderRadius: 16 });

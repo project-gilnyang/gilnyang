@@ -1,8 +1,8 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 브라우저용 axios 인스턴스 (orval 훅이 요청을 보낼 때 쓰는 "택배 기사")
 // 📍 이 파일: packages/api/src/client/axios-instance.ts
-// 🔨 상태: 기본형 구현(2026-12-20) — 요청 보내기와 오류 타입만 있어요. 전역 인터셉터(503·403·401 갱신)는 아직 없어요.
-// 🔗 협력 및 연결 — orval.config.ts(`mutator`로 이 파일의 `customInstance`를 연결), refresh-interceptor.ts(후속).
+// 🔨 상태: 기본형 구현(2026-12-20) + 전역 인터셉터 연결(2026-12-23, 503·403·401 갱신은 refresh-interceptor.ts).
+// 🔗 협력 및 연결 — orval.config.ts(`mutator`로 이 파일의 `customInstance`를 연결), refresh-interceptor.ts(아래 맨 끝에서 설치).
 // 📚 근거 — 07 §4.1(axios 인스턴스 1개, orval 훅이 이 인스턴스를 쓰도록 `mutator`), §4.9(같은 주소·쿠키 자동 전송).
 // ══════════════════════════════════════════════════════════════
 //
@@ -18,15 +18,20 @@
 //    `/api/v1/api/v1/cats`가 돼요. 그래서 비워 두고 생성된 주소를 그대로 써요(사용자 결정 전 제안, 정책 미개정).
 //    web·admin은 같은 도메인의 rewrites로 서버에 연결되므로 쿠키는 브라우저가 자동으로 보내요(`withCredentials` 불필요).
 //
-// ⚠️ 아직 없는 것 (refresh API가 생긴 뒤에 추가해요)
+// 🛡️ 전역 인터셉터 (2026-12-23, 이 파일 맨 아래에서 설치)
 //    - 503 `MAINTENANCE` → 점검 화면, 403 `USER_SUSPENDED` → 정지 화면
 //    - 401 → refresh 1회 → 원래 요청 다시 보내기(동시에 401이 여러 개 나도 refresh는 한 번만)
-//    지금은 오류가 나면 호출한 화면이 그대로 받아요.
+//    자세한 규칙은 refresh-interceptor.ts에 있어요. 그 밖의 오류(404·409·400 등)는 호출한 화면이 그대로 받아요.
 
 import axios, { type AxiosError, type AxiosRequestConfig } from 'axios';
 
-/** 브라우저에서 쓰는 axios 인스턴스. 인터셉터는 이 인스턴스에 붙여요(후속). */
+import { installApiInterceptors } from './refresh-interceptor';
+
+/** 브라우저에서 쓰는 axios 인스턴스. 전역 응답 인터셉터가 이 인스턴스에 붙어 있어요(아래). */
 export const axiosInstance = axios.create({ baseURL: '' });
+
+// 모듈이 불러와질 때 바로 설치해요(컴포넌트 useEffect에서 설치하면 먼저 나간 요청이 빠져요).
+installApiInterceptors(axiosInstance);
 
 /**
  * orval이 호출하는 함수예요(`orval.config.ts`의 `mutator.name`과 같은 이름).

@@ -18,18 +18,8 @@ import { jalnan2, notoSansKr } from '@/styles/fonts';
 // 서버 데이터 캐시(TanStack Query) 등 앱 전체 Provider.
 import { AppProviders } from '@/providers/AppProviders';
 
-// 배포 시 Docker 빌드에서 사이트 주소를 전달한다. 값이 없을 때만 로컬 주소를 사용한다.
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() ?? 'http://localhost:3000';
-const metadataBase = URL.parse(siteUrl);
-
-// URL.parse가 'https:example.com'이나 '/path/..'을 정상 주소로 보정하기 전의 형식도 확인한다.
-if (
-  !metadataBase ||
-  !/^https?:\/\/[^/\\\s@]+\/?$/i.test(siteUrl) ||
-  metadataBase.href !== `${metadataBase.origin}/`
-) {
-  throw new Error('NEXT_PUBLIC_SITE_URL은 올바른 HTTP 또는 HTTPS 사이트 루트 주소여야 합니다.');
-}
+// 사이트 주소(NEXT_PUBLIC_SITE_URL)는 robots·sitemap과 같은 확인 로직을 쓴다.
+import { metadataBase } from '@/lib/site-url';
 
 export const metadata: Metadata = {
   metadataBase,

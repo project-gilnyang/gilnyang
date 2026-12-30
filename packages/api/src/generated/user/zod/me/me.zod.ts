@@ -21,6 +21,34 @@ export const GetMeResponse = zod.object({
   "latestApplication": zod.object({
   "status": zod.enum(['PENDING', 'APPROVED', 'REJECTED']),
   "createdAt": zod.string()
-}).nullable()
+}).nullable(),
+  "pushEnabled": zod.boolean()
+})
+
+/**
+ * @summary 프로필 수정 (닉네임·사진, 바뀐 것만 보내요)
+ */
+export const patchMeProfileBodyNicknameMin = 2;
+export const patchMeProfileBodyNicknameMax = 10;
+
+
+
+export const PatchMeProfileBody = zod.object({
+  "nickname": zod.string().min(patchMeProfileBodyNicknameMin).max(patchMeProfileBodyNicknameMax).optional().describe('새 닉네임 (2~10자, 한글·영문·숫자·밑줄만). 안 보내면 그대로예요. 중복·금칙어는 400 NICKNAME_UNAVAILABLE'),
+  "profileImageKey": zod.string().nullish().describe('업로드 API(POST /uploads/images, purpose=PROFILE)가 돌려준 내 사진 키. 안 보내면 그대로, null이면 사진을 지워요(기본 이미지 🐱)')
+})
+
+export const PatchMeProfileResponse = zod.object({
+  "id": zod.number(),
+  "nickname": zod.string(),
+  "profileImageUrl": zod.string().nullable(),
+  "provider": zod.string(),
+  "role": zod.enum(['BUTLER', 'GUARDIAN_BUTLER']),
+  "status": zod.enum(['ACTIVE', 'SUSPENDED', 'WITHDRAWN']),
+  "latestApplication": zod.object({
+  "status": zod.enum(['PENDING', 'APPROVED', 'REJECTED']),
+  "createdAt": zod.string()
+}).nullable(),
+  "pushEnabled": zod.boolean()
 })
 

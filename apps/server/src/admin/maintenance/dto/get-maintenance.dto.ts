@@ -1,12 +1,16 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 요청·응답 DTO
 // 📍 이 파일: apps/server/src/admin/maintenance/dto/get-maintenance.dto.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — put-maintenance.dto.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 구현(2026-12-24)
+// 🔗 협력 및 연결 — put-maintenance.dto.ts(저장 요청), maintenance.controller.ts(응답 타입), 사용자용 maintenance/dto/get-maintenance.dto.ts(같은 모양)
+// 📚 근거 — 01 §7.3(`A5`), 06 §8.2, ERD `maintenance_settings`
+// ══════════════════════════════════════════════════════════════
 //
-// 어드민 담당 화면: A5 — 서비스 점검
-// GET /api/admin/v1/maintenance | 가드 Adm
-// 점검 설정
-// class-validator + Swagger @ApiProperty; 실제 필드/타입은 담당 정책 §8 확인. 이모지 길이는 GraphemeLength.
-export {};
+// 이 파일이 하는 일
+//   `GET /api/admin/v1/maintenance`(점검 설정 조회)와 `PUT`(저장)이 돌려줄 응답의 모양이에요.
+//   사용자용 `GET /api/v1/maintenance`와 필드가 같아서 클래스를 새로 쓰지 않고 이어받아요.
+//     { isActive, startAt(KST 문자열|null), endAt(KST 문자열|null), message(문자열|null) }
+//   이름만 따로 두는 이유: Swagger·orval이 어드민 문서에서 `GetAdminMaintenanceResponseDto`라는 이름으로 타입을 만들게 하려고예요.
+import { GetMaintenanceResponseDto } from '../../../maintenance/dto/get-maintenance.dto.js';
+
+export class GetAdminMaintenanceResponseDto extends GetMaintenanceResponseDto {}

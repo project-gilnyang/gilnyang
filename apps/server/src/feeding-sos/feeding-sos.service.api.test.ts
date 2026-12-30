@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — SosService SOS API 7개 단위 테스트
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.api.test.ts
-// 🔨 상태: API 7개 일반 테스트 · 자정 경계 테스트(2026-12-21) · 밥자리 삭제 · 운영 조치 마감 SOS의 3km 이웃 열람(2026-12-22) — 권한 · 404/403/409/400 · 연타 · 알림 예약 · KST 자정 · 시간대 · 주 경계.
+// 🔨 상태: API 7개 일반 테스트 · 자정 경계 테스트(2026-12-21) · 밥자리 삭제 · 운영 조치 마감 SOS의 3km 이웃 열람(2026-12-22) · SOS 작성 SOS_CREATED 알림(2026-12-23) · 운영자 정지 경합(트랜잭션 안 상태 확인, 2026-12-28) — 권한 · 404/403/409/400 · 연타 · 알림 예약 · KST 자정 · 시간대 · 주 경계.
 // ══════════════════════════════════════════════════════════════
 //
 // DB 없이 서비스의 "판단"만 시험해요. 리포지토리 · C SpotCoreService는 가짜(vi.fn)로 바꿔 끼워요.
@@ -12,7 +12,9 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ERROR_CODE, ERROR_DEFINITIONS } from '@gilnyang/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -132,6 +134,8 @@ function detailSpotRow(over: Partial<SpotForSosDetail> = {}): SpotForSosDetail {
 /** 기본값을 넣은 가짜 리포지토리 · 트랜잭션 · C 서비스와, 그걸 넣은 SosService를 만들어요. */
 function setup(sos: SosRow | null = sosRow()) {
   const repository = {
+    // 트랜잭션 안에서 다시 읽는 요청자 상태. 기본은 활동 중
+    lockUserStatus: vi.fn().mockResolvedValue('ACTIVE'),
     findSpot: vi.fn().mockResolvedValue(spotRow()),
     lockSpot: vi.fn().mockResolvedValue(spotRow()),
     hasActiveSos: vi.fn().mockResolvedValue(false),
@@ -281,7 +285,64 @@ describe('SosService.create', () => {
       completedAt: null,
       createdAt: '2026-12-16T21:00:00+09:00',
     });
-    expect(scheduled).toHaveLength(0); // SOS_CREATED는 팀 확인 전(TODO)
+    expect(scheduled).toHaveLength(1); // SOS_CREATED 알림 1건 예약 (받는 사람은 커밋 뒤에 찾아요)
+  });
+
+  // ── SOS_CREATED (정책 04 §6.6, 2026-12-23 팀 결정) ──
+  function createdNotice(userId: number) {
+    return {
+      userId,
+      type: 'SOS_CREATED',
+      title: '🚨 근처 밥자리에 급식 SOS가 열렸어요',
+      targetName: ALIAS,
+      targetType: 'SOS',
+      targetId: SOS_ID,
+    };
+  }
+
+  it('커밋 뒤에 밥자리 3km 안 수호집사(요청자 제외)를 찾아 한 명씩 SOS_CREATED를 저장해요', async () => {
+    const { service, neighborhoodService, notificationService } = setup();
+    neighborhoodService.findGuardianIdsWithin.mockResolvedValue([NEIGHBOR_ID, 99]);
+
+    await service.create(REQUESTER_ID, SPOT_ID, input);
+
+    // 커밋 전에는 조회도 저장도 하지 않아요
+    expect(neighborhoodService.findGuardianIdsWithin).not.toHaveBeenCalled();
+    expect(notificationService.notify).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(1);
+    expect(scheduled[0]!.tx).toBe(tx);
+
+    await runScheduled();
+    expect(neighborhoodService.findGuardianIdsWithin).toHaveBeenCalledWith(37.5635, 126.9235, 3, {
+      excludeUserId: REQUESTER_ID,
+    });
+    expect(notificationService.notify).toHaveBeenCalledTimes(2);
+    expect(notificationService.notify).toHaveBeenCalledWith(createdNotice(NEIGHBOR_ID));
+    expect(notificationService.notify).toHaveBeenCalledWith(createdNotice(99));
+  });
+
+  it('3km 안에 아무도 없으면 알림 없이 끝나요 (작성자에게도 따로 알리지 않음)', async () => {
+    const { service, notificationService } = setup();
+
+    await service.create(REQUESTER_ID, SPOT_ID, input);
+    await runScheduled();
+
+    expect(notificationService.notify).not.toHaveBeenCalled();
+  });
+
+  it('한 사람 저장이 실패해도 나머지에게는 보내고, 던지지 않아요', async () => {
+    const { service, neighborhoodService, notificationService } = setup();
+    neighborhoodService.findGuardianIdsWithin.mockResolvedValue([NEIGHBOR_ID, 99]);
+    notificationService.notify.mockRejectedValueOnce(new Error('DB 오류'));
+    const logError = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+    await service.create(REQUESTER_ID, SPOT_ID, input);
+    await expect(runScheduled()).resolves.toBeUndefined();
+
+    expect(notificationService.notify).toHaveBeenCalledTimes(2);
+    expect(notificationService.notify).toHaveBeenLastCalledWith(createdNotice(99));
+    expect(logError).toHaveBeenCalledTimes(1);
+    logError.mockRestore();
   });
 
   it('닉네임이 없으면 빈 문자열, 밥자리를 못 읽으면 DELETED · 빈 별칭으로 내려요', async () => {
@@ -1017,6 +1078,88 @@ describe('SosService.cancelComplete', () => {
     const { service } = setup(null);
 
     await expectError(service.cancelComplete(ACCEPTOR_ID, SOS_ID), NotFoundException);
+  });
+});
+
+// ── 운영자 정지 경합 (#200 검토) ────────────────────────────────
+// 가드는 트랜잭션 전에 상태를 봐요. 그 사이 정지가 커밋되면 트랜잭션 안에서 다시 읽은 상태로 거절해요.
+// 실제 잠금 대기는 test/d-concurrency.itest.test.ts에서 확인해요.
+
+describe('트랜잭션 안 요청자 상태 확인 (작성 · 수락 · 완료 취소)', () => {
+  const input = { targetDate: TODAY, timeSlot: 'EVENING' as const, memo: '' };
+  const cases = [
+    {
+      name: '작성',
+      sos: sosRow(),
+      userId: REQUESTER_ID,
+      run: (service: SosService) => service.create(REQUESTER_ID, SPOT_ID, input),
+    },
+    {
+      name: '수락',
+      sos: sosRow(),
+      userId: ACCEPTOR_ID,
+      run: (service: SosService) => service.accept(acceptor, SOS_ID),
+    },
+    {
+      name: '완료 취소',
+      sos: completedRow(),
+      userId: ACCEPTOR_ID,
+      run: (service: SosService) => service.cancelComplete(ACCEPTOR_ID, SOS_ID),
+    },
+  ];
+
+  for (const { name, sos, userId, run } of cases) {
+    it(`${name}: 정지면 403 USER_SUSPENDED, 밥자리 · SOS를 건드리지 않고 알림도 없어요`, async () => {
+      const { service, repository } = setup(sos);
+      repository.lockUserStatus.mockResolvedValue('SUSPENDED');
+
+      const error = await run(service).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ForbiddenException);
+      expect((error as ForbiddenException).getResponse()).toEqual({
+        code: ERROR_CODE.USER_SUSPENDED,
+      });
+      expect(repository.lockUserStatus).toHaveBeenCalledWith(tx, userId);
+      expect(repository.lockSpot).not.toHaveBeenCalled();
+      expect(repository.findSosById).not.toHaveBeenCalled();
+      expect(repository.createSos).not.toHaveBeenCalled();
+      expect(repository.acceptOpen).not.toHaveBeenCalled();
+      expect(repository.cancelComplete).not.toHaveBeenCalled();
+      expect(scheduled).toHaveLength(0);
+    });
+
+    it(`${name}: 탈퇴 · 없는 사용자는 401`, async () => {
+      for (const status of ['WITHDRAWN', null]) {
+        const { service, repository } = setup(sos);
+        repository.lockUserStatus.mockResolvedValue(status);
+
+        await expectError(run(service), UnauthorizedException);
+        expect(repository.lockSpot).not.toHaveBeenCalled();
+        expect(repository.findSosById).not.toHaveBeenCalled();
+      }
+    });
+  }
+
+  it('사용자 행을 밥자리 · SOS보다 먼저 잠가요 (정지 처리와 같은 순서라 교착 없음)', async () => {
+    const { service, repository } = setup(completedRow());
+    repository.cancelComplete.mockResolvedValue([changed]);
+
+    await service.cancelComplete(ACCEPTOR_ID, SOS_ID);
+
+    const userOrder = repository.lockUserStatus.mock.invocationCallOrder[0]!;
+    expect(userOrder).toBeLessThan(repository.findSosById.mock.invocationCallOrder[0]!);
+    expect(userOrder).toBeLessThan(repository.lockSpot.mock.invocationCallOrder[0]!);
+  });
+
+  it('포기 · 완료 · 마감은 다시 확인하지 않아요 (정지 처리와 같은 SOS 행에서 부딪혀 DB가 순서를 정함)', async () => {
+    const { service, repository } = setup(acceptedRow());
+    repository.lockUserStatus.mockResolvedValue('SUSPENDED');
+
+    await service.giveUp(ACCEPTOR_ID, SOS_ID).catch(() => undefined);
+    await service.complete(ACCEPTOR_ID, SOS_ID).catch(() => undefined);
+    await service.close(REQUESTER_ID, SOS_ID, 'ACCEPTED').catch(() => undefined);
+
+    expect(repository.lockUserStatus).not.toHaveBeenCalled();
   });
 });
 

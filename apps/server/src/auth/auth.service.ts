@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 비즈니스 정책
 // 📍 이 파일: apps/server/src/auth/auth.service.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: 구현(refresh·logout 2026-12-21), 로그아웃 때 웹 푸시 구독 삭제 추가(2026-12-30)
 // 🔗 협력 및 연결 — auth.controller.ts, auth.module.ts, auth.repository.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 7.1 어드민 로그인 `A1` · `adminAuthGuard`
@@ -20,21 +20,25 @@
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
 
-import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { TokenService } from './token.service.js';
 import { CookieService } from './cookie.service.js';
 import { AuthRepository } from './auth.repository.js';
 import type { Request, Response } from 'express';
 import { ERROR_CODE } from '@gilnyang/shared';
+import { WebPushService } from '../web-push/web-push.service.js';
 
 @Injectable()
 export class AuthService {
   //AuthReposithory에서 꺼낸 유저가 어떤 쿠키를 갖고 있는지, 토큰은 유효한지 검증을 해야된다
   //따라서 외부로 주입받아야 될 것은 TokenService, CookieService, AuthRepository 이다.
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly tokenService: TokenService,
     private readonly cookieService: CookieService,
     private readonly authRepository: AuthRepository,
+    private readonly webpushService: WebPushService,
   ) {}
 
   async refresh(req: Request, res: Response): Promise<void> {
@@ -75,7 +79,17 @@ export class AuthService {
     return new UnauthorizedException();
   }
 
-  logout(res: Response): void {
+  // 로그아웃: 이 브라우저의 웹 푸시 구독(선택 endpoint)을 지우고 쿠키 2개를 삭제해요(정책 01 §6.6·§6.7).
+  // 구독 삭제는 부수 작업이라 실패해도 로그아웃은 계속해요(로그만 남기고, endpoint 값은 로그에 쓰지 않아요).
+  // 남은 구독은 발송 때 푸시 서버가 410을 주면 지워져요.
+  async logout(res: Response, userId: number, endpoint?: string): Promise<void> {
+    if (endpoint) {
+      try {
+        await this.webpushService.unsubscribe(userId, { endpoint });
+      } catch {
+        this.logger.warn(`웹 푸시 구독 삭제에 실패했어요. 로그아웃은 계속해요.`);
+      }
+    }
     this.cookieService.clearUserCookies(res);
   }
 }

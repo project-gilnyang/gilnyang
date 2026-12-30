@@ -3,12 +3,14 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 돌봄 탭 밥자리 카드 (`㊲` · `㊳` · `㊵`, `㊲-10` 배지, `㊲-11` 이웃 급식)
 // 📍 이 파일: apps/web/src/features/care-logs/components/SpotCareCard.tsx
-// 🔨 상태: 구현(2026-12-22) — 사진 · 이름 · 삭제/숨김 배지 · 급식 버튼(날짜별 모양) · 메모 줄.
+// 🔨 상태: 구현(2026-12-22) — 사진 · 이름 · 삭제/숨김 배지 · 급식 버튼(날짜별 모양) · 메모 줄. 사진은 공용 SafeImage(없음 · 실패 시 🐱, 2026-12-23).
 // 📚 정책 04 §6.2~§6.5 · Figma 정책 메모 252:363 · 카드 175:738
 // ══════════════════════════════════════════════════════════════
 import Image from 'next/image';
 import Link from 'next/link';
 import { ChevronRightIcon } from '@heroicons/react/24/outline';
+
+import { SafeImage } from '@gilnyang/ui';
 
 import type { CareLogsDaySpotDto } from '@gilnyang/api/user';
 
@@ -35,19 +37,13 @@ export function SpotCareCard({ spot, dayKind, onToggleFeed, onOpenMemo }: SpotCa
     <article className={styles.card}>
       {/* 사진 · 이름을 누르면 C의 밥자리 상세(⑥). 삭제된 밥자리는 C가 ㉞로 보여 줘요. */}
       <Link href={`/feeding-spots/${spot.spotId}`} className={styles.imageLink}>
-        {spot.imageUrl ? (
-          // 서명 URL은 5분짜리라 Next 이미지 최적화를 끄고 그대로 써요(정책 03 §3.5).
-          <Image
-            src={spot.imageUrl}
-            alt=""
-            fill
-            sizes="372px"
-            unoptimized
-            className={styles.image}
-          />
-        ) : (
-          <span className={styles.imagePlaceholder} aria-hidden />
-        )}
+        {/* 사진이 없거나 못 불러오면(5분 서명 URL 만료 포함) 회색 + 🐱 (정책 00 §4.3, E SafeImage).
+            서명 URL은 5분짜리라 Next 이미지 최적화를 끄고 그대로 써요(정책 03 §3.5). */}
+        <SafeImage
+          src={spot.imageUrl}
+          alt=""
+          renderImage={(image) => <Image {...image} fill sizes="372px" unoptimized />}
+        />
         <span className={styles.overlay}>
           {spot.isDeleted && <span className={styles.badge}>삭제</span>}
           {!spot.isDeleted && spot.isHiddenByAdmin && <span className={styles.badge}>숨김</span>}

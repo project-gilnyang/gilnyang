@@ -2,9 +2,12 @@
 // 👤 담당: D — Orval 훅 조합 및 화면 로직
 // 📍 이 파일: apps/web/src/features/feeding-sos/hooks/useFeedingSos.ts
 // 🔨 상태: SOS 작성 · 상세 · 마감 · 수락 · 포기 · 완료 · 완료 취소 훅 구현(2026-12-22).
+//    SOS_ENDED는 다시 읽지 않고 보던 화면을 마감 모양(㉑-1)으로 바꿔요(2026-12-28 사용자 결정).
+//    작성 화면 대상 밥자리 카드용 C 밥자리 상세 조회(2026-12-30).
 // 📚 정책 04 §6.6 · Figma SOS 정책 메모 252:373
 //
 // POST /api/v1/feeding-spots/:spotId/sos | 가드 M, A, G, S | SOS 작성 (밥자리당 활성 1개 · 오늘~다음 주 일요일 · 지난 시간대 `400` · 3km 이웃 알림)
+// GET /api/v1/feeding-spots/:spotId (C) | 가드 M, A, G, S | 작성 화면 대상 밥자리 카드 (사진 · 별칭 · 상세 주소)
 // GET /api/v1/feeding-sos/:sosId | 가드 M, A, G, S | 상세 (`canView` + 수락자 예외, `㊱` · `㊱-1` · `㉟`)
 // POST /api/v1/feeding-sos/:sosId/close | 가드 M, A, G, S | 요청자 마감 (`expectedStatus` → `409`)
 // POST /api/v1/feeding-sos/:sosId/accept | 가드 M, A, G, S | 수락 (원자 UPDATE, 남이 먼저면 `409` → `㉑`)
@@ -19,6 +22,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetFeedingSosSosIdQueryKey,
   useGetFeedingSosSosId,
+  useGetFeedingSpotsSpotId,
   usePostFeedingSosSosIdAccept,
   usePostFeedingSosSosIdCancelComplete,
   usePostFeedingSosSosIdClose,
@@ -92,6 +96,16 @@ export function useSosDetail(sosId: number) {
   return useGetFeedingSosSosId(sosId);
 }
 
+/**
+ * 작성 화면(⑪) 대상 밥자리 카드 — C 밥자리 상세를 읽어요.
+ * C 상세 화면과 같은 캐시 키라 밥자리 상세에서 들어오면 바로 그려져요.
+ * 404면 화면이 ㉟로 바뀌고, 그 밖의 실패는 카드만 회색 자리로 두고 폼은 그대로 써요
+ * (전송은 이 조회와 상관없음, 2026-12-30 사용자 결정, 정책 미개정).
+ */
+export function useSosTargetSpot(spotId: number) {
+  return useGetFeedingSpotsSpotId(spotId, { query: { retry: false } });
+}
+
 /** 열려 있는 확인 모달 (한 번에 하나만) */
 export type SosConfirmModal = 'close' | 'giveUp' | 'cancelComplete' | null;
 
@@ -110,6 +124,13 @@ export function useSosActions(sos: SosDetailResponseDto, { onClosed }: SosAction
   const [modal, setModal] = useState<SosConfirmModal>(null);
   /** ㉑ 안내 모달: 다른 수호집사가 먼저 수락함 */
   const [alreadyAccepted, setAlreadyAccepted] = useState(false);
+  /**
+   * ㉑-1: 동작 중 SOS_ENDED(작성자 마감 · 만료 · 자정 지남)를 받았어요.
+   * 다시 읽으면 이웃은 404(㉟, 정책 04 §6.11)라 보던 화면이 갑자기 사라져서,
+   * 다시 읽지 않고 보던 화면을 마감 모양으로 바꿔요(정책 04 §6.8, 2026-12-28 사용자 결정).
+   * 새로고침 · 다시 들어오기 · 탭 복귀 때 다시 읽으면 그때는 §6.11대로예요.
+   */
+  const [ended, setEnded] = useState(false);
 
   const showLatest = (latest: SosDetailResponseDto) => queryClient.setQueryData(queryKey, latest);
   const refetch = () => queryClient.invalidateQueries({ queryKey });
@@ -118,6 +139,11 @@ export function useSosActions(sos: SosDetailResponseDto, { onClosed }: SosAction
   const handleError = (error: unknown) => {
     setModal(null);
     const code = extractApiErrorCode(error);
+    if (code === ERROR_CODE.SOS_ENDED) {
+      enqueueSnackbar(ERROR_DEFINITIONS.SOS_ENDED.message);
+      setEnded(true);
+      return;
+    }
     const known =
       code === ERROR_CODE.STATE_CHANGED ||
       code === ERROR_CODE.SOS_ENDED ||
@@ -199,6 +225,7 @@ export function useSosActions(sos: SosDetailResponseDto, { onClosed }: SosAction
     setModal,
     alreadyAccepted,
     dismissAlreadyAccepted: () => setAlreadyAccepted(false),
+    ended,
     isPending,
     // 화면이 알던 상태를 함께 보내요. 서버 상태와 다르면 409 STATE_CHANGED (정책 04 §6.7)
     close: () => {

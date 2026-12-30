@@ -13,11 +13,11 @@
 | **A**    | 인증 · 회원 · 알림 · 웹 푸시 · 점검 / `A1` · `A3` · `A5` | 13        | 9      | 22     | 01 §8 |
 | **B**    | 공용 업로드 · 도감 · AI · 고양이 상세 · 안부             | 11        | 0      | 11     | 02 §8 |
 | **C**    | 지도 핀 · 밥자리 · 동네 검색 · 활동 동네 / `A6`          | 11        | 4      | 15     | 03 §8 |
-| **D**    | 급식 SOS · 돌봄 일지 · 승급                              | 15        | 0      | 15     | 04 §8 |
+| **D**    | 급식 SOS · 돌봄 일지 · 승급                              | 16        | 0      | 16     | 04 §8 |
 | **E**    | 공지 · 초대 코드 / `A2` · `A4` · `A7`                    | 4         | 12     | 16     | 05 §8 |
-| **합계** |                                                          | **54**    | **25** | **79** |       |
+| **합계** |                                                          | **55**    | **25** | **80** |       |
 
-> 변경 이력: 2026.12.02 재분배(총량 같음) → 2026.12.03 `POST /auth/refresh` 추가로 77 → **78** → 2026.12.04 R&R(A~E)로 담당만 다시 나눔(총량 같음). → 2026-12-23 C `GET /map/cats` 추가로 **79**.
+> 변경 이력: 2026.12.02 재분배(총량 같음) → 2026.12.03 `POST /auth/refresh` 추가로 77 → **78** → 2026.12.04 R&R(A~E)로 담당만 다시 나눔(총량 같음). → 2026-12-23 C `GET /map/cats` 추가로 **79** → 2026-12-23 D `POST /guardian/invite-codes/check` 추가로 **80**.
 > 팀에서 "약 77개"로 알고 있던 숫자는 refresh API가 추가되기 전 값이에요. **지금은 79개가 맞아요.**
 > 💡 소셜 로그인 GET 콜백 주소를 따로 두면(01 §6.2) 80개가 돼요. 개발용 우회 로그인(`/dev/...`)은 운영에 없어서 세지 않아요.
 
@@ -144,13 +144,13 @@ flowchart LR
 | 4   | GET    | `/feeding-spots/:spotId`  | M, A, G, S | 상세 + `view`(D `getSpotSosView`). 이웃 응답에 `address` 없음                                                                |
 | 5   | PATCH  | `/feeding-spots/:spotId`  | M, A, G, S | 수정 (활성 SOS면 위치 변경 `400`)                                                                                            |
 | 6   | DELETE | `/feeding-spots/:spotId`  | M, A, G, S | 삭제 (쿼리 `expectedSosStatus=NONE\|OPEN\|ACCEPTED` → `409`, D 함수로 SOS 마감 · 오늘 기록 정리)                             |
-| 7   | GET    | `/neighborhoods/search`   | M, A, S    | 행정동 검색 (위저드 · 마이 공용)                                                                                             |
+| 7   | GET    | `/neighborhoods/search`   | M, A, S    | 법정동 검색 (위저드 · 마이 공용)                                                                                             |
 | 8   | GET    | `/me/neighborhoods`       | M, A, G, S | 활동 동네                                                                                                                    |
 | 9   | POST   | `/me/neighborhoods`       | M, A, G, S | 동네 2 추가 (+14일)                                                                                                          |
 | 10  | PATCH  | `/me/neighborhoods/:slot` | M, A, G, S | 동네 바꾸기 (14일 안이면 `400`)                                                                                              |
 | 11  | GET    | `/map/cats`               | M, oA      | 하단 목록용 고양이 요약 (쿼리는 `map/pins`와 같음, 화면 중심에서 가까운 순 최대 20마리, 좌표 없음)                           |
 
-### 2.4 D — 급식 SOS · 돌봄 일지 · 승급 (15개)
+### 2.4 D — 급식 SOS · 돌봄 일지 · 승급 (16개)
 
 | #   | Method | 주소                                  | 가드       | 하는 일                                                                                |
 | --- | ------ | ------------------------------------- | ---------- | -------------------------------------------------------------------------------------- |
@@ -166,9 +166,10 @@ flowchart LR
 | 10  | POST   | `/feeding-spots/:spotId/care-log`     | M, A, G, S | 오늘 급식 기록 (`targetDate` ≠ 오늘이면 `400`)                                         |
 | 11  | DELETE | `/feeding-spots/:spotId/care-log`     | M, A, G, S | 오늘 급식 해제 (`SOS_NEIGHBOR`는 불가)                                                 |
 | 12  | PUT    | `/feeding-spots/:spotId/care-memo`    | M, A, G, S | 오늘 메모 저장 · 수정 · 0자 삭제                                                       |
-| 13  | POST   | `/guardian/promote-by-code`           | M, A, S    | 초대 코드 즉시 승급 (E `consume` → A `promote` → C `setInitial`)                       |
+| 13  | POST   | `/guardian/promote-by-code`           | M, A, S    | 초대 코드 즉시 승급 (C `verifyRegion` → E `consume` → A `promote` → C `setInitial`)    |
 | 14  | GET    | `/guardian/applications/me`           | M, A       | 내 심사 중 신청                                                                        |
 | 15  | POST   | `/guardian/applications`              | M, A, S    | 승급 B 신청 (사진 1~5 · 소개 20~200 · 동네 1~2)                                        |
+| 16  | POST   | `/guardian/invite-codes/check`        | M, A, S    | 초대 코드 확인만 (코드는 쓰지 않음, E `check`) · 발급자 종류 · 표시 이름               |
 
 ### 2.5 E — 공지 · 초대 코드 (4개)
 
@@ -183,33 +184,33 @@ flowchart LR
 
 ## 3. 어드민 API (25개, 앞에 `/api/admin/v1`, 점검 가드 제외)
 
-| 화면 | 주인 | Method | 주소                                 | 가드      | 하는 일                                                                 |
-| ---- | ---- | ------ | ------------------------------------ | --------- | ----------------------------------------------------------------------- |
-| `A1` | A    | POST   | `/auth/login`                        | 요청 제한 | 로그인 (`이메일 또는 비밀번호가 맞지 않아요.`)                          |
-| `A1` | A    | POST   | `/auth/logout`                       | Adm       | 로그아웃                                                                |
-| `A1` | A    | GET    | `/auth/me`                           | Adm       | `Account` 이메일                                                        |
-| `A3` | A    | GET    | `/users`                             | Adm       | 사용자 목록                                                             |
-| `A3` | A    | GET    | `/users/:userId`                     | Adm       | 상세                                                                    |
-| `A3` | A    | POST   | `/users/:userId/suspend`             | Adm       | 정지 (D 함수로 요청 SOS 마감 · 수락 SOS 재오픈)                         |
-| `A3` | A    | POST   | `/users/:userId/unsuspend`           | Adm       | 정지 해제                                                               |
-| `A5` | A    | GET    | `/maintenance`                       | Adm       | 점검 설정                                                               |
-| `A5` | A    | PUT    | `/maintenance`                       | Adm       | 점검 저장 (즉시 적용)                                                   |
-| `A6` | C    | GET    | `/contents/:type`                    | Adm       | 콘텐츠 목록 (`cats` · `feeding-spots`, `전체 N건`)                      |
-| `A6` | C    | GET    | `/contents/:type/:id`                | Adm       | 상세 (`A6-3` 주소 · 지도 바로 표시)                                     |
-| `A6` | C    | POST   | `/contents/:type/:id/hide`           | Adm       | 숨김 (B · C `setHidden` · 밥자리면 D `closeActiveBySpot` · 작성자 알림) |
-| `A6` | C    | POST   | `/contents/:type/:id/unhide`         | Adm       | 숨김 해제 (모달 없음)                                                   |
-| `A2` | E    | GET    | `/guardian-applications`             | Adm       | 심사 목록 (`PENDING` 오래된 순, 20건)                                   |
-| `A2` | E    | GET    | `/guardian-applications/:id`         | Adm       | 상세 (이전 신청 · 증빙 · 동네)                                          |
-| `A2` | E    | POST   | `/guardian-applications/:id/approve` | Adm       | 즉시 승인 → **D `approve`** (경합 → `409`)                              |
-| `A2` | E    | POST   | `/guardian-applications/:id/reject`  | Adm       | 즉시 반려 → **D `reject`** (사유 없음)                                  |
-| `A4` | E    | GET    | `/notices`                           | Adm       | 공지 목록                                                               |
-| `A4` | E    | GET    | `/notices/:id`                       | Adm       | 공지 상세                                                               |
-| `A4` | E    | POST   | `/notices`                           | Adm       | 등록 + 웹 푸시 (A `sendNoticePush`)                                     |
-| `A4` | E    | PATCH  | `/notices/:id`                       | Adm       | 수정 (게시일 유지 · 재알림 없음)                                        |
-| `A4` | E    | DELETE | `/notices/:id`                       | Adm       | 소프트 삭제                                                             |
-| `A7` | E    | GET    | `/invite-codes`                      | Adm       | 운영자 코드 목록                                                        |
-| `A7` | E    | POST   | `/invite-codes/batch`                | Adm       | 1~10개 발급 (메모 ≤30)                                                  |
-| `A7` | E    | POST   | `/invite-codes/:id/revoke`           | Adm       | 사용 전 코드 회수                                                       |
+| 화면 | 주인 | Method | 주소                                 | 가드      | 하는 일                                                                                                       |
+| ---- | ---- | ------ | ------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `A1` | A    | POST   | `/auth/login`                        | 요청 제한 | 로그인 (`이메일 또는 비밀번호가 맞지 않아요.`)                                                                |
+| `A1` | A    | POST   | `/auth/logout`                       | Adm       | 로그아웃                                                                                                      |
+| `A1` | A    | GET    | `/auth/me`                           | Adm       | `Account` 이메일                                                                                              |
+| `A3` | A    | GET    | `/users`                             | Adm       | 사용자 목록                                                                                                   |
+| `A3` | A    | GET    | `/users/:userId`                     | Adm       | 상세                                                                                                          |
+| `A3` | A    | POST   | `/users/:userId/suspend`             | Adm       | 정지 (D 함수로 요청 SOS 마감 · 수락 SOS 재오픈) · 성공 시 204 본문 없음 · 탈퇴 계정은 409 `ALREADY_WITHDRAWN` |
+| `A3` | A    | POST   | `/users/:userId/unsuspend`           | Adm       | 정지 해제 · 성공 시 204 본문 없음 · 탈퇴 계정은 409 `ALREADY_WITHDRAWN`                                       |
+| `A5` | A    | GET    | `/maintenance`                       | Adm       | 점검 설정                                                                                                     |
+| `A5` | A    | PUT    | `/maintenance`                       | Adm       | 점검 저장 (즉시 적용)                                                                                         |
+| `A6` | C    | GET    | `/contents/:type`                    | Adm       | 콘텐츠 목록 (`cats` · `feeding-spots`, `전체 N건`)                                                            |
+| `A6` | C    | GET    | `/contents/:type/:id`                | Adm       | 상세 (`A6-3` 주소 · 지도 바로 표시)                                                                           |
+| `A6` | C    | POST   | `/contents/:type/:id/hide`           | Adm       | 숨김 (B · C `setHidden` · 밥자리면 D `closeActiveBySpot` · 작성자 알림)                                       |
+| `A6` | C    | POST   | `/contents/:type/:id/unhide`         | Adm       | 숨김 해제 (모달 없음)                                                                                         |
+| `A2` | E    | GET    | `/guardian-applications`             | Adm       | 심사 목록 (`PENDING` 오래된 순, 20건)                                                                         |
+| `A2` | E    | GET    | `/guardian-applications/:id`         | Adm       | 상세 (이전 신청 · 증빙 · 동네)                                                                                |
+| `A2` | E    | POST   | `/guardian-applications/:id/approve` | Adm       | 즉시 승인 → **D `approve`** (경합 → `409`)                                                                    |
+| `A2` | E    | POST   | `/guardian-applications/:id/reject`  | Adm       | 즉시 반려 → **D `reject`** (사유 없음)                                                                        |
+| `A4` | E    | GET    | `/notices`                           | Adm       | 공지 목록                                                                                                     |
+| `A4` | E    | GET    | `/notices/:id`                       | Adm       | 공지 상세                                                                                                     |
+| `A4` | E    | POST   | `/notices`                           | Adm       | 등록 + 웹 푸시 (A `sendNoticePush`)                                                                           |
+| `A4` | E    | PATCH  | `/notices/:id`                       | Adm       | 수정 (게시일 유지 · 재알림 없음)                                                                              |
+| `A4` | E    | DELETE | `/notices/:id`                       | Adm       | 소프트 삭제                                                                                                   |
+| `A7` | E    | GET    | `/invite-codes`                      | Adm       | 운영자 코드 목록                                                                                              |
+| `A7` | E    | POST   | `/invite-codes/batch`                | Adm       | 1~10개 발급 (메모 ≤30)                                                                                        |
+| `A7` | E    | POST   | `/invite-codes/:id/revoke`           | Adm       | 사용 전 코드 회수                                                                                             |
 
 ---
 

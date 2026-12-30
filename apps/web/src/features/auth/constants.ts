@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 로그인 화면 상수
 // 📍 이 파일: apps/web/src/features/auth/constants.ts
-// 🔨 상태: 구현(2026-12-22)
+// 🔨 상태: 구현(2026-12-22) · SIGNUP_CLOSED 문구 추가(2026-12-28)
 // 🔗 협력 및 연결 — components/AuthPage.tsx · SocialLoginButton.tsx, hooks/useLoginErrorNotice.ts
 // 📚 근거 — 01 §4.1(⓪ ⓪-1 ⓪-2), §6.2(실패 이동·스낵바 문구), 서버 auth/oauth/oauth.service.ts · oauth-login.service.ts
 // ══════════════════════════════════════════════════════════════
@@ -22,10 +22,13 @@ export const getSocialLoginPath = (provider: SocialProvider) =>
 // 서버가 로그인 실패 때 `/login?error=값`으로 보내는 값과 스낵바 문구예요(서버 oauth.service.ts · oauth-login.service.ts).
 //   LOGIN_FAILED   ⓪-1  소셜 로그인 중 오류      (정책 01 §6.2)
 //   REJOIN_BLOCKED ⓪-2  탈퇴 후 14일 안 재로그인  (정책 01 §6.2)
+//   SIGNUP_CLOSED  ⓪    가입이 닫혀 있을 때 처음 보는 계정 (정책 01 §6.2, 시행일 전 운영, 2026-12-28)
+//                       ⚠️ 시행일이 바뀌면 이 문구의 날짜도 함께 바꿔요.
 // 사용자가 소셜 화면에서 취소하면 `?error=` 없이 `/login`으로 와요(안내 없음).
 export const LOGIN_ERROR_MESSAGES = {
   LOGIN_FAILED: '로그인에 실패했어요. 다시 시도해 주세요.',
   REJOIN_BLOCKED: '탈퇴 후 14일 동안은 다시 가입할 수 없어요.',
+  SIGNUP_CLOSED: '2027년 1월 27일부터 가입할 수 있어요.',
 } as const;
 
 export type LoginErrorCode = keyof typeof LOGIN_ERROR_MESSAGES;

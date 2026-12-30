@@ -1,4 +1,4 @@
-// 👤 담당: A — OAuthLoginService(소셜 로그인 5단계) 시험
+// 👤 담당: A — OAuthLoginService(소셜 로그인 5단계) 시험 · 신규 가입 막기 시험 추가(2026-12-28)
 // 확인하는 것: 재가입 차단 → 사용자 찾기/가입 → 쿠키 발급 → 이동 주소가 정책 01 §6.2 대로 나오는지
 //   - TokenService·CookieService는 진짜를 쓰고(쿠키 이름·토큰 내용 확인), DB와 응답(res)만 가짜예요.
 //   - 닉네임 생성(createAutoNickname)도 진짜를 쓰고, "이미 있는지"만 가짜 DB가 답해요.
@@ -30,6 +30,10 @@ const CONFIG: Record<string, unknown> = {
 };
 const config = { get: (key: string) => CONFIG[key] } as unknown as ConfigService<Env, true>;
 
+/** 가입 허용 설정만 바꾼 설정. NODE_ENV · SIGNUP_ENABLED가 없으면 기존 CONFIG와 같아요(개발로 봐서 열림). */
+const configWith = (extra: Record<string, unknown>) =>
+  ({ get: (key: string) => ({ ...CONFIG, ...extra })[key] }) as unknown as ConfigService<Env, true>;
+
 // ── 가짜 DB 오류 (실제 SqlQueryError와 같은 필드: sqlState, constraint) ──
 const uniqueError = (constraint: string) =>
   Object.assign(new Error('duplicate key'), { sqlState: '23505', constraint });
@@ -38,11 +42,12 @@ const SOCIAL_UNIQUE = uniqueError('uq_users_social_c26e0f28');
 
 const FAKE_TX = { tx: true };
 const REJOIN_BLOCKED_PATH = '/login?error=REJOIN_BLOCKED';
+const SIGNUP_CLOSED_PATH = '/login?error=SIGNUP_CLOSED';
 
 type FakeUser = { id: number; status: 'ACTIVE' | 'SUSPENDED' };
 const activeUser: FakeUser = { id: 7, status: 'ACTIVE' };
 
-function setup() {
+function setup(serviceConfig: ConfigService<Env, true> = config) {
   const authRepository = {
     findActiveRejoinBlock: vi.fn(async (_hash: string, _now: Date): Promise<object | null> => null),
     findUserBySocial: vi.fn(
@@ -69,7 +74,7 @@ function setup() {
     authRepository as never,
     tokenService,
     cookieService,
-    config,
+    serviceConfig,
   );
 
   // res.cookie가 받은 값을 { 쿠키 이름: { value, options } } 로 모아 보기 쉽게 해요
@@ -402,5 +407,72 @@ describe('OAuthLoginService.login', () => {
       ctx.authRepository.createUser.mockRejectedValueOnce(null);
       await expect(ctx.service.login(input(ctx.res))).rejects.toBeNull();
     });
+  });
+});
+
+// 시행일(2027-01-27) 전 운영에서 팀 밖 신규 가입을 막아요(2026-12-28 사용자 결정, A 동의).
+describe('OAuthLoginService.login — 신규 가입 막기 (SIGNUP_ENABLED · SIGNUP_CLOSED)', () => {
+  const closed = () => setup(configWith({ NODE_ENV: 'development', SIGNUP_ENABLED: false }));
+
+  it('닫혀 있으면 처음 보는 계정은 만들지 않고 쿠키 없이 SIGNUP_CLOSED로 보내요', async () => {
+    const ctx = closed();
+
+    const redirectTo = await ctx.service.login(input(ctx.res, { returnTo: '/guardian/verify' }));
+
+    expect(redirectTo).toBe(SIGNUP_CLOSED_PATH);
+    expect(ctx.cookie).not.toHaveBeenCalled();
+    expect(ctx.prisma.db.transaction).not.toHaveBeenCalled();
+    expect(ctx.authRepository.createUser).not.toHaveBeenCalled();
+    expect(ctx.authRepository.isNicknameTaken).not.toHaveBeenCalled();
+  });
+
+  it('닫혀 있어도 기존 회원은 그대로 로그인해요', async () => {
+    const ctx = closed();
+    ctx.authRepository.findUserBySocial.mockResolvedValue(activeUser);
+
+    const redirectTo = await ctx.service.login(input(ctx.res));
+
+    expect(redirectTo).toBe('/');
+    expect(ctx.cookie).toHaveBeenCalledTimes(2);
+    expect(ctx.authRepository.createUser).not.toHaveBeenCalled();
+  });
+
+  it('닫혀 있어도 정지 계정은 그대로 /suspended 로 가요', async () => {
+    const ctx = closed();
+    ctx.authRepository.findUserBySocial.mockResolvedValue({ id: 8, status: 'SUSPENDED' });
+
+    expect(await ctx.service.login(input(ctx.res))).toBe('/suspended');
+  });
+
+  it('재가입 차단이 가입 막기보다 먼저예요 (REJOIN_BLOCKED)', async () => {
+    const ctx = closed();
+    ctx.authRepository.findActiveRejoinBlock.mockResolvedValue({ rejoinBlockHash: 'x' });
+
+    expect(await ctx.service.login(input(ctx.res))).toBe(REJOIN_BLOCKED_PATH);
+  });
+
+  it("'true'로 열면 운영에서도 처음 보는 계정이 가입해요 (시행일에 여는 경우)", async () => {
+    const ctx = setup(configWith({ NODE_ENV: 'production', SIGNUP_ENABLED: true }));
+
+    const redirectTo = await ctx.service.login(input(ctx.res));
+
+    expect(redirectTo).toBe('/');
+    expect(ctx.authRepository.createUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('설정이 없으면 운영(production)은 닫혀요', async () => {
+    const ctx = setup(configWith({ NODE_ENV: 'production', SIGNUP_ENABLED: undefined }));
+
+    expect(await ctx.service.login(input(ctx.res))).toBe(SIGNUP_CLOSED_PATH);
+    expect(ctx.authRepository.createUser).not.toHaveBeenCalled();
+  });
+
+  it('설정이 없으면 개발 · 테스트는 열려요', async () => {
+    for (const NODE_ENV of ['development', 'test']) {
+      const ctx = setup(configWith({ NODE_ENV, SIGNUP_ENABLED: undefined }));
+
+      expect(await ctx.service.login(input(ctx.res))).toBe('/');
+      expect(ctx.authRepository.createUser).toHaveBeenCalledTimes(1);
+    }
   });
 });

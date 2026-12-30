@@ -1,14 +1,42 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: E — SEO 정책
 // 📍 이 파일: apps/web/src/app/robots.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — error.tsx, layout.tsx, loading.tsx, manifest.ts, not-found.tsx, page.tsx. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 구현 — /api/와 비공개 경로 차단 + Sitemap 주소.
+// 🔗 협력 및 연결 — lib/site-url.ts(사이트 주소), sitemap.ts, layout.tsx(기본 noindex).
+// 📚 근거 — 05 §6.4 SEO 기본값, 07 검색 노출 설정.
 //
-// 정책 확인 후 구현. 현재 실행용 설정 아님.
+// 차단한 경로도 각 페이지는 루트 layout의 noindex를 그대로 둔다(둘 다 유지).
+// 검색 노출 허용(차단하지 않음): /, /terms, /privacy, /cats/[catId](B), /_next/(화면을 그릴 때 필요).
 import type { MetadataRoute } from 'next';
 
-// 임시: 배포 확인용 최소 구현이에요. 담당자가 실제 구현으로 교체해 주세요.
+import { toAbsoluteUrl } from '@/lib/site-url';
+
+const DISALLOWED_PATHS = [
+  '/api/',
+  '/healthz',
+  '/ui-preview',
+  // 로그인 · 상태 안내
+  '/login',
+  '/suspended',
+  '/maintenance',
+  // 로그인 필요 화면 (앞부분이 같으면 하위 경로까지 차단)
+  '/me',
+  '/notifications',
+  '/notices',
+  '/care-logs',
+  '/feeding-spots',
+  '/feeding-sos',
+  '/guardian',
+  // /cats/[catId](공개 상세)는 열어 두고 안부 탭·등록·수정만 차단한다.
+  // `$`(끝)·`*`(아무 글자)를 지원하지 않는 검색 엔진에서는 이 세 줄이 아무것도 막지 않으며, 페이지의 noindex는 남는다.
+  '/cats$',
+  '/cats/new',
+  '/cats/*/edit',
+];
+
 export default function robots(): MetadataRoute.Robots {
-  return { rules: { userAgent: '*', disallow: '/api/' } };
+  return {
+    rules: { userAgent: '*', disallow: DISALLOWED_PATHS },
+    sitemap: toAbsoluteUrl('/sitemap.xml'),
+  };
 }

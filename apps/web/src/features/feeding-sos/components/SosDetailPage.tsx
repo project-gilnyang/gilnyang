@@ -3,7 +3,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — SOS 상세 화면 (요청자 ⑦-1 · ⑧-2 / 이웃 ⑰ · ⑱ / 수락자 ⑲ · ⑳ / 마감 ㊱ · ㊱-1)
 // 📍 이 파일: apps/web/src/features/feeding-sos/components/SosDetailPage.tsx
-// 🔨 상태: 구현(2026-12-22) — 보는 사람(viewerRole) · 상태별 화면, 확인 모달 ⑯ · ⑯-1 · ⑲-1 · ⑳-1, ㉑ 안내 모달.
+// 🔨 상태: 구현(2026-12-22) — 보는 사람(viewerRole) · 상태별 화면, 확인 모달 ⑯ · ⑯-1 · ⑲-1 · ⑳-1, ㉑ 안내 모달. 로딩은 공용 Skeleton(㊻ 패턴) · 밥자리 사진은 SafeImage · 오류는 Figma ㊽ 문구(2026-12-23). 확인 모달 로딩 문구 `처리 중...`(2026-12-28, 시안 담당 확인). 동작 중 SOS_ENDED면 보던 화면을 ㉑-1 마감 모양으로(2026-12-28 사용자 결정).
 //    요청자가 끝난 SOS를 열면 밥자리 상세 ⑥으로 보내요(정책 04 §6.11). 404는 ㉟(not-found).
 // 📚 정책 04 §6.7 ~ §6.11 · Figma 메모 252:373
 // ══════════════════════════════════════════════════════════════
@@ -14,12 +14,16 @@ import { ChevronLeftIcon, InformationCircleIcon } from '@heroicons/react/24/outl
 
 import type { SosDetailResponseDto } from '@gilnyang/api/user';
 import { StaticMap } from '@gilnyang/map';
-import { Button, Modal } from '@gilnyang/ui';
+import { ERROR_DEFINITIONS } from '@gilnyang/shared';
+import { Button, Modal, SafeImage, Skeleton } from '@gilnyang/ui';
 
 import { extractApiStatus } from '../api-error';
 import { useSosActions, useSosDetail } from '../hooks/useFeedingSos';
 import { formatSchedule } from '../sos-form';
 import * as styles from './SosDetailPage.css';
+
+/** 확인 모달 확정 버튼의 로딩 중 문구. 스피너가 붙어도 한 줄에 들어가게 짧게 둬요(2026-12-28, 시안 담당 확인). */
+const CONFIRM_LOADING_TEXT = '처리 중...';
 
 export interface SosDetailPageProps {
   sosId: number;
@@ -27,7 +31,7 @@ export interface SosDetailPageProps {
 
 export function SosDetailPage({ sosId }: SosDetailPageProps) {
   const router = useRouter();
-  const { data: sos, error, isPending, refetch } = useSosDetail(sosId);
+  const { data: sos, error, isPending, isFetching, refetch } = useSosDetail(sosId);
 
   // 요청자가 끝난 SOS(완료 · 마감 · 만료)를 열면 밥자리 상세 ⑥으로 (정책 04 §6.11)
   const requesterEnded =
@@ -48,9 +52,7 @@ export function SosDetailPage({ sosId }: SosDetailPageProps) {
     return (
       <div className={styles.page}>
         <DetailHeader title="급식 SOS 요청 상세" onBack={goBack} />
-        <p className={styles.centerState} role="status">
-          불러오는 중이에요…
-        </p>
+        <SosDetailSkeleton />
       </div>
     );
   }
@@ -59,9 +61,18 @@ export function SosDetailPage({ sosId }: SosDetailPageProps) {
     return (
       <div className={styles.page}>
         <DetailHeader title="급식 SOS 요청 상세" onBack={goBack} />
-        <div className={styles.centerState}>
-          <p>😿 요청을 불러오지 못했어요.</p>
-          <Button variant="secondary" size="md" onClick={() => void refetch()}>
+        {/* 불러오기 실패 ㊽ (Figma 282:566 · ㊲-3과 같은 문구, 공통 정책 메모 282:1001) */}
+        <div className={styles.errorState} role="alert">
+          <span className={styles.errorIcon} aria-hidden>
+            😿
+          </span>
+          <p className={styles.errorTitle}>불러오지 못했어요</p>
+          <p className={styles.errorText}>
+            네트워크 상태를 확인하고
+            <br />
+            다시 시도해 주세요.
+          </p>
+          <Button loading={isFetching} onClick={() => void refetch()}>
             다시 시도
           </Button>
         </div>
@@ -78,6 +89,36 @@ export function SosDetailPage({ sosId }: SosDetailPageProps) {
   );
 }
 
+/**
+ * 상세 로딩 (공통 ㊻ 패턴: 화면 자리를 회색 스켈레톤으로, Figma 정책 메모 282:1001).
+ * SOS 상세 전용 시안은 없어 실제 화면 순서(배지 · 제목 · 밥자리 카드 · 날짜 · 메모)대로 자리를 잡아요.
+ */
+function SosDetailSkeleton() {
+  return (
+    <div className={styles.content}>
+      <Skeleton width={180} height={28} radius="full" />
+      <Skeleton width={220} height={24} radius="r1_5" />
+      <div className={styles.spotCard}>
+        <div className={styles.spotRow}>
+          <Skeleton width={48} height={48} radius="r2_5" />
+          <div className={styles.skeletonTexts}>
+            <Skeleton width={140} height={18} radius="r1_5" />
+            <Skeleton width={180} height={14} radius="r1_5" />
+          </div>
+        </div>
+        <Skeleton height={110} radius="r2_5" />
+      </div>
+      <div className={styles.infoGroup}>
+        <Skeleton width={160} height={16} radius="r1_5" />
+        <Skeleton height={64} radius="r3" />
+      </div>
+      <span className={styles.visuallyHidden} role="status">
+        불러오는 중이에요
+      </span>
+    </div>
+  );
+}
+
 function DetailHeader({ title, onBack }: { title: string; onBack: () => void }) {
   return (
     <header className={styles.header}>
@@ -88,6 +129,9 @@ function DetailHeader({ title, onBack }: { title: string; onBack: () => void }) 
     </header>
   );
 }
+
+/** 동작 중 SOS_ENDED를 받았을 때의 배지 (㉑-1과 같은 모양) */
+const ENDED_BADGE = { tone: 'neutral', label: '마감된 요청' } as const;
 
 /** 상단 배지 (Figma 각 화면의 작은 상태 표시) */
 function badgeOf(sos: SosDetailResponseDto): {
@@ -118,7 +162,8 @@ interface SosDetailViewProps {
 function SosDetailView({ sos, onBack, onClosed }: SosDetailViewProps) {
   const actions = useSosActions(sos, { onClosed });
   const isRequester = sos.viewerRole === 'REQUESTER';
-  const badge = badgeOf(sos);
+  // ㉑-1: 동작 중 마감을 확인했으면 배지도 마감으로 (useSosActions의 ended)
+  const badge = actions.ended ? ENDED_BADGE : badgeOf(sos);
 
   return (
     <div className={styles.page}>
@@ -173,6 +218,7 @@ function SosDetailView({ sos, onBack, onClosed }: SosDetailViewProps) {
         confirmText="마감하기"
         confirmVariant="neutral"
         loading={actions.closePending}
+        loadingText={CONFIRM_LOADING_TEXT}
         onConfirm={actions.close}
       />
 
@@ -186,6 +232,7 @@ function SosDetailView({ sos, onBack, onClosed }: SosDetailViewProps) {
         confirmText="인계 포기하기"
         confirmVariant="neutral"
         loading={actions.giveUpPending}
+        loadingText={CONFIRM_LOADING_TEXT}
         onConfirm={actions.giveUp}
       />
 
@@ -199,6 +246,7 @@ function SosDetailView({ sos, onBack, onClosed }: SosDetailViewProps) {
         confirmText="완료 취소하기"
         confirmVariant="neutral"
         loading={actions.cancelCompletePending}
+        loadingText={CONFIRM_LOADING_TEXT}
         onConfirm={actions.cancelComplete}
       />
 
@@ -250,9 +298,12 @@ function SpotCard({ spot }: { spot: SosDetailResponseDto['spot'] }) {
     <div className={styles.spotCard}>
       <div className={styles.spotRow}>
         <div className={styles.spotThumb}>
-          {spot.imageUrl && (
-            <Image src={spot.imageUrl} alt="" fill unoptimized style={{ objectFit: 'cover' }} />
-          )}
+          {/* 사진이 없거나 못 불러오면(5분 서명 URL 만료 포함) 회색 + 🐱 (정책 00 §4.3, E SafeImage) */}
+          <SafeImage
+            src={spot.imageUrl}
+            alt=""
+            renderImage={(image) => <Image {...image} fill sizes="48px" unoptimized />}
+          />
         </div>
         <div className={styles.spotTexts}>
           <p className={styles.spotName}>{spot.alias}</p>
@@ -275,6 +326,16 @@ type SosActions = ReturnType<typeof useSosActions>;
 
 /** 아래 고정 영역: 보는 사람 · 상태에 따라 버튼 또는 안내 */
 function BottomArea({ sos, actions }: { sos: SosDetailResponseDto; actions: SosActions }) {
+  // ㉑-1: 동작 중 작성자 마감 · 만료 · 자정 지남을 확인함 → 버튼 대신 안내 줄 (정책 04 §6.8)
+  if (actions.ended) {
+    return (
+      <p className={styles.infoBar}>
+        <InformationCircleIcon className={styles.infoIcon} aria-hidden />
+        {ERROR_DEFINITIONS.SOS_ENDED.message}
+      </p>
+    );
+  }
+
   // ㊱ · ㊱-1: 밥자리 삭제 · 운영자 조치로 마감
   if (sos.status === 'CLOSED' && sos.closeReason !== 'OWNER_CLOSED') {
     return (

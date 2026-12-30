@@ -1,16 +1,59 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — DB 접근
-// 📍 이 파일: apps/server/src/admin/notices/notices.repository.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — notices.controller.ts, notices.module.ts, notices.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 어드민 담당 화면: A4 — 공지 관리
-// Prisma 사용. 소유 테이블만 변경; 트랜잭션 클라이언트 전달.
-// 상세 읽음 기록; 소프트 삭제; 등록 시 A sendNoticePush, 수정 시 재알림 없음.
-// GET /api/admin/v1/notices | 가드 Adm | 공지 목록
-// GET /api/admin/v1/notices/:id | 가드 Adm | 공지 상세
-// POST /api/admin/v1/notices | 가드 Adm | 등록 + 웹 푸시 (A `sendNoticePush`)
-// PATCH /api/admin/v1/notices/:id | 가드 Adm | 수정 (게시일 유지 · 재알림 없음)
-// DELETE /api/admin/v1/notices/:id | 가드 Adm | 소프트 삭제
-export {};
+// 👤 담당: E — 어드민 공지 A4. 조회·수정·삭제는 게시 중인 공지만 대상으로 해요.
+import { Injectable } from '@nestjs/common';
+import type { Tx } from '../../common/transaction/transaction.types.js';
+import { PrismaService } from '../../database/prisma.service.js';
+
+const PAGE_SIZE = 20;
+
+@Injectable()
+export class AdminNoticesRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  list(page: number) {
+    // 건수와 목록 사이에 등록·삭제가 끼어도 같은 시점의 결과를 돌려줘요.
+    return this.prisma.db.transaction(
+      async (tx) => {
+        const active = tx.orm.public.Notice.where((n) => n.deletedAt.isNull());
+        const { totalCount } = await active.aggregate((a) => ({ totalCount: a.count() }));
+        const offset = (page - 1) * PAGE_SIZE;
+        if (offset >= totalCount) return { items: [], totalCount };
+
+        const items = await active
+          .select('id', 'title', 'createdAt')
+          .include('createdByAdmin', (admin) => admin.select('email'))
+          .orderBy((n) => n.id.desc())
+          .offset(offset)
+          .limit(PAGE_SIZE)
+          .all();
+        return { items, totalCount };
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
+  }
+
+  find(id: number) {
+    return this.prisma.db.orm.public.Notice.where({ id })
+      .where((n) => n.deletedAt.isNull())
+      .select('id', 'title', 'content', 'createdAt')
+      .include('createdByAdmin', (admin) => admin.select('email'))
+      .first();
+  }
+
+  create(tx: Tx, createdByAdminId: number, title: string, content: string) {
+    return tx.orm.public.Notice.select('id').create({ title, content, createdByAdminId });
+  }
+
+  update(id: number, title: string, content: string) {
+    return this.prisma.db.orm.public.Notice.where({ id })
+      .where((n) => n.deletedAt.isNull())
+      .updateAndCount({ title, content });
+  }
+
+  softDelete(id: number) {
+    return this.prisma.db.orm.public.Notice.where({ id })
+      .where((n) => n.deletedAt.isNull())
+      .updateAndCount((_n, { fns }) => ({
+        deletedAt: fns.raw`NOW()`.returns('pg/timestamptz-date@1'),
+      }));
+  }
+}

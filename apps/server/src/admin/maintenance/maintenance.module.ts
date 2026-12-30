@@ -1,13 +1,24 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — NestJS DI 연결
 // 📍 이 파일: apps/server/src/admin/maintenance/maintenance.module.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — maintenance.controller.ts, maintenance.repository.ts, maintenance.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 구현(2026-12-24)
+// 🔗 협력 및 연결 — maintenance.controller.ts, maintenance.service.ts, maintenance.repository.ts, 사용자용 maintenance/maintenance.module.ts
+// 📚 근거 — 01 §7.3(`A5`), 06 §8.2
+// ══════════════════════════════════════════════════════════════
 //
-// 어드민 담당 화면: A5 — 서비스 점검
-// Controller와 Provider 등록, 필요한 서비스만 export. 순환 의존성 검토.
-// 사용자 GET 점검 및 어드민 전체는 점검 가드 예외.
-// GET /api/admin/v1/maintenance | 가드 Adm | 점검 설정
-// PUT /api/admin/v1/maintenance | 가드 Adm | 점검 저장 (즉시 적용)
-export {};
+// 이 파일이 하는 일: 컨트롤러·서비스·repository를 한 묶음으로 등록해요.
+// 사용자용 `MaintenanceModule`을 가져오는(imports) 이유: 그 모듈이 내보내는(exports) `MaintenanceService`로
+//   "DB 행 → 응답 모양(시각 +09:00)" 변환을 중복 없이 쓰기 위해서예요.
+// 어드민 라우터(`/api/admin/v1`)에 붙는 건 app.module.ts의 ADMIN_API_MODULES 등록이 해요.
+import { Module } from '@nestjs/common';
+import { MaintenanceModule } from '../../maintenance/maintenance.module.js';
+import { AdminMaintenanceController } from './maintenance.controller.js';
+import { AdminMaintenanceRepository } from './maintenance.repository.js';
+import { AdminMaintenanceService } from './maintenance.service.js';
+
+@Module({
+  imports: [MaintenanceModule],
+  controllers: [AdminMaintenanceController],
+  providers: [AdminMaintenanceService, AdminMaintenanceRepository],
+})
+export class AdminMaintenanceModule {}

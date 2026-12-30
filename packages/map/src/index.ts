@@ -8,3 +8,4 @@ export * from './components/KakaoMap';
 export * from './components/StaticMap';
 export * from './components/LocationPicker';
 export * from './components/LocationPermissionSheet';
+export * from './components/RegionPreview';

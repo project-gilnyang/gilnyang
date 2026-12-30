@@ -14,6 +14,7 @@ import cookieParser from 'cookie-parser';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PrismaService } from '../database/prisma.service.js';
 import { AllExceptionsFilter } from '../common/filters/http-exception.filter.js';
+import { createValidationPipe } from '../common/pipes/validation.pipe.js';
 import { AuthModule } from './auth.module.js';
 import { TokenService } from './token.service.js';
 
@@ -76,6 +77,8 @@ describe('POST /auth/refresh · /auth/logout (쿠키 → 컨트롤러 → 서비
   beforeAll(async () => {
     app = await NestFactory.create(TestRootModule, { logger: false });
     app.use(cookieParser());
+    // main.ts와 같게 전역 검증 파이프를 켜요. body 없는 요청(로그아웃)도 이 파이프가 빈 객체로 바꿔 줘요.
+    app.useGlobalPipes(createValidationPipe());
     app.useGlobalFilters(new AllExceptionsFilter());
     await app.listen(0);
     baseUrl = await app.getUrl();

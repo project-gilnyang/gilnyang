@@ -34,3 +34,13 @@ export const OAUTH_COOKIE_PATH = '/api/v1/auth/oauth';
 
 // 로그인 화면에 머물 수 있는 시간. state 유효 시간(10분)과 같아요.
 export const OAUTH_COOKIE_TTL_SECONDS = 10 * MINUTE_IN_SECONDS;
+
+// ── 어드민 로그인 요청 제한 (정책 01 §7.1, "IP당 1분에 5회"는 정책의 제안값이라 팀 확인 전) ──
+// 성공·실패와 상관없이 같은 IP가 1분 안에 6번째 요청을 하면 429예요. 로그인 API에만 걸어요.
+export const ADMIN_LOGIN_RATE_LIMIT = { limit: 5, ttlMs: 60 * 1000 } as const;
+
+// 서버 앞에서 방문자 IP를 적어 주는 "믿을 수 있는 중간 지점" 개수예요(Express `trust proxy`).
+// 요청 길: Cloudflare → nginx → admin(Next, rewrites) → server. nginx가 방문자 실제 IP를 맨 오른쪽에 적고
+// Next는 헤더를 덧붙이지 않아서(Next 16.5.1 소스 확인) 서버에서 보면 1개만 믿으면 방문자 IP가 나와요.
+// 숫자를 키우면 왼쪽의 위조 가능한 값까지 믿게 되니 길이 바뀔 때만 함께 바꿔요.
+export const TRUSTED_PROXY_HOPS = 1;

@@ -66,10 +66,12 @@ flowchart LR
 | -------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ---- | ---------- | ---------- | ------ | -------------------------------------------------------------------- |
 | **A**    | 백엔드 공통 기반 · 인증 · 회원 · 알림 · 어드민 `A1` · `A3` · `A5`         | `users`, `withdrawn_rejoin_blocks`, `notifications`, `web_push_subscriptions`, `admins`, `maintenance_settings`                        | ③    | 13         | 9          | **22** | 1~2주차 기반 · 인증 → 5주차 이후 어드민 · 탈퇴                       |
 | **B**    | 도감 · AI · `CatCard` · 고양이 상세 · 안부 탭 · 공용 업로드               | `cat_analyses`, `cats`, `cat_cares`                                                                                                    | ④    | 11         | 0          | **11** | 1주차 AI 스파이크, 전 기간 고르게 (**위험도 최고**)                  |
-| **C**    | 홈 지도 · 비밀 밥자리 · 위치 · 활동 동네 · 어드민 `A6`                    | `feeding_spots`, `feeding_spot_images`, `user_neighborhoods`                                                                           | —    | 10         | 4          | **14** | 1주차 지도 컴포넌트 → 지도 · 밥자리 → 활동 동네 · `A6`               |
-| **D**    | 급식 SOS · 돌봄 일지 · 수호집사 승급                                      | `feeding_sos`, `care_logs`, `care_memos`, `guardian_applications`, `guardian_application_images`, `guardian_application_neighborhoods` | ①②   | 15         | 0          | **15** | 1~2주차 돌봄 일지 → SOS → 승급                                       |
+| **C**    | 홈 지도 · 비밀 밥자리 · 위치 · 활동 동네 · 어드민 `A6`                    | `feeding_spots`, `feeding_spot_images`, `user_neighborhoods`                                                                           | —    | 11         | 4          | **15** | 1주차 지도 컴포넌트 → 지도 · 밥자리 → 활동 동네 · `A6`               |
+| **D**    | 급식 SOS · 돌봄 일지 · 수호집사 승급                                      | `feeding_sos`, `care_logs`, `care_memos`, `guardian_applications`, `guardian_application_images`, `guardian_application_neighborhoods` | ①②   | 16         | 0          | **16** | 1~2주차 돌봄 일지 → SOS → 승급                                       |
 | **E**    | 인프라 · CI · 공통 UI · 공지 · 초대 코드 · 어드민 셸 · `A2` · `A4` · `A7` | `notices`, `notice_reads`, `invite_codes`                                                                                              | —    | 4          | 12         | **16** | 1~2주차 인프라 · 공통 UI → 3주차 어드민 셸 → 공지 · 초대 코드 · `A2` |
-| **합계** |                                                                           | 21개                                                                                                                                   | 4개  | **53**     | **25**     | **78** |                                                                      |
+| **합계** |                                                                           | 21개                                                                                                                                   | 4개  | **55**     | **25**     | **80** |                                                                      |
+
+> API 수는 06과 같아요. 2026-12-23 C `GET /map/cats` · D `POST /guardian/invite-codes/check` 추가로 78 → 80.
 
 ```mermaid
 flowchart TB
@@ -332,11 +334,11 @@ flowchart LR
 | E    | `InviteCodeService.consume(tx, code, userId)`                                    | 코드 원자 사용                                                                                 | **함수 안**: 발급자 `INVITE_USED` (수호집사 코드만) | D 승급 A                           |
 | E    | `NoticeService.removeReadsByUser(tx, userId)`                                    | 탈퇴자의 공지 읽음 기록 삭제                                                                   | 없음                                                | A 탈퇴                             |
 
-| 함수 밖에서 각 API가 직접 보내는 알림                                                                                                            | 보내는 담당 |
-| ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
-| `EMERGENCY_CAT`                                                                                                                                  | B 도감 발급 |
-| `CONTENT_HIDDEN` · `CONTENT_UNHIDDEN`                                                                                                            | C `A6`      |
-| `SOS_ACCEPTED` · `SOS_COMPLETED` · `SOS_CORRECTED` · `SOS_TIME_PASSED` · `SOS_EXPIRED` · (마감 API의) `SOS_CLOSED` · (포기 API의) `SOS_REOPENED` | D           |
+| 함수 밖에서 각 API가 직접 보내는 알림                                                                                                                            | 보내는 담당 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `EMERGENCY_CAT`                                                                                                                                                  | B 도감 발급 |
+| `CONTENT_HIDDEN` · `CONTENT_UNHIDDEN`                                                                                                                            | C `A6`      |
+| `SOS_CREATED` · `SOS_ACCEPTED` · `SOS_COMPLETED` · `SOS_CORRECTED` · `SOS_TIME_PASSED` · `SOS_EXPIRED` · (마감 API의) `SOS_CLOSED` · (포기 API의) `SOS_REOPENED` | D           |
 
 > ⚠️ **알림은 정해진 한 곳에서, 커밋 후 1번만.** 호출하는 쪽이 같은 알림을 또 보내면 중복이에요.
 
@@ -567,7 +569,7 @@ flowchart LR
 
 | #   | 제안                                                                                                                                                  | 관련 담당   | 왜 필요한가                                                       |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------- |
-| X1  | **SOS 생성 알림 종류 `SOS_CREATED` 추가** (알림 12종 → 13종)                                                                                          | A · D       | SOS를 만들면 3km 이웃에게 알림을 보내는데 그 `type`이 목록에 없음 |
+| X1  | ✅ (2026-12-23 확정) **SOS 생성 알림 종류 `SOS_CREATED` 추가** (알림 12종 → 13종)                                                                     | A · D       | SOS를 만들면 3km 이웃에게 알림을 보내는데 그 `type`이 목록에 없음 |
 | X2  | ✅ (2026-12-15 확정) 오류 `code` 공통 목록 `packages/shared/src/errors/error-codes.ts`                                                                | 전원 (틀 E) | 프론트 문구 분기                                                  |
 | X3  | 소셜 로그인 GET 콜백 주소 추가 여부 (API 수 조정)                                                                                                     | A           | 카카오 · 네이버가 브라우저를 되돌려 보낼 주소                     |
 | X4  | ✅ (2026-12-21 확정) 모색 13종 표를 `packages/shared` 상수(`CAT_COATS`)로                                                                             | B · E       | 프론트 · 백엔드 · AI 프롬프트 공용                                |

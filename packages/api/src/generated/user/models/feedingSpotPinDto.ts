@@ -10,4 +10,6 @@ export interface FeedingSpotPinDto {
   id: number;
   lat: number;
   lng: number;
+  /** 아직 수락되지 않은 급식 SOS(OPEN, 날짜가 오늘 이후)가 있으면 true */
+  hasOpenSos: boolean;
 }

@@ -19,4 +19,5 @@ export interface GetMeResponseDto {
   status: GetMeResponseDtoStatus;
   /** @nullable */
   latestApplication: LatestApplicationDto | null;
+  pushEnabled: boolean;
 }

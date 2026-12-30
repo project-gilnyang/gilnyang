@@ -1,12 +1,108 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: C — 요청·응답 DTO
+// 👤 담당: C — 어드민 콘텐츠 목록(A6 · A6-1) 요청 · 응답
 // 📍 이 파일: apps/server/src/admin/contents/dto/get-contents-type.dto.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — get-contents-type-id.dto.ts, post-contents-type-id-hide.dto.ts, post-contents-type-id-unhide.dto.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 어드민 담당 화면: A6 — 콘텐츠 관리
+// 🔨 상태: 구현(2026-12-29)
+// 🔗 협력 및 연결 — contents.controller.ts, contents.service.ts
+// 📚 근거 — 03 §7 · §8.2, Figma 654:688 · 654:849
+// ══════════════════════════════════════════════════════════════
 // GET /api/admin/v1/contents/:type | 가드 Adm
-// 콘텐츠 목록 (`cats` · `feeding-spots`, `전체 N건`)
-// class-validator + Swagger @ApiProperty; 실제 필드/타입은 담당 정책 §8 확인. 이모지 길이는 GraphemeLength.
-export {};
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+
+/** 화면의 상태 배지. `DELETED`는 밥자리에만 있어요. */
+export const CONTENT_STATUSES = ['VISIBLE', 'HIDDEN', 'SUSPENDED_HIDDEN', 'DELETED'] as const;
+export type ContentStatus = (typeof CONTENT_STATUSES)[number];
+
+export class GetAdminContentsQueryDto {
+  @ApiPropertyOptional({
+    enum: CONTENT_STATUSES,
+    description: '상태 필터 (없으면 전체). DELETED는 feeding-spots에서만 쓸 수 있어요.',
+  })
+  @IsOptional()
+  @IsIn(CONTENT_STATUSES)
+  status?: ContentStatus;
+
+  @ApiPropertyOptional({
+    maxLength: 40,
+    description: '이름(밥자리는 별칭) · 작성자 닉네임 · 동네 검색 (부분 일치, 대소문자 무시)',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(40)
+  q?: string;
+
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: 2147483647,
+    description: '작성자 필터 (A3의 `콘텐츠에서 보기`)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  userId?: number;
+
+  @ApiPropertyOptional({
+    default: 1,
+    minimum: 1,
+    maximum: Number.MAX_SAFE_INTEGER,
+    description: '페이지 번호 (20건 고정)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(Number.MAX_SAFE_INTEGER)
+  page?: number;
+}
+
+export class AdminContentListItemDto {
+  @ApiProperty()
+  id: number;
+
+  @ApiProperty({ description: '냥이 이름 또는 밥자리 별칭' })
+  name: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '냥이는 누끼 사진, 밥자리는 대표 사진의 서명 URL(5분)',
+  })
+  thumbnailUrl: string | null;
+
+  @ApiProperty()
+  authorId: number;
+
+  @ApiProperty({ type: String, nullable: true, description: '탈퇴한 사용자는 null' })
+  authorNickname: string | null;
+
+  @ApiProperty({ description: '동네 (동 단위)' })
+  regionName: string;
+
+  @ApiProperty({ type: String, format: 'date-time', description: '등록일시 (KST)' })
+  createdAt: string;
+
+  @ApiProperty({ enum: CONTENT_STATUSES })
+  status: ContentStatus;
+
+  @ApiProperty({ type: Number, nullable: true, description: '안부 챙김 수 (냥이만)' })
+  careCount: number | null;
+
+  @ApiProperty({
+    enum: ['OPEN', 'ACCEPTED'],
+    nullable: true,
+    description: '진행 중 SOS (밥자리만, 없으면 null)',
+  })
+  openSosStatus: 'OPEN' | 'ACCEPTED' | null;
+}
+
+export class GetAdminContentsResponseDto {
+  @ApiProperty({ type: [AdminContentListItemDto] })
+  items: AdminContentListItemDto[];
+
+  @ApiProperty({ description: '필터를 적용한 전체 건수' })
+  totalCount: number;
+}

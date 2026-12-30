@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — DB 접근
 // 📍 이 파일: apps/server/src/feeding-spots/feeding-spots.repository.ts
-// 🔨 상태: 일부 구현(2026-12-22) — canView · nearby 조회와 누적 급식 수 갱신. 등록 · 상세 · 수정 · 삭제는 미구현. 조회 · 갱신은 공용 DB 통합 테스트 확인(2026-12-22).
+// 🔨 상태: 일부 구현(2026-12-22) — canView · nearby · 상세 조회(2026-12-24)와 누적 급식 수 갱신 · 등록 저장 · 삭제 · 수정(2026-12-28). 조회 · 갱신은 공용 DB 통합 테스트 확인(2026-12-22).
 // 🔗 협력 및 연결 — spot-core.service.ts, feeding-spots.service.ts, spot-core.module.ts(provider 등록 · export).
 // 📚 근거 — 03 §6.2(nearby) · §6.4(canView, PostGIS 3km) · §6.10(누적 급식 수), ERD feeding_spots · user_neighborhoods.
 //
@@ -22,11 +22,11 @@
 // `NeighborhoodService.findGuardianIdsWithin(lat, lng, km = 3, { excludeUserId })` | 반경 안 `ACTIVE` 수호집사 ID (PostGIS) | 없음 | B 응급 제보, D SOS
 // `NeighborhoodService.removeAllByUser(tx, userId)` | 탈퇴자의 활동 동네 삭제 | 없음 | A 탈퇴
 import { Injectable } from '@nestjs/common';
-import { DISTANCE } from '@gilnyang/shared';
+import { DISTANCE, todayKst } from '@gilnyang/shared';
 
 import type { Tx } from '../common/transaction/transaction.types.js';
 import { PrismaService } from '../database/prisma.service.js';
-import type { MapBounds, SpotPin } from './feeding-spots.types.js';
+import type { MapBounds, NewSpot, SpotPin, SpotRow, SpotLocation } from './feeding-spots.types.js';
 
 // 거리 조건은 PostGIS가 필요해 raw SQL로 써요. 좌표 식은 공간 인덱스와 같은 ST_MakePoint(lng, lat)::geography예요.
 // 작성자 상태(users)와 활동 동네(user_neighborhoods)는 읽기만 해요.
@@ -65,8 +65,17 @@ export class FeedingSpotsRepository {
     bounds: MapBounds,
     limit: number,
   ): Promise<SpotPin[]> {
+    // 급식 SOS는 읽기만 한다(주인은 D). 날짜가 지난 OPEN은 만료 Cron 전이어도 열린 것으로 보지 않는다.
+    const today = todayKst();
     const plan = this.prisma.db.raw.sql`
-      SELECT s.id, s.lat, s.lng
+      SELECT s.id, s.lat, s.lng,
+        EXISTS (
+          SELECT 1
+          FROM feeding_sos f
+          WHERE f.spot_id = s.id
+            AND f.status = 'OPEN'
+            AND f.target_date >= ${today}::date
+        ) AS has_open_sos
       FROM feeding_spots s
       WHERE s.deleted_at IS NULL
         AND (${spotId} = ${ANY_SPOT} OR s.id = ${spotId})
@@ -91,10 +100,146 @@ export class FeedingSpotsRepository {
         )
       ORDER BY s.created_at DESC, s.id DESC
       LIMIT ${limit}`
-      .returnsRow({ id: 'pg/int4@1', lat: 'pg/float8@1', lng: 'pg/float8@1' })
+      .returnsRow({
+        id: 'pg/int4@1',
+        lat: 'pg/float8@1',
+        lng: 'pg/float8@1',
+        has_open_sos: 'pg/bool@1',
+      })
       .build();
 
-    return await this.prisma.db.query(plan);
+    const rows = await this.prisma.db.query(plan);
+    return rows.map((r) => ({ id: r.id, lat: r.lat, lng: r.lng, hasOpenSos: r.has_open_sos }));
+  }
+
+  /** 밥자리 한 줄. 삭제 · 숨김도 돌려주므로 열람 판단은 부르는 쪽이 해요. */
+  async findById(spotId: number): Promise<SpotRow | null> {
+    return this.prisma.db.orm.public.FeedingSpot.where({ id: spotId })
+      .select(
+        'id',
+        'authorId',
+        'alias',
+        'memo',
+        'lat',
+        'lng',
+        'regionName',
+        'address',
+        'totalFeedCount',
+        'isHiddenByAdmin',
+        'createdAt',
+        'deletedAt',
+      )
+      .first();
+  }
+
+  /** 작성자 닉네임 (users는 읽기만 해요) */
+  async findNickname(userId: number): Promise<string | null> {
+    const user = await this.prisma.db.orm.public.User.where({ id: userId })
+      .select('nickname')
+      .first();
+    return user?.nickname ?? null;
+  }
+
+  /** 지우지 않은 사진의 S3 키 (대표 사진부터) */
+  async findImageKeys(spotId: number): Promise<string[]> {
+    const rows = await this.prisma.db.orm.public.FeedingSpotImage.where({
+      spotId,
+      deletedAt: null,
+    })
+      .orderBy((i) => i.sortOrder.asc())
+      .select('imageUrl')
+      .all();
+    return rows.map((r) => r.imageUrl);
+  }
+
+  /** 밥자리 한 줄을 만들고 id를 돌려줘요. */
+  async create(tx: Tx, spot: NewSpot): Promise<number> {
+    const row = await tx.orm.public.FeedingSpot.create(spot);
+    return row.id;
+  }
+
+  /** 사진 키를 받은 순서대로 저장해요. sort_order 1이 대표 사진이에요. */
+  async createImages(tx: Tx, spotId: number, keys: string[]): Promise<void> {
+    for (const [index, imageUrl] of keys.entries()) {
+      await tx.orm.public.FeedingSpotImage.create({ spotId, imageUrl, sortOrder: index + 1 });
+    }
+  }
+
+  async update(
+    tx: Tx,
+    spotId: number,
+    values: { alias: string; memo?: string | null } & Partial<SpotLocation>,
+  ): Promise<void> {
+    await tx.orm.public.FeedingSpot.where({ id: spotId }).updateAndCount(values);
+  }
+
+  /** 지우지 않은 사진의 id와 S3 키 */
+  async findImages(tx: Tx, spotId: number): Promise<{ id: number; key: string }[]> {
+    const rows = await tx.orm.public.FeedingSpotImage.where({ spotId, deletedAt: null })
+      .select('id', 'imageUrl')
+      .all();
+    return rows.map((r) => ({ id: r.id, key: r.imageUrl }));
+  }
+
+  async createImage(tx: Tx, spotId: number, key: string, sortOrder: number): Promise<void> {
+    await tx.orm.public.FeedingSpotImage.create({ spotId, imageUrl: key, sortOrder });
+  }
+
+  async orderImage(tx: Tx, imageId: number, sortOrder: number): Promise<void> {
+    await tx.orm.public.FeedingSpotImage.where({ id: imageId }).updateAndCount({ sortOrder });
+  }
+
+  async deleteImage(tx: Tx, imageId: number): Promise<void> {
+    await tx.orm.public.FeedingSpotImage.where({ id: imageId }).updateAndCount({
+      deletedAt: new Date(),
+    });
+  }
+
+  /** 삭제 · 수정 전에 밥자리 행을 잠가요. */
+  async lockById(
+    tx: Tx,
+    spotId: number,
+  ): Promise<{ authorId: number; deletedAt: Date | null } | null> {
+    return tx.orm.public.FeedingSpot.where({ id: spotId })
+      .select('authorId', 'deletedAt')
+      .forNoKeyUpdate()
+      .first();
+  }
+
+  /** 작성자의 삭제 전 밥자리를 잠그고 id를 돌려줘요. */
+  async lockIdsByAuthor(tx: Tx, authorId: number): Promise<number[]> {
+    const rows = await tx.orm.public.FeedingSpot.where({ authorId, deletedAt: null })
+      .orderBy((s) => s.id.asc())
+      .select('id')
+      .forNoKeyUpdate()
+      .all();
+    return rows.map((r) => r.id);
+  }
+
+  /** 진행 중 SOS의 상태. 확인하는 동안 바뀌지 않게 그 행을 잠가요(feeding_sos 주인은 D, 여기서는 읽기만). */
+  async lockActiveSosStatus(tx: Tx, spotId: number): Promise<'OPEN' | 'ACCEPTED' | null> {
+    const sos = await tx.orm.public.FeedingSos.where({ spotId })
+      .where((s) => s.status.in(['OPEN', 'ACCEPTED']))
+      .select('status')
+      .forNoKeyUpdate()
+      .first();
+    return (sos?.status as 'OPEN' | 'ACCEPTED' | undefined) ?? null;
+  }
+
+  /** 운영자 숨김 칸을 바꿔요. 삭제한 밥자리는 바꾸지 않고 false예요. */
+  async setHidden(tx: Tx, spotId: number, hidden: boolean, adminId: number): Promise<boolean> {
+    const count = await tx.orm.public.FeedingSpot.where({ id: spotId })
+      .where((s) => s.deletedAt.isNull())
+      .updateAndCount({
+        isHiddenByAdmin: hidden,
+        hiddenByAdminId: hidden ? adminId : null,
+        hiddenAt: hidden ? new Date() : null,
+      });
+    return count > 0;
+  }
+
+  async markDeleted(tx: Tx, spotId: number): Promise<void> {
+    await tx.orm.public.FeedingSpot.where({ id: spotId }).updateAndCount({ deletedAt: new Date() });
   }
 
   /** 누적 급식 수를 한 번의 UPDATE로 +1 · -1 한다(0 아래로 내려가지 않는다). */

@@ -10,6 +10,7 @@
 //   - findByUser: 내 알림(userId)만, 커서 조건은 있을 때만, limit + 1개
 //   - markRead: id와 userId를 둘 다 걸고 isRead만 바꿈 (남의 알림은 못 바꿈)
 //   - countUnread: 내 안 읽은 알림만
+//   - countUnreadNotices: 가입 시각 이후 공지만(>=), 삭제·이미 읽은 공지 제외, 사용자가 없으면 0
 
 import { describe, expect, it, vi } from 'vitest';
 
@@ -39,6 +40,7 @@ function setup() {
 
   // create는 새 짧은 트랜잭션 안에서 "받는 사람 users 행 잠금(forShare) → 상태 확인 → 저장"을 해요.
   // User.where({id}).select('status').forShare().first() 를 흉내 내고, 호출 순서를 order에 기록해요.
+  const JOINED_AT = new Date('2026-12-01T00:00:00.000Z'); // 시험 사용자의 가입 시각
   const order: string[] = [];
   const recipient = { status: 'ACTIVE' } as { status: string } | null;
   const userQuery = {
@@ -54,7 +56,7 @@ function setup() {
     order.push('forShare');
     return userQuery;
   });
-  const state = { recipient };
+  const state = { recipient, joined: { createdAt: JOINED_AT } as { createdAt: Date } | null };
   const userWhere = vi.fn().mockReturnValue(userQuery);
   create.mockImplementation(async () => {
     order.push('create');
@@ -63,10 +65,30 @@ function setup() {
   const tx = { orm: { public: { User: { where: userWhere }, Notification: { create } } } };
   const transaction = vi.fn(async (callback: (t: typeof tx) => Promise<unknown>) => callback(tx));
 
+  // 안 읽은 공지 수: User.where({id}).select('createdAt').first() → Notice.where(...).where(...).where(...).aggregate()
+  const dbUserQuery = {
+    select: vi.fn(),
+    first: vi.fn(async () => state.joined),
+  };
+  dbUserQuery.select.mockReturnValue(dbUserQuery);
+  const dbUserWhere = vi.fn().mockReturnValue(dbUserQuery);
+  const noticeQuery = {
+    where: vi.fn(),
+    aggregate: vi.fn().mockResolvedValue({ count: 2 }),
+  };
+  noticeQuery.where.mockReturnValue(noticeQuery);
+  const noticeWhere = vi.fn().mockReturnValue(noticeQuery);
+
   const prisma = {
     db: {
       transaction,
-      orm: { public: { Notification: { create: dbCreate, where: notificationWhere } } },
+      orm: {
+        public: {
+          Notification: { create: dbCreate, where: notificationWhere },
+          User: { where: dbUserWhere },
+          Notice: { where: noticeWhere },
+        },
+      },
     },
   } as unknown as PrismaService;
   return {
@@ -80,6 +102,11 @@ function setup() {
     userQuery,
     order,
     state,
+    dbUserWhere,
+    dbUserQuery,
+    noticeWhere,
+    noticeQuery,
+    JOINED_AT,
   };
 }
 
@@ -286,5 +313,67 @@ describe('NotificationsRepository.countUnread', () => {
 
     await expect(repository.countUnread(7)).resolves.toBe(3);
     expect(notificationWhere).toHaveBeenCalledWith({ userId: 7, isRead: false });
+  });
+});
+
+describe('NotificationsRepository.countUnreadNotices', () => {
+  // where에 넘긴 함수를 가짜 컬럼으로 실행해서, 어떤 조건을 걸었는지 모아요.
+  function collectConditions(
+    noticeQuery: { where: ReturnType<typeof vi.fn> },
+    firstWhere: ReturnType<typeof vi.fn>,
+  ) {
+    const calls: string[] = [];
+    const gteArgs: unknown[] = [];
+    const noneArgs: number[] = [];
+    const column = {
+      deletedAt: { isNull: () => calls.push('deletedAt.isNull') },
+      createdAt: {
+        gte: (value: unknown) => {
+          calls.push('createdAt.gte');
+          gteArgs.push(value);
+        },
+      },
+      reads: {
+        none: (predicate: (r: { userId: { eq: (v: number) => void } }) => void) => {
+          calls.push('reads.none');
+          predicate({ userId: { eq: (v: number) => noneArgs.push(v) } });
+        },
+      },
+    };
+    const callbacks = [
+      ...firstWhere.mock.calls.map((c) => c[0] as unknown),
+      ...noticeQuery.where.mock.calls.map((c) => c[0] as unknown),
+    ];
+    for (const callback of callbacks) (callback as (n: typeof column) => void)(column);
+    return { calls, gteArgs, noneArgs };
+  }
+
+  it('가입 시각 이후 공지만 세요: 내 가입 시각을 읽어 createdAt >= 가입 시각 조건을 걸어요', async () => {
+    const { repository, dbUserWhere, dbUserQuery, noticeWhere, noticeQuery, JOINED_AT } = setup();
+
+    await expect(repository.countUnreadNotices(7)).resolves.toBe(2);
+
+    expect(dbUserWhere).toHaveBeenCalledWith({ id: 7 });
+    expect(dbUserQuery.select).toHaveBeenCalledWith('createdAt');
+    const { gteArgs } = collectConditions(noticeQuery, noticeWhere);
+    expect(gteArgs).toEqual([JOINED_AT]);
+  });
+
+  it('삭제된 공지와 내가 이미 읽은 공지는 그대로 제외해요', async () => {
+    const { repository, noticeWhere, noticeQuery } = setup();
+
+    await repository.countUnreadNotices(7);
+
+    const { calls, noneArgs } = collectConditions(noticeQuery, noticeWhere);
+    expect(calls).toEqual(['deletedAt.isNull', 'createdAt.gte', 'reads.none']);
+    expect(noneArgs).toEqual([7]);
+  });
+
+  it('사용자를 못 찾으면 공지를 세지 않고 0을 돌려줘요', async () => {
+    const { repository, state, noticeWhere } = setup();
+    state.joined = null;
+
+    await expect(repository.countUnreadNotices(7)).resolves.toBe(0);
+    expect(noticeWhere).not.toHaveBeenCalled();
   });
 });

@@ -10,12 +10,12 @@
 // 3단계 동작은 정책 · Figma에 없어 C가 정함 (팀 공유 필요).
 // 줄을 누르면 onSelect로 알려 MapPage가 ④ 카드 오버레이를 연다. 끌다가 놓은 것은 누르기로 보지 않는다.
 
-import { useRef } from 'react';
-
 import { Drawer } from 'vaul';
 
 import type { MapCatSummaryDto } from '@gilnyang/api/user';
 import { ATTRIBUTE_DISPLAYS, CatCardArt } from '@gilnyang/cat-card';
+
+import { useDragAwareClick } from '../hooks/useDragAwareClick';
 
 import * as styles from './CatListSheet.css';
 
@@ -42,19 +42,7 @@ interface CatListSheetProps {
 }
 
 export function CatListSheet({ cats, stage, onStageChange, onSelect }: CatListSheetProps) {
-  // 💡 손잡이 · 줄을 끌고 놓으면 click도 나므로, 움직였으면 누르기로 보지 않는다.
-  const pressedYRef = useRef<number | null>(null);
-
-  const rememberPress = (event: React.PointerEvent) => {
-    pressedYRef.current = event.clientY;
-  };
-
-  // 키보드로 누르면 detail이 0이라 끌기로 보지 않는다.
-  const wasDragged = (event: React.MouseEvent) => {
-    const moved = pressedYRef.current !== null && Math.abs(event.clientY - pressedYRef.current) > 5;
-    pressedYRef.current = null;
-    return event.detail !== 0 && moved;
-  };
+  const { rememberPress, wasDragged } = useDragAwareClick();
 
   const handleClick = (event: React.MouseEvent) => {
     if (wasDragged(event)) return;

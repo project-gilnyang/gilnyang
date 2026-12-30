@@ -3,7 +3,7 @@
 // 📍 이 파일: apps/web/src/features/care-logs/components/CareLogsPage.css.ts
 // 🔨 상태: 구현(2026-12-22)
 // ══════════════════════════════════════════════════════════════
-import { keyframes, style } from '@vanilla-extract/css';
+import { style } from '@vanilla-extract/css';
 
 import { vars } from '@gilnyang/theme';
 
@@ -120,20 +120,15 @@ export const primaryLink = style({
   textDecoration: 'none',
 });
 
-const pulse = keyframes({
-  '0%, 100%': { opacity: 1 },
-  '50%': { opacity: 0.5 },
-});
-
-/** 카드 자리 스켈레톤 (㊲-2) */
+/** 카드 자리 스켈레톤 (㊲-2, Figma 285:393): 흰 카드 안에 회색 줄. 회색 · 깜빡임은 E의 Skeleton */
 export const skeletonCard = style({
-  height: 300,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: vars.dimension.x3,
+  padding: vars.dimension.x4,
+  border: `1px solid ${vars.color.stroke.neutralWeak}`,
   borderRadius: vars.radius.r4,
-  background: vars.color.bg.neutralWeak,
-  animation: `${pulse} 1.5s ease-in-out infinite`,
-  '@media': {
-    '(prefers-reduced-motion: reduce)': { animation: 'none' },
-  },
+  background: vars.color.bg.layerDefault,
 });
 
 export const visuallyHidden = style({

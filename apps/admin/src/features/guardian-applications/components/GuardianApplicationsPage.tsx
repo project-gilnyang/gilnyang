@@ -1,15 +1,140 @@
-// ══════════════════════════════════════════════════════════════
-// 👤 담당: E — 화면 조합
-// 📍 이 파일: apps/admin/src/features/guardian-applications/components/GuardianApplicationsPage.tsx
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — GuardianApplicationsPage.css.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 05 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
-//
-// 어드민 담당 화면: A2 — 승급 심사 조회 및 화면/API 연결; 실제 승인·반려는 D의 GuardianApplicationService 호출
-// E는 심사 조회와 화면, 승인/반려는 D 함수 호출; 경합 409.
-// GET /api/admin/v1/guardian-applications | 가드 Adm | 심사 목록 (`PENDING` 오래된 순, 20건)
-// GET /api/admin/v1/guardian-applications/:id | 가드 Adm | 상세 (이전 신청 · 증빙 · 동네)
-// POST /api/admin/v1/guardian-applications/:id/approve | 가드 Adm | 즉시 승인 → **D `approve`** (경합 → `409`)
-// POST /api/admin/v1/guardian-applications/:id/reject | 가드 Adm | 즉시 반려 → **D `reject`** (사유 없음)
-// 서버 상태 TanStack Query; Zustand 화면 상태만, persist 금지. 자동 생성 API 직접 수정 금지.
-export {};
+'use client';
+
+// 담당 E · A2 목록. 공통 표가 페이지 이동 중 기존 행을 유지하고 조작을 막는다.
+import Link from 'next/link';
+import type { AdminGuardianApplicationItemDto as Item } from '@gilnyang/api/admin';
+import { ADMIN_PAGE_SIZE } from '@gilnyang/ui';
+import { GuardianApplicationsToolbar } from './GuardianApplicationsToolbar';
+import { toKst } from '@gilnyang/shared';
+import { AdminListTable, type AdminColumn, type AdminListState } from '@/components/AdminListTable';
+import { useGuardianApplications } from '../hooks/useGuardianApplications';
+import { applicationDetailUrl, type ListParams, type Navigate } from '../utils/application-params';
+import { listLabels, showGuardianChip } from '../utils/application-status';
+import { ApplicationStatusChip } from './ApplicationStatusChip';
+import * as styles from './GuardianApplicationsPage.css';
+
+export function GuardianApplicationsPage({ params }: { params: ListParams }) {
+  const list = useGuardianApplications(params);
+  return (
+    <GuardianApplicationList
+      params={params}
+      {...list}
+      detailHref={(id) => applicationDetailUrl(id, params)}
+    />
+  );
+}
+interface ListProps {
+  params: ListParams;
+  pendingCount?: number;
+  state: AdminListState<Item>;
+  navigate: Navigate;
+  detailHref: (id: number) => string;
+}
+
+export function GuardianApplicationList({
+  params,
+  pendingCount,
+  state,
+  navigate,
+  detailHref,
+}: ListProps) {
+  const { page } = params;
+  const labels = listLabels(params);
+  function onPageChange(next: number) {
+    if (state.status !== 'success' || state.fetching) return;
+    const last = Math.max(1, Math.ceil(state.totalCount / ADMIN_PAGE_SIZE));
+    navigate({ ...params, page: next }, page > last ? 'replace' : 'push');
+  }
+  const columns: AdminColumn<Item>[] = [
+    {
+      id: 'createdAt',
+      header: '신청일',
+      width: 140,
+      cell: ({ createdAt }) => (
+        <time dateTime={createdAt}>{toKst(createdAt).format('YYYY.MM.DD')}</time>
+      ),
+    },
+    {
+      id: 'nickname',
+      header: '닉네임',
+      cell: (row) => {
+        return (
+          <div className={styles.inline}>
+            {row.nickname ?? '-'}
+            {showGuardianChip(row) && <span className={styles.chips.guardian}>이미 수호집사</span>}
+          </div>
+        );
+      },
+    },
+    {
+      id: 'neighborhoods',
+      header: '활동 동네',
+      cell: ({ neighborhoods }) => neighborhoods.join(' · ') || '-',
+    },
+    {
+      id: 'imageCount',
+      header: '증빙 사진',
+      width: 120,
+      cell: ({ imageCount }) => imageCount + '장',
+    },
+    {
+      id: 'status',
+      header: '상태',
+      width: 140,
+      cell: ({ status }) => <ApplicationStatusChip status={status} />,
+    },
+    {
+      id: 'reviewedAt',
+      header: '처리일',
+      width: 140,
+      cell: ({ reviewedAt }) =>
+        reviewedAt ? (
+          <time dateTime={reviewedAt}>{toKst(reviewedAt).format('YYYY.MM.DD')}</time>
+        ) : (
+          <span className={styles.dash}>-</span>
+        ),
+    },
+    {
+      id: 'detail',
+      header: '',
+      width: 100,
+      align: 'right',
+      cell: ({ id, nickname }) => (
+        <Link
+          href={detailHref(id)}
+          className={styles.viewLink}
+          aria-label={`${nickname ?? id} 신청 상세 보기`}
+        >
+          보기 ›
+        </Link>
+      ),
+    },
+  ];
+  return (
+    <>
+      <header className={styles.header}>
+        <h1 className={styles.title}>승급 심사</h1>
+        <p className={styles.subtitle}>
+          Track B · 돌봄 활동 증빙 신청을 확인하고 승인하거나 반려해요.
+        </p>
+      </header>
+      <GuardianApplicationsToolbar
+        params={params}
+        navigate={navigate}
+        pendingCount={pendingCount}
+      />
+      <div className={styles.list}>
+        <AdminListTable
+          caption="승급 심사"
+          columns={columns}
+          state={state}
+          getRowId={(row) => String(row.id)}
+          page={page}
+          onPageChange={onPageChange}
+          emptyMessage={labels.empty}
+          formatTotal={() => labels.order}
+        />
+      </div>
+    </>
+  );
+}

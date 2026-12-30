@@ -27,17 +27,6 @@ export const imageLink = style({
   background: vars.color.bg.neutralWeak,
 });
 
-export const image = style({
-  objectFit: 'cover',
-});
-
-/** 사진이 없을 때(또는 서버 필드 연결 전) 회색 자리 */
-export const imagePlaceholder = style({
-  position: 'absolute',
-  inset: 0,
-  background: vars.color.bg.neutralWeak,
-});
-
 /** 왼쪽 위: 배지를 위에, 이름을 그 아래에 쌓아요(Figma 메모). */
 export const overlay = style({
   position: 'absolute',

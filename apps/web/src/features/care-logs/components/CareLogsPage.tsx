@@ -3,8 +3,8 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 돌봄 탭 화면 조합 (`㊲`~`㊶`)
 // 📍 이 파일: apps/web/src/features/care-logs/components/CareLogsPage.tsx
-// 🔨 상태: 구현(2026-12-22) — 고정 헤더(탭 · 월 · 주 스트립) · 월간 시트 · 카드 목록 · 로딩/오류/빈 화면 · 메모 시트.
-//    집사 안내 `㉔`는 승급 작업 때 만들어요(지금은 자리만).
+// 🔨 상태: 구현(2026-12-22) — 고정 헤더(탭 · 월 · 주 스트립) · 월간 시트 · 카드 목록 · 로딩/오류/빈 화면 · 메모 시트. 카드 스켈레톤을 Figma ㊲-2 모양 + 공용 Skeleton으로(2026-12-23).
+//    집사에게는 승급 안내 `㉔`(CareGuideView)를 보여 줘요(2026-12-24).
 // 📚 정책 04 §6.1~§6.5 · Figma 정책 메모 252:363
 // ══════════════════════════════════════════════════════════════
 import { useMemo, useState } from 'react';
@@ -13,12 +13,13 @@ import { ChevronDownIcon } from '@heroicons/react/24/outline';
 
 import { useGetMe, type CareLogsDaySpotDto } from '@gilnyang/api/user';
 import { todayKst } from '@gilnyang/shared';
-import { BottomSheet, Button } from '@gilnyang/ui';
+import { BottomSheet, Button, Skeleton } from '@gilnyang/ui';
 
 import { CareTabHeader } from '@/components/CareTabHeader';
 import { formatMonthTitle, monthOf, MonthCalendar } from '@/components/MonthCalendar';
 
 import { useCareCalendar, useDayCareLogs, useFeedToggle, useSaveMemo } from '../hooks/useCareLogs';
+import { CareGuideView } from './CareGuideView';
 import { CareMemoSheet } from './CareMemoSheet';
 import * as styles from './CareLogsPage.css';
 import { SpotCareCard, type DayKind } from './SpotCareCard';
@@ -31,17 +32,8 @@ export function CareLogsPage() {
   const me = useGetMe({ query: { staleTime: 60_000 } });
 
   if (me.isPending) return <CareTabHeader activeTab="care-logs" />;
-  if (me.data?.role !== 'GUARDIAN_BUTLER') {
-    // TODO(D 승급 작업): 집사 돌봄 탭 안내 ㉔ (승급 A · B 입구). 비로그인은 A의 로그인 흐름.
-    return (
-      <>
-        <CareTabHeader activeTab="care-logs" />
-        <div className={styles.centerState}>
-          <p className={styles.stateTitle}>수호집사가 되면 돌봄 일지를 쓸 수 있어요</p>
-        </div>
-      </>
-    );
-  }
+  // 집사는 승급 안내 `㉔`(비로그인은 A의 로그인 흐름이 먼저 처리해요).
+  if (me.data?.role !== 'GUARDIAN_BUTLER') return <CareGuideView />;
   return <GuardianCareLogs />;
 }
 
@@ -128,8 +120,8 @@ function GuardianCareLogs() {
           </div>
         ) : day.isPending ? (
           <>
-            <div className={styles.skeletonCard} aria-hidden />
-            <div className={styles.skeletonCard} aria-hidden />
+            <SpotCardSkeleton />
+            <SpotCardSkeleton />
             <span className={styles.visuallyHidden} role="status">
               불러오는 중이에요
             </span>
@@ -197,5 +189,18 @@ function GuardianCareLogs() {
         }
       />
     </>
+  );
+}
+
+/** 밥자리 카드 자리 (㊲-2, Figma 285:393 값). 로딩 안내는 목록에서 한 번만 읽혀요. */
+function SpotCardSkeleton() {
+  return (
+    <div className={styles.skeletonCard} aria-hidden>
+      <Skeleton width={150} height={20} radius="r1_5" />
+      <Skeleton width={230} height={14} radius="r1_5" />
+      <Skeleton height={120} radius="r3" />
+      <Skeleton width={100} height={14} radius="r1_5" />
+      <Skeleton height={40} radius="r2_5" />
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — 비즈니스 정책
 // 📍 이 파일: apps/server/src/feeding-sos/feeding-sos.service.ts
-// 🔨 상태: closeActiveBySpot·closeActiveByRequester·reopenByAcceptor·getSpotSosView 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · API 7개 구현(2026-12-21) · Cron ② 만료 · 알림 구현(2026-12-21) · 밥자리 삭제 · 운영 조치 마감 SOS를 3km 안 이웃에게도 공개(2026-12-22, Figma). · 상세 응답에 밥자리 카드(state · 구+동 · 요청자만 주소 · 좌표 · 첫 사진) · 수락자 닉네임 추가(2026-12-22, Figma) · 상세 주소를 이웃 · 수락자에게도 공개(2026-12-22, Figma ⑰).
+// 🔨 상태: closeActiveBySpot·closeActiveByRequester·reopenByAcceptor·getSpotSosView 구현(2026-12-17) · 알림(afterCommit+notify) 연결(2026-12-20) · API 7개 구현(2026-12-21) · Cron ② 만료 · 알림 구현(2026-12-21) · 밥자리 삭제 · 운영 조치 마감 SOS를 3km 안 이웃에게도 공개(2026-12-22, Figma). · 상세 응답에 밥자리 카드(state · 구+동 · 요청자만 주소 · 좌표 · 첫 사진) · 수락자 닉네임 추가(2026-12-22, Figma) · 상세 주소를 이웃 · 수락자에게도 공개(2026-12-22, Figma ⑰). · Cron ① 시간대 지남 알림(notifyTimePassed) 구현(2026-12-23) · SOS 작성 시 3km 안 수호집사에게 SOS_CREATED 알림 · Cron ① 제목을 Figma 확정 문구로(2026-12-23) · 작성 · 수락 · 완료 취소에서 요청자 상태를 트랜잭션 안에서 다시 확인(운영자 정지 경합, 2026-12-28).
 // 🔗 협력 및 연결 — feeding-sos.controller.ts, feeding-sos.module.ts, feeding-sos.repository.ts, feeding-sos.scheduler.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 04 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.11 SOS 상세를 볼 수 있는 사람 (`GET /feeding-sos/:id`)
@@ -29,7 +29,9 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
   DISTANCE,
@@ -68,8 +70,13 @@ import { ImageUrlService } from '../uploads/image-url.service.js';
 /** 수락자 동작(포기 · 완료 · 완료 취소)이 0행이었을 때 이유를 가릴 때 써요. */
 type AcceptorAction = 'GIVE_UP' | 'COMPLETE' | 'CANCEL_COMPLETE';
 
+/** Cron ①이 알리는 시간대. EVENING은 자정에 Cron ②가 만료로, ANY는 끝 시각이 없어 빼요 (정책 04 §10.1). */
+const TIME_PASSED_SLOTS = ['MORNING', 'AFTERNOON'] as const satisfies readonly SosTimeSlot[];
+
 @Injectable()
 export class SosService {
+  private readonly logger = new Logger(SosService.name);
+
   constructor(
     private readonly feedingSosRepository: FeedingSosRepository,
     private readonly notificationService: NotificationService,
@@ -165,6 +172,7 @@ export class SosService {
    * - 내 밥자리가 아니거나 삭제됐으면 404, 운영자 숨김이면 403
    * - 밥자리당 활성 SOS 1개: 있으면 409 SOS_ALREADY_ACTIVE
    * - 밥자리 행을 잠그고 확인하므로 연타해도 1개만 생겨요.
+   * - 트랜잭션 안에서 요청자 상태를 다시 봐요: 정지 403 USER_SUSPENDED (운영자 정지와 겹칠 때)
    */
   async create(
     userId: number,
@@ -190,6 +198,7 @@ export class SosService {
     }
 
     return this.prismaService.db.transaction(async (tx: Tx) => {
+      await this.assertActiveUser(tx, userId);
       const spot = await this.feedingSosRepository.lockSpot(tx, spotId);
       if (spot === null || spot.authorId !== userId || spot.deletedAt !== null) {
         throw new NotFoundException();
@@ -211,8 +220,36 @@ export class SosService {
         timeSlot: input.timeSlot,
         memo: input.memo,
       });
-      // TODO(팀 확인 후 SOS_CREATED 추가): 3km 이웃 수호집사에게 알림 (정책 04 §6.6 · §14 #1)
-      //   C findGuardianIdsWithin(spot.lat, spot.lng, 3, { excludeUserId: userId }) → afterCommit + notify
+      // 밥자리 3km 안 수호집사(요청자 제외)에게 SOS_CREATED (정책 04 §6.6, 2026-12-23 팀 결정).
+      // 받는 사람 찾기도 커밋 뒤에 해요: 트랜잭션을 짧게 두고, 조회 · 알림이 실패해도 SOS 작성은 그대로 성공.
+      // 0명이면 아무것도 보내지 않아요(작성자에게 따로 알리지 않음).
+      afterCommit(tx, async () => {
+        const guardianIds = await this.neighborhoodService.findGuardianIdsWithin(
+          spot.lat,
+          spot.lng,
+          DISTANCE.activityRadiusKm,
+          { excludeUserId: userId },
+        );
+        for (const guardianId of guardianIds) {
+          // 한 사람 저장이 실패해도 나머지에게는 보내요
+          try {
+            await this.notificationService.notify({
+              userId: guardianId,
+              type: 'SOS_CREATED',
+              title: '🚨 근처 밥자리에 급식 SOS가 열렸어요',
+              targetType: 'SOS',
+              targetId: sosId,
+              targetName: spot.alias,
+            });
+          } catch (error) {
+            this.logger.error(
+              `SOS_CREATED notify failed (sos ${sosId}, user ${guardianId}): ${
+                error instanceof Error ? error.message : String(error)
+              }`,
+            );
+          }
+        }
+      });
       return this.readDetail(tx, sosId, userId);
     });
   }
@@ -274,6 +311,7 @@ export class SosService {
   /**
    * 이웃 수락. (POST /feeding-sos/:sosId/accept, 정책 04 §6.8)
    * - 본인 SOS는 403, canView를 통과하지 못하면 404
+   * - 트랜잭션 안에서 수락자 상태를 다시 봐요: 정지 403 USER_SUSPENDED (운영자 정지와 겹칠 때)
    * - UPDATE ... WHERE status = 'OPEN' 한 번으로 정해서, 동시에 눌러도 한 명만 성공
    * - 남이 먼저 수락: 409 ALREADY_ACCEPTED + sos { id, status } (㉑)
    * - 마감 · 만료 · 자정 지남: 400 SOS_ENDED, 밥자리 삭제로 마감: 400 SOS_SPOT_DELETED (㉑-1)
@@ -281,6 +319,7 @@ export class SosService {
   async accept(user: RequestUser, sosId: number): Promise<SosDetail> {
     const today = todayKst();
     return this.prismaService.db.transaction(async (tx: Tx) => {
+      await this.assertActiveUser(tx, user.id);
       const sos = await this.feedingSosRepository.findSosById(tx, sosId);
       if (sos === null) {
         throw new NotFoundException();
@@ -372,11 +411,13 @@ export class SosService {
    * 완료 취소. (POST /feeding-sos/:sosId/cancel-complete, 정책 04 §6.9)
    * - 내가 완료한 COMPLETED만, 대상일 자정 전까지 → ACCEPTED
    * - 같은 밥자리에 새 활성 SOS가 있으면 409 NEW_SOS_EXISTS (⑳-2)
+   * - 트랜잭션 안에서 수락자 상태를 다시 봐요: 정지 403 USER_SUSPENDED (운영자 정지와 겹칠 때)
    * - 같은 날 다른 COMPLETED SOS가 없을 때만 SOS_NEIGHBOR 기록 삭제 + 누적 급식 수 -1 (OWNER 기록은 그대로)
    */
   async cancelComplete(userId: number, sosId: number): Promise<SosDetail> {
     const today = todayKst();
     return this.prismaService.db.transaction(async (tx: Tx) => {
+      await this.assertActiveUser(tx, userId);
       const sos = await this.readSosOrThrow(tx, sosId);
       await this.feedingSosRepository.lockSpot(tx, sos.spotId);
 
@@ -452,6 +493,20 @@ export class SosService {
       DISTANCE.activityRadiusKm,
     );
     return guardianIds.includes(user.id);
+  }
+
+  /**
+   * 트랜잭션 안에서 요청한 사람의 상태를 다시 확인해요. 정지면 403 USER_SUSPENDED, 탈퇴 · 없음은 401.
+   * 가드 확인 뒤 운영자 정지가 끼어들어 정지된 사람의 SOS가 남는 경합을 막아요(작성 · 수락 · 완료 취소).
+   * users 행을 잠그므로 밥자리 · SOS보다 먼저 불러요.
+   */
+  private async assertActiveUser(tx: Tx, userId: number): Promise<void> {
+    const status = await this.feedingSosRepository.lockUserStatus(tx, userId);
+    if (status === 'ACTIVE') return;
+    if (status === 'SUSPENDED') {
+      throw new ForbiddenException({ code: ERROR_CODE.USER_SUSPENDED });
+    }
+    throw new UnauthorizedException();
   }
 
   /** SOS를 읽어요. 없으면 404. */
@@ -596,6 +651,72 @@ export class SosService {
    * - 요청자에게만 SOS_EXPIRED, 누르면 밥자리 상세 ⑥이라 대상은 SPOT
    * - 바뀐 행에만 보내므로 여러 번 돌아도 알림은 한 번씩만 가요.
    */
+  /**
+   * Cron ①: 오늘 SOS의 시간대가 지났는데 완료 소식이 없으면 알려요 (정책 04 §10.1 · 01 §6.5).
+   * - MORNING은 12시, AFTERNOON은 18시부터. EVENING은 Cron ② 만료, ANY는 알리지 않아요.
+   * - 그날 그 밥자리에 급식 기록이 있으면 알리지 않아요 (repository에서 빼요).
+   * - 보내기 전에 time_slot_notified_at을 먼저 표시해서, 표시에 성공한 SOS만 한 번 알려요.
+   * - 제목은 요청자 · 수락자 모두 Figma 확정 문구 `⏰ 급식 SOS 시간이 지났어요` (2026-12-23).
+   * 알림을 보낸 SOS 수를 돌려줘요.
+   */
+  async notifyTimePassed(): Promise<number> {
+    // 날짜와 시각을 같은 순간에서 읽어요 (자정 근처에 어긋나지 않게)
+    const now = nowKst();
+    const today = now.format('YYYY-MM-DD');
+    const passedSlots = TIME_PASSED_SLOTS.filter(
+      (slot) => now.hour() >= SOS_TIME_SLOT_HOURS[slot].end,
+    );
+    if (passedSlots.length === 0) return 0; // 12시 전에는 DB를 열지 않아요
+
+    return this.prismaService.db.transaction(async (tx: Tx) => {
+      const candidates = await this.feedingSosRepository.findTimePassedCandidates(
+        tx,
+        today,
+        passedSlots,
+      );
+      if (candidates.length === 0) return 0;
+
+      const spots = await this.feedingSosRepository.findSpotAliases(
+        tx,
+        candidates.map((sos) => sos.spotId),
+      );
+      const aliasBySpot = new Map(spots.map((spot) => [spot.id, spot.alias]));
+
+      let notifiedCount = 0;
+      for (const candidate of candidates) {
+        const [marked] = await this.feedingSosRepository.markTimeSlotNotified(tx, candidate.id);
+        if (!marked) continue; // 다른 회차가 이미 보냈거나, 그사이 완료 · 마감됨
+        notifiedCount += 1;
+
+        const targetName = aliasBySpot.get(marked.spotId) ?? '';
+        afterCommit(tx, () =>
+          this.notificationService.notify({
+            userId: marked.requesterId,
+            type: 'SOS_TIME_PASSED',
+            title: '⏰ 급식 SOS 시간이 지났어요',
+            targetType: 'SOS',
+            targetId: marked.id,
+            targetName,
+          }),
+        );
+        const acceptorId = marked.acceptedByUserId;
+        if (acceptorId !== null) {
+          afterCommit(tx, () =>
+            this.notificationService.notify({
+              userId: acceptorId,
+              type: 'SOS_TIME_PASSED',
+              title: '⏰ 급식 SOS 시간이 지났어요',
+              targetType: 'SOS',
+              targetId: marked.id,
+              targetName,
+            }),
+          );
+        }
+      }
+      return notifiedCount;
+    });
+  }
+
   async expireOverdue(): Promise<number> {
     const today = todayKst();
     return this.prismaService.db.transaction(async (tx: Tx) => {

@@ -39,14 +39,27 @@ import { PrismaModule } from './database/prisma.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DevModule } from './login-as/login-as.module.js';
+import { AdminAuthModule } from './admin/auth/auth.module.js';
 import { AdminDevModule } from './admin/login-as/login-as.module.js';
 import { CareLogsModule } from './care-logs/care-logs.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { UsersModule } from './users/users.module.js';
+import { WithdrawalModule } from './withdrawal/withdrawal.module.js';
 import { MapModule } from './map/map.module.js';
 import { FeedingSpotsModule } from './feeding-spots/feeding-spots.module.js';
+import { NeighborhoodsModule } from './neighborhoods/neighborhoods.module.js';
 import { FeedingSosModule } from './feeding-sos/feeding-sos.module.js';
+import { GuardianModule } from './guardian/guardian.module.js';
 import { MaintenanceModule } from './maintenance/maintenance.module.js';
+import { InviteCodesModule } from './invite-codes/invite-codes.module.js';
+import { NoticesModule } from './notices/notices.module.js';
+import { AdminMaintenanceModule } from './admin/maintenance/maintenance.module.js';
+import { AdminUsersModule } from './admin/users/users.module.js';
+import { AdminContentsModule } from './admin/contents/contents.module.js';
+import { AdminInviteCodesModule } from './admin/invite-codes/invite-codes.module.js';
+import { AdminGuardianApplicationsModule } from './admin/guardian-applications/guardian-applications.module.js';
+import { AdminNoticesModule } from './admin/notices/notices.module.js';
+import { WebPushModule } from './web-push/web-push.module.js';
 
 /**
  * 사용자 앱 API 모듈 (`gilnyang.com/api/v1/*`, 06 §2).
@@ -54,11 +67,13 @@ import { MaintenanceModule } from './maintenance/maintenance.module.js';
  */
 const USER_API_MODULES: Type[] = [
   // ── A: 인증 · 회원 · 알림 · 웹 푸시 · 점검
-  // WebPushModule,
+  WebPushModule,
   UsersModule,
   AuthModule,
   NotificationsModule,
   MaintenanceModule,
+  // 탈퇴는 B·C·D·E module을 가져다 써서 A 목록의 맨 끝에 둬요(다른 module은 이 module을 import하지 않아요)
+  WithdrawalModule,
   // ── B: 공용 업로드 · 도감 · AI · 고양이 상세 · 안부
   UploadsModule,
   CatAnalysesModule,
@@ -66,12 +81,14 @@ const USER_API_MODULES: Type[] = [
   // ── C: 지도 · 밥자리 · 동네
   MapModule,
   FeedingSpotsModule,
-  // NeighborhoodsModule,
+  NeighborhoodsModule,
   // ── D: 급식 SOS · 돌봄 일지 · 승급
   CareLogsModule,
   FeedingSosModule,
+  GuardianModule,
   // ── E: 공지 · 초대 코드
-  // NoticesModule, InviteCodesModule,
+  NoticesModule,
+  InviteCodesModule,
 ];
 
 /**
@@ -82,13 +99,16 @@ const USER_API_MODULES: Type[] = [
  */
 const ADMIN_API_MODULES: Type[] = [
   // ── A: 어드민 로그인(A1) · 회원 관리(A3) · 점검 설정(A5)
-  // AdminAuthModule, AdminUsersModule, AdminMaintenanceModule,
+  AdminAuthModule,
+  AdminMaintenanceModule,
+  AdminUsersModule,
   // ── C: 콘텐츠 관리(A6)
-  // AdminContentsModule,
+  AdminContentsModule,
   // ── D·E: 승급 신청(A2 — 화면 E, 승인/반려 D)
-  // AdminGuardianApplicationsModule,
+  AdminGuardianApplicationsModule,
   // ── E: 공지(A4) · 초대 코드(A7)
-  // AdminNoticesModule, AdminInviteCodesModule,
+  AdminNoticesModule,
+  AdminInviteCodesModule,
 ];
 
 // 개발용 로그인 모듈은 운영(NODE_ENV=production)이 아닐 때만 등록, 운영에서는 라우트 생성 X (01 §6.1).
@@ -106,7 +126,7 @@ export const SWAGGER_MODULES = {
 @Module({
   imports: [
     // ── 앱 전체 공통 모듈 (주소 없음)
-    // TODO(A): ThrottlerModule — 요청 제한 (`@nestjs/throttler` 설치됨, 01 §7)
+    // 요청 제한(`@nestjs/throttler`)은 앱 전체가 아니라 어드민 로그인 모듈에만 있어요(admin/auth/auth.module.ts, 01 §7).
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env.development', //환경변수 파일의 경로 입력

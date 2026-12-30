@@ -39,7 +39,7 @@ JSON은 주석을 지원하지 않으므로 JSON 내부에 설명 주석을 추�
 
 - **server dependencies(정확한 버전):** `@nestjs/schedule 12.0.4`(Cron, 정책 00 §7), `@nestjs/throttler 6.8.0`(요청 제한, 01 §7), `class-validator 0.15.1`·`class-transformer 0.5.1`(요청 DTO 검증, 06 §1.4. `ValidationPipe`가 둘을 함께 요구), `sharp 0.35.6`(이미지 처리, 00 §9), `@aws-sdk/client-s3`·`@aws-sdk/s3-request-presigner 3.1189.0`(S3·5분 서명 URL, 02 §3.4·06 §1.5), `web-push 3.6.7`(웹 푸시·VAPID, 01), `zod 4.6.7`. devDependencies: `@types/web-push 3.6.4`.
 - **JWT(사용자 결정, 정책에 라이브러리 미지정):** server에 `@nestjs/jwt 12.0.5`를 추가했다. NestJS 공식 JWT 모듈이고 peer가 NestJS 12를 포함하며, 내부에서 `jsonwebtoken 9.0.3`과 그 타입을 함께 가져온다. 비밀번호 해시는 기존 `bcrypt 6.0.0`을 쓴다(정책 01은 `argon2` 또는 `bcrypt`). 로컬과 `linux/amd64` 이미지에서 토큰 서명·검증과 bcrypt 해시·비교를 확인했다. 쿠키 인증(06 §1.1)의 쿠키 읽기 방식은 아래 "인증 설정 결정 (2026-12-16)"을 따른다.
-- **web·admin:** `zod 4.6.7`(폼 규칙, 07 §3.4). `@heroicons/react 2.2.0`(기능 아이콘, 07 §3.5. 2026-12-15 사용자 요청으로 추가. 최신 안정판이며 peer `react >= 16`을 만족한다. 공급망 규칙 예외 없이 설치했고, peer 검사·`--frozen-lockfile`·두 앱에서 아이콘 import·렌더링·typecheck를 확인했다). `react-kakao-maps-sdk 1.2.2`(카카오 지도, 07 §3·03 §6.1. 2026-12-16 사용자 승인으로 추가. 최신 안정판(2026-08-13 배포)이며 peer `react ^16.8 || … || ^19`를 만족한다. 필수 peer인 타입 패키지 `kakao.maps.d.ts 0.1.40`은 pnpm이 자동으로 함께 설치해 lockfile에만 기록되고 `package.json`에는 없다. 공급망 규칙 예외 없이 설치했고, `--frozen-lockfile`·typecheck·lint·web·admin build를 확인했다. 지도 화면 동작은 `KakaoMap` 래퍼 구현 후 확인한다. 클러스터 모듈은 정책에 따라 import하지 않는다). 07 §3의 나머지 프론트 라이브러리(`@hookform/resolvers`, `@radix-ui/react-dialog`, `vaul` 등)는 아직 설치하지 않았다.
+- **web·admin:** `zod 4.6.7`(폼 규칙, 07 §3.4). `@heroicons/react 2.2.0`(기능 아이콘, 07 §3.5. 2026-12-15 사용자 요청으로 추가. 최신 안정판이며 peer `react >= 16`을 만족한다. 공급망 규칙 예외 없이 설치했고, peer 검사·`--frozen-lockfile`·두 앱에서 아이콘 import·렌더링·typecheck를 확인했다). `react-kakao-maps-sdk 1.2.2`(카카오 지도, 07 §3·03 §6.1. 2026-12-16 사용자 승인으로 추가. 최신 안정판(2026-08-13 배포)이며 peer `react ^16.8 || … || ^19`를 만족한다. 필수 peer인 타입 패키지 `kakao.maps.d.ts 0.1.40`은 pnpm이 자동으로 함께 설치해 lockfile에만 기록되고 `package.json`에는 없다. 공급망 규칙 예외 없이 설치했고, `--frozen-lockfile`·typecheck·lint·web·admin build를 확인했다. 지도 화면 동작은 `KakaoMap` 래퍼 구현 후 확인한다. 클러스터 모듈은 정책에 따라 import하지 않는다). `embla-carousel-react 8.6.0`(web, 사진 슬라이더, 07 §3·03 §6.9. 2026-12-24 사용자 승인으로 추가. 최신 안정판이며(9.0은 RC) peer `react ^19`를 만족한다. 공급망 규칙 예외 없이 설치했고 peer 검사·typecheck·lint·web build를 확인했다). 07 §3의 나머지 프론트 라이브러리(`@hookform/resolvers`, `@radix-ui/react-dialog`, `vaul` 등)는 아직 설치하지 않았다.
 - **선정 근거:** 확인 시점(2026-12-15) npm 최신 안정판을 기준으로 했다. `@nestjs/schedule`·`@nestjs/throttler`의 peer는 NestJS 12를 포함하고, 모든 패키지의 engines가 Node 26과 맞는다. `pnpm peers check` 결과 문제가 없다. 예외 두 가지는 아래와 같다.
   - `web-push`는 최신 4.0.0(2026-11-06 새 메이저) 대신 3.6.7을 골랐다. 타입 패키지 `@types/web-push 3.6.4`가 3.x 기준이기 때문이다.
   - AWS SDK는 최신 3.1190.0 대신 3.1189.0을 골랐다. 3.1190.0과 내부 의존성은 나온 지 하루가 지나지 않아 pnpm 기본 공급망 규칙(`minimumReleaseAge`)에 걸린다. pnpm이 `pnpm-workspace.yaml`에 자동으로 넣은 `minimumReleaseAgeExclude` 예외는 보안 정책 우회라 되돌렸다.
@@ -318,6 +318,164 @@ A 담당 사용자 요청이다(정책 01 §9.1, 02 §5.6, 05 §6.8). 다른 담
 - **실제 DB 확인(2026-12-21):** 쿠키 없이 `GET /api/v1/me` 401, `login-as`(body 없음) 뒤 `/me` 200, `GUARDIAN_BUTLER` 로그인 뒤 `/me`가 수호집사, `SUSPENDED` 로그인 뒤 `/me` 403 `USER_SUSPENDED`, 쿠키 없이 헤더 `x-dev-user-id`만 붙이면 401(헤더가 더 이상 통하지 않음), 어드민 `login-as` 200과 쿠키, 어드민 쿠키로 사용자 API(`/me`) 401. 점검 설정 행이 꺼진 상태(`MaintenanceGuard`가 통과)에서의 흐름이다.
 - **미검증:** 점검 중(`is_active=true`) 503의 실제 DB 응답(점검 설정 API가 없어 DB를 직접 고쳐야 함), 정지 사용자의 `OptionalAuthGuard` 403, 만료·위조·탈퇴 쿠키의 실제 DB 응답, 브라우저·Safari 쿠키 저장(Postman만 사용). `GET /api/v1/maintenance`·점검 설정 API(A5)·`/auth/refresh`·로그아웃은 아직 없다(점검 예외는 주소로만 처리해 두었다).
 
+### 전역 axios 인터셉터 — 503 점검 · 403 정지 · 401 갱신 (2026-12-23)
+
+브랜치 `feat/axios-interceptor`. 정책 07 §4.1·§4.9의 전역 인터셉터를 `packages/api`에 구현하고 web에 연결했다. 사용자 앱(web) 전용이다.
+
+| 파일                                               | 역할                                                                                                                                                               |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/api/src/client/refresh-interceptor.ts`   | 응답 인터셉터 본체. `installApiInterceptors(instance)`와 앱 동작 등록 함수 `setApiErrorHandlers`. Next를 몰라서 "점검이다·정지다·로그인이 풀렸다"를 알리기만 한다. |
+| `packages/api/src/client/axios-instance.ts`        | 인스턴스를 만든 **직후** `installApiInterceptors`를 불러 설치한다(모듈이 불러와질 때).                                                                             |
+| `packages/api/src/index.ts`                        | `setApiErrorHandlers`·`ApiErrorHandlers` 타입 export.                                                                                                              |
+| `apps/web/src/providers/ApiErrorHandlerBridge.tsx` | 알림을 받아 실제 동작을 한다(라우터·QueryClient 사용). 화면은 그리지 않는다.                                                                                       |
+| `apps/web/src/providers/AppProviders.tsx` (E)      | `QueryProvider` 안에 `ApiErrorHandlerBridge`를 추가했다.                                                                                                           |
+
+| 응답                                  | 동작                                                                                                                                                                                                                                                          |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `503` + code `MAINTENANCE`            | `/maintenance`로 이동(이미 거기면 가만히 있음)                                                                                                                                                                                                                |
+| `403` + code `USER_SUSPENDED`         | `/suspended`로 이동(이미 거기면 가만히 있음)                                                                                                                                                                                                                  |
+| `401`                                 | `POST /auth/refresh`를 한 번 보내고 성공하면 원래 요청을 다시 보낸다. 동시에 401이 여러 개여도 refresh는 한 번(`refreshPromise` 공유).                                                                                                                        |
+| refresh가 `401`로 실패                | 로그인이 풀린 것. 회원 전용 화면이면 **안내 스낵바(`로그인이 필요해요. 로그인 화면으로 이동해요.`, 제안 문구)를 띄우고 캐시를 모두 비운 뒤 `/login`으로 이동**(사용자 결정), 공개 화면(홈·`/login`·약관·고양이 상세 등)이면 이동도 캐시 비우기도 하지 않는다. |
+| refresh가 `403 USER_SUSPENDED`로 실패 | 위의 정지 처리로 `/suspended`로 이동. 원래 요청에는 refresh의 403을 돌려줘서 화면이 "정지"로 읽는다(쿠키는 그대로).                                                                                                                                           |
+| refresh가 네트워크 오류               | 로그인이 풀린 게 아니라서 알리지 않고 원래 오류를 돌려준다.                                                                                                                                                                                                   |
+| 그 밖(404·409·400 등)                 | 건드리지 않는다. 호출한 화면이 처리한다.                                                                                                                                                                                                                      |
+
+- **다시 갱신하지 않는 경우:** 갱신 뒤 다시 보낸 요청이 또 401(`_retried` 표시), `refresh`·`logout` 요청 자체의 401(제외하지 않으면 갱신이 자기 자신을 끝없이 부름 — 일부러 망가뜨려 확인), 어드민 API(`/api/admin/v1`, 어드민은 refresh가 없어 사용자용 refresh를 부르면 404가 원래 401을 가린다).
+- **알림은 refresh 한 번에 한 번:** 동시 요청 3개가 같은 refresh 실패를 기다려도 "로그인이 풀렸다"는 한 번만 알린다(처음에는 요청마다 3번 불렸고 시험 중 발견해 고침).
+- **공개 화면 목록(제 판단, 정책 미개정):** `ApiErrorHandlerBridge.tsx`의 `PUBLIC_PATHS`(`/`·`/login`·`/terms`·`/privacy`·`/maintenance`·`/suspended`)와 `/cats/숫자`(고양이 상세, 비회원도 봄). 새 공개 화면이 생기면 여기에 더해야 한다. 비로그인 방문자는 화면 안의 `GET /me`가 401이라 이 목록이 없으면 공개 화면에서 쫓겨나거나 캐시 비우기가 반복된다.
+- **정책과 다른 점:** 정책은 갱신 실패 시 "캐시 비우기 → `①`"을 모든 화면에 적용하는 것처럼 쓰여 있으나, 위 이유로 공개 화면에서는 하지 않는다. 또 이동 위치는 정책의 `①`이 아니라 `/login`이고 이동 직전에 안내 스낵바를 한 번 띄운다(팀 제안 + 사용자 결정 2026-12-23, 정책 07 미개정). 스낵바는 루트 `WebSnackbarHost`가 그리므로 화면을 이동해도 유지되어 로그인 화면에서 보인다.
+- **알려진 한계:** 비로그인 방문자는 `GET /me`가 401이면 `refresh`도 한 번 더 보내 401을 받는다(콘솔에 401이 두 줄, 요청이 하나 더). 탭에 돌아올 때마다 반복된다. 로그인 화면은 `/me` 응답을 기다리므로 빈 화면이 이전보다 한 번의 왕복만큼 길어질 수 있다. 어드민(`A1`)의 401 처리와 refresh가 없는 어드민 인터셉터는 어드민 로그인 구현 때 따로 한다.
+- **검증:** api·web·admin typecheck, api·web lint, Prettier, web `next build`를 마쳤다. 임시 Vitest 시험 16개(가짜 서버 응답: 200 통과, 503·403 처리, 401→refresh→재요청, 동시 3개 refresh 1번, refresh 401·403·네트워크 오류, 재시도 후 또 401, refresh·logout·어드민 제외, 쿼리스트링, POST 본문 재전송)가 통과했고 규칙을 일부러 망가뜨리면 실패하는 것도 확인했다. **시험 파일은 `packages/api`에 Vitest가 없어(설치는 별도 승인 필요) 커밋하지 않았다.** **브라우저(Chrome) 확인(2026-12-23, 사용자 실행, 공용 개발 DB): 갱신 성공(`gn_at`만 삭제 → `me` 401 → `refresh` 204 → `me` 200), 갱신 실패(쿠키 둘 다 삭제 → `me` 401 → `refresh` 401 → 스낵바 + `/login` 이동), 공개 화면 무이동, 점검 중 `me` 503 → `/maintenance` 이동, 정지 계정 403 → `/suspended` 이동. **미검증:** 모바일 Safari, 운영 환경.
+
+### 어드민 로그인 `A1` — `POST /auth/login`·`POST /auth/logout`·`GET /auth/me` (2026-12-23)
+
+A 담당 사용자 요청·Claude 작성·테스트(브랜치 `feat/admin-login`, 정책 01 §7.1, 06 §8.2)다. `apps/server/src/admin/auth/`에 어드민 로그인 API 3개를 구현했고 `app.module.ts`의 `ADMIN_API_MODULES`에 `AdminAuthModule`을 등록했다(주소는 `/api/admin/v1/auth/...`).
+
+| API                 | 가드      | 동작                                                                                                                                                                    | 응답            |
+| ------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `POST /auth/login`  | 요청 제한 | 이메일로 `admins`를 찾아 `bcrypt.compare`로 비밀번호를 맞춰 보고, 맞으면 어드민 access 토큰(`adminId`만, 8시간)을 `__Host-gn_admin_at` 쿠키로 발급한다. refresh는 없다. | 200 `{ id }`    |
+| `POST /auth/logout` | Adm       | 어드민 쿠키 삭제                                                                                                                                                        | 204 본문 없음   |
+| `GET /auth/me`      | Adm       | 로그인한 운영자 이메일(사이드바 `Account`)                                                                                                                              | 200 `{ email }` |
+
+- **로그인 실패는 한 가지로 통일:** 이메일이 없든 비밀번호가 틀리든 같은 401과 `이메일 또는 비밀번호가 맞지 않아요.`다. 이메일이 없을 때도 가짜 해시로 비밀번호 비교를 한 번 해서 응답 시간 차이로 계정 존재가 드러나지 않게 했다. 이메일 형식 검사는 하지 않는다(형식이 틀려도 같은 401).
+- **요청 제한:** `@nestjs/throttler`를 `AdminAuthModule`에만 두고 로그인 API에만 `ThrottlerGuard`를 붙였다. 같은 IP가 1분에 5회를 넘으면(성공·실패 무관) 429 `TOO_MANY_REQUESTS`다. 정책의 "IP당 1분 5회"는 제안값이라 팀 확인 전이다(`ADMIN_LOGIN_RATE_LIMIT`, `common/constants/auth-constant.ts`). 횟수는 서버 메모리에 저장되어 재시작하면 초기화된다(서버 1대 전제).
+- **실제 IP 읽기:** `main.ts`에서 `app.set('trust proxy', 1)`(`TRUSTED_PROXY_HOPS`)을 켰다. 길은 Cloudflare → nginx → admin(Next rewrites) → server인데, nginx가 `CF-Connecting-IP`로 바꾼 방문자 IP를 `X-Forwarded-For` 맨 오른쪽에 적고 Next는 헤더를 덧붙이지 않아서(Next 16.5.1 `proxy-request.js`에 `xfwd` 없음) 서버에서는 1개만 믿으면 방문자 IP가 나온다. 값을 키우면 왼쪽의 위조 가능한 값까지 믿게 되므로 길이 바뀔 때(Next 업그레이드 포함)만 함께 확인한다. Cloudflare 규칙은 E의 설정이라 이번 범위가 아니다.
+- **정책과 다른 점(정책 미개정):** 없음. 성공 응답 `{ id }`, 로그아웃 204는 정책에 없어 사용자 결정(추천안 수락)이다.
+- **검증:** server typecheck·lint·Prettier, 전체 테스트 912개 통과(새 시험 24개: 서비스 7·HTTP 연결 17). HTTP 연결 시험은 실제 `TokenService`·`CookieService`·오류 필터·검증 파이프·`cookie-parser`·`ThrottlerGuard`로 연결하고 DB만 가짜다(성공 쿠키의 경로·`Max-Age`·`HttpOnly`·`Secure`, 실패 동일 본문, 사용자 쿠키 401, 429, 다른 IP 영향 없음, `X-Forwarded-For` 왼쪽 위조로 우회 불가, 다른 API는 제한 없음). 변이 시험 4종(로그인의 `ThrottlerGuard` 제거 → 3개 실패, `trust proxy` 2 → 우회 시험 실패, 없는 이메일 비교 생략 → 실패, 이메일 `trim` 제거 → 실패)에서 시험이 실패함을 확인했고 원복했다. `openapi`·`generate`로 `packages/api`에 `usePostAuthLogin`·`usePostAuthLogout`·`useGetAuthMe`와 zod 스키마를 만들었다(같은 입력으로 다시 생성한 결과가 같음).
+- **미검증:** 공용 개발 DB로 실제 시드 운영자 로그인·`me`·로그아웃, Cloudflare·nginx 뒤 운영에서의 실제 IP 인식과 `__Host-` 쿠키 저장, Safari. **미구현:** `A1` 화면, 어드민 401 처리(인터셉터는 어드민 API를 갱신 대상에서 제외하고 있음), 운영 시드 운영자 비밀번호 교체(공개 전 필요, 지금 값은 로컬 `.env.development`의 개발용).
+
+### 어드민 로그인 화면 `A1` · 어드민 401 처리 (2026-12-23)
+
+A 담당 사용자 요청·Claude 작성(브랜치 `feat/fe-admin-login`, Figma `A1 로그인` 644:686, 정책 01 §7.1)이다. 서버 API는 바로 위 절이다.
+
+- **화면:** `apps/admin/src/features/auth/`(`AdminLoginPage`·`useAdminLogin`·`useRedirectIfLoggedIn`·`constants`)를 만들고 `app/login/page.tsx`에 연결했다(`(console)` 그룹 밖이라 사이드바 없음). 카드(440, 안쪽 여백 40, 모서리 20)·입력창(높이 48, 모서리 10)·`어드민` 칩·공통 `Button`(`appearance="admin"`, `size="lg"` = 높이 52·모서리 10·글자 15)을 Figma 값 그대로 `vars.*` 토큰으로 옮겼다. 색은 새로 만들지 않았고 입력 테두리 `#DCDEE3`은 `stroke.neutralWeak`(흰 바탕 위 계산값이 같음), 카드 테두리 `#EEEFF1`은 같은 값의 `bg.neutralWeakPressed`를 썼다.
+- **동작:** 이메일 형식이 틀리거나 비밀번호가 비면 버튼이 비활성이다(정책 07 §4.3, 이유 문구 없음). 규칙은 `features/auth/schema.ts`의 `adminLoginSchema`로, 서버 DTO에서 생성된 `PostAuthLoginBody`(길이 상한)에 이메일 형식(`z.email()`, 앞뒤 공백 제거 뒤 검사)만 덧붙였다(2026-12-24 사용자 결정). 제출하면 `usePostAuthLogin`으로 로그인하고 성공하면 캐시를 비운 뒤 `/`로 이동한다(이동 중 버튼 로딩 유지). 401·429는 서버 문구를 비밀번호 칸 아래에 `role="alert"` 빨간 글자로 보여 주고(시안에 없는 상태, 사용자 결정), 그 밖의 오류는 기본 문구를 보여 준다. 입력칸은 포커스되면 테두리가 파란색(`stroke.focusRing`)으로 0.2초 동안 부드럽게 바뀌며 같은 색 35%의 글로우(`color-mix`, 퍼짐 8px)가 켜지고, 오류 문구가 뜰 때마다 좌우로 0.28초 동안 한 번 흔들린다(오류 상태는 빨간 테두리 유지, 움직임 줄이기 설정이면 전환·흔들림 모두 끔, 시안에 없는 상태라 사용자 결정 2026-12-24). 이미 로그인한 운영자(`GET /auth/me` 성공)는 홈으로 보낸다(확인 중에는 화면을 숨기고 최대 2초). 서버는 이메일 형식을 따지지 않고(틀려도 없는 이메일과 같은 401, 계정 존재 여부가 응답으로 구분되지 않게 함) 비밀번호 규칙(자릿수·영문·숫자)은 로그인에서 검사하지 않는다. 화면의 형식 검사는 버튼 용도라 우회해도 서버 결과는 같다. 문구 없이 버튼만 비활성이라 `noValidate`는 유지한다.
+- **어드민 401 처리:** `packages/api`의 인터셉터에 `onAdminUnauthenticated`를 추가했다. 어드민 API(`/api/admin/v1`)가 401이면 갱신 없이 이 알림을 보낸다(로그인 요청 `POST /auth/login`의 401은 비밀번호 틀림이라 보내지 않는다). 받는 쪽은 `apps/admin/src/providers/AdminApiErrorHandlerBridge.tsx`(새 파일)로, `/login`이 아니면 스낵바(`로그인이 필요해요. 로그인 화면으로 이동해요.`, web과 같은 제안 문구)를 띄우고 캐시를 비운 뒤 `/login`으로 이동한다(동시에 여러 401이 와도 한 번만). `AppProviders.tsx`(E 담당)에 한 줄을 추가했다. web은 이 알림을 등록하지 않아 동작이 바뀌지 않는다.
+- **사이드바 계정 상자:** E 담당 `AdminAccountContainer.tsx`에 `GET /auth/me`(이메일)와 `POST /auth/logout`을 연결하고 개발용 가짜 이메일은 지웠다. 화면 부품 `AdminAccount`(`packages/ui`)는 바꾸지 않았다. 로그아웃 성공 시 캐시를 비우고 `/login`으로 이동하며 실패하면 스낵바로 알린다. E에게 확인을 요청한다.
+- **정책과 다른 점(정책 미개정):** 없음. 이메일 placeholder는 도메인에 맞춰 `admin@gilnyang.com`(시안 예시는 `.kr`)이다.
+- **검증:** admin typecheck·lint·Prettier·`next build`(`/login` 정적 생성)와 api lint·typecheck, web typecheck를 마쳤고, 빌드된 CSS에서 시안 값(글자 28·13·14, 입력 높이 `x12`, 카드 폭 440·모서리 `r5`, 포커스·오류 테두리)이 들어간 것을 확인했다. 인터셉터는 임시 Vitest 21개(기존 15 + 어드민 6)가 통과했고 변이 시험 2종(로그인 요청 제외 삭제 → 실패, 어드민 알림 호출 삭제 → 실패)에서 시험이 실패함을 확인했다(`packages/api`에 Vitest가 없어 시험 파일은 커밋하지 않았다).
+- **미검증:** 브라우저에서 시안과 나란히 비교, 공용 개발 DB로 실제 로그인·`me`·로그아웃·만료 후 이동, `AdminAccountContainer`의 오류·재시도 상태 화면, Safari. **미구현:** 로그인 화면의 429 `Retry-After` 안내(서버가 헤더는 내려 준다).
+
+### 어드민 점검 설정 `A5` 서버 — `GET`·`PUT /maintenance` (2026-12-24)
+
+A 담당 사용자 요청·Claude 작성·테스트(브랜치 `feat/admin-maintenance`, 정책 01 §7.3, 06 §8.2)다. 화면은 다음 작업이다.
+
+- **API:** `GET /api/admin/v1/maintenance`(조회)와 `PUT`(저장)을 `admin/maintenance/`에 구현해 `ADMIN_API_MODULES`에 등록했다(가드 `AdminAuthGuard`, 점검 가드 없음). `PUT`은 설정 전체를 덮어쓰며 `isActive`·`startAt`·`endAt`·`message` 네 필드를 모두 보낸다(값이 없으면 `null`). 저장하면 즉시 적용된다(`MaintenanceGuard`가 요청마다 `is_active`를 읽음). 응답은 사용자용 `GET /maintenance`와 같은 모양(시각 `+09:00`)이다.
+- **저장 방식:** `maintenance_settings`의 `id = 1` 행을 upsert로 저장한다(행이 없을 수 있음). `updated_by_admin_id`에 마지막으로 저장한 운영자 id를 남긴다. 변환은 사용자용 `MaintenanceService`를 `exports`로 열어 그대로 재사용했다.
+- **검사 규칙:** 시각은 시간대(`+09:00`·`Z`)가 붙은 ISO 문자열 또는 `null`이다(시간대가 없으면 서버가 UTC로 잘못 읽을 수 있어 400). 종료가 시작보다 앞서면 400이고 한쪽만 있는 것은 허용한다(화면의 시간 상자만 숨겨짐, 사용자 결정 2026-12-24, 정책 미개정). 안내 문구는 `GraphemeLength(0, 100)`로 이모지 1자로 세며 앞뒤 공백을 지우고 비면 `null`로 저장한다. `maintenance_settings.message`는 PR #182에서 TEXT가 되어 DB가 길이를 막지 않으므로 이 검사가 유일한 방어선이다.
+- **검증:** 새 HTTP 시험 14개(쿠키 없음 401, 조회 빈 상태·저장 후 조회, UTC 저장값·저장자 id 전달, 끄기, 한쪽만 있는 시각, 종료<시작·시간대 없음·잘못된 날짜 400, 문구 공백·이모지 100/101자, 필드 누락·잘못된 타입·모르는 필드 400)와 변이 시험 4종(순서 검사 제거·trim 제거·시간대 검사 제거·저장자 id 제거가 모두 실패함), server typecheck·lint·전체 시험 999개, `openapi`·`generate`로 어드민 훅(`useGetMaintenance`·`usePutMaintenance`)·zod(`PutMaintenanceBody`) 생성, api·admin·web typecheck를 확인했다.
+- **미검증:** 점검을 켠 뒤 사용자 API가 503이 되는 실제 흐름, 운영 환경(공용 개발 DB의 실제 upsert는 2026-12-24 curl로 `login-as` → `PUT` → `GET`과 DB 행(UTC 저장값·`updated_by_admin_id`)을 확인했고 Swagger에서도 확인했으며, 확인용 행은 지워 0행으로 되돌렸다). 화면은 아래 절.
+
+### 어드민 점검 설정 화면 `A5` (2026-12-24)
+
+A 담당 사용자 요청·Claude 작성(브랜치 `feat/fe-admin-maintenance`, 정책 01 §7.3, Figma `A5` `646:811`)이다. 위 서버 API(`GET`·`PUT /maintenance`)에 연결했다.
+
+| 파일                                                     | 역할                                                                                                            |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `apps/admin/src/app/(console)/maintenance/page.tsx`      | 경로 연결(공통 셸은 `(console)/layout.tsx`)                                                                     |
+| `features/maintenance/components/MaintenancePage.tsx`    | 머리말, 불러오는 중(Skeleton)·실패(다시 시도)·성공 분기                                                         |
+| `.../MaintenanceForm.tsx`                                | 왼쪽 "점검 설정" 폼(안내·스위치·시작/종료·본문·저장)                                                            |
+| `.../MaintenancePreview.tsx`                             | 오른쪽 "미리보기 · 점검 화면"(사용자 `㊽-1` 축소판)                                                             |
+| `.../MaintenancePage.css.ts`                             | 스타일(theme 토큰, 새 색 없음)                                                                                  |
+| `hooks/useMaintenance.ts`                                | `useGetMaintenance` 조회(재시도 끔)                                                                             |
+| `hooks/useMaintenanceForm.ts`                            | 폼 상태, 입력 → `PUT` 본문 변환, 순서 검사, 저장·캐시 갱신·스낵바                                               |
+| `packages/shared/src/utils/maintenance-time.ts`          | `isoToKstInputValue`·`kstInputValueToIso`(입력칸 ↔ 서버 ISO, Vitest 추가)                                       |
+| `packages/shared/src/constants/maintenance.constants.ts` | 점검 화면 제목·기본 문구·이모지·시간 상자 제목(사용자 화면과 미리보기가 공유, web `constants.ts`가 다시 내보냄) |
+
+- **시각 처리:** 시작·종료는 브라우저 `datetime-local` 입력칸이며 값은 브라우저 시간대와 상관없이 항상 한국 시간이다. 저장할 때 `+09:00`을 붙이고, 불러올 때 `toKst`로 한국 시간으로 바꾼다. 한국은 서머타임이 없어 고정 오프셋이 안전하다. 없는 날짜(2월 30일)와 형식 오류는 `null`(= 시각 없음)로 본다. 좁은 폭에서 달력 아이콘이 날짜 글자를 가려서, `showPicker()`를 지원하는 브라우저에서는 아이콘을 숨기고 칸을 누르면 달력이 열리게 했다(지원하지 않으면 아이콘을 그대로 둠). 라벨(`시작`·`종료`) 글자를 눌렀을 때 브라우저가 입력칸에 전달하는 클릭으로는 달력을 열지 않는다(클릭 위치가 입력칸 안일 때만 열기). 날짜 칸 + 시·분 선택 목록(24시간)도 시험했으나 다른 입력칸과 통일성이 떨어지고 시·분이 한꺼번에 보이는 것이 과해서 되돌렸다(2026-12-24, 사용자 결정). 12시간 표기와 오전/오후 칸 순서는 브라우저가 정해 바꿀 수 없다.
+- **검사:** 종료가 시작보다 앞서면(날짜 포함 비교, 밤 10시 ~ 다음 날 새벽 2시는 정상) 시간 칸 아래 오류와 함께 저장 버튼을 막는다. 한쪽만 입력하면 "점검 화면에 시간이 보이지 않아요" 경고를 띄운다(저장은 허용, 서버 규칙과 같음). 본문은 `useCharLimit`으로 100자(이모지 1자)이며 비우면 기본 문구가 나간다.
+- **저장:** 확인 창 없이 즉시 적용한다(정책). 성공하면 서버가 돌려준 값으로 `GET` 캐시와 폼을 맞추고 스낵바로 알린다(켬/끔/그 밖). 400은 서버 문구를, 그 밖은 기본 문구를 보인다(401은 전역 처리).
+- **시안과 다른 점(사용자 확인 필요, 정책 미개정):** ① 시작·종료는 글자 입력이 아니라 브라우저 날짜·시간 선택칸(표시 모양은 브라우저 언어를 따름) ② 노란 안내 색은 시안 `#FFF6E0`·`#6F5210`과 같은 토큰이 없어 `bg.warningWeak`·`fg.warningContrast` ③ 스위치 꺼짐 색은 시안에 없어 `fg.disabled` ④ 시안 본문 설명의 `` ` `` 문자를 굵은 글씨로 ⑤ 한쪽만 입력했을 때 경고 문구 추가 ⑥ 시안의 2단 폭(640+456)은 1280 화면에서 줄어들도록 `minmax(0, …)`.
+- **검증:** shared Vitest 57개(새 변환 함수 5개, `TZ`가 서울·UTC·LA·오클랜드일 때 모두 통과), admin·web·shared typecheck·lint·Prettier, 개발 서버(3001)에서 `/maintenance` 컴파일(200)과 `login-as` → 같은 주소 `GET /api/admin/v1/maintenance` 응답을 확인했다.
+- **미검증:** 브라우저에서 시안 비교(미리보기 위치·간격 포함), 저장·스낵바·오류 표시 동작, 스위치 모양, Safari의 날짜·시간 선택칸과 칸을 눌렀을 때 달력이 열리는지(`showPicker`), 점검을 켠 뒤 사용자 앱이 `㊽-1`로 바뀌는 흐름. admin에는 테스트 도구가 없어 화면 단위 테스트는 없다.
+
+### 어드민 사용자 관리 `A3` 서버 — `GET /users`·`GET /users/:userId`·`POST /users/:userId/suspend`·`unsuspend` (2026-12-26)
+
+A 담당 사용자 요청·Claude 작성·테스트(브랜치 `feat/admin-user-manage`, 정책 01 §7.2, 06 어드민 사용자 API 4개, Figma 목록 `645:757`·상세 `645:906`·탈퇴 상세 `653:730`)이다. 가드는 `AdminAuthGuard`만 쓰고 점검 가드는 없다(어드민은 점검 중에도 쓴다).
+
+| 파일 (`apps/server/src/admin/users/`)              | 역할                                                                                                          |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `users.controller.ts`                              | 주소 4개, 정지·해제는 `@HttpCode(204)`                                                                        |
+| `users.service.ts`                                 | 응답 모양 만들기(탈퇴자 값 비우기·KST·승급 행·재가입 가능일), 정지·해제 트랜잭션                              |
+| `users.repository.ts`                              | 목록(필터·검색·20건 페이지·카드/밥자리 수)과 상세 조회. 둘 다 `RepeatableRead` 트랜잭션 한 번에 읽는다        |
+| `user-id.ts`                                       | 주소의 `:userId` 검사(양의 정수·INT 범위가 아니면 404)                                                        |
+| `dto/get-users.dto.ts`·`get-users-userid.dto.ts`   | 목록·상세 요청 쿼리와 응답 모양(`@ApiProperty`)                                                               |
+| `dto/post-users-userid-suspend.dto.ts`·`unsuspend` | 본문이 없어 스텁 주석만 둔다(폴더 구조 보존)                                                                  |
+| `users.module.ts`                                  | `UsersModule`(A 계약 함수)·`FeedingSosModule`(D 계약 함수) import, `app.module.ts` `ADMIN_API_MODULES`에 등록 |
+
+- **정지·해제:** 정지는 한 트랜잭션에서 `UsersService.suspend` → `SosService.closeActiveByRequester(tx, id, 'ADMIN_ACTION')` → `reopenByAcceptor(tx, id)` 순서다. 이미 탈퇴면 409 `ALREADY_WITHDRAWN`이 먼저 나서 SOS를 건드리지 않는다. 해제는 `unsuspend`만 부른다. 이미 정지·정상이어도 조용히 204(멱등)다.
+- **사용자 결정 5개(2026-12-26, ①②③④는 2026-12-28 화면 PR에서 정책 01 §7.2·06 §8.2에 반영, ⑤는 정책 미개정):** ① 냥이 카드·밥자리 수는 삭제(`deleted_at`)한 것을 빼고 운영자 숨김·정지로 인한 숨김은 센다 ② 정지·해제 응답은 204 ③ 닉네임 검색은 부분 일치·대소문자 무시이고 `%`·`_`·`\`는 글자 그대로 찾는다 ④ 상태=탈퇴를 고르고 검색어를 넣으면 0건 ⑤ `provider`는 DB 코드값 그대로(`naver`·`kakao`·시드 `dev`).
+- **보고할 불일치:** ERD의 `provider` 값은 대문자로 적혀 있으나 실제 코드는 소문자다(코드를 따름, ERD 미수정).
+- **정책 반영(2026-12-28):** 역할 필터와 검색어는 탈퇴한 사용자를 뺀다(ERD상 `role`은 NOT NULL이라 탈퇴해도 값이 남지만 화면은 `-`로 보여 주므로, 필터는 `status <> 'WITHDRAWN'` 조건으로 뺀다. 공백만 넣은 검색어는 검색어 없음으로 본다), 재가입 가능일은 탈퇴일 + 14일 계산(재가입 차단 테이블이 해시 기반이라 사용자와 연결할 수 없음). 탈퇴 계정의 정지 요청 409는 정책에 이미 있다.
+- **제 판단(확인 필요, 정책 미개정):** 목록은 최근 가입순(id 내림차순), 상세는 초대 코드를 쓴 사람 id를 내려보내지 않는다, 탈퇴한 사용자의 상세는 승급·동네·초대 코드를 읽지 않는다.
+- **검증:** 가짜 DB를 쓴 HTTP 시험 37개(`users.integration.test.ts`, 서울·UTC·LA·오클랜드 모두 통과)와 변이 시험 5종(재오픈을 마감보다 먼저·탈퇴 닉네임 노출·재가입일 +13일·204 제거·역할 검사 제거). 진짜 PostgreSQL(로컬 임시 클러스터 + `_itest` DB)에서 repository 시험 17개(`test/a-admin-users.itest.test.ts`, `RUN_A_DB_ITEST=1`·`ITEST_DATABASE_URL`, 로컬·`_itest`가 아니면 쓰기 전에 중단, 만든 행만 정리)가 통과했고 변이 4종(이스케이프 제거·역할 필터의 탈퇴 제외 제거·정렬 반전·삭제 제외 제거)이 실패로 잡혔다. server 전체 1065개·typecheck·lint·Prettier, `openapi`·`generate`(어드민 `useGetUsers`·`useGetUsersUserId`·`usePostUsersUserIdSuspend`·`usePostUsersUserIdUnsuspend`와 zod)와 api·admin typecheck를 확인했다.
+- **공용 개발 DB 확인(2026-12-28, 사용자 실행·확인):** Swagger에서 `login-as` 후 목록(필터·검색), 수호집사·집사 상세, 정지·해제 뒤 상세 상태, 없는 id·잘못된 id 404, 쿠키 없음 401을 확인했다.
+- **미검증:** 정지 때 진행 중인 SOS가 실제로 닫히고 수락자의 SOS가 다시 열리는 흐름(단위·가짜 DB로만 확인), 동시 정지 요청, 운영 환경. 화면은 아래 절이다.
+
+### 어드민 사용자 관리 화면 `A3` (2026-12-28)
+
+A 담당 사용자 요청·Claude 작성(브랜치 `feat/fe-admin-user`, Figma 목록 `645:757`·상세 `645:906`·정지 모달 `645:971`·정지된 계정 `650:755`·해제 모달 `650:826`·탈퇴 상세 `653:730`)이다. 서버는 위 절을 따른다.
+
+| 파일 (`apps/admin/src/features/users/`)                 | 역할                                                                                      |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `components/UsersPage.tsx`·`.css.ts`                    | 목록: 머리말, 역할·상태 필터 칩, 닉네임 검색(300ms 디바운스), `AdminListTable`, 하단 안내 |
+| `components/UserDetailPage.tsx`                         | 상세 경계: 로딩 Skeleton, 401 `/login`, 404 `UserNotFound`, 그 밖 `ErrorState` 재시도     |
+| `components/UserDetail.tsx`·`.css.ts`                   | 머리말·브레드크럼, 기본 정보(정상·정지·탈퇴 별 표시), 오른쪽 계정 카드·초대 코드          |
+| `components/UserAccountCard.tsx`                        | 정지·해제 카드와 확인 모달(`key={status}`로 상태가 바뀌면 카드를 다시 만든다), 탈퇴 안내  |
+| `components/UserInviteCodes.tsx`                        | 수호집사 초대 코드 목록(`발급 n/3`, 상태 배지, 사용한 사람은 표시하지 않음)               |
+| `components/UserBadge.tsx`·`.css.ts`                    | 상태·역할·초대 코드 상태 배지(`vars.color.*`만 사용)                                      |
+| `components/UserNotFound.tsx`                           | 없는 사용자 안내(공통 `NotFoundPage` 문구, 목록 조건 복원)                                |
+| `hooks/useUsers.ts`·`useUserSuspension.ts`              | 목록 조회·주소 쿼리 갱신, 정지·해제 요청 후 스낵바와 상세·목록 갱신                       |
+| `utils/user-params.ts`·`user-labels.ts`·`user-error.ts` | 주소 쿼리 해석·만들기, 표시 문구(로그인 수단·날짜·승급), 정지·해제 오류 문구              |
+
+- **동작:** 필터·검색어·페이지는 주소 쿼리에 담는다(필터 변경은 `push`, 검색·범위 보정은 `replace`, 바뀌면 1쪽). 잘못된 쿼리 값은 기본값으로 돌린다. 이전 목록을 유지하며 다음 쪽을 불러온다(`keepPreviousData`).
+- **정책 변경(사용자 결정, 같은 PR):** 정책 01 §7.2에 닉네임 검색, 역할 필터의 탈퇴자 제외, 탈퇴+검색어 0건, 재가입 가능일(탈퇴일 + 14일), 냥이 카드·밥자리 수 기준 행을 추가하고, 06 §8.2 정지·해제에 204를 적었다.
+- **시안과 다르거나 시안에 없어 제가 정한 것(확인 필요, 정책 미개정):** 빈 목록 문구, 정지·해제 성공·실패 스낵바 문구, 초대 코드 `회수됨` 배지, 링크 색(`fg.informativeContrast`로 가정), `콘텐츠에서 보기 ›`의 `?userId=`(C `A6` 미구현이라 규칙 미확정).
+- **검증:** admin typecheck·ESLint·Prettier, admin `next build`(`/users`·`/users/[userId]` 동적 라우트)를 확인했다.
+- **미검증:** 브라우저에서 시안 비교, 공용 개발 DB로 화면의 정지·해제·필터·검색·페이지 이동, 빈 목록(`A3-6`), 열린 모달 중 상태 변경, Safari. admin에는 테스트 도구가 없어 단위 테스트는 없다.
+
+### 프로필 수정 `PATCH /me/profile` (2026-12-29)
+
+A 담당 사용자 요청·Claude 작성·테스트(브랜치 `feat/me-profile`, 정책 01 §3.5·§3.6·§6.4, 06 #6)이다. 가드는 점검·로그인·정지(M·A·S)다.
+
+| 파일                                                 | 역할                                                                                                 |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `apps/server/src/users/profile.service.ts`           | 입력 판단(금칙어·사진 키 소유), 트랜잭션(행 잠금 → UPDATE), 커밋 뒤 예전 사진 삭제, UNIQUE 위반 변환 |
+| `apps/server/src/users/dto/patch-me-profile.dto.ts`  | 요청 검증: 닉네임(`GraphemeLength` 2~10 + 허용 글자), 사진 키(문자열 또는 `null`), 둘 다 선택        |
+| `apps/server/src/users/users.repository.ts`          | `lockProfile`(`FOR NO KEY UPDATE`로 읽기), `updateProfile`(값이 있는 칸만 UPDATE)                    |
+| `apps/server/src/users/users.controller.ts`·`module` | `PATCH /me/profile` 연결, `ProfileService` 등록                                                      |
+| `packages/shared/src/utils/forbidden-nicknames.ts`   | `NICKNAME_PATTERN`, 금칙어 초안, `isForbiddenNickname`(프론트·서버 공용)                             |
+| `apps/server/src/users/profile.integration.test.ts`  | HTTP 시험 35개(가짜 DB·S3). 쿠키 → 가드 → 검증 → 서비스 → 오류 필터                                  |
+
+- **왜 `UsersService`와 분리했나:** 승급·초대 코드 등 다른 담당 코드가 `UsersService`를 만들어 쓰는 시험이 많아 생성자에 의존성을 더하면 그 시험이 깨진다. 프로필 수정만 `ProfileService`가 맡는다.
+- **요청·응답:** `{ nickname?, profileImageKey? }`(안 보낸 것은 그대로, `profileImageKey: null`은 사진 제거 → 기본 이미지). 둘 다 없으면 400. 응답은 `GET /me`와 같다. 정책 예시는 둘 다 보내는 모양이라 부분 수정은 사용자 결정(정책 미개정)이다.
+- **닉네임:** 2~10자, 한글(자모 포함)·영문·숫자·밑줄. 형식 오류는 400 `VALIDATION_FAILED`, 금칙어·중복은 400 `NICKNAME_UNAVAILABLE`. 중복은 미리 조회하지 않고 DB UNIQUE 위반을 받아 변환한다(동시 저장도 한 명만 성공). 자모 허용은 제 판단(확인 필요)이다.
+- **사진 키:** `private/profile/{내 userId}/{uuid}.webp`만 받는다(남의 사진·다른 폴더·`..` 거절). 탈퇴 때 `private/profile/{userId}/` 폴더째 지우는 팀 계획이 빠짐없이 통하게 하는 전제이기도 하다.
+- **예전 사진 파일:** 사진을 바꾸거나 지우면 **커밋 뒤에**(`afterCommit`) 직전 사진 1개를 S3에서 지운다. 같은 키 재전송·예전 사진 없음·내 폴더가 아닌 옛 키는 지우지 않는다. 지우기 실패는 경고 로그만 남기고 저장은 유지한다. 저장하지 않고 나간 업로드 등 나머지는 탈퇴 때의 폴더 삭제가 정리한다(탈퇴 API에서 `deleteByPrefix`를 만들 예정, 서버 IAM의 `s3:ListBucket` 권한은 E 확인 필요).
+- **금칙어 초안(팀 리뷰 필요):** 운영진 사칭(`운영자`·`관리자`·`어드민`·`공식` 등)과 욕설은 닉네임에 들어 있으면 막고, `길냥`은 정확히 같을 때만 막는다(부분 일치면 `길냥이` 같은 흔한 닉네임이 막힘). 숫자·밑줄·대소문자는 무시해서 `관리자_1`도 막는다. `한남`·`새끼`처럼 일반 단어와 겹치는 말은 오탐이 커서 뺐다. 자동 닉네임의 모든 조합이 이 검사를 통과하는지는 `auto-nickname.test.ts`가 확인한다.
+- **검증:** HTTP 시험 35개(401·403, 형식 오류 8종, 사진 키 7종, 금칙어·UNIQUE·롤백, 사진 교체·제거·재전송·S3 실패, 탈퇴 404, 잠금 순서)와 변이 6종(키 검사 제거·금칙어 제거·커밋 전 삭제·같은 키 삭제·UNIQUE 변환 제거·잠금 순서)이 모두 실패로 잡혔다. shared 시험 28개, server 전체 1180개·shared 85개, typecheck·lint·Prettier, `openapi`·`generate`(재생성 동일, `usePatchMeProfile`·zod)를 확인했다.
+- **미검증:** 공용 개발 DB의 실제 UNIQUE 위반 변환·행 잠금, 실제 S3 삭제(로컬 `S3_PRIVATE_BUCKET` 설정 필요), 사진 키가 S3에 실제로 있는지(키 모양만 검사), 저장은 됐는데 응답 서명이 실패해 500이 나가는 경우(`GET /me`와 같은 한계). 프로필 화면(`MY5`·`MY6`)은 아직 없다.
+
 ### 토큰 갱신 `POST /auth/refresh`·로그아웃 `POST /auth/logout` (2026-12-21)
 
 A 담당 사용자가 코드를 작성하고 Claude가 TODO 뼈대·검토·Vitest·문서를 맡았다(정책 01 §6.3·§6.7, 06 §8.1 #2·#3).
@@ -378,6 +536,15 @@ A 담당 사용자가 코드를 작성하고(TODO 틀 방식) Claude가 검토·
 - **실제 확인(2026-12-22, 사용자가 브라우저·개발자도구·DBeaver로 확인, 공용 개발 DB):** 로그인 주소 → 카카오 로그인 화면 이동, 로그인 뒤 홈 복귀, `gn_at` 발급(임시 쿠키 `gn_oauth_*`는 콜백 뒤 없음), 콘솔의 `POST /auth/refresh` 204, `GET /me`의 `provider: 'kakao'`·자동 닉네임, `users`에 `provider='kakao'` 행(`social_id`는 회원번호 문자열·`BUTLER`·`ACTIVE`), 길냥 쿠키만 지우고 재로그인하면 새 행 없이 같은 사용자(카카오 쪽 로그인 세션이 남아 있어 로그인·동의 화면 없이 바로 들어옴, 정상), 시크릿 창에서도 동의 화면이 없음(동의 항목을 켜지 않아 정상), 취소 주소 `callback?error=access_denied` → `/login`, 잘못된 `callback?code=abc&state=xyz` → `/login?error=LOGIN_FAILED`, 카카오 화면에서 뒤로가기 뒤 로그인 주소를 새로 열어 끝까지 로그인하면 성공. **이전에 시작한 오래된 카카오 화면으로 로그인하면 `/login?error=LOGIN_FAILED`가 나오는 것은 임시 쿠키(nonce)가 가장 최근 시작한 로그인만 인정하기 때문이라고 판단했다(깨끗한 순서가 성공해 간접 확인, 서버 로그로 원인을 구분하지는 않았다).** 지금은 state·쿠키 검증 실패 때 로그를 남기지 않아 원인 구분이 어렵다(개선 후보, 미적용).
 - **미검증:** 카카오 화면에서 직접 취소하는 경로(동의 화면이 없어 `access_denied` 주소로만 시험함), 정지 계정·재가입 차단의 실제 카카오 로그인, 운영 환경(도메인·쿠키 접두사 `__Secure-`·`__Host-`), Safari. 새 환경변수 3개가 필수라 **각자 `.env.development`에 값을 넣어야 서버가 시작된다**(팀 공지 필요, 값은 비공개 공유). **`main` 병합 전에 SSM에 `KAKAO_CLIENT_ID`·`KAKAO_CLIENT_SECRET`·`KAKAO_REDIRECT_URI` 운영 값을 등록해야 한다**(`DEPLOY_ENABLED=true`라 값이 없으면 병합 뒤 서버가 시작하지 못한다).
 
+### 신규 가입 막기 `SIGNUP_ENABLED` · `SIGNUP_CLOSED` (2026-12-28)
+
+시행일(2027-01-27) 전 운영에서 팀 밖 사람이 소셜 로그인으로 가입하지 못하게 막는다(브랜치 `feat/signup-gate`, 2026-12-28 사용자 결정, A 동의, D 작업). 약관 · 처리방침이 공개 전(#197)이라 가입이 열려 있으면 안 된다.
+
+- **동작:** 소셜 로그인 콜백(`oauth-login.service.ts`)에서 처음 보는 계정이고 가입이 닫혀 있으면 사용자를 만들지 않고 쿠키 없이 `/login?error=SIGNUP_CLOSED`로 보낸다. 웹 `features/auth/constants.ts`의 문구 `2027년 1월 27일부터 가입할 수 있어요.`를 기존 `useLoginErrorNotice`가 스낵바로 띄운다. 기존 회원 · 정지 계정 · 개발용 `login-as`는 그대로이며, 재가입 차단(`REJOIN_BLOCKED`)을 먼저 검사한다.
+- **`SIGNUP_ENABLED`(선택):** `'true'` 열림 · `'false'` 닫힘. 비우거나 없으면 운영(`NODE_ENV=production`)만 닫고 개발 · 테스트는 연다. 그래서 지금 배포에는 SSM에 등록할 값이 없다. `AUTH_COOKIE_PREFIX_ENABLED`처럼 `'true'`·`'false'`만 받고 빈 문자열은 없는 것으로 본다(`.env.example`을 그대로 복사해도 서버가 켜지게).
+- **시행일에 열기:** 운영 SSM에 `SIGNUP_ENABLED=true`를 넣고 재배포한다(E). 시행일이 미뤄지면 웹 문구의 날짜도 함께 바꾼다.
+- **검증:** Vitest `oauth-login.service` 7개 추가(닫힘 + 새 계정은 가입 · 쿠키 없음, 기존 회원 · 정지 계정 그대로, 재가입 차단 우선, `'true'`면 운영도 열림, 값이 없으면 운영 닫힘 · 개발 · 테스트 열림)와 `env.validation` 1개, 분기 삭제 · 기본값 반전 변이 시험 2종, server · web typecheck · lint, server 전체 테스트. **미검증:** 실제 소셜 로그인에서의 이동과 스낵바, 운영 환경.
+
 ### 점검 여부 조회 `GET /maintenance` (2026-12-22)
 
 앱을 다시 열 때 프론트가 "점검이 끝났나?"를 확인하는 API다(정책 01 §8 #13, §6.8 `㊽-1`). 브랜치 `feat/maintenance`.
@@ -389,6 +556,23 @@ A 담당 사용자가 코드를 작성하고(TODO 틀 방식) Claude가 검토·
 - **검증:** Vitest 14개 — 서비스 8(행 없음·점검 중 KST 변환·시각 `null`·시작/종료 중 하나만·점검 꺼짐·문구 `null`·응답 필드 4개만·1회 조회)과 컨트롤러 6(실제 Nest 라우팅·오류 필터에 점검 가드를 전역으로 걸고 가짜 DB 연결: 로그인 없이 200·행 없음 응답·**점검 중에도 200**·같은 점검 중 다른 API는 503·주소 겹침 404·`id = 1` 조회). 서울·UTC·LA·오클랜드 4개 시간대에서 통과하고, 변이 시험(시각 `null` 변환·행 없음 처리 제거·`@Get` 경로 겹침·`id` 변경)에서 시험이 실패함을 확인했다. 서버 전체 802개·typecheck(server·api)·lint·Prettier 통과. `openapi`·`generate`로 `packages/api`에 `useGetMaintenance`·`GetMaintenanceResponseDto`·zod 스키마를 만들었고(경로 29개), 생성물에 다른 담당이 고친 `truncated` 설명 문구 갱신이 함께 반영됐다.
 - **실제 DB 확인(사용자가 DBeaver·브라우저로 확인, 공용 개발 DB):** 행이 없는 상태에서 `GET /api/v1/maintenance`가 `isActive: false`와 나머지 `null`을 내리는 것을 확인했고, `maintenance_settings`에 `id = 1` 행을 넣고 `GET /api/v1/maintenance`가 `isActive: true`·시각 `+09:00`·문구를 내리는 것, 같은 점검 중에 `GET /api/v1/me`가 503 `MAINTENANCE`인 것을 확인한 뒤 행을 지워 원상복구했다(점검 중에는 팀원의 사용자 API도 503이 되므로 짧게만 확인한다). 처음에는 `start_at`·`end_at`·`message`가 비어 있어 `null`로 나왔고(값이 없을 때의 정상 동작), `UPDATE`로 값을 채운 뒤 시각이 `+09:00`으로 나왔다.
 - **미검증:** 앱 화면 `㊽-1`과의 연결(프론트 없음), 운영 환경.
+
+### web 정지 화면 `㊽-2` (2026-12-23)
+
+브랜치 `feat/fe-suspended-page`. Figma `㊽-2` `623:674`를 구현했다. 이 화면으로 **보내는 일**(403 `USER_SUSPENDED` → `/suspended`)은 axios 전역 인터셉터 몫이라 아직 연결하지 않았다(소셜 로그인 콜백이 정지 계정을 `/suspended`로 보내는 것은 서버에 이미 있다).
+
+| 파일                                                        | 역할                                                                                                                                    |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/src/app/(app)/suspended/page.tsx`                 | `/suspended` 라우트(title `이용 정지`). `SuspendedPage`만 렌더링한다.                                                                   |
+| `features/suspended/components/SuspendedPage.tsx`·`.css.ts` | 이모지 원 → 제목 → 안내 → `로그아웃` 버튼. 버튼은 공통 `Button`(`neutral`·`lg`·`fullWidth`)이라 Figma(`#2A3038`·52px·모서리 12)와 같다. |
+| `features/suspended/hooks/useSuspended.ts`                  | `useGetMe()`로 정지 여부 판단, `usePostAuthLogout()`으로 로그아웃. 반환값 `isChecking`·`isLoggingOut`·`logout`.                         |
+| `features/suspended/constants.ts`                           | 문구, 홈·로그인 주소, 로그아웃 실패 스낵바 문구.                                                                                        |
+
+- **정지 여부 확인(정책에 없는 제 판단, 정책 미개정):** 정지 전용 조회 API가 없어 `GET /me` 결과로 판단한다. `403`(정지)이면 화면을 보여 주고, `200`(정지 아님)이면 홈으로, `401`(비로그인)이면 `/login`으로 보낸다. 그 밖의 오류(네트워크 등)는 판단할 수 없어 화면을 그대로 보여 준다(할 수 있는 일이 로그아웃뿐이라 해가 없음). 확인하는 동안과 이동하는 동안은 화면을 `visibility: hidden`으로 숨긴다. `retry`는 이 화면에서만 껐다.
+- **로그아웃:** `POST /auth/logout`(쿠키 2개 삭제, 정지 계정도 호출 가능)에 성공하면 TanStack Query 캐시를 모두 비우고(이전 사용자 데이터가 남지 않게) 홈 `①`으로 이동한다. 요청 중과 성공 뒤 이동하는 동안은 버튼이 `loading`이라 다시 눌러도 요청하지 않는다. 실패하면 스낵바 `로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요.`(문구는 정책에 없어 제안값)만 띄운다. 웹 푸시 구독 삭제는 구독 코드가 없어 하지 않았다(`logout` 서버도 같음).
+- **정지 사유:** 표시하지 않는다(정책).
+- **버튼 눌림 효과(사용자 요청, Figma에 없는 추가 스타일, 정책 미개정):** `로그아웃` 버튼을 누르면 2px 내려간다(`SuspendedPage.css.ts`의 `logoutButton`). 로그인 화면 소셜 버튼(`SocialLoginButton.css.ts`)과 같은 값이되 색이 어두워지는 효과는 뺐고, 색 변화는 공통 `Button`의 기본 눌림 색을 그대로 쓴다. 공통 `Button`의 `transition`(색만 있음)보다 우선하도록 `&&`로 선택자를 올렸고, 로딩 중(비활성)에는 움직이지 않으며 움직임 줄이기 설정이면 내려가지 않는다. 빌드된 CSS에 규칙이 들어간 것까지 확인했고, 실제 눌림 동작은 사용자 확인 필요.
+- **검증:** web typecheck·lint·Prettier·`next build`(`/suspended` 정적 생성)를 마쳤다. **미검증:** 화면과 Figma 비교, 정지 계정(`SUSPENDED`)으로 `login-as` 뒤 `/suspended`를 열었을 때의 실제 표시, 정상 계정·비로그인으로 열었을 때의 이동, 로그아웃 성공(쿠키 삭제·홈 이동)·실패 스낵바, 모바일 Safari. web에는 테스트 도구가 없어 단위 테스트는 없다.
 
 ### web 로그인 화면 `⓪` (2026-12-22)
 
@@ -415,6 +599,242 @@ A 담당 사용자가 코드를 작성하고(TODO 틀 방식) Claude가 검토·
 - **버튼·로고 효과(2026-12-22 사용자 요청, Figma에 없는 추가 스타일, 정책 미개정):** 모바일 전용 웹이라 소셜 버튼은 hover 효과 없이 **누르면** 색이 어두워지고(`brightness(0.85)`) 2px 내려간다. `수호집사 인증 시작하기`는 **누른 지점**에서 브랜드 색(`bg.brandSolid`)이 `clip-path` 원으로 번지고 글자가 흰색으로 바뀐다(누른 위치는 `AuthPage.tsx`가 CSS 변수로 전달, 손가락을 떼거나 벗어나면 효과 없이 바로 원래대로). 로고 이미지는 누르면(터치·클릭) 위아래로 두 번 통통 튄다(1초, 두 번째는 낮게). 뒤로 가기 `<` 버튼도 hover 없이 누르면 2px 내려간다(색 변경 없음). 움직임 줄이기 설정이면 움직임(내려감·번짐·튐·커짐)이 없다. 소셜 버튼 hover 확대와 수호집사 버튼 hover 번짐은 사용자 확인 뒤 모바일에서 효과가 약해 누름 방식으로 바꿨다. **미검증:** 누름 방식으로 바꾼 뒤의 모양·움직임(사용자 확인 필요), 흰 글자와 `#FF6600` 배경의 대비(낮을 수 있음).
 - **알려진 한계:** `<` 뒤로 가기는 `router.back()`이라, 소셜 취소·실패로 `/login`에 돌아온 뒤 누르면 소셜 페이지 기록으로 갈 수 있다.
 - **검증:** web typecheck·lint·Prettier·`next build`(`/login` 정적 생성, 폰트 `Jalnan2-s.*.otf`·`--typography-brand-font` 변수 확인)를 마쳤다. 사용자가 Figma 비교·카카오·네이버 로그인·`?error=` 스낵바·스낵바 위치·Safari 글꼴과 로그인을 확인했다(위 두 가지 수정 전). 수정 뒤 바로 연 탭에서 `<`가 홈으로 가는 것도 사용자가 확인했다. 로그인한 사용자의 홈 이동에서 로그인 화면 깜빡임이 사라지고 빈 화면 뒤 바로 홈으로 가는 것도 사용자가 확인했다. 앱 안에서 온 뒤 `<`가 직전 화면으로 돌아가는 것도 사용자가 확인했다. **미검증:** iPhone 실기기(배포 전이라 소셜 로그인 왕복은 확인할 수 없음, Mac Safari는 확인). web에는 테스트 도구가 없다.
+
+### web 점검 화면 `㊽-1` (2026-12-23)
+
+브랜치 `feat/fe-maintenance-page`. Figma `㊽-1` `620:674`를 구현했다. 이 화면으로 **보내는 일**(503 → `/maintenance`)은 axios 전역 인터셉터 몫이라 아직 연결하지 않았다(주소를 직접 열어서만 볼 수 있다).
+
+| 파일                                                            | 역할                                                                                                                                                                 |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/src/app/(app)/maintenance/page.tsx`                   | `/maintenance` 라우트(title `점검 중`). `MaintenancePage`만 렌더링한다.                                                                                              |
+| `features/maintenance/components/MaintenancePage.tsx`·`.css.ts` | 이모지 원 → 제목(고정) → 안내 문구 → 점검 시간 상자. 버튼 없음. Figma 절대 좌표를 flex로 옮겼고 세로는 가운데(Figma top 300에 가깝게).                               |
+| `features/maintenance/hooks/useMaintenance.ts`                  | `useGetMaintenance()`(`GET /maintenance`)를 불러 화면에 필요한 값(`isChecking`·`message`·`period`)을 만든다. 점검이 아니면 홈으로 이동한다.                          |
+| `features/maintenance/constants.ts`                             | 제목·기본 안내 문구·라벨·홈 주소.                                                                                                                                    |
+| `packages/shared/src/utils/maintenance-time.ts`·`.test.ts`      | `formatMaintenancePeriod(startAt, endAt)` — `12월 3일 (목) 02:00 ~ 05:00`. 시작·종료가 둘 다 없으면 `null`. 어드민 `A5` 미리보기가 같은 규칙을 쓰려고 shared에 뒀다. |
+
+- **동작:** `isActive: true`면 화면을 보여 주고, `false`(점검 끝·직접 접속)면 홈으로 보낸다. 응답을 기다리는 동안과 홈으로 이동하는 동안은 화면을 `visibility: hidden`으로 숨겨 점검 중이 아닌 사용자에게 화면이 번쩍이지 않게 했다. 응답을 못 받으면(네트워크 오류) 기본 문구만 보여 준다(시간 상자 없음). 앱을 다시 열면 다시 확인하는 동작은 `QueryProvider`의 `refetchOnWindowFocus`로 처리한다. `retry`는 이 화면에서만 껐다(서버가 응답하지 않을 때 화면이 몇 초 숨겨져 있지 않도록).
+- **안내 문구:** 어드민이 비우거나 공백만 보내면 기본 문구(`더 안정적인 서비스를 위해 점검하고 있어요.` / `잠시 후 다시 이용해 주세요.`). 줄바꿈은 그대로 보여 준다(`white-space: pre-line`).
+- **Figma에 없는 경우(제가 정함, 미확인):** 점검이 날짜를 넘길 때는 `12월 3일 (목) 22:00 ~ 12월 4일 (금) 02:00`처럼 종료에도 날짜를 붙인다.
+- **검증:** shared 테스트 6개(서울·UTC·LA·오클랜드 시간대 모두 통과), shared·web typecheck·lint·Prettier, web `next build`(`/maintenance` 정적 생성)를 마쳤다. **미검증:** 실제 화면과 Figma 비교, 점검 중 상태(DB `maintenance_settings`에 `is_active=true` 행이 있을 때)의 실제 표시·홈 이동, 모바일 Safari. web에는 테스트 도구가 없어 훅·화면 단위 테스트는 없다.
+
+### 어드민 콘텐츠 관리 `A6` 서버 (2026-12-29)
+
+`admin/contents/`(C)에 목록·상세·숨김·해제 4개를 구현하고 `ADMIN_API_MODULES`에 등록했다. 숨김 칸은 B `CatsService.setHidden`·C `SpotService.setHidden`으로 바꾸고, 밥자리를 숨기면 D `closeActiveBySpot(..., 'ADMIN_ACTION')`를 같은 트랜잭션에서 부른다. 작성자 알림은 커밋 뒤에 보낸다.
+
+**정한 규칙 (정책 미개정):**
+
+- 상태는 `VISIBLE`·`HIDDEN`·`SUSPENDED_HIDDEN`·`DELETED`(밥자리만)이고, 겹치면 삭제됨 → 정지로 숨김 → 숨김 순서다. 냥이 목록에서 삭제한 카드는 뺀다.
+- 목록 쿼리: `status`·`q`(이름·별칭, 작성자 닉네임, 동네 / 40자)·`userId`(`A3`의 `콘텐츠에서 보기`)·`page`(20건, 최근 등록순). `status`·`q`는 Figma에서 `[제안·확인 전]`이다.
+- 작성자가 삭제한 콘텐츠의 숨김·해제는 409 `CONTENT_DELETED`(`이미 삭제된 콘텐츠예요.`, code는 C가 정함). 상세는 냥이·밥자리 모두 삭제한 것도 `DELETED`로 돌려준다.
+- 작성자 정지 중이거나 이미 원하는 상태면 409 `STATE_CHANGED`(알림이 두 번 가지 않게 대상 행을 잠그고 확인).
+
+**확인:** server 단위·HTTP 시험(`contents.integration.test.ts`, 가짜 DB)과 전체 테스트, shared 테스트, 전체 typecheck·lint, `openapi`·`generate`(어드민 경로 18개, 사용자 생성물 변화 없음).
+
+**DB 확인(2026-12-29):** 공용 개발 DB(SSM 터널)에서 `RUN_DB_ITEST=1 pnpm exec vitest run test/c-admin-contents.itest.test.ts`가 통과했다(롤백 방식). 냥이·밥자리의 상태 필터·검색·상세·행 잠금과 밥자리 `setHidden`을 확인했다. 냥이 숨김 값은 시험에서 직접 넣었고 진행 중 SOS가 있는 밥자리는 넣지 않았다.
+
+**미검증:** 동시 처리. 화면 연결과 실제 HTTP 호출, SOS가 있는 밥자리는 아래 `A6` 화면과 `SOS가 있는 밥자리 확인` 항목에서 확인했다.
+
+### 회원 탈퇴 `DELETE /users/me` + Cron ③ (2026-12-29)
+
+A 담당 사용자 요청, Claude 작성·테스트, 브랜치 `feat/withdrawal`. 정책 01 §6.7·§10, 06 #4를 따른다.
+
+| 파일                                  | 역할                                                                                                                                                                                          |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `withdrawal/withdrawal.module.ts`     | 탈퇴 전용 module. B·C·D·E의 module이 내보낸 서비스를 가져다 쓰고, 다른 module은 이 module을 import하지 않는다(순환 방지, 정책 00 §6.5). `app.module.ts`의 `USER_API_MODULES` A 목록 끝에 등록 |
+| `withdrawal/withdrawal.controller.ts` | `DELETE /users/me`(가드 M·A·S), 성공하면 **204 본문 없음 + 쿠키 2개 삭제**(삭제는 서비스가 끝난 뒤에만)                                                                                       |
+| `withdrawal/withdrawal.service.ts`    | 한 트랜잭션에서 정책 순서대로 처리, 커밋 뒤 프로필 사진 삭제 등록(`afterCommit`)                                                                                                              |
+| `withdrawal/withdrawal.repository.ts` | A 소유 테이블만 변경: users 잠금·익명화, 차단 해시 upsert, 알림·웹 푸시 구독 삭제                                                                                                             |
+| `uploads/s3-storage.service.ts`       | **B 파일에 함수 하나 추가**: `deleteByPrefix(visibility, prefix)`(목록 조회 → `deleteObjects`, `/`로 끝나는 접두사만 허용)                                                                    |
+| `users/users.scheduler.ts`            | Cron ③: 매일 03:00 KST에 만료된 `withdrawn_rejoin_blocks` 삭제(스텁 구현), `users.repository.ts`에 `removeExpiredRejoinBlocks`                                                                |
+
+처리 순서(트랜잭션 안): 내 행 잠금(`FOR NO KEY UPDATE`)과 상태 확인 → **users 익명화** → 재가입 차단 해시 → B `CareService.removeAllByUser` → C `SpotService.softDeleteAllByAuthor`(C가 2026-12-28 구현, AGENTS.md의 "스텁" 표기는 지난 기록) → D `SosService.reopenByAcceptor` → E `NoticeService.removeReadsByUser` → C `NeighborhoodService.removeAllByUser` → D `GuardianApplicationService.removeAllByUser` → **알림·웹 푸시 구독 삭제(마지막)**. 익명화를 먼저, 알림 삭제를 마지막에 하는 이유는 `NotificationsRepository.create`가 받는 사람 행을 `FOR SHARE`로 잠그고 `WITHDRAWN`이면 저장하지 않는 보호(2026-12-22)가 이 순서에서만 성립하기 때문이다.
+
+- **재가입 차단 해시:** `SHA-256(provider:socialId + WITHDRAWAL_HASH_SALT)`(로그인 쪽 `createRejoinBlockHash`와 같은 함수), 만료는 14일 뒤(`PERIOD_DAYS.rejoinBlockAfterWithdrawal`). 같은 해시가 이미 있으면(Cron ③이 아직 안 지운 경우) 오류 없이 만료일만 새로 잡는다(upsert). 소셜 정보가 비어 있으면 차단 기록을 만들지 않는다.
+- **프로필 사진:** 커밋 뒤에 지금 쓰던 사진 1개를 먼저 지우고, `private/profile/{내 id}/` 폴더도 한 번 더 정리한다(올리고 저장하지 않은 남은 파일용). 폴더 정리는 서버 역할에 **`s3:ListBucket` 권한**이 있어야 하며(E 확인 필요), 없으면 정리만 실패하고 **탈퇴는 성공**하고 로그만 남긴다. 롤백·커밋 실패면 S3를 건드리지 않는다.
+- **오류:** 가드를 지난 뒤 이미 탈퇴했으면 409 `ALREADY_WITHDRAWN`, 그새 정지됐으면 403 `USER_SUSPENDED`, 사용자 행이 없으면 404. 정지 사용자는 정책대로(가드 S) 탈퇴할 수 없다.
+- **사용자 결정(2026-12-29, 정책 미개정):** 성공 응답은 204 본문 없음 + 쿠키 삭제(정책에 응답 형태가 없어 로그아웃과 같게), 프로필 사진은 "현재 사진 + 폴더 정리"(폴더 정리 실패는 탈퇴를 막지 않음), 차단 해시 upsert.
+- **검증:** HTTP 시험 18개(가짜 DB·S3·다른 담당 함수: 가드 401·403, 호출 순서, 같은 tx·내 id, 해시·14일, 쿠키 삭제, 롤백·커밋 실패 시 S3·쿠키 그대로, 폴더 정리 실패해도 204, 이미 탈퇴·익명화 0행·정지 경합·없는 사용자), Cron ③ 시험 3개(등록 `0 3 * * *`·`Asia/Seoul`·오류를 삼킴), S3 `deleteByPrefix` 시험 8개(여러 쪽 목록·실패한 키·위험한 접두사 거절), 변이 시험 5종(알림 삭제 앞당김·S3 커밋 전 삭제·익명화 순서·쿠키 삭제 누락·salt 누락)이 모두 실패로 잡힘, **로컬 임시 PostgreSQL에서 실제 DB 시험 6개**(`test/a-withdrawal.itest.test.ts`, 익명화·해시 14일·알림 푸시 삭제는 그 사람 것만·동시 탈퇴 한 번만 성공·탈퇴와 겹친 알림 12개 저장 뒤에도 0개·롤백 시 그대로·upsert·Cron ③, 5번 반복해 모두 통과, 잠금을 빼고 익명화를 마지막으로 옮기는 변이는 6번 모두 실패), server 전체 1225개·typecheck·lint·Prettier, `openapi`·`generate`(`useDeleteUsersMe`, 기존 경로 내용 변화 없음)를 확인했다. 실행 방법은 `RUN_A_DB_ITEST=1 ITEST_DATABASE_URL=<로컬 _itest URL> ./node_modules/.bin/vitest run test/a-withdrawal.itest.test.ts`이며 이번에는 `withdrawal_itest`라는 임시 DB를 만들어 마이그레이션 후 실행하고 지웠다.
+- **미검증:** B·C·D·E의 **진짜 함수를 함께 부른 전체 흐름**(시험에서는 가짜), 공용 개발 DB(SSM 터널)·실제 S3 삭제, 서버 IAM 역할의 `s3:ListBucket` 권한, 탈퇴 화면(`MY12·13`)과 A3 탈퇴 상세 표시.
+
+### 어드민 콘텐츠 관리 `A6` 화면 (2026-12-29)
+
+브랜치 `feat/fe-admin-contents`. `apps/admin/src/features/contents`(C)에 Figma `A6`~`A6-7`(`654:688`·`654:849`·`655:688`·`655:801`·`655:882`·`655:972`·`666:728`·`773:1088`)을 구현했다. 서버와 `packages`는 바꾸지 않았고 새 색과 새 의존성이 없다.
+
+- **주소:** 목록은 `?status=&q=&userId=&page=`를 유지하고, 상세도 같은 조건을 달아 이동 경로 링크로 같은 목록에 돌아온다.
+- **작성자 필터(2026-12-29 사용자 결정, Figma에 없음):** `userId`가 있으면 `{닉네임} 님의 냥이 카드(밥자리)만 보는 중 · 해제`를 보여 준다. 닉네임은 `GET /users/:userId`로 가져오며 탈퇴 계정은 `탈퇴한 사용자의`, 조회 실패는 `특정 사용자의`다.
+- **Figma와 다르게 한 점·C가 정한 문구(정책 미개정):** `A6-4` 배경의 `상세 위치 보기` 잠금은 옛 안이라 `A6-3`대로 주소를 바로 보여 준다. 냥이 숨기기 모달(`이 냥이 카드를 숨길까요?`), 삭제됨 안내, 숨김·정지 상태의 밥자리 상세, `수락됨` SOS 칩, 숨김·풀기 성공·실패 스낵바는 시안에 없어 정했다. 카드 미리보기는 공용 `CatCard`를 0.8배로 줄였다.
+- **확인:** admin typecheck·lint·`next build`, 로컬 서버와 공용 개발 DB(SSM 터널)에 `login-as`로 들어가 브라우저(1440×900)에서 냥이·밥자리 목록, 검색, 작성자 필터, 냥이 상세, 삭제됨·숨김 밥자리 상세(지도 표시), 숨기기 모달 열고 닫기를 확인했다.
+- **숨기기·숨김 풀기 확인(2026-12-29, 공용 개발 DB):** 냥이 1장과 밥자리 1곳을 숨기면 어드민에 `숨김`, 작성자에게 회색 배너, 남에게 404, 지도에서 빠짐(밥자리는 작성자에게만 남음), 작성자 알림 1건을 확인하고 `노출`로 되돌렸다. 알림은 API 응답으로 확인했고, 이미 숨긴 것을 다시 숨기면 거절되는 것은 냥이만 확인했다.
+- **미검증:** 정지로 숨김 상세, 좁은 화면, Safari. admin 화면 단위 테스트는 추가하지 않았다.
+
+### web MY 홈 `MY1`~`MY4` · 로그아웃 `MY12` · 탈퇴 확인 `MY13` (2026-12-29)
+
+A 담당 사용자 요청으로 Claude가 작성했다(브랜치 `feat/fe-my-home`). 서버 API는 모두 있어서 새 API 없이 화면만 만든다.
+
+| 파일                                          | 역할                                                                                    |
+| --------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `features/users/constants.ts`                 | 이동 주소, 승급 콜아웃 3종 문구, 로그아웃·탈퇴 모달 문구, 시안에 없는 실패 문구(제안값) |
+| `features/users/my-home.ts`                   | 표시 규칙(순수 함수): `pickCallout`(역할·최근 신청 상태 → 콜아웃), `providerLine`       |
+| `features/users/hooks/useUsers.ts`            | `useMyHome`: `GET /me`, `GET /notifications/unread-count`, 로그아웃·탈퇴 요청           |
+| `features/users/components/MyHomeView.tsx`    | 화면 모양(API 없이 받은 값만 그림). 실제 화면과 미리보기가 함께 씀                      |
+| `features/users/components/AccountModals.tsx` | `MY12`·`MY13` 확인 모달(공통 `Modal`에 문구·버튼 색만 정함)                             |
+| `features/users/components/UsersPage.tsx`     | API 연결 + 화면 + 모달 조합                                                             |
+| `features/users/components/UsersPage.css.ts`  | 스타일(Figma 값, 새 색 없음)                                                            |
+| `app/(app)/(tabs)/me/page.tsx`                | 라우트 연결                                                                             |
+| `app/ui-preview/my-home/*`                    | 개발 전용 미리보기(`/ui-preview/my-home`, development에서만)                            |
+
+- **콜아웃 규칙(정책 01 §6.4):** 수호집사는 없음. 집사는 최근 신청이 `PENDING`이면 `MY2`(노랑, 이동 `/guardian/apply`), `REJECTED`면 `MY3`(회색, `/care-logs`), 그 밖에는 `MY1`(초록, `/care-logs`). `/guardian/apply`는 D의 `PromotionBFlow`가 `GET /guardian/applications/me`로 심사 중인 신청을 찾으면 서약 단계를 건너뛰고 접수 완료 화면을 보여 준다(코드로 확인, 브라우저 미확인).
+- **로딩·오류:** 프로필·콜아웃 자리만 스켈레톤 또는 `내 정보를 불러오지 못했어요` + `다시 시도`. 고정 메뉴는 항상 보인다. 이미 받은 값이 있으면 다시 불러오다 실패해도 그대로 보여 준다.
+- **로그아웃·탈퇴 성공 처리:** 순서가 중요하다. ① `enabled: false`로 `GET /me`·`unread-count`를 더 부르지 않게 하고 ② `queryClient.clear()` ③ 홈으로 `replace`. 캐시를 비우자마자 이 화면이 다시 그려지면 `GET /me`가 401로 실패해 `ApiErrorHandlerBridge`가 로그인 안내와 `/login` 이동을 잘못 띄울 수 있어서다. 요청이 실패하면 오류를 그대로 던지고 공통 `Modal`이 `onError`로 알리며, 모달은 열린 채 남는다(다시 누를 수 있음).
+- **시안과 다른 점(사용자 확인 필요, 정책 미개정):** ① 노랑 콜아웃은 시안(`#FFF6E0`·`#6F5210`) 대신 `bg.warningWeak`·`fg.warningContrast`(새 색 추가 금지, 정책 00 §4.1), ② 메뉴 줄 높이 59px로 통일(시안의 `활동 동네`→`초대 코드`만 56px), ③ 탈퇴 모달 본문은 문단 4개(공통 `Modal`의 `description`은 줄바꿈이 안 되어서)이고 제목과의 간격 8px을 맞추려고 위로 8px 당김, ④ 벨 터치 영역 40px(아이콘은 24px, 시안 위치), ⑤ 소셜 제공사를 모르면 `로그인 중` 줄을 숨김(`dev` 시드 계정은 `개발용 계정으로 로그인 중`), ⑥ 실패 스낵바 문구 2개는 제안값.
+- **검증:** web typecheck·lint·Prettier 통과. 사용자가 실행 중인 개발 서버에서 `/ui-preview/my-home`(문구 10개 렌더링)·`/me`가 HTTP 200임을 확인했다(`next build`는 같은 폴더에서 개발 서버가 돌고 있어 실행하지 않음).
+- **미검증:** 브라우저에서 시안 비교(간격·색), 실제 로그인 상태의 집사·수호집사 화면과 심사 중·반려 화면(시드에 신청 기록이 없어 미리보기로 대체), 로그아웃·탈퇴의 실제 동작, 모바일 Safari, production build. 벨(`/notifications`)과 프로필 줄(`/me/profile`)이 가는 화면은 아직 없다(`MY9`·`MY5` 다음 작업).
+
+### web 프로필 수정 `MY5`~`MY6` (2026-12-29)
+
+A 담당 사용자 요청으로 Claude가 작성했다(브랜치 `feat/fe-profile-edit`). 서버 API(`GET /me`·`PATCH /me/profile`)는 이미 있어 화면만 만든다. 하단 탭바 없는 화면이다(`app/(app)/me/profile`, 탭 그룹 밖).
+
+| 파일                                                | 역할                                                                                                                   |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `features/users/profile-edit.ts`                    | 순수 판단 함수: `checkNickname`(2자 이상·허용 문자), `toPhotoChange`, `buildProfilePatch`(바뀐 것만), `canSaveProfile` |
+| `features/users/hooks/useProfileEdit.ts`            | `GET /me` + `PATCH /me/profile`. 성공하면 응답을 `GET /me` 캐시에 넣고 나머지 캐시는 오래됨 표시 후 이전 화면으로 이동 |
+| `features/users/components/ProfileEditForm.tsx`     | 폼 화면(API를 모름). B `ProfilePhotoUploader` + E `useCharLimit` + 공통 `Button`                                       |
+| `features/users/components/ProfileEditPage.tsx`     | 머리말 + 폼, 불러오는 중(스켈레톤)·오류(`ErrorState`)                                                                  |
+| `features/users/components/ProfileEditPage.css.ts`  | 스타일(Figma 절대 위치를 간격으로 옮김, 새 색 없음)                                                                    |
+| `features/users/constants.ts`                       | `PROFILE_EDIT` 문구(시안 그대로), `MY_HREF.me` 추가                                                                    |
+| `app/(app)/me/profile/page.tsx`                     | 라우트 연결(스텁 교체)                                                                                                 |
+| `components/PhotoUploader/ProfilePhotoUploader.tsx` | **B 파일 수정**: `initialPhoto`의 `key`를 선택값으로 받고 없으면 서명 주소를 키 이름표로 씀(아래)                      |
+
+- **저장 버튼 활성 조건(사용자 결정):** 처음 값과 비교해서 바뀌었을 때만 켠다. 닉네임은 열 때의 값과 문자열이 다르면, 사진은 새로 올렸거나 있던 사진을 지웠으면 바뀐 것이다. **처음부터 기본 이미지였는데 사진을 올렸다가 다시 `기본 이미지로 바꾸기`로 돌린 경우는 바뀌지 않은 것**(`toPhotoChange`)으로 본다. 닉네임이 2자 미만이거나 허용 문자가 아니면, 사진 업로드 중이면, 저장 중이면 꺼 둔다.
+- **요청 본문:** 바뀐 필드만 보낸다(`buildProfilePatch`). 사진을 건드리지 않으면 `profileImageKey`를 아예 보내지 않고(서버가 그대로 둠), 기본 이미지로 바꾸면 `null`을 보낸다.
+- **B 파일 수정(사용자 승인, B에게 알려야 함):** `GET /me`는 S3 키 없이 서명 주소만 주는데 업로더는 `{ key, url }`을 받는다. 키를 빈 문자열로 넘기면 업로더가 "완료된 키 목록 문자열이 바뀔 때만" `onChange`를 불러서 `기본 이미지로 바꾸기`(빈 목록 → `''`)가 처음 값(`''`)과 같아 삭제가 전달되지 않는다. 그래서 `ProfilePhotoUploader.tsx`에서 `key`가 없으면 `url`을 이름표로 쓴다(처음 값은 `onChange`로 나가지 않으므로 서버로 새지 않고, 새도 서버가 `private/profile/{내 id}/` 모양이 아니면 400). **처음에는 공용 `ExistingPhoto.key`를 선택값으로 바꾸려 했으나 C의 `SpotForm`이 `key`를 `string`으로 읽어 web typecheck가 깨져서 되돌리고, 프로필 업로더 한 파일 안에서만 처리하도록 바꿨다.** 공용 훅·`PhotoUploader`·`SpotForm`은 그대로다.
+- **입력 검사(정책 01 §6.4):** 상한 10자는 `useCharLimit`(이모지 1자, 한글 조합 중 안 자름), 카운터는 `N/10`. 허용하지 않는 글자(공백·특수문자·이모지)를 넣으면 입력창과 안내 문구를 빨갛게 하고 저장을 막는다(**시안에 없는 상태라 제 판단, 확인 필요**: 안내 문구는 그대로 두고 색만 `MY6`과 같게 했다). 글자 수가 모자란 것은 입력 중이라 빨갛게 하지 않고 저장만 막는다.
+- **저장 결과:** 성공 → 이전 화면으로 이동(기록이 없으면 `/me`). 400 `NICKNAME_UNAVAILABLE`(중복·금칙어) → `MY6`(입력창 빨강 + `이미 사용 중이거나 쓸 수 없는 닉네임이에요.`, 다시 입력하면 원래대로). 그 밖의 실패(네트워크 오류 등) → `MY5-3`(입력 유지 + 스낵바 `저장하지 못했어요. 다시 시도해 주세요.`). 문구는 모두 시안 그대로다. 저장 중에는 입력·사진·버튼을 막고, 성공하면 화면을 떠날 때까지 버튼을 다시 켜지 않는다.
+- **캐시 갱신(정책 "새 값이 모든 곳에 바로 반영"):** 응답이 `GET /me`와 같은 모양이라 `setQueryData`로 MY 홈을 바로 새 값으로 바꾸고, 다른 모든 쿼리(카드 `Found by` 등)는 `invalidateQueries`로 오래됨 표시해 다음에 열 때 다시 불러온다.
+- **폼 처음 값 고정:** 창 포커스 등으로 `GET /me`가 다시 불러와져도 입력 중인 값이 덮이지 않도록 열 때의 값으로 고정한다. 사진 업로더가 처음 값만 읽으므로 내 정보를 불러온 뒤에 폼을 그린다(불러오는 중 스켈레톤, 실패 시 `다시 시도`).
+- **시안과 다른 점·제 판단(확인 필요, 정책 미개정):** 허용하지 않는 글자의 빨간 표시(위), 저장 후 이동을 `router.back()`(기록이 없으면 `/me`)로 해 MY 홈 기록이 겹치지 않게 함, 저장하지 않고 나갈 때의 확인 창은 정책·시안에 없어 만들지 않음.
+- **닉네임 오류 흔들림(사용자 요청):** 어드민 로그인(`AdminLoginPage.css.ts`)의 `shake`와 같은 값(0.28초, 좌우 8·7·5·4·2·1px)을 닉네임 입력칸에 쓴다. 입력창과 `N/10` 카운터가 함께 움직이도록 둘을 감싼 칸(`inputWrap`)에 주며, 빨간 표시가 켜지는 순간마다 한 번 흔들리고 움직임 줄이기 설정이면 끈다. 같은 닉네임으로 다시 저장해 또 거절돼도 흔들리도록 저장을 시작할 때 오류 표시를 껐다가 결과로 다시 켠다. 허용하지 않는 글자를 넣었을 때의 빨간 표시도 같은 상태라 함께 흔들린다(시안에 없는 동작이라 제 판단).
+- **검증:** web typecheck·lint·Prettier 통과(흔들림 추가 뒤 다시 확인). 순수 판단 함수 임시 Vitest 24개(허용 문자·글자 수, 사진을 올렸다가 되돌린 경우, 바뀐 필드만 담기, 저장 버튼 조건)를 통과했고 시험 파일은 web에 테스트 도구가 없어 커밋하지 않았다. 사용자가 브라우저(개발 서버)에서 확인했다(2026-12-29): 화면 스타일과 닉네임 오류 흔들림이 적용됨, 금칙어 닉네임이 막힘(`MY6`), 사진 시트에 `기본 이미지로 바꾸기`가 있음, 사진을 바꿔 저장하면 MY 홈으로 이동하고 MY 홈의 프로필 사진·닉네임이 새 값으로 바뀜. 이어서 네트워크 단절 때의 `MY5-3` 스낵바, 있던 사진을 기본 이미지로 바꿔 저장(`null` 전달), 사진을 올렸다 되돌릴 때 저장 버튼 상태, 다른 화면의 새 닉네임 반영도 확인했다.
+- **미검증:** 시안과의 간격·색 눈 비교, 모바일 Safari, production build(배포 뒤 확인 예정, 개발 서버가 같은 폴더에서 실행 중이라 돌리지 않음). 저장하지 않은 업로드가 S3에 남는 문제는 기존 팀 논의 항목 그대로다.
+
+### web 알림함 `MY9`·`MY9-2`·`MY10` + 탭바 알림 점 (2026-12-29)
+
+| 항목      | 내용                                                                                                                                                                               |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 화면      | `features/notifications`: `NotificationsPage`(머리말·탭) → 활동 탭 `ActivityNotificationList`(스켈레톤·오류·빈 화면·무한 스크롤) / 공지 탭 E의 `NoticeList`                        |
+| 탭 주소   | 활동 `/notifications`, 공지 `/notifications?tab=notice`(`router.replace`). 공지 상세에서 뒤로 오면 공지 탭 유지                                                                    |
+| 읽음      | 항목을 눌렀을 때만. 화면 캐시(목록·`unread-count`)를 먼저 바꾸고 `PATCH /notifications/:id/read`는 뒤에서 보낸다(낙관적 처리). 끝나면 `unread-count`를 다시 불러온다               |
+| SOS 알림  | 이동 전 `GET /feeding-sos/:id`로 확인. 정책 01 §6.5 표대로 마감·만료면 이동하지 않고 스낵바 `이미 마감된 요청이에요.`, 조회 실패·삭제·운영자 조치 마감은 이동                      |
+| 탭바 점   | `TabBarNavigation`(E 파일)이 `useHasUnreadNotification(enabled)`로 `GET /me` 성공 뒤 `unread-count`의 `totalCount > 0`을 `TabBar`에 전달                                           |
+| 서버 변경 | `countUnreadNotices`: 사용자 가입 시각 이후 공지만 센다(사용자 결정, 정책 01 §6.5 제안 확정·정책 미개정). DTO `targetId`·`nextCursor`에 `type: Number` 추가 → `openapi`·`generate` |
+| 제 판단   | 7일 넘은 알림 시간 `YYYY.MM.DD`, 아이콘 원 색은 기존 `bg.*Weak` 토큰, 제목 앞 이모지 분리                                                                                          |
+| E 전달    | `TabBarNavigation.tsx` 수정, 공지 `isRead` 기준 맞춤 요청, 공지 푸시 처리(`/notices/:id`, 아이콘 `/icons/icon-192.png`)는 알림 설정 `MY11` 작업 때 반영                            |
+| 확인      | 서버 시험 42개·변이 시험, 순수 함수 임시 Vitest 17개(4개 시간대)                                                                                                                   |
+| 미검증    | web typecheck·lint, 브라우저, 실제 DB SQL, 신규 가입자 점, 모바일 Safari                                                                                                           |
+
+### 웹 푸시 서버 API `POST`·`DELETE /me/push-subscriptions`·`PATCH /me/push-setting` + 로그아웃 구독 삭제 (2026-12-30)
+
+| 파일                                                                                       | 역할                                                                                                             |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `web-push/dto/*.dto.ts`                                                                    | 요청 body 3개(`PostMePushRequest`·`DeleteMePushRequest`·`PatchMePushRequest`). `endpoint`는 `https`만, 길이 2048 |
+| `web-push/web-push.repository.ts`                                                          | 구독 UPSERT(`endpoint` 겹침 기준), 구독 1개 삭제(`userId`+`endpoint`), `users.push_enabled` 변경                 |
+| `web-push/web-push.service.ts`                                                             | 구독 저장+켜기를 한 트랜잭션으로, 삭제는 0행도 성공, 켜기·끄기는 0행이면 404                                     |
+| `web-push/web-push.controller.ts`·`web-push.module.ts`                                     | 주소·가드·204. `WebPushService`를 export                                                                         |
+| `auth/dto/post-auth-logout.dto.ts`·`auth.controller.ts`·`auth.service.ts`·`auth.module.ts` | 로그아웃이 선택 `{ endpoint? }`를 받아 이 브라우저 구독을 지움. `AuthModule`이 `WebPushModule`을 import          |
+| `config/env.validation.ts`·`.env.example`                                                  | `VAPID_PUBLIC_KEY`·`VAPID_PRIVATE_KEY`·`VAPID_SUBJECT` 필수                                                      |
+
+| 구분          | 내용                                                                                                                                                                                                                                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 응답          | 세 API 모두 204 본문 없음(사용자 결정, 정책 미개정)                                                                                                                                                                                                                                                          |
+| 가드          | POST·PATCH `M, A, S`, DELETE `M, A`(정지 사용자도 삭제 가능), 정책 06 #10~12                                                                                                                                                                                                                                 |
+| 구독 저장     | `endpoint` UPSERT. 겹치면 `userId`·`p256dh`·`auth`만 덮어씀(한 브라우저에서 계정을 바꿔 구독하면 마지막 사람에게만 감, 정책 01 §6.6). `push_enabled=TRUE`를 같은 트랜잭션에서 켠다                                                                                                                           |
+| 끄기          | `PATCH`는 `push_enabled`만 바꾸고 구독 행은 유지(끄면 푸시만 멈추고 알림함은 계속 쌓임). 이 브라우저 구독까지 지울지는 프론트가 `DELETE`를 따로 부름                                                                                                                                                         |
+| 로그아웃      | 선택 `{ endpoint? }`. 있으면 `userId`+`endpoint`로 구독 1개 삭제(다른 기기 구독은 유지), 쿠키 2개는 항상 삭제. 구독 삭제 실패는 로그만 남기고 204(사용자 결정, 정책 미개정). 남은 구독은 발송 때 410이면 지워짐                                                                                              |
+| VAPID 키      | 개발용 1쌍을 팀이 같이 쓰고(구독이 키에 묶임) 한 번 만들면 바꾸지 않음. `pnpm exec web-push generate-vapid-keys`(apps/server). 비밀키는 커밋·공유 문서에 쓰지 않음. **운영용은 다른 1쌍을 만들어 `main` 병합 전에 E가 SSM에 등록**                                                                           |
+| 프론트 공개키 | 구독 때 공개키가 필요한데 전달 API가 정책에 없음 → `NEXT_PUBLIC_VAPID_PUBLIC_KEY`(GitHub Variable, 바꾸면 이미지 재빌드)로 주는 안을 MY11 작업 때 확정(제 제안, 정책 미개정)                                                                                                                                 |
+| 생성물        | `packages/api`에 `usePostMePushSubscriptions`·`useDeleteMePushSubscriptions`·`usePatchMePushSetting` 추가, 재생성 결과 동일. 로그아웃 훅 변수가 `{ data? }`가 되어 web 호출 2곳을 `{}`로 수정                                                                                                                |
+| 시험          | 웹 푸시 76개(DTO 29·repository 9·service 11·HTTP 27), 로그아웃+구독 삭제 HTTP 11개, auth 포함 353개. 변이 시험 7종(가드 추가·제거, `enabled` 고정, 실패 재던지기, `userId` 고정, `endpoint` 없이 삭제 호출 등)이 시험 실패로 잡힘. 기존 `auth.integration.test.ts`에 전역 검증 파이프(`main.ts`와 같게)를 켬 |
+| 미검증        | 실제 DB의 UPSERT·행 삭제·롤백(시험은 DB 가짜), 브라우저의 실제 구독·권한 흐름, 운영 SSM의 VAPID 값                                                                                                                                                                                                           |
+| 미구현        | 푸시 발송(`notify`·`sendNoticePush`·410 구독 정리·E의 `notice-push.sender.ts` 연결), `sw.js`, `MY11` 화면, 로그아웃 때 프론트의 `endpoint` 전달                                                                                                                                                              |
+
+### 웹 푸시 알림 설정 `MY11` + `sw.js` + `GET /me`의 `pushEnabled` (2026-12-30)
+
+A 담당 사용자 요청, Claude 작성·시험. 서버는 브랜치 `feat/me-push-enabled`(PR #232), web은 `feat/fe-notification-setting`이다. 위 "웹 푸시 서버 API" 절의 미구현 항목(`sw.js`·`MY11`·로그아웃 `endpoint` 전달)을 이 작업으로 구현했다.
+
+| 파일                                                                          | 역할                                                                                                                                         |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users/dto/get-me.dto.ts`·`users.service.ts`                                  | `GET /me`·`PATCH /me/profile` 응답에 `pushEnabled`(`users.push_enabled`) 추가. 정책 01 §8.3에 없는 필드(사용자 결정, 정책 미개정)            |
+| `apps/web/public/sw.js`                                                       | 서비스 워커. `push`에서 알림 표시, `notificationclick`에서 열린 탭 이동 또는 새 탭. 같은 사이트 경로만 허용(아니면 홈)                       |
+| `apps/web/src/lib/web-push.ts`                                                | 브라우저 기능 모음: 지원·iOS 홈 화면 확인, VAPID 키 변환, `/sw.js` 등록, 구독 만들기·읽기, 구독 → 서버 body 변환, 로그아웃용 현재 `endpoint` |
+| `features/web-push/hooks/useWebPush.ts`                                       | `GET /me`+브라우저 상태로 스위치 값을 정하고, 켜기(권한 → 구독 → `POST`)·끄기(`PATCH`)를 처리. 탭이 다시 보이면 브라우저 상태를 다시 읽음    |
+| `features/web-push/components/WebPushPage.tsx`·`.css.ts`·`constants.ts`       | 머리말·스위치·안내·거부 안내 시트(E `BottomSheet`)·불러오는 중·오류. 문구는 Figma `MY11` 그대로, 시안에 없는 문구는 제안값                   |
+| `app/(app)/me/notification-settings/page.tsx`                                 | 라우팅. MY 홈 메뉴는 이미 이 주소로 연결돼 있음                                                                                              |
+| `features/users/hooks/useUsers.ts`·`features/suspended/hooks/useSuspended.ts` | 로그아웃 때 이 브라우저의 구독 `endpoint`를 함께 전달(없거나 읽지 못하면 `{}`로 로그아웃만)                                                  |
+
+| 구분             | 내용                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 스위치 값        | 서버 `pushEnabled` **그리고** 이 브라우저의 권한(허용)·구독이 모두 있을 때만 켜짐(사용자 결정 A안). 다른 기기에서 껐거나 브라우저 설정에서 권한을 꺼도 화면이 실제와 같음                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 켜기             | 지원 안 함 → 스낵바 / `denied` → 안내 시트 / `default` → 브라우저 팝업(거부면 시트, 닫기만 하면 무시) / 허용 → `/sw.js` 등록·`subscribe`·`POST`. 이미 구독이 있으면 재사용                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| 끄기             | `PATCH { enabled: false }`만 호출(구독은 유지, 다시 켜면 바로 사용)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| 푸시 내용 계약   | `{ title, body?, url?, tag? }`. 서버 발송 PR이 지킴. url은 이 사이트 경로(공지 `/notices/:id`), 다른 사이트 주소는 홈. title이 없으면 `길냥`                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 환경변수         | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`(서버 `VAPID_PUBLIC_KEY`와 같은 값). 로컬은 `apps/web/.env.local`. **배포 전 E가 GitHub Variable·`cd.yml` `--build-arg`·`apps/web/Dockerfile` ARG/ENV 연결**(카카오 지도 키와 같은 방식, 바꾸면 이미지 재빌드)                                                                                                                                                                                                                                                                                                                                                  |
+| 시안에 없는 문구 | 거부 안내 시트(제목 `알림 권한이 꺼져 있어요` 등, 위치 권한 시트 `㊿`와 같은 구조), iOS 홈 화면 추가 안내, 켜기·끄기 실패 스낵바. 정책 미개정                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| 확인한 것        | server 전체 1418개(users 66개에 `pushEnabled` 시험 추가, 변이 시험으로 고정값이면 실패 확인), web·api·admin typecheck, web lint, Prettier, `openapi`·`generate` 재생성, 순수 함수 시험, `sw.js` 가짜 환경 시험 8경우(변이 시험 포함). **2026-12-30 사용자가 맥 Chrome으로 확인:** 켜기(권한 팝업 → `/sw.js` 활성화 → 구독 → `POST` 저장 → 스위치 반영), 새로고침 뒤 켜진 상태 유지(`GET /me`의 `pushEnabled` 포함), 끄기 `PATCH` 204, 브라우저에서 알림 차단 시 거부 안내 시트, 개발자도구 `Push` 버튼의 시스템 알림 표시와 알림 클릭 시 앱 내부 경로 이동, 로그아웃 때 구독 행 삭제(DBeaver) |
+| 미검증           | 시안 눈 비교, iOS·모바일 Safari·윈도우 알림 표시, production build, 서버가 실제로 보낸 푸시의 수신, `push_enabled=false`일 때 발송 제외(발송 기능이 아직 없어 시험 불가)                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| 미구현           | 푸시 발송(`notify`·`sendNoticePush`·410 구독 정리·E `notice-push.sender.ts` 연결)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+
+### SOS가 있는 밥자리 확인 · 거리 계산 테스트 (2026-12-30, C)
+
+**SOS 확인:** 코드는 바꾸지 않았다. 로컬 서버·웹·어드민과 공용 개발 DB(SSM 터널)에서 시험 계정 2개(작성자·수락자)와 시험 밥자리 2곳을 만들어 확인했고, 고칠 문제는 찾지 못했다.
+
+- **확인:** 상세의 SOS 없음·열림·수락·완료 상태 버튼, 완료와 완료 취소, 열린 상태의 위치 잠금(화면과 400 `SPOT_LOCATION_LOCKED`), 근처 수호집사의 `SOS_CREATED` 알림, `nearby`의 `hasOpenSos`(열림이면 `true`, 수락하면 `false`), 수락된 SOS가 있는 밥자리의 숨김(`ADMIN_ACTION`, `㊱-1`)·숨김 풀기와 삭제(`SPOT_DELETED`, `㊱`, `㉞`), 각 알림.
+- **미검증:** `NEIGHBOR_OTHER` 화면, 홈 지도의 `🚨` 핀 표시(API 값만 확인), 수락자 없이 열린 SOS의 숨김·삭제, 삭제 스낵바, 시안 눈 비교, 모바일 Safari.
+- **공용 DB에 남긴 것:** 시험 밥자리 2곳은 삭제 처리했다. 마감된 SOS 2건, 시험 계정의 알림, 시험 사진 2장은 남아 있다.
+
+**거리 계산 테스트:** `packages/map`에 `vitest 5.1.2`·`vite 8.4.2`를 설치하고 `test` script를 추가했다(`packages/shared`와 같은 버전). `LocationPicker/distance.test.ts` 10개가 통과한다. 서버(PostGIS) 거리 계산과의 경계 차이는 다루지 않는다.
+
+### 홈 지도 로딩·오류 처리 (2026-12-30, C)
+
+브랜치 `fix/home-map-error-state`. `apps/web/src/features/map`만 바꿨고 서버·새 의존성·새 색은 없다. 다시 검색 실패는 마지막 성공 조건(범위·♡)으로 되돌리고 스낵바를, 첫 조회 실패는 스낵바 모양의 검은 막대에 `다시 시도`를 붙여 보인다(지도를 덜 가리도록 정책 05의 공통 `😿` 오류 화면 대신 씀, 2026-12-30 C 결정, 정책 미개정). 조회 3개에만 `networkMode: 'always'`를 줬다(기본값은 오프라인이면 조회를 멈춰 실패가 뜨지 않음). 내 위치는 `timeout` 10초를 넣고 권한 거부가 아닌 실패를 안내한다.
+
+- **확인:** web typecheck·lint·Prettier, 로컬 브라우저(375px)에서 XHR 실패를 흉내 내 다시 검색 실패(핀·목록·버튼 유지, 스낵바)와 재검색 성공, 첫 조회 중 표시, 첫 조회 실패 막대와 `다시 시도` 성공, 위치 실패 스낵바(`geolocation` 흉내).
+- **미검증:** 실제 오프라인, ♡ 필터 실패, 밥자리 조회만 실패, 실제 위치 시간 초과, 모바일 Safari. web에는 테스트 도구가 없어 단위 테스트는 없다.
+
+### 웹 푸시 발송 (2026-12-30)
+
+A 담당 사용자 요청, Claude 작성·시험, 브랜치 `feat/web-push-send`. 위 "웹 푸시 서버 API"·"알림 설정 MY11" 절의 미구현 항목(푸시 발송)을 구현했다.
+
+| 파일                                                    | 역할                                                                                                                                                                             |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `web-push/web-push.sender.ts`                           | `web-push` 라이브러리를 직접 부르는 유일한 곳. 구독 1개에 보내고 `sent`·`gone`(410·404)·`failed`로 알림. 던지지 않음. VAPID는 처음 보낼 때 한 번 설정. TTL 1시간, 제한 시간 10초 |
+| `web-push/web-push.repository.ts`                       | 발송용 조회(`findTargetsByUser`, 공지용 `findNoticeTargetsBatch`)와 만료 구독 삭제(`deleteByEndpoint`). 푸시를 끈 사용자는 여기서 빠짐                                           |
+| `web-push/web-push.service.ts`                          | `sendToUser`·`sendToAll`. 50개씩 동시에 보내고, 한 건이 실패해도 나머지는 계속. `gone`이면 그 구독 행 삭제                                                                       |
+| `web-push/web-push.types.ts`                            | 푸시 내용 계약 `PushPayload` (`public/sw.js`가 읽는 모양)                                                                                                                        |
+| `notifications/notification-push-payload.ts`            | 알림 → 푸시 내용 변환 순수 함수. 이동 경로는 웹 `TARGET_HREF`와 같은 값                                                                                                          |
+| `notifications/notifications.service.ts`                | `notify`: 저장 성공 때만 푸시, 푸시 오류는 로그만. `sendNoticePush`: 공지 푸시만(알림함 저장 없음)                                                                               |
+| `admin/notices/notice-push.sender.ts`(E 파일)·`.module` | `TODO(A 연동)`대로 `sendNoticePush`에 위임, `NotificationsModule` import                                                                                                         |
+
+| 구분           | 내용                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 푸시 내용      | 활동 알림: 알림 제목 · 대상 이름 · 이동 경로(`/feeding-sos/:id`·`/feeding-spots/:id`·`/cats/:id`·`/me`·`/me/invite-codes`) · tag `종류-대상id`. 공지: `📢 새 공지가 올라왔어요` · 공지 제목 · `/notices/:id` · tag `notice-:id`                                                                                                                                                                                                                                   |
+| 보내는 대상    | 활동 알림은 받는 사람 1명의 모든 구독(`push_enabled=TRUE`이고 `ACTIVE`일 때만, 정지·탈퇴는 푸시 제외·알림함 저장은 그대로). 공지는 `push_enabled=TRUE`이고 `ACTIVE`인 모든 사용자(정지·탈퇴 제외, 500명씩 묶음)                                                                                                                                                                                                                                                   |
+| 만료 구독      | 푸시 서버가 `410`·`404`를 주면 그 구독 행 삭제. 그 밖의 실패는 지우지 않고 상태 코드만 로그(endpoint는 남기지 않음)                                                                                                                                                                                                                                                                                                                                               |
+| 사용자 결정    | 410과 함께 404도 삭제, TTL 1시간(기본 4주 대신), 공지 푸시 문구, 정지 사용자는 활동 알림·공지 푸시 모두 제외. 정책 미개정                                                                                                                                                                                                                                                                                                                                         |
+| 호출 방식 주의 | `notify`·`sendNoticePush`는 호출하는 쪽이 `afterCommit` 안에서 부른다(기존과 같음). `NotificationService` 생성자에 `WebPushService`가 늘어 다른 담당 시험에서 직접 만들 때는 가짜 푸시 서비스를 함께 넘겨야 한다                                                                                                                                                                                                                                                  |
+| 확인한 것      | 새 시험 48개와 변이 시험 10종(저장 실패해도 푸시·끈 사용자 포함·404/500 처리·실패한 구독 삭제·공지 경로·SOS 경로·정지 사용자 포함·TTL·notify가 푸시 오류를 던짐) 모두 시험 실패로 잡힘. server 전체 1466개, typecheck, lint, Prettier, `openapi`·`generate` 변화 없음. **2026-12-30 사용자가 맥 Chrome에서 어드민 공지를 작성해 공지 푸시가 실제로 도착하고 눌렀을 때 공지 상세로 이동하는 것을 확인**(서버 → 푸시 서버 → 브라우저 → `sw.js` 알림 표시·클릭 이동) |
+| 미검증         | 활동 알림(`notify`) 푸시의 실제 수신, 푸시를 끈 사용자 제외의 실제 DB 조회, 만료 구독의 실제 `410` 삭제, 대량 공지 발송 성능, 운영 VAPID 값                                                                                                                                                                                                                                                                                                                       |
+
+### 내 정보·알림 GET 캐시 금지 (2026-12-30)
+
+A 담당, Claude 작성·시험, 브랜치 `feat/web-push-send`. 푸시를 눌러 이동한 뒤 뒤로 가기로 알림 설정에 돌아오면 스위치가 꺼져 보이던 문제를 고쳤다(새로고침하면 켜짐).
+
+| 구분         | 내용                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 원인(추정)   | 뒤로 가기에서 브라우저가 예전 `GET /me` 응답(`pushEnabled: false`)을 다시 사용. 새로고침으로 해소됨은 확인했고, 개발자도구에서 응답 출처(`disk cache`)는 확인하지 못함                                                                                                                                                                                                     |
+| 변경         | `GET /me`, `GET /notifications`, `GET /notifications/unread-count`에 `Cache-Control: private, no-store` (`users.controller.ts`, `notifications.controller.ts`). 공지·초대 코드·어드민 목록과 같은 방식                                                                                                                                                                     |
+| 확인한 것    | 실제 HTTP 시험(`GET /me` 응답 헤더) 1개, 컨트롤러 시험 3개, 변이 시험 4종(헤더 제거·값 변경)이 시험 실패로 잡힘, server 전체 1470개·typecheck·lint·Prettier, `openapi` 변화 없음 **2026-12-30 사용자가 같은 순서(스위치 켬 → 푸시 클릭 → 뒤로 가기)로 다시 시험해 스위치가 켜져 있는 것과, 개발 서버 프록시를 거친 응답의 `Cache-Control: private, no-store` 헤더를 확인** |
+| 미검증       | `GET /notifications`·`/unread-count` 응답 헤더의 실제 확인(시험으로만 확인), 모바일 Safari의 뒤로 가기 동작                                                                                                                                                                                                                                                                |
+| 하지 않은 것 | 푸시로 들어온 공지 상세의 `<` 버튼을 알림함 공지 탭으로 보내는 변경은 하지 않기로 했다(사용자 결정)                                                                                                                                                                                                                                                                        |
 
 ## 명령 및 Turborepo
 

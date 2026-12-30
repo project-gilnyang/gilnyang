@@ -1,14 +1,19 @@
 // ══════════════════════════════════════════════════════════════
-// 👤 담당: A — 라우팅 페이지 (제안 경로)
+// 👤 담당: A — 라우팅 페이지
 // 📍 이 파일: apps/web/src/app/(app)/me/profile/page.tsx
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — 호출하는 모듈 및 담당 정책의 협업 계약 확인. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 구현(2026-12-29) — 프로필 수정 `MY5`~`MY6`. 하단 탭바는 없어요(탭 그룹 밖).
+// 🔗 협력 및 연결 — features/users의 ProfileEditPage가 API 연결과 화면을 맡아요.
+// 📚 근거 — 정책 01 §6.4
 //
 // GET /api/v1/me | 가드 M, A, S | 내 정보 + 최근 승급 신청 상태 (`MY1`~`MY4`)
 // PATCH /api/v1/me/profile | 가드 M, A, S | 닉네임 2~10자 · 사진. 중복 · 금칙어 → `MY6`
 // 화면: MY5 · MY6 프로필 수정
-// 실제 URL은 Figma 및 팀 확인 후 확정. 페이지에서 기능 컴포넌트 조합.
+import type { Metadata } from 'next';
+
+import { ProfileEditPage } from '@/features/users';
+
+export const metadata: Metadata = { title: '프로필 수정' };
+
 export default function Page() {
-  return null;
+  return <ProfileEditPage />;
 }

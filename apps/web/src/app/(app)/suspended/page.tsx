@@ -1,13 +1,21 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — 라우팅 페이지 (제안 경로)
 // 📍 이 파일: apps/web/src/app/(app)/suspended/page.tsx
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
-// 🔗 협력 및 연결 — 호출하는 모듈 및 담당 정책의 협업 계약 확인. (같은 폴더 후보이며 실제 import는 필요한 것만)
-// 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
+// 🔨 상태: 구현(2026-12-23) — `㊽-2` 정지된 계정 안내
+// 🔗 협력 및 연결 — features/suspended(SuspendedPage)
+// 📚 근거 — 01 §6.8, Figma `㊽-2` `623:674`
 //
-// 403 USER_SUSPENDED를 전역 인터셉터가 처리. 정지 사유는 표시하지 않음.
-// 화면: ㊽-2 정지된 계정 안내
-// 실제 URL은 Figma 및 팀 확인 후 확정. 페이지에서 기능 컴포넌트 조합.
+// 정지 사유는 표시하지 않음. 소셜 로그인 콜백이 정지 계정을 이 주소(`/suspended`)로 보내요(서버, 쿠키 발급 후).
+// 403 USER_SUSPENDED를 이 화면으로 보내는 일은 axios 전역 인터셉터가 맡아요(후속 작업, 아직 연결 전).
+// 실제 URL은 Figma 및 팀 확인 후 확정.
+import type { Metadata } from 'next';
+
+import { SuspendedPage } from '@/features/suspended';
+
+export const metadata: Metadata = {
+  title: '이용 정지',
+};
+
 export default function Page() {
-  return null;
+  return <SuspendedPage />;
 }

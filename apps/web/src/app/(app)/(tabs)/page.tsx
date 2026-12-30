@@ -6,7 +6,16 @@
 // 📚 근거 — 00 §4.2, 03 §6.2 홈 지도, 07 §4.5.
 //
 // 화면: ①~③ 홈 지도, ①-1 0마리 시트. ④ 카드 오버레이는 아직 연결 전.
+import type { Metadata } from 'next';
+
 import { MapPage } from '@/features/map';
+
+// 검색 노출 허용(정책 05 §6.4 · 07): 루트 layout의 기본 noindex를 이 페이지만 덮어쓴다(E 추가).
+export const metadata: Metadata = {
+  robots: { index: true, follow: true },
+  // 루트 layout의 metadataBase 기준 절대 주소가 된다.
+  alternates: { canonical: '/' },
+};
 
 export default function Page() {
   return <MapPage />;
