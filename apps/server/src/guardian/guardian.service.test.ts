@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — GuardianApplicationService 단위 테스트
 // 📍 이 파일: apps/server/src/guardian/guardian.service.test.ts
-// 🔨 상태: reject · approve 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · 409 문구 확인 · promote 연결 · false면 409 확인(2026-12-21) · approve setInitial 연결 확인(2026-12-23) · 탈퇴 정리 removeAllByUser(2026-12-24) · reject 이미 수호집사면 알림 없음(2026-12-28) — 정책 04 §6.17 · 01 §6.5 기준.
+// 🔨 상태: reject · approve 단위 테스트 (2026-12-17) · 알림 예약 테스트(2026-12-20) · 409 문구 확인 · promote 연결 · false면 409 확인(2026-12-21) · approve setInitial 연결 확인(2026-12-23) · 탈퇴 정리 removeAllByUser(2026-12-24) · 증빙 폴더 정리(2026-12-30) · reject 이미 수호집사면 알림 없음(2026-12-28) — 정책 04 §6.17 · 01 §6.5 기준.
 //          승급 API 4개 테스트는 guardian.service.api.test.ts.
 // ══════════════════════════════════════════════════════════════
 //
@@ -433,24 +433,31 @@ describe('GuardianApplicationService.approve — 활동 동네', () => {
   });
 });
 
-// ── 탈퇴 정리 (01 §6.7 · 04 §9.1, 2026-12-24) ─────────────────
+// ── 탈퇴 정리 (01 §6.7 · 04 §9.1, 2026-12-24 · 폴더 정리 2026-12-30) ─────────
+
+const EVIDENCE_PREFIX = `private/evidence/${USER_ID}/`;
 
 /** 탈퇴 정리용 가짜 리포지토리 · S3로 서비스를 만들어요. */
 function buildRemoveService({
   applicationIds,
   imageKeys,
   failedKeys = [],
+  prefixFailedKeys = [],
 }: {
   applicationIds: number[];
   imageKeys: string[];
   failedKeys?: string[];
+  prefixFailedKeys?: string[];
 }) {
   const repository = {
     findApplicationIdsByUser: vi.fn().mockResolvedValue(applicationIds),
     findApplicationImageKeys: vi.fn().mockResolvedValue(imageKeys),
     deleteApplications: vi.fn().mockResolvedValue(undefined),
   };
-  const s3Storage = { deleteObjects: vi.fn().mockResolvedValue(failedKeys) };
+  const s3Storage = {
+    deleteObjects: vi.fn().mockResolvedValue(failedKeys),
+    deleteByPrefix: vi.fn().mockResolvedValue(prefixFailedKeys),
+  };
   const service = new GuardianApplicationService(
     repository as unknown as GuardianRepository,
     fakeNotificationService() as unknown as NotificationService,
@@ -465,9 +472,9 @@ function buildRemoveService({
 }
 
 describe('GuardianApplicationService.removeAllByUser', () => {
-  const KEYS = ['private/evidence/42/a1.webp', 'private/evidence/42/b2.webp'];
+  const KEYS = [`${EVIDENCE_PREFIX}a1.webp`, `${EVIDENCE_PREFIX}b2.webp`];
 
-  it('신청 행을 같은 tx에서 지우고, 사진 파일은 커밋된 뒤에만 비공개 버킷에서 지워요', async () => {
+  it('신청 행을 같은 tx에서 지우고, 커밋된 뒤에만 제출 키 삭제와 증빙 폴더 정리를 해요', async () => {
     const { service, repository, s3Storage } = buildRemoveService({
       applicationIds: [3, 7],
       imageKeys: KEYS,
@@ -484,12 +491,15 @@ describe('GuardianApplicationService.removeAllByUser', () => {
     );
     // 커밋 전에는 파일을 지우지 않아요.
     expect(s3Storage.deleteObjects).not.toHaveBeenCalled();
+    expect(s3Storage.deleteByPrefix).not.toHaveBeenCalled();
     expect(scheduled).toHaveLength(1);
     expect(scheduled[0].tx).toBe(tx);
 
     await runScheduled();
     expect(s3Storage.deleteObjects).toHaveBeenCalledTimes(1);
     expect(s3Storage.deleteObjects).toHaveBeenCalledWith('private', KEYS);
+    expect(s3Storage.deleteByPrefix).toHaveBeenCalledTimes(1);
+    expect(s3Storage.deleteByPrefix).toHaveBeenCalledWith('private', EVIDENCE_PREFIX);
   });
 
   it('롤백되면(예약된 일이 실행되지 않으면) 파일을 지우지 않아요', async () => {
@@ -499,9 +509,10 @@ describe('GuardianApplicationService.removeAllByUser', () => {
 
     // runScheduled()를 부르지 않음 = 커밋되지 않음
     expect(s3Storage.deleteObjects).not.toHaveBeenCalled();
+    expect(s3Storage.deleteByPrefix).not.toHaveBeenCalled();
   });
 
-  it('신청이 없으면 아무것도 지우지 않고 예약도 하지 않아요', async () => {
+  it('신청이 없어도 커밋 뒤에 증빙 폴더는 정리해요(올리기만 하고 신청하지 않은 사진)', async () => {
     const { service, repository, s3Storage } = buildRemoveService({
       applicationIds: [],
       imageKeys: [],
@@ -511,8 +522,12 @@ describe('GuardianApplicationService.removeAllByUser', () => {
 
     expect(repository.findApplicationImageKeys).not.toHaveBeenCalled();
     expect(repository.deleteApplications).not.toHaveBeenCalled();
-    expect(scheduled).toHaveLength(0);
+    expect(scheduled).toHaveLength(1);
+    expect(s3Storage.deleteByPrefix).not.toHaveBeenCalled();
+
+    await runScheduled();
     expect(s3Storage.deleteObjects).not.toHaveBeenCalled();
+    expect(s3Storage.deleteByPrefix).toHaveBeenCalledWith('private', EVIDENCE_PREFIX);
   });
 
   it('파일 삭제가 일부 실패해도 오류를 던지지 않아요(탈퇴는 이미 커밋됨)', async () => {
@@ -520,7 +535,27 @@ describe('GuardianApplicationService.removeAllByUser', () => {
       applicationIds: [3],
       imageKeys: KEYS,
       failedKeys: [KEYS[1]],
+      prefixFailedKeys: [KEYS[0]],
     });
+
+    await service.removeAllByUser(tx, USER_ID);
+    await expect(runScheduled()).resolves.toBeUndefined();
+    expect(s3Storage.deleteObjects).toHaveBeenCalledWith('private', KEYS);
+    expect(s3Storage.deleteByPrefix).toHaveBeenCalledWith('private', EVIDENCE_PREFIX);
+  });
+
+  it('제출 키 삭제가 오류를 던져도 폴더 정리는 해요', async () => {
+    const { service, s3Storage } = buildRemoveService({ applicationIds: [3], imageKeys: KEYS });
+    s3Storage.deleteObjects.mockRejectedValueOnce(new Error('S3 down'));
+
+    await service.removeAllByUser(tx, USER_ID);
+    await expect(runScheduled()).resolves.toBeUndefined();
+    expect(s3Storage.deleteByPrefix).toHaveBeenCalledWith('private', EVIDENCE_PREFIX);
+  });
+
+  it('폴더 정리가 오류를 던져도(목록 권한 없음 등) 제출 키는 지우고 오류를 밖으로 던지지 않아요', async () => {
+    const { service, s3Storage } = buildRemoveService({ applicationIds: [3], imageKeys: KEYS });
+    s3Storage.deleteByPrefix.mockRejectedValueOnce(new Error('AccessDenied: s3:ListBucket'));
 
     await service.removeAllByUser(tx, USER_ID);
     await expect(runScheduled()).resolves.toBeUndefined();

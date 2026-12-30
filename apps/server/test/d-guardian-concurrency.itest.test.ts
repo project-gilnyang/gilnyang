@@ -6,6 +6,7 @@
 //   코드 승급이 커밋되면 승인은 promote가 false라 409 APPLICATION_STATE_CHANGED로 롤백돼요.
 // - 예전 순서(setInitial → promote)를 같은 tx 안에서 흉내 내면 실제로 교착(40P01)이 나는지도 봐요.
 // - 탈퇴 정리 removeAllByUser(2026-12-24): 신청 행 삭제와, 커밋 뒤에만 S3 삭제(가짜 S3)가 불리는지 · 롤백이면 안 불리는지.
+//   2026-12-30: 커밋 뒤 증빙 폴더(private/evidence/{userId}/) 정리도 불리는지, 신청이 없어도 폴더 정리는 하는지.
 //
 // 실행 방법(apps/server, 로컬 PostgreSQL 예: Postgres.app — PostGIS 필요):
 //   1) createdb -h localhost gilnyang_d_$(date +%s)_itest
@@ -198,9 +199,14 @@ describe.runIf(RUN)('D 승급 A × 승급 B 승인 동시성 (로컬 임시 DB)'
 
   /** S3 삭제 요청을 기록만 하는 가짜 (로컬 테스트는 S3에 닿지 않아요) */
   const s3Deletes: { visibility: string; keys: string[] }[] = [];
+  const s3PrefixDeletes: { visibility: string; prefix: string }[] = [];
   const fakeS3 = {
     deleteObjects: async (visibility: string, keys: string[]) => {
       s3Deletes.push({ visibility, keys });
+      return [];
+    },
+    deleteByPrefix: async (visibility: string, prefix: string) => {
+      s3PrefixDeletes.push({ visibility, prefix });
       return [];
     },
   } as unknown as S3StorageService;
@@ -367,7 +373,7 @@ describe.runIf(RUN)('D 승급 A × 승급 B 승인 동시성 (로컬 임시 DB)'
     );
     expect(deadlocked).toBe(true);
   }, 30_000);
-  it('탈퇴 정리: 신청 · 사진 · 동네 행을 지우고, 커밋된 뒤에만 사진 키로 S3 삭제를 불러요', async () => {
+  it('탈퇴 정리: 신청 · 사진 · 동네 행을 지우고, 커밋된 뒤에만 사진 키 삭제와 증빙 폴더 정리를 불러요', async () => {
     const service = buildService();
     const { user, applicationId } = await arrange();
     const db = prisma.db.orm.public;
@@ -375,7 +381,9 @@ describe.runIf(RUN)('D 승급 A × 승급 B 승인 동시성 (로컬 임시 DB)'
       (image) => image.imageUrl,
     );
     expect(keys).toHaveLength(1);
+    const prefix = `private/evidence/${user.id}/`;
     s3Deletes.length = 0;
+    s3PrefixDeletes.length = 0;
 
     // 롤백: 행은 그대로, S3 삭제도 없음
     await expect(
@@ -386,8 +394,9 @@ describe.runIf(RUN)('D 승급 A × 승급 B 승인 동시성 (로컬 임시 DB)'
     ).rejects.toThrow('rollback');
     expect(await db.GuardianApplication.first({ id: applicationId })).not.toBeNull();
     expect(s3Deletes).toHaveLength(0);
+    expect(s3PrefixDeletes).toHaveLength(0);
 
-    // 커밋: 행이 모두 지워지고 S3 삭제가 1번
+    // 커밋: 행이 모두 지워지고 S3 삭제가 1번 · 폴더 정리가 1번
     await prisma.db.transaction((tx) => service.removeAllByUser(tx, user.id));
     expect(await db.GuardianApplication.where({ userId: user.id }).all()).toHaveLength(0);
     expect(await db.GuardianApplicationImage.where({ applicationId }).all()).toHaveLength(0);
@@ -395,11 +404,14 @@ describe.runIf(RUN)('D 승급 A × 승급 B 승인 동시성 (로컬 임시 DB)'
     // afterCommit은 커밋 직후 비동기로 돌아요. 잠깐 기다려요.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(s3Deletes).toEqual([{ visibility: 'private', keys }]);
+    expect(s3PrefixDeletes).toEqual([{ visibility: 'private', prefix }]);
 
-    // 신청이 없는 사람: 아무 일도 없어요
+    // 신청이 없는 사람: 키 삭제는 없고, 올리기만 한 사진을 위해 폴더 정리는 해요
     s3Deletes.length = 0;
+    s3PrefixDeletes.length = 0;
     await prisma.db.transaction((tx) => service.removeAllByUser(tx, user.id));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(s3Deletes).toHaveLength(0);
+    expect(s3PrefixDeletes).toEqual([{ visibility: 'private', prefix }]);
   });
 });
