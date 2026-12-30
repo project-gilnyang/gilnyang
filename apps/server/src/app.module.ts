@@ -59,6 +59,7 @@ import { AdminContentsModule } from './admin/contents/contents.module.js';
 import { AdminInviteCodesModule } from './admin/invite-codes/invite-codes.module.js';
 import { AdminGuardianApplicationsModule } from './admin/guardian-applications/guardian-applications.module.js';
 import { AdminNoticesModule } from './admin/notices/notices.module.js';
+import { WebPushModule } from './web-push/web-push.module.js';
 
 /**
  * 사용자 앱 API 모듈 (`gilnyang.com/api/v1/*`, 06 §2).
@@ -66,7 +67,7 @@ import { AdminNoticesModule } from './admin/notices/notices.module.js';
  */
 const USER_API_MODULES: Type[] = [
   // ── A: 인증 · 회원 · 알림 · 웹 푸시 · 점검
-  // WebPushModule,
+  WebPushModule,
   UsersModule,
   AuthModule,
   NotificationsModule,
