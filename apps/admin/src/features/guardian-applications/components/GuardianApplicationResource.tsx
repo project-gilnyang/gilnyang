@@ -24,17 +24,17 @@ export function GuardianApplicationLoading() {
 }
 interface ResourceProps {
   id: number;
-  page: number;
+  listHref: string;
   children: (application: GetAdminGuardianApplicationResponseDto, fetching: boolean) => ReactNode;
 }
 
-export function GuardianApplicationResource({ id, page, children }: ResourceProps) {
+export function GuardianApplicationResource({ id, listHref, children }: ResourceProps) {
   const query = useGetGuardianApplicationsId(id);
   if (query.isPending) return <GuardianApplicationLoading />;
   if (query.isError) {
     const status = query.error.response?.status;
     if (status === 401) redirect('/login');
-    if (status === 404) return <GuardianApplicationNotFound page={page} />;
+    if (status === 404) return <GuardianApplicationNotFound listHref={listHref} />;
     return <ErrorState onRetry={() => void query.refetch()} retrying={query.isFetching} />;
   }
   return children(query.data, query.isFetching);

@@ -9,6 +9,8 @@ import type { AdminGuardianApplicationItemDto } from './adminGuardianApplication
 
 export interface GetAdminGuardianApplicationsResponseDto {
   items: AdminGuardianApplicationItemDto[];
-  /** 심사 중인 전체 신청 수 */
+  /** 필터와 검색에 맞는 전체 건수 */
   totalCount: number;
+  /** 필터와 검색에 관계없는 전체 심사 대기 건수 */
+  pendingCount: number;
 }

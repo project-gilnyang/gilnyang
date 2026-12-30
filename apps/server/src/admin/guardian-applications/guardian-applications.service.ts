@@ -4,7 +4,10 @@ import { toKst } from '@gilnyang/shared';
 import { PrismaService } from '../../database/prisma.service.js';
 import { GuardianApplicationService } from '../../guardian/guardian.service.js';
 import { ImageUrlService } from '../../uploads/image-url.service.js';
-import type { GetAdminGuardianApplicationsResponseDto } from './dto/get-guardian-applications.dto.js';
+import type {
+  GetAdminGuardianApplicationsQueryDto,
+  GetAdminGuardianApplicationsResponseDto,
+} from './dto/get-guardian-applications.dto.js';
 import type { GetAdminGuardianApplicationResponseDto } from './dto/get-guardian-applications-id.dto.js';
 import { AdminGuardianApplicationsRepository } from './guardian-applications.repository.js';
 
@@ -24,11 +27,18 @@ export class AdminGuardianApplicationsService {
     private readonly imageUrls: ImageUrlService,
   ) {}
 
-  async list(page = 1): Promise<GetAdminGuardianApplicationsResponseDto> {
-    const { items, totalCount } = await this.repository.list(page);
+  async list(
+    query: GetAdminGuardianApplicationsQueryDto = {},
+  ): Promise<GetAdminGuardianApplicationsResponseDto> {
+    const { items, totalCount, pendingCount } = await this.repository.list({
+      page: 1,
+      status: 'PENDING',
+      ...query,
+    });
     return {
-      items: items.map((item) => ({ ...item, createdAt: toKst(item.createdAt).format() })),
+      items: items.map((item) => ({ ...item, ...reviewDates(item) })),
       totalCount,
+      pendingCount,
     };
   }
 

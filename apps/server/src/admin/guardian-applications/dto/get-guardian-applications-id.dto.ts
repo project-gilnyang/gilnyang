@@ -1,8 +1,7 @@
 // 담당 E · A2-1. A3에서 연결된 신청이 처리된 뒤에도 상태와 이력을 확인할 수 있다.
 import { ApiProperty } from '@nestjs/swagger';
-import { AdminGuardianApplicantDto } from './get-guardian-applications.dto.js';
+import { AdminGuardianApplicantDto, statuses } from './get-guardian-applications.dto.js';
 
-const statuses = ['PENDING', 'APPROVED', 'REJECTED'] as const;
 type ApplicationStatus = (typeof statuses)[number];
 
 class AdminApplicationNeighborhoodDto {
@@ -46,6 +45,9 @@ export class GetAdminGuardianApplicationResponseDto extends AdminGuardianApplica
 
   @ApiProperty()
   intro: string;
+
+  @ApiProperty({ type: String, nullable: true, description: '신청자 로그인 수단' })
+  provider: string | null;
 
   @ApiProperty({
     type: String,

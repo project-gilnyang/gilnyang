@@ -9,6 +9,7 @@ import { GetAdminGuardianApplicationsQueryDto } from './dto/get-guardian-applica
 import { parseApplicationId } from './guardian-application-id.js';
 import { AdminGuardianApplicationsController } from './guardian-applications.controller.js';
 
+import { nicknamePattern } from './guardian-applications.repository.js';
 describe('A2 요청', () => {
   const pipe = createValidationPipe();
   const validate = (value: unknown) =>
@@ -24,9 +25,22 @@ describe('A2 요청', () => {
     { page: 'abc' },
     { page: '9007199254740992' },
     { limit: '1' },
-    { status: 'APPROVED' },
+    { status: 'BAD' },
+    { status: ['ALL', 'PENDING'] },
+    { q: '가'.repeat(41) },
+    { q: ['abc'] },
   ])('잘못된 페이지나 추가 필드 #%#은 400', async (input) => {
     await expect(validate(input)).rejects.toBeInstanceOf(BadRequestException);
+  });
+  it.each(['ALL', 'PENDING', 'APPROVED', 'REJECTED'])(
+    '상태 %s와 공백을 제외한 40자 검색어를 받는다',
+    async (status) => {
+      const q = '👨‍👩‍👧'.repeat(40);
+      expect(await validate({ status, q: ' ' + q + ' ' })).toEqual({ status, q });
+    },
+  );
+  it('닉네임 검색에서 와일드카드와 역슬래시를 문자 그대로 찾는다', () => {
+    expect(nicknamePattern('a%_\\')).toBe('%a\\%\\_\\\\%');
   });
   it.each(['0', '-1', '1.5', 'xyz', '2147483648'])('유효하지 않은 신청 ID %s는 404', (id) => {
     expect(() => parseApplicationId(id)).toThrow(NotFoundException);

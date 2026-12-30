@@ -43,10 +43,13 @@ export class AdminGuardianApplicationsController {
 
   @Get()
   @Header('Cache-Control', 'private, no-store')
-  @ApiOperation({ summary: '심사 중인 승급 신청 목록 (접수순, 페이지당 20건)' })
+  @ApiOperation({
+    summary:
+      '승급 신청 상태·닉네임 검색 (심사 중 접수순, 승인·반려 처리일 최신순, 전체 신청일 최신순, 20건)',
+  })
   @ApiOkResponse({ type: GetAdminGuardianApplicationsResponseDto })
   list(@Query() query: GetAdminGuardianApplicationsQueryDto) {
-    return this.applications.list(query.page);
+    return this.applications.list(query);
   }
 
   @Get(':id')

@@ -9,8 +9,9 @@ import * as zod from 'zod';
 
 
 /**
- * @summary 심사 중인 승급 신청 목록 (접수순, 페이지당 20건)
+ * @summary 승급 신청 상태·닉네임 검색 (심사 중 접수순, 승인·반려 처리일 최신순, 전체 신청일 최신순, 20건)
  */
+export const getGuardianApplicationsQueryStatusDefault = `PENDING`;
 export const getGuardianApplicationsQueryPageDefault = 1;
 export const getGuardianApplicationsQueryPageMin = 1;
 export const getGuardianApplicationsQueryPageMax = 9007199254740991;
@@ -18,10 +19,14 @@ export const getGuardianApplicationsQueryPageMax = 9007199254740991;
 
 
 export const GetGuardianApplicationsQueryParams = zod.object({
+  "status": zod.enum(['PENDING', 'APPROVED', 'REJECTED', 'ALL']).default(getGuardianApplicationsQueryStatusDefault),
+  "q": zod.string().optional().describe('닉네임 부분 검색 (앞뒤 공백 제외 최대 40자)'),
   "page": zod.number().min(getGuardianApplicationsQueryPageMin).max(getGuardianApplicationsQueryPageMax).default(getGuardianApplicationsQueryPageDefault).describe('페이지 번호 (20건 고정)')
 })
 
 export const getGuardianApplicationsResponseItemsItemPreviousApplicationCountMin = 0;
+
+export const getGuardianApplicationsResponseItemsItemImageCountMin = 0;
 
 
 
@@ -31,10 +36,15 @@ export const GetGuardianApplicationsResponse = zod.object({
   "userId": zod.number().describe('신청자 ID (A3 사용자 상세)'),
   "nickname": zod.string().nullable(),
   "createdAt": zod.iso.datetime({"offset":true}).describe('신청 일시 (KST)'),
-  "isAlreadyGuardian": zod.boolean().describe('신청자가 현재 수호집사인지 여부. 표시 여부는 팀 결정 전, 승인 가능 여부는 D 함수가 판단'),
-  "previousApplicationCount": zod.number().min(getGuardianApplicationsResponseItemsItemPreviousApplicationCountMin).describe('현재 신청보다 먼저 제출한 같은 사용자의 신청 수')
+  "isAlreadyGuardian": zod.boolean().describe('신청자가 현재 수호집사인지 여부. 목록에서는 심사 중인 신청에만 표시, 승인 가능 여부는 D 함수가 판단'),
+  "previousApplicationCount": zod.number().min(getGuardianApplicationsResponseItemsItemPreviousApplicationCountMin).describe('현재 신청보다 먼저 제출한 같은 사용자의 신청 수'),
+  "status": zod.enum(['PENDING', 'APPROVED', 'REJECTED']),
+  "neighborhoods": zod.array(zod.string()).describe('신청 당시 활동 동네 이름 (slot 순)'),
+  "imageCount": zod.number().min(getGuardianApplicationsResponseItemsItemImageCountMin).describe('증빙 사진 수'),
+  "reviewedAt": zod.iso.datetime({"offset":true}).nullable().describe('처리 일시 (KST)')
 })),
-  "totalCount": zod.number().describe('심사 중인 전체 신청 수')
+  "totalCount": zod.number().describe('필터와 검색에 맞는 전체 건수'),
+  "pendingCount": zod.number().describe('필터와 검색에 관계없는 전체 심사 대기 건수')
 })
 
 /**
@@ -54,9 +64,10 @@ export const GetGuardianApplicationsIdResponse = zod.object({
   "userId": zod.number().describe('신청자 ID (A3 사용자 상세)'),
   "nickname": zod.string().nullable(),
   "createdAt": zod.iso.datetime({"offset":true}).describe('신청 일시 (KST)'),
-  "isAlreadyGuardian": zod.boolean().describe('신청자가 현재 수호집사인지 여부. 표시 여부는 팀 결정 전, 승인 가능 여부는 D 함수가 판단'),
+  "isAlreadyGuardian": zod.boolean().describe('신청자가 현재 수호집사인지 여부. 목록에서는 심사 중인 신청에만 표시, 승인 가능 여부는 D 함수가 판단'),
   "status": zod.enum(['PENDING', 'APPROVED', 'REJECTED']).describe('심사 중 · 승인 · 반려'),
   "intro": zod.string(),
+  "provider": zod.string().nullable().describe('신청자 로그인 수단'),
   "reviewedAt": zod.iso.datetime({"offset":true}).nullable().describe('처리 일시 (KST)'),
   "neighborhoods": zod.array(zod.object({
   "slot": zod.union([zod.literal(1),zod.literal(2)]),

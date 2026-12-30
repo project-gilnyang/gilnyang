@@ -6,17 +6,16 @@ import {
   useGetGuardianApplications,
   type AdminGuardianApplicationItemDto,
 } from '@gilnyang/api/admin';
-import { ADMIN_PAGE_SIZE } from '@gilnyang/ui';
-import type { AdminListState } from '@/components/AdminListTable';
-import { applicationListUrl } from '../utils/application-params';
 
-export function useGuardianApplications(page: number) {
+import type { AdminListState } from '@/components/AdminListTable';
+import { applicationListUrl, type ListParams, type Navigate } from '../utils/application-params';
+
+export function useGuardianApplications(params: ListParams) {
   const router = useRouter();
   const [navigating, startTransition] = useTransition();
-  const query = useGetGuardianApplications(
-    { page },
-    { query: { placeholderData: keepPreviousData } },
-  );
+  const query = useGetGuardianApplications(params, {
+    query: { placeholderData: keepPreviousData },
+  });
   if (query.error?.response?.status === 401) redirect('/login');
   let state: AdminListState<AdminGuardianApplicationItemDto>;
   if (query.isError)
@@ -30,13 +29,8 @@ export function useGuardianApplications(page: number) {
       fetching: navigating || query.isPlaceholderData || query.isFetching,
     };
 
-  function onPageChange(next: number) {
-    if (state.status !== 'success' || state.fetching) return;
-    const correcting = page > Math.max(1, Math.ceil(state.totalCount / ADMIN_PAGE_SIZE));
-    startTransition(() => {
-      if (correcting) router.replace(applicationListUrl(next));
-      else router.push(applicationListUrl(next));
-    });
-  }
-  return { state, onPageChange };
+  const navigate: Navigate = (next, method) => {
+    startTransition(() => router[method](applicationListUrl(next), { scroll: false }));
+  };
+  return { state, navigate, pendingCount: query.data?.pendingCount };
 }

@@ -5,8 +5,12 @@
  * 어드민 앱(admin) API. 주소 앞부분은 `/api/admin/v1`이에요.
  * OpenAPI spec version: 1.0
  */
+import type { GetGuardianApplicationsStatus } from './getGuardianApplicationsStatus';
 
 export type GetGuardianApplicationsParams = {
+  status?: GetGuardianApplicationsStatus;
+  /** 닉네임 부분 검색 (앞뒤 공백 제외 최대 40자) */
+  q?: string;
   /**
    * 페이지 번호 (20건 고정)
    * @minimum 1

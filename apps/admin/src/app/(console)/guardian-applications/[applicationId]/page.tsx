@@ -3,7 +3,9 @@ import {
   GuardianApplicationDetailPage,
   GuardianApplicationNotFound,
   parseApplicationId,
-  parseApplicationPage,
+  parseApplicationParams,
+  applicationListUrl,
+  type RawParams,
 } from '@/features/guardian-applications';
 
 export default async function Page({
@@ -11,11 +13,11 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ applicationId: string }>;
-  searchParams: Promise<{ page?: string | string[] }>;
+  searchParams: Promise<RawParams>;
 }) {
-  const [{ applicationId }, { page }] = await Promise.all([params, searchParams]);
+  const [{ applicationId }, raw] = await Promise.all([params, searchParams]);
   const id = parseApplicationId(applicationId);
-  const current = parseApplicationPage(page);
-  if (id === null) return <GuardianApplicationNotFound page={current} />;
-  return <GuardianApplicationDetailPage key={id} id={id} page={current} />;
+  const listHref = applicationListUrl(parseApplicationParams(raw));
+  if (id === null) return <GuardianApplicationNotFound listHref={listHref} />;
+  return <GuardianApplicationDetailPage key={id} id={id} listHref={listHref} />;
 }

@@ -3,16 +3,14 @@ import { redirect } from 'next/navigation';
 import {
   GuardianApplicationsPage,
   applicationListUrl,
-  parseApplicationPage,
+  parseApplicationParams,
+  type RawParams,
 } from '@/features/guardian-applications';
 
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ page?: string | string[] }>;
-}) {
-  const { page } = await searchParams;
-  const current = parseApplicationPage(page);
-  if (page !== undefined && page !== String(current)) redirect(applicationListUrl(1));
-  return <GuardianApplicationsPage page={current} />;
+export default async function Page({ searchParams }: { searchParams: Promise<RawParams> }) {
+  const raw = await searchParams;
+  const current = parseApplicationParams(raw);
+  if (raw.page !== undefined && raw.page !== String(current.page))
+    redirect(applicationListUrl(current));
+  return <GuardianApplicationsPage params={current} />;
 }

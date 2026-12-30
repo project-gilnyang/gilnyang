@@ -1,8 +1,11 @@
 // 담당 E · A2 화면 순수 규칙. API, 브라우저, DB 없이 실행한다.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { URL } from 'node:url';
 import {
   parseApplicationPage,
+  parseApplicationParams,
+  changeFilter,
   parseApplicationId,
   applicationDetailUrl,
   applicationListUrl,
@@ -12,6 +15,9 @@ import {
   statusLabel,
   applicationState,
   previousCountLabel,
+  showGuardianChip,
+  providerLabel,
+  listLabels,
 } from '../src/features/guardian-applications/utils/application-status.ts';
 import { reviewFailure } from '../src/features/guardian-applications/utils/application-error.ts';
 
@@ -26,8 +32,11 @@ test('신청 ID는 양의 int4 범위만 허용한다', () => {
   assert.equal(parseApplicationId('2147483647'), 2147483647);
 });
 test('상세와 목록에는 같은 페이지, A3에는 신청자 ID를 전달한다', () => {
-  assert.equal(applicationDetailUrl(31, 2), '/guardian-applications/31?page=2');
-  assert.equal(applicationListUrl(2), '/guardian-applications?page=2');
+  assert.equal(
+    applicationDetailUrl(31, { page: 2, status: 'PENDING' }),
+    '/guardian-applications/31?page=2',
+  );
+  assert.equal(applicationListUrl({ page: 2, status: 'PENDING' }), '/guardian-applications?page=2');
   assert.equal(applicantUrl(15), '/users/15');
 });
 test('이전 신청이 없으면 숨기고 있으면 건수 표시', () => {
@@ -92,3 +101,54 @@ for (const [action, verb] of [
     }
   });
 }
+
+test('기본값 생략, 잘못된 상태와 검색 배열 무시', () => {
+  assert.equal(
+    applicationListUrl(parseApplicationParams({ status: 'bad', q: ['q'], page: '-1' })),
+    '/guardian-applications',
+  );
+  assert.equal(applicationListUrl(changeFilter('PENDING', '   ')), '/guardian-applications');
+});
+test('필터·검색 변경은 첫 페이지, 상세와 목록은 같은 조건으로 복귀', () => {
+  const next = changeFilter('ALL', '  Cat%_ 집사  ');
+  assert.equal(next.page, 1);
+  const params = { ...next, page: 3 };
+  const list = applicationListUrl(params);
+  assert.equal(applicationDetailUrl(4, params), list.replace('?', '/4?'));
+  assert.deepEqual(
+    parseApplicationParams(Object.fromEntries(new URL(list, 'http://localhost').searchParams)),
+    params,
+  );
+  assert.equal(changeFilter('REJECTED', next.q).page, 1);
+  assert.equal(changeFilter('APPROVED', '👨‍👩‍👧'.repeat(41)).q, '👨‍👩‍👧'.repeat(40));
+});
+test('로그인 수단은 사용자 관리와 같은 문구', () => {
+  assert.deepEqual(['kakao', 'naver', 'dev', null, 'etc'].map(providerLabel), [
+    '카카오',
+    '네이버',
+    '개발용',
+    '-',
+    'etc',
+  ]);
+});
+test('심사 중일 때만 이미 수호집사 칩을 표시한다', () => {
+  for (const status of Object.keys(statusLabel)) {
+    assert.equal(showGuardianChip({ status, isAlreadyGuardian: true }), status === 'PENDING');
+    assert.equal(showGuardianChip({ status, isAlreadyGuardian: false }), false);
+  }
+});
+test('검색 결과 없음과 상태별 정렬 안내', () => {
+  assert.equal(listLabels({ status: 'PENDING' }).empty, '심사 중인 승급 신청이 없어요.');
+  assert.equal(
+    listLabels({ status: 'PENDING', q: '집사' }).empty,
+    '조건에 맞는 승급 신청이 없어요.',
+  );
+  for (const status of ['APPROVED', 'REJECTED', 'ALL']) {
+    const labels = listLabels({ status });
+    assert.equal(labels.empty, '조건에 맞는 승급 신청이 없어요.');
+    assert.equal(
+      labels.order,
+      status === 'ALL' ? '최근 들어온 신청이 위에 있어요.' : '최근 처리한 신청이 위에 있어요.',
+    );
+  }
+});
