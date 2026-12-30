@@ -98,6 +98,7 @@ jobs:
           docker build
           --platform linux/amd64
           --build-arg NEXT_PUBLIC_KAKAO_MAP_KEY=${{ vars.NEXT_PUBLIC_KAKAO_MAP_KEY }}
+          --build-arg NEXT_PUBLIC_VAPID_PUBLIC_KEY=${{ vars.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
           -f apps/${{ matrix.app }}/Dockerfile
           -t ${{ steps.ecr.outputs.registry }}/gilnyang-${{ matrix.app }}:${{ env.TAG }}
           .

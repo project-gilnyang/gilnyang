@@ -79,6 +79,9 @@ COPY --from=pruner /app/tsconfig.base.json ./tsconfig.base.json
 ARG NEXT_PUBLIC_KAKAO_MAP_KEY
 # 빌드 중인 next build가 읽을 수 있게 환경변수로 넘겨요 (비밀값은 이렇게 넣으면 안 돼요)
 ENV NEXT_PUBLIC_KAKAO_MAP_KEY=${NEXT_PUBLIC_KAKAO_MAP_KEY}
+# 웹 푸시 구독용 VAPID 공개키 (서버의 VAPID_PUBLIC_KEY와 같은 값, 공개되어도 되는 값이에요. 비밀키는 여기에 넣지 않아요)
+ARG NEXT_PUBLIC_VAPID_PUBLIC_KEY
+ENV NEXT_PUBLIC_VAPID_PUBLIC_KEY=${NEXT_PUBLIC_VAPID_PUBLIC_KEY}
 # 사이트 전체 주소(OG 이미지·sitemap용). 배포 주소가 정해져 있어 기본값을 두었어요 (--build-arg로 바꿀 수 있어요)
 ARG NEXT_PUBLIC_SITE_URL=https://gilnyang.com
 # 위 값을 next build가 읽을 수 있게 환경변수로 넘겨요
