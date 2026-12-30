@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — NestJS DI 연결
 // 📍 이 파일: apps/server/src/web-push/web-push.module.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: 구현(2026-12-30)
 // 🔗 협력 및 연결 — web-push.controller.ts, web-push.repository.ts, web-push.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -18,4 +18,17 @@
 // `UserService.nextCatalogNo(tx, userId)` | 도감 번호 원자 +1 | 없음 | B
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
-export {};
+
+import { Module } from '@nestjs/common';
+import { WebPushController } from './web-push.controller.js';
+import { WebPushRepository } from './web-push.repository.js';
+import { WebPushService } from './web-push.service.js';
+
+// 🧭 이 모듈이 하는 일: web-push 폴더의 부품을 NestJS에 등록해요. 참고: notifications.module.ts
+
+@Module({
+  controllers: [WebPushController],
+  providers: [WebPushRepository, WebPushService],
+  exports: [WebPushService],
+})
+export class WebPushModule {}

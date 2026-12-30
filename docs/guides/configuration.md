@@ -731,6 +731,31 @@ A 담당 사용자 요청으로 Claude가 작성했다(브랜치 `feat/fe-profil
 | 확인      | 서버 시험 42개·변이 시험, 순수 함수 임시 Vitest 17개(4개 시간대)                                                                                                                   |
 | 미검증    | web typecheck·lint, 브라우저, 실제 DB SQL, 신규 가입자 점, 모바일 Safari                                                                                                           |
 
+### 웹 푸시 서버 API `POST`·`DELETE /me/push-subscriptions`·`PATCH /me/push-setting` + 로그아웃 구독 삭제 (2026-12-30)
+
+| 파일                                                                                       | 역할                                                                                                             |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `web-push/dto/*.dto.ts`                                                                    | 요청 body 3개(`PostMePushRequest`·`DeleteMePushRequest`·`PatchMePushRequest`). `endpoint`는 `https`만, 길이 2048 |
+| `web-push/web-push.repository.ts`                                                          | 구독 UPSERT(`endpoint` 겹침 기준), 구독 1개 삭제(`userId`+`endpoint`), `users.push_enabled` 변경                 |
+| `web-push/web-push.service.ts`                                                             | 구독 저장+켜기를 한 트랜잭션으로, 삭제는 0행도 성공, 켜기·끄기는 0행이면 404                                     |
+| `web-push/web-push.controller.ts`·`web-push.module.ts`                                     | 주소·가드·204. `WebPushService`를 export                                                                         |
+| `auth/dto/post-auth-logout.dto.ts`·`auth.controller.ts`·`auth.service.ts`·`auth.module.ts` | 로그아웃이 선택 `{ endpoint? }`를 받아 이 브라우저 구독을 지움. `AuthModule`이 `WebPushModule`을 import          |
+| `config/env.validation.ts`·`.env.example`                                                  | `VAPID_PUBLIC_KEY`·`VAPID_PRIVATE_KEY`·`VAPID_SUBJECT` 필수                                                      |
+
+| 구분          | 내용                                                                                                                                                                                                                                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 응답          | 세 API 모두 204 본문 없음(사용자 결정, 정책 미개정)                                                                                                                                                                                                                                                          |
+| 가드          | POST·PATCH `M, A, S`, DELETE `M, A`(정지 사용자도 삭제 가능), 정책 06 #10~12                                                                                                                                                                                                                                 |
+| 구독 저장     | `endpoint` UPSERT. 겹치면 `userId`·`p256dh`·`auth`만 덮어씀(한 브라우저에서 계정을 바꿔 구독하면 마지막 사람에게만 감, 정책 01 §6.6). `push_enabled=TRUE`를 같은 트랜잭션에서 켠다                                                                                                                           |
+| 끄기          | `PATCH`는 `push_enabled`만 바꾸고 구독 행은 유지(끄면 푸시만 멈추고 알림함은 계속 쌓임). 이 브라우저 구독까지 지울지는 프론트가 `DELETE`를 따로 부름                                                                                                                                                         |
+| 로그아웃      | 선택 `{ endpoint? }`. 있으면 `userId`+`endpoint`로 구독 1개 삭제(다른 기기 구독은 유지), 쿠키 2개는 항상 삭제. 구독 삭제 실패는 로그만 남기고 204(사용자 결정, 정책 미개정). 남은 구독은 발송 때 410이면 지워짐                                                                                              |
+| VAPID 키      | 개발용 1쌍을 팀이 같이 쓰고(구독이 키에 묶임) 한 번 만들면 바꾸지 않음. `pnpm exec web-push generate-vapid-keys`(apps/server). 비밀키는 커밋·공유 문서에 쓰지 않음. **운영용은 다른 1쌍을 만들어 `main` 병합 전에 E가 SSM에 등록**                                                                           |
+| 프론트 공개키 | 구독 때 공개키가 필요한데 전달 API가 정책에 없음 → `NEXT_PUBLIC_VAPID_PUBLIC_KEY`(GitHub Variable, 바꾸면 이미지 재빌드)로 주는 안을 MY11 작업 때 확정(제 제안, 정책 미개정)                                                                                                                                 |
+| 생성물        | `packages/api`에 `usePostMePushSubscriptions`·`useDeleteMePushSubscriptions`·`usePatchMePushSetting` 추가, 재생성 결과 동일. 로그아웃 훅 변수가 `{ data? }`가 되어 web 호출 2곳을 `{}`로 수정                                                                                                                |
+| 시험          | 웹 푸시 76개(DTO 29·repository 9·service 11·HTTP 27), 로그아웃+구독 삭제 HTTP 11개, auth 포함 353개. 변이 시험 7종(가드 추가·제거, `enabled` 고정, 실패 재던지기, `userId` 고정, `endpoint` 없이 삭제 호출 등)이 시험 실패로 잡힘. 기존 `auth.integration.test.ts`에 전역 검증 파이프(`main.ts`와 같게)를 켬 |
+| 미검증        | 실제 DB의 UPSERT·행 삭제·롤백(시험은 DB 가짜), 브라우저의 실제 구독·권한 흐름, 운영 SSM의 VAPID 값                                                                                                                                                                                                           |
+| 미구현        | 푸시 발송(`notify`·`sendNoticePush`·410 구독 정리·E의 `notice-push.sender.ts` 연결), `sw.js`, `MY11` 화면, 로그아웃 때 프론트의 `endpoint` 전달                                                                                                                                                              |
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.

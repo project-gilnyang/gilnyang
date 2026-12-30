@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — HTTP 진입점
 // 📍 이 파일: apps/server/src/auth/auth.controller.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: 구현(refresh·logout 2026-12-21), logout이 선택 endpoint를 받아 웹 푸시 구독 삭제(2026-12-30)
 // 🔗 협력 및 연결 — auth.module.ts, auth.repository.ts, auth.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 7.1 어드민 로그인 `A1` · `adminAuthGuard`
@@ -20,13 +20,15 @@
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
 
-import { Controller, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiNoContentResponse, ApiOperation } from '@nestjs/swagger';
+import { Body, Controller, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { ApiBody, ApiCookieAuth, ApiNoContentResponse, ApiOperation } from '@nestjs/swagger';
 import { AuthService } from './auth.service.js';
 import { MaintenanceGuard } from '../common/guards/maintenance.guard.js';
 import type { Request, Response } from 'express';
 import { AuthGuard } from '../common/guards/auth.guard.js';
 import { USER_COOKIE_AUTH } from '../common/swagger/swagger.js';
+import { type RequestUser, ReqUser } from '../common/decorators/req-user.decorator.js';
+import { PostAuthLogoutRequest } from './dto/post-auth-logout.dto.js';
 
 @Controller('auth')
 export class AuthController {
@@ -49,7 +51,13 @@ export class AuthController {
   @Post('logout')
   @HttpCode(204)
   @UseGuards(MaintenanceGuard, AuthGuard)
-  async logout(@Res({ passthrough: true }) res: Response): Promise<void> {
-    return this.authService.logout(res);
+  @ApiBody({ type: PostAuthLogoutRequest, required: false })
+  // body는 선택이에요({ endpoint? }). 정지 사용자도 로그아웃할 수 있어서 가드는 M, A예요.
+  async logout(
+    @ReqUser() user: RequestUser,
+    @Res({ passthrough: true }) res: Response,
+    @Body() dto: PostAuthLogoutRequest,
+  ): Promise<void> {
+    return this.authService.logout(res, user.id, dto.endpoint);
   }
 }

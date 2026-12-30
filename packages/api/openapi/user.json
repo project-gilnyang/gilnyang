@@ -1,6 +1,124 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/me/push-subscriptions": {
+      "post": {
+        "operationId": "WebPushController_subscribe",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostMePushRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "저장 성공. 본문 없음"
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "웹 푸시 구독 저장 + 알림 받기 켜기",
+        "tags": [
+          "webpush"
+        ]
+      },
+      "delete": {
+        "operationId": "WebPushController_unsubscribe",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteMePushRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "삭제 성공. 본문 없음"
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "웹 푸시 구독 삭제(이 브라우저)",
+        "tags": [
+          "webpush"
+        ]
+      }
+    },
+    "/api/v1/me/push-setting": {
+      "patch": {
+        "operationId": "WebPushController_setPushSetting",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchMePushRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "변경 성공. 본문 없음"
+          },
+          "default": {
+            "description": "오류. 본문은 항상 `{ code, message }`예요. (점검 중 503은 `MaintenanceErrorResponseDto`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "user-cookie": []
+          }
+        ],
+        "summary": "알림 받기 켜기·끄기",
+        "tags": [
+          "webpush"
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
         "operationId": "UsersController_getMe",
@@ -168,6 +286,16 @@
       "post": {
         "operationId": "AuthController_logout",
         "parameters": [],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostAuthLogoutRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": "로그아웃 성공 시 본문 없음"
@@ -2375,6 +2503,54 @@
       }
     },
     "schemas": {
+      "PostMePushRequest": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "example": "https://fcm.googleapis.com/fcm/send/abc...",
+            "description": "브라우저 푸시 서버 주소(구독마다 달라요)"
+          },
+          "p256dh": {
+            "type": "string",
+            "description": "브라우저 공개키(구독의 keys.p256dh)"
+          },
+          "auth": {
+            "type": "string",
+            "description": "암호화용 비밀값(구독의 keys.auth)"
+          }
+        },
+        "required": [
+          "endpoint",
+          "p256dh",
+          "auth"
+        ]
+      },
+      "DeleteMePushRequest": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "description": "브라우저 푸시 서버 주소(구독마다 달라요)"
+          }
+        },
+        "required": [
+          "endpoint"
+        ]
+      },
+      "PatchMePushRequest": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "example": true,
+            "description": "알림 받기 켜기(true)·끄기(false)"
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
       "LatestApplicationDto": {
         "type": "object",
         "properties": {
@@ -2484,6 +2660,16 @@
         "required": [
           "key"
         ]
+      },
+      "PostAuthLogoutRequest": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "example": "https://fcm.googleapis.com/...",
+            "description": "이 브라우저의 웹 푸시 주소. 있으면 그 구독 1개를 지워요"
+          }
+        }
       },
       "NotificationItemDto": {
         "type": "object",

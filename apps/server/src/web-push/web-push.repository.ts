@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — DB 접근
 // 📍 이 파일: apps/server/src/web-push/web-push.repository.ts
-// 🔨 상태: 미구현 스텁 — 정책 계약에 따른 구현·담당자 테스트 필요.
+// 🔨 상태: 구현(2026-12-30)
 // 🔗 협력 및 연결 — web-push.controller.ts, web-push.module.ts, web-push.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 01 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //
@@ -18,4 +18,37 @@
 // `UserService.nextCatalogNo(tx, userId)` | 도감 번호 원자 +1 | 없음 | B
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
-export {};
+
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../database/prisma.service.js';
+import type { Tx } from '../common/transaction/transaction.types.js';
+
+@Injectable()
+export class WebPushRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  // DB에 알림 저장
+  //프론트에서 body에 내용을 담아 서버로 요청을 보내면 DB에 저장할 수 있게 해준다
+  async saveSubscription(
+    tx: Tx,
+    userId: number,
+    subscription: { endpoint: string; p256dh: string; auth: string },
+  ) {
+    return tx.orm.public.WebPushSubscription.upsert({
+      create: { userId, ...subscription },
+      update: { userId, p256dh: subscription.p256dh, auth: subscription.auth },
+      conflictOn: { endpoint: subscription.endpoint },
+    });
+  }
+
+  async deleteSubscription(userId: number, endpoint: string) {
+    return this.prisma.db.orm.public.WebPushSubscription.where({
+      userId,
+      endpoint,
+    }).deleteAndCount();
+  }
+
+  async setPushEnabled(tx: Tx, userId: number, enabled: boolean) {
+    return tx.orm.public.User.where({ id: userId }).updateAndCount({ pushEnabled: enabled });
+  }
+}

@@ -47,6 +47,12 @@ export const envSchema = z
     KAKAO_REST_API_KEY: z.string().trim().optional(),
     NAVER_REDIRECT_URI: z.url(),
     WITHDRAWAL_HASH_SALT: z.string().min(16),
+    VAPID_PUBLIC_KEY: z.string().trim().min(1),
+    VAPID_PRIVATE_KEY: z.string().trim().min(1),
+    VAPID_SUBJECT: z
+      .string()
+      .trim()
+      .regex(/^(mailto:|https:\/\/)/),
     // 신규 가입 허용 여부. 'true' 열림 · 'false' 닫힘. 비우거나 없으면 undefined이고,
     // 그때는 운영(production)만 닫히고 개발 · 테스트는 열려요(oauth-login.service.ts).
     // 시행일(2027-01-27) 전 운영에서 팀 밖 신규 가입을 막으려고 추가(2026-12-28 사용자 결정, A 동의).
