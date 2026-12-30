@@ -152,8 +152,8 @@ function repositoryWith(models: { User?: unknown; WebPushSubscription?: unknown 
 }
 
 describe('WebPushRepository.findTargetsByUser', () => {
-  it('푸시를 켠 사용자면 그 사용자의 구독(endpoint·p256dh·auth)을 돌려줘요', async () => {
-    const user = makeChain({ pushEnabled: true });
+  it('푸시를 켠 ACTIVE 사용자면 그 사용자의 구독(endpoint·p256dh·auth)을 돌려줘요', async () => {
+    const user = makeChain({ pushEnabled: true, status: 'ACTIVE' });
     const subs = makeChain([{ endpoint: 'e', p256dh: 'p', auth: 'a' }]);
     const repository = repositoryWith({
       User: { where: (...a: unknown[]) => (user.calls.push(['where', a]), user.chain) },
@@ -170,7 +170,7 @@ describe('WebPushRepository.findTargetsByUser', () => {
   });
 
   it('푸시를 끈 사용자면 구독이 있어도 빈 배열이고 구독 테이블은 조회하지 않아요', async () => {
-    const user = makeChain({ pushEnabled: false });
+    const user = makeChain({ pushEnabled: false, status: 'ACTIVE' });
     const subWhere = vi.fn();
     const repository = repositoryWith({
       User: { where: () => user.chain },
@@ -180,6 +180,21 @@ describe('WebPushRepository.findTargetsByUser', () => {
     await expect(repository.findTargetsByUser(7)).resolves.toEqual([]);
     expect(subWhere).not.toHaveBeenCalled();
   });
+
+  it.each(['SUSPENDED', 'WITHDRAWN'])(
+    '푸시를 켜 뒀어도 %s 사용자면 빈 배열이고 구독 테이블은 조회하지 않아요',
+    async (status) => {
+      const user = makeChain({ pushEnabled: true, status });
+      const subWhere = vi.fn();
+      const repository = repositoryWith({
+        User: { where: () => user.chain },
+        WebPushSubscription: { where: subWhere },
+      });
+
+      await expect(repository.findTargetsByUser(7)).resolves.toEqual([]);
+      expect(subWhere).not.toHaveBeenCalled();
+    },
+  );
 
   it('사용자가 없으면 빈 배열이에요', async () => {
     const user = makeChain(undefined);

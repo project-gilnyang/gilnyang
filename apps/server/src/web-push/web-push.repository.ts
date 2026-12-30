@@ -65,12 +65,16 @@ export class WebPushRepository {
   // ── 발송용 조회 ─────────────────────────────────────────────────────────
   // 푸시를 끈 사용자(push_enabled = FALSE)는 여기서 걸러져요. 구독 행은 그대로 남아 있어도 조회되지 않아요.
 
-  /** 한 사용자의 구독 목록. `push_enabled`가 꺼져 있거나 사용자가 없으면 빈 배열이에요. */
+  /**
+   * 한 사용자의 구독 목록. `push_enabled`가 꺼져 있거나 사용자가 없으면 빈 배열이에요.
+   * 정지(SUSPENDED)·탈퇴(WITHDRAWN) 사용자도 빈 배열이에요(사용자 결정, 정책 미개정). 정지 중에는 앱을 쓸 수 없어서
+   * 푸시를 눌러도 `/suspended`로만 가요. 알림함 저장은 그대로라 정지가 풀리면 알림함에서 볼 수 있어요.
+   */
   async findTargetsByUser(userId: number): Promise<PushTarget[]> {
     const user = await this.prisma.db.orm.public.User.where({ id: userId })
-      .select('pushEnabled')
+      .select('pushEnabled', 'status')
       .first();
-    if (!user?.pushEnabled) return [];
+    if (!user?.pushEnabled || user.status !== 'ACTIVE') return [];
 
     return this.prisma.db.orm.public.WebPushSubscription.where({ userId })
       .select('endpoint', 'p256dh', 'auth')
