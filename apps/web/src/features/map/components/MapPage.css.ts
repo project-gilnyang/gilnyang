@@ -116,6 +116,58 @@ export const research = style({
   selectors: hideWhenFull,
 });
 
+// 첫 조회 중 안내. 시안에 없어 재검색 버튼 자리 · 크기를 따랐다.
+export const loading = style({
+  position: 'absolute',
+  top: 62,
+  left: '50%',
+  transform: 'translateX(-50%)',
+  zIndex: FLOAT_Z,
+  padding: '10px 18px',
+  borderRadius: vars.radius.full,
+  background: vars.color.bg.layerDefault,
+  color: vars.color.fg.neutralMuted,
+  fontSize: 14,
+  fontWeight: 700,
+  lineHeight: '20px',
+  whiteSpace: 'nowrap',
+  boxShadow: '0 2px 8px #0000001f',
+  selectors: hideWhenFull,
+});
+
+// 첫 조회 실패 막대. 스낵바와 같은 모양에 다시 시도를 붙이고, 성공할 때까지 남긴다.
+export const loadError = style({
+  position: 'absolute',
+  bottom: 88,
+  left: '50%',
+  transform: 'translateX(-50%)',
+  zIndex: FLOAT_Z,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  width: 'min(408px, calc(100% - 32px))',
+  minHeight: 44,
+  paddingLeft: vars.dimension.x4,
+  paddingRight: vars.dimension.x2,
+  borderRadius: vars.radius.r2,
+  background: vars.color.bg.neutralSolid,
+  color: vars.color.fg.onNeutralSolid,
+  fontSize: 14,
+  lineHeight: '19px',
+  selectors: hideWhenFull,
+});
+
+export const retry = style({
+  alignSelf: 'stretch',
+  padding: `0 ${vars.dimension.x2}`,
+  border: 'none',
+  background: 'transparent',
+  color: vars.color.fg.brand,
+  fontSize: 14,
+  fontWeight: 700,
+  cursor: 'pointer',
+});
+
 export const researchIcon = style({ width: 18, height: 18 });
 
 export const floatButton = recipe({

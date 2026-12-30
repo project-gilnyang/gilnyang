@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — Orval 훅 조합 및 화면 로직
 // 📍 이 파일: apps/web/src/features/map/hooks/useMap.ts
-// 🔨 상태: 1단계 구현 (지도 범위 → 핀 조회 · 재검색 · ♡ 필터 · 내 위치 · 수호집사 밥자리 핀과 칩 · 하단 목록 데이터). 내 위치 허용은 미검증.
+// 🔨 상태: 1단계 구현 (지도 범위 → 핀 조회 · 재검색 · ♡ 필터 · 내 위치 · 수호집사 밥자리 핀과 칩 · 하단 목록 데이터). 조회 · 내 위치 실패 안내(2026-12-30). 내 위치 허용은 미검증.
 // 🔗 협력 및 연결 — MapPage.tsx가 사용. @gilnyang/api/user의 useGetMapPins·useGetMapCats·useGetFeedingSpotsNearby·useGetMe(자동 생성, 직접 수정 금지).
 // 📚 근거 — 03 §6.2 홈 지도, 06 API.
 
@@ -16,7 +16,7 @@
 
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { keepPreviousData } from '@tanstack/react-query';
 
@@ -27,6 +27,7 @@ import {
   useGetMe,
   type GetMapPinsParams,
 } from '@gilnyang/api/user';
+import { enqueueSnackbar } from '@gilnyang/ui';
 
 export type MapBounds = Pick<GetMapPinsParams, 'swLat' | 'swLng' | 'neLat' | 'neLng'>;
 
@@ -47,6 +48,11 @@ function readBounds(map: kakao.maps.Map): MapBounds {
     neLng: round(ne.getLng()),
   };
 }
+
+/** 조회 실패 · 내 위치 실패 안내. 시안 · 정책에 없어 C가 정함(2026-12-30, 정책 미개정). */
+const SEARCH_FAILED_MESSAGE = '불러오지 못했어요. 다시 검색해 주세요.';
+const LOCATION_FAILED_MESSAGE = '위치를 못 찾았어요. 잠시 후 다시 눌러 주세요.';
+const LOCATION_TIMEOUT_MS = 10_000;
 
 function isSameBounds(a: MapBounds, b: MapBounds) {
   return a.swLat === b.swLat && a.swLng === b.swLng && a.neLat === b.neLat && a.neLng === b.neLng;
@@ -71,8 +77,13 @@ export function useMap() {
     ...(searchBounds ?? NO_BOUNDS),
     ...(caredOnly && isLoggedIn ? { caredOnly: true } : {}),
   };
+  // 💡 networkMode 'always': 기본값은 오프라인이면 조회를 멈춰 둬서 실패 안내가 뜨지 않는다.
   const catQueryOptions = {
-    query: { enabled: searchBounds !== null, placeholderData: keepPreviousData },
+    query: {
+      enabled: searchBounds !== null,
+      placeholderData: keepPreviousData,
+      networkMode: 'always' as const,
+    },
   };
   const pinsQuery = useGetMapPins(catParams, catQueryOptions);
   // 화면 중심에서 가까운 순 최대 20마리 (정렬 · 상한은 서버).
@@ -80,8 +91,47 @@ export function useMap() {
 
   // 💡 수호집사가 아니면 호출하지 않는다(서버는 403). ♡ 필터는 고양이 핀에만 적용한다.
   const spotsQuery = useGetFeedingSpotsNearby(searchBounds ?? NO_BOUNDS, {
-    query: { enabled: isGuardian && searchBounds !== null, placeholderData: keepPreviousData },
+    query: {
+      enabled: isGuardian && searchBounds !== null,
+      placeholderData: keepPreviousData,
+      networkMode: 'always',
+    },
   });
+
+  const queries = isGuardian ? [pinsQuery, catsQuery, spotsQuery] : [pinsQuery, catsQuery];
+  const isAllLoaded = queries.every((query) => query.isSuccess && !query.isPlaceholderData);
+  // 보여 줄 데이터가 없는 실패만 다룬다. 이미 가진 데이터의 새로고침 실패는 그대로 둔다.
+  const hasFailed = queries.some((query) => query.isLoadingError);
+  const isFirstLoading = queries.some((query) => query.isFetching && query.data === undefined);
+
+  // 마지막으로 모두 불러온 조건. 다시 검색이 실패하면 여기로 되돌려 핀 · 목록 · 재검색 버튼을 남긴다.
+  const [loaded, setLoaded] = useState<{ bounds: MapBounds; caredOnly: boolean } | null>(null);
+  const [revertCount, setRevertCount] = useState(0);
+
+  const isLoadedChanged =
+    searchBounds !== null &&
+    (loaded === null ||
+      loaded.caredOnly !== caredOnly ||
+      !isSameBounds(loaded.bounds, searchBounds));
+  const canRevert = loaded !== null && isLoadedChanged;
+
+  // 💡 effect가 아니라 렌더 중에 바꾼다. effect로 되돌리면 데이터 없는 화면이 한 번 그려져 목록이 깜빡인다.
+  if (isAllLoaded && isLoadedChanged) setLoaded({ bounds: searchBounds, caredOnly });
+  if (hasFailed && canRevert) {
+    setSearchBounds(loaded.bounds);
+    setCaredOnly(loaded.caredOnly);
+    setRevertCount((count) => count + 1);
+  }
+  // 되돌릴 곳이 없으면(처음 조회) 다시 시도 막대를 띄운다.
+  const loadFailed = hasFailed && !canRevert;
+
+  useEffect(() => {
+    if (revertCount > 0) enqueueSnackbar(SEARCH_FAILED_MESSAGE);
+  }, [revertCount]);
+
+  const retry = () => {
+    for (const query of queries) if (query.isError) void query.refetch();
+  };
 
   const handleIdle = useCallback((map: kakao.maps.Map) => {
     const next = readBounds(map);
@@ -115,7 +165,10 @@ export function useMap() {
       },
       (error) => {
         if (error.code === error.PERMISSION_DENIED) onDenied();
+        else enqueueSnackbar(LOCATION_FAILED_MESSAGE);
       },
+      // 제한이 없으면 위치를 못 잡을 때 안내 없이 계속 기다린다.
+      { timeout: LOCATION_TIMEOUT_MS },
     );
   }, []);
 
@@ -139,6 +192,9 @@ export function useMap() {
     caredOnly,
     canResearch,
     isEmpty,
+    isFirstLoading,
+    loadFailed,
+    retry,
     handleCreate,
     handleIdle,
     research,

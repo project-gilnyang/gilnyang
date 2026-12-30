@@ -125,7 +125,22 @@ export function MapPage() {
         )}
       </div>
 
-      {map.canResearch && (
+      {map.isFirstLoading && (
+        <div className={styles.loading} role="status">
+          찾는 중이에요 🐾
+        </div>
+      )}
+
+      {map.loadFailed && (
+        <div className={styles.loadError} role="alert">
+          <span>불러오지 못했어요.</span>
+          <button type="button" className={styles.retry} onClick={map.retry}>
+            다시 시도
+          </button>
+        </div>
+      )}
+
+      {map.canResearch && !map.isFirstLoading && (
         <button type="button" className={styles.research} onClick={map.research}>
           <ArrowPathIcon className={styles.researchIcon} aria-hidden="true" />
           현재 지도에서 재검색
