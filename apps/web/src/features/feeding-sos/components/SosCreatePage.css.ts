@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: D — SOS 작성 화면 스타일 (Figma `⑪` 84:2 · `⑪-2` 216:322 · `⑫` 84:126 · `⑭` 84:43)
 // 📍 이 파일: apps/web/src/features/feeding-sos/components/SosCreatePage.css.ts
-// 🔨 상태: 구현(2026-12-22) — Figma 값. 칩 테두리 #DCDEE3은 테마의 stroke.neutralWeak(흰 바탕에서 같은 색)를 써요.
+// 🔨 상태: 구현(2026-12-22) — Figma 값. 칩 테두리 #DCDEE3은 테마의 stroke.neutralWeak(흰 바탕에서 같은 색)를 써요. 대상 밥자리 카드 글자 · 사진 스타일(2026-12-30).
 // ══════════════════════════════════════════════════════════════
 import { style } from '@vanilla-extract/css';
 import { recipe } from '@vanilla-extract/recipes';
@@ -75,7 +75,7 @@ export const sectionTitle = style({
   color: vars.color.fg.neutral,
 });
 
-// ── 대상 밥자리 카드 (C 상세 API 전까지 자리만) ──
+// ── 대상 밥자리 카드 (Figma ⑪ 84:9, 불러오는 중 · 실패면 회색 자리) ──
 export const spotCard = style({
   display: 'flex',
   alignItems: 'center',
@@ -86,7 +86,9 @@ export const spotCard = style({
 });
 
 export const spotThumb = style({
+  position: 'relative',
   flexShrink: 0,
+  overflow: 'hidden',
   width: 56,
   height: 56,
   borderRadius: vars.radius.r3,
@@ -99,6 +101,27 @@ export const spotTexts = style({
   gap: vars.dimension.x1,
   flex: 1,
   minWidth: 0,
+});
+
+export const spotName = style({
+  margin: 0,
+  overflow: 'hidden',
+  fontSize: 16,
+  fontWeight: 700,
+  lineHeight: '22px',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  color: vars.color.fg.neutral,
+});
+
+export const spotAddress = style({
+  margin: 0,
+  overflow: 'hidden',
+  fontSize: 12,
+  lineHeight: '16px',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  color: vars.color.fg.neutralMuted,
 });
 
 /** 글자 자리 표시 막대 (이름 22px 줄 · 주소 16px 줄) */

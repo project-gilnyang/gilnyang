@@ -4,22 +4,25 @@
 // 👤 담당: D — SOS 작성 화면 (⑪ ~ ⑮)
 // 📍 이 파일: apps/web/src/features/feeding-sos/components/SosCreatePage.tsx
 // 🔨 상태: 구현(2026-12-22) — 날짜 칩 · 날짜 시트(⑫) · 시간대 칩(지난 시간대 비활성) · 메모 10~200자 · 전송 → ⑮.
-//    대상 밥자리 카드는 C의 밥자리 상세 API가 없어 자리만 그려요(TODO C).
+//    대상 밥자리 카드는 C 밥자리 상세로 사진 · 별칭 · 상세 주소를 채워요. 404면 ㉟, 불러오는 중 · 그 밖의 실패면 회색 자리
+//    (2026-12-30 사용자 결정: 카드 실패는 정책 00 §4.3의 ㊽ 대신 회색 자리, 정책 미개정).
 // 📚 정책 04 §6.6 · Figma `⑪` 84:2 · `⑪-2` 216:322 · `⑫` 84:84 · `⑭` 84:43 · `⑮` 86:2 · 메모 252:373
 //
 // POST /api/v1/feeding-spots/:spotId/sos | 가드 M, A, G, S | SOS 작성
 // ══════════════════════════════════════════════════════════════
 import { useId, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import Image from 'next/image';
+import { notFound, useRouter } from 'next/navigation';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 
 import type { SosDetailResponseDto } from '@gilnyang/api/user';
 import { countGraphemes, nowKst, TEXT_LENGTH, todayKst } from '@gilnyang/shared';
-import { BottomSheet, Button } from '@gilnyang/ui';
+import { BottomSheet, Button, SafeImage } from '@gilnyang/ui';
 
 import { MonthCalendar } from '@/components/MonthCalendar';
 
-import { useCreateSos } from '../hooks/useFeedingSos';
+import { extractApiStatus } from '../api-error';
+import { useCreateSos, useSosTargetSpot } from '../hooks/useFeedingSos';
 import {
   formatMonthDay,
   formatMonthDayWeekday,
@@ -127,14 +130,7 @@ function SosCreateForm({ spotId, onClose, onCreated }: SosCreateFormProps) {
       <div className={styles.content}>
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>대상 밥자리</h2>
-          {/* TODO(C): 밥자리 상세 API(GET /feeding-spots/:spotId)가 생기면 사진 · 이름 · 주소를 채워요. */}
-          <div className={styles.spotCard} aria-label="대상 밥자리 정보를 준비 중이에요">
-            <div className={styles.spotThumb} />
-            <div className={styles.spotTexts}>
-              <span className={styles.placeholderBar({ size: 'title' })} />
-              <span className={styles.placeholderBar({ size: 'sub' })} />
-            </div>
-          </div>
+          <TargetSpotCard spotId={spotId} />
         </section>
 
         <section className={styles.section}>
@@ -261,6 +257,46 @@ function SosCreateForm({ spotId, onClose, onCreated }: SosCreateFormProps) {
           onSelect={setPendingDate}
         />
       </BottomSheet>
+    </div>
+  );
+}
+
+/** 대상 밥자리 카드 (Figma ⑪ 84:9). 불러오는 중이거나 실패하면 회색 자리만 그려요. */
+function TargetSpotCard({ spotId }: { spotId: number }) {
+  const { data: spot, error } = useSosTargetSpot(spotId);
+
+  // 없거나 볼 수 없는 밥자리 → 화면 전체를 ㉟로 (정책 00 §4.3, SOS 상세와 같은 방식)
+  if (error && extractApiStatus(error) === 404) notFound();
+
+  if (!spot) {
+    return (
+      <div className={styles.spotCard} aria-label="대상 밥자리 정보를 불러오는 중이에요">
+        <div className={styles.spotThumb} />
+        <div className={styles.spotTexts}>
+          <span className={styles.placeholderBar({ size: 'title' })} />
+          <span className={styles.placeholderBar({ size: 'sub' })} />
+        </div>
+      </div>
+    );
+  }
+
+  // SOS는 작성자만 만들어서 상세 주소(address)를 받아요. 없으면 구+동으로 대신해요(SOS 상세와 같은 방식).
+  const place = spot.address ?? spot.regionName;
+
+  return (
+    <div className={styles.spotCard}>
+      <div className={styles.spotThumb}>
+        {/* 사진이 없거나 못 불러오면(5분 서명 URL 만료 포함) 회색 + 🐱 (정책 00 §4.3, E SafeImage) */}
+        <SafeImage
+          src={spot.photos[0]}
+          alt=""
+          renderImage={(image) => <Image {...image} fill sizes="56px" unoptimized />}
+        />
+      </div>
+      <div className={styles.spotTexts}>
+        <p className={styles.spotName}>{spot.alias}</p>
+        <p className={styles.spotAddress}>{place} 인근</p>
+      </div>
     </div>
   );
 }
