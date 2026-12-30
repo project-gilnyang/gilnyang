@@ -13,7 +13,7 @@ const spin = keyframes({
   to: { transform: 'rotate(360deg)' },
 });
 
-// TODO(E): Figma 로딩 배경색과 스피너 에셋을 확인한 뒤 디자인 확정.
+// Figma Button/CTA·Loading(999:868)은 로딩 배경 #FFB894지만 theme에 해당 토큰이 없고 정책 05 §3.1(새 색 없음)에 따라 기존 배경 유지 (2026-12-30 사용자 결정). 스피너 20px·흰색은 Figma와 같음
 
 export const button = recipe({
   base: {
