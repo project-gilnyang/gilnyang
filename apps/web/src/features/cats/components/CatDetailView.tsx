@@ -6,6 +6,7 @@
 // 📚 근거 — 02 §6.11 ~ §6.14, Figma ⑤-A `48:39`, ⑤-B `69:2`, ⑤-1~4.
 // ══════════════════════════════════════════════════════════════
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ChevronLeftIcon,
@@ -18,7 +19,7 @@ import type { GetCatsCatIdResponseDto } from '@gilnyang/api/user';
 import { COAT_DISPLAYS, CatCardArt } from '@gilnyang/cat-card';
 import { StaticMap } from '@gilnyang/map';
 import { toKst } from '@gilnyang/shared';
-import { BottomSheet, Modal, enqueueSnackbar } from '@gilnyang/ui';
+import { BottomSheet, Modal, NotFoundPage, enqueueSnackbar } from '@gilnyang/ui';
 
 import { useCatDetail, useDeleteCat } from '../hooks/useCatDetail';
 import { CareToggle } from './CareToggle';
@@ -60,7 +61,7 @@ export function CatDetailView({ catId, initialCat }: CatDetailViewProps) {
     if (isLoading) {
       return <CatDetailSkeleton />;
     }
-    return <div className={styles.fallbackState}>고양이를 찾을 수 없어요.</div>;
+    return <NotFoundPage renderLink={(props) => <Link {...props} />} />;
   }
 
   const coat = COAT_DISPLAYS.find((item) => item.code === cat.coatCode);

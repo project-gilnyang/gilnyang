@@ -220,14 +220,3 @@ export const sheetActionButton = recipe({
     tone: 'default',
   },
 });
-
-export const fallbackState = style({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  minHeight: '60dvh',
-  padding: vars.dimension.x6,
-  fontSize: 15,
-  color: vars.color.fg.neutralMuted,
-  textAlign: 'center',
-});
