@@ -148,7 +148,9 @@ describe.runIf(RUN)('E 초대 코드 consume · 공지 읽음 삭제 (로컬 임
     }
     inviteCodes = new InviteCodeService(
       new InviteCodesRepository(),
-      new NotificationService(new NotificationsRepository(prisma)),
+      new NotificationService(new NotificationsRepository(prisma), {
+        sendToUser: async () => undefined, // 이 시험은 알림함 저장만 봐요(웹 푸시는 보내지 않아요).
+      } as never),
     );
     notices = new NoticeService(new NoticesRepository(prisma));
     await cleanup();

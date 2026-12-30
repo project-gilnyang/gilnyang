@@ -21,6 +21,7 @@ import { createValidationPipe } from '../common/pipes/validation.pipe.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { WebPushController } from './web-push.controller.js';
 import { WebPushRepository } from './web-push.repository.js';
+import { WebPushSender } from './web-push.sender.js';
 import { WebPushService } from './web-push.service.js';
 
 const USER_ID = 42;
@@ -70,7 +71,12 @@ class FakePrismaModule {}
 // 실제 WebPushModule 대신, 같은 컨트롤러·서비스에 가짜 repository를 끼운 모듈이에요.
 @Module({
   controllers: [WebPushController],
-  providers: [WebPushService, { provide: WebPushRepository, useValue: repository }],
+  providers: [
+    WebPushService,
+    { provide: WebPushRepository, useValue: repository },
+    // 이 시험은 구독 저장·삭제·켜기 API만 봐요. 실제 푸시 발송은 하지 않아요(2026-12-30 발송 추가로 필요해진 부품).
+    { provide: WebPushSender, useValue: { send: async () => 'sent' } },
+  ],
 })
 class TestWebPushModule {}
 

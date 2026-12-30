@@ -26,17 +26,25 @@
 //   3) setEnabled   : push_enabled 만 바꿔요(구독 행은 그대로). 사용자가 없으면(0행) 404.
 //   userId는 요청 body가 아니라 쿠키로 알아낸 값이에요(컨트롤러가 @ReqUser()로 넘겨요).
 
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
 import type { DeleteMePushRequest } from './dto/delete-me-push-subscriptions.dto.js';
 import type { PostMePushRequest } from './dto/post-me-push-subscriptions.dto.js';
-import { WebPushRepository } from './web-push.repository.js';
+import { type PushTarget, WebPushRepository } from './web-push.repository.js';
+import { WebPushSender } from './web-push.sender.js';
+import type { PushPayload } from './web-push.types.js';
+
+/** 한 번에 동시에 보내는 푸시 수예요. 많이 보낼 때(공지) 서버와 푸시 서버가 막히지 않게 나눠 보내요. */
+export const PUSH_SEND_CONCURRENCY = 50;
 
 @Injectable()
 export class WebPushService {
+  readonly #logger = new Logger(WebPushService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly repository: WebPushRepository,
+    private readonly sender: WebPushSender,
   ) {}
 
   /**
@@ -78,5 +86,47 @@ export class WebPushService {
         throw new NotFoundException('사용자를 찾을 수 없습니다.');
       }
     });
+  }
+
+  // ── 발송 ────────────────────────────────────────────────────────────────
+  // 푸시를 끈(push_enabled = FALSE) 사용자는 repository 조회에서 이미 빠져요.
+
+  /** 한 사용자의 모든 브라우저(구독)에 푸시를 보내요. 켜 둔 구독이 없으면 아무것도 안 해요. */
+  async sendToUser(userId: number, payload: PushPayload): Promise<void> {
+    const targets = await this.repository.findTargetsByUser(userId);
+    await this.#deliver(targets, payload);
+  }
+
+  /** 알림을 켜 둔 모든 활동 사용자에게 보내요(공지). 사용자를 묶음으로 읽어 가며 보내요. */
+  async sendToAll(payload: PushPayload): Promise<void> {
+    let afterUserId = 0;
+    for (;;) {
+      const batch = await this.repository.findNoticeTargetsBatch(afterUserId);
+      if (batch.lastUserId === null) return;
+      await this.#deliver(batch.targets, payload);
+      afterUserId = batch.lastUserId;
+    }
+  }
+
+  /**
+   * 구독 여러 개에 나눠 보내요. 한 건이 실패해도 나머지는 계속 보내요.
+   * 푸시 서버가 "없는 구독"(410·404)이라고 하면 그 구독 행을 지워요(정책 01 §6.6).
+   */
+  async #deliver(targets: PushTarget[], payload: PushPayload): Promise<void> {
+    for (let i = 0; i < targets.length; i += PUSH_SEND_CONCURRENCY) {
+      const chunk = targets.slice(i, i + PUSH_SEND_CONCURRENCY);
+      const results = await Promise.allSettled(
+        chunk.map(async (target) => {
+          const result = await this.sender.send(target, payload);
+          if (result === 'gone') {
+            await this.repository.deleteByEndpoint(target.endpoint);
+          }
+        }),
+      );
+      const failed = results.filter((result) => result.status === 'rejected').length;
+      if (failed > 0) {
+        this.#logger.warn(`만료된 구독을 지우지 못한 건이 ${failed}개 있어요`);
+      }
+    }
   }
 }

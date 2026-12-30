@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: A — NotificationService 단위 테스트
 // 📍 이 파일: apps/server/src/notifications/notifications.service.test.ts
-// 🔨 상태: 단위 테스트(2026-12-19) — notify · list · markRead · getUnreadCount. 리포지토리는 가짜(vi.fn). · 타입 13종(SOS_CREATED, 2026-12-23).
+// 🔨 상태: 단위 테스트(2026-12-19) — notify · list · markRead · getUnreadCount · 웹 푸시 연결·sendNoticePush(2026-12-30). 리포지토리는 가짜(vi.fn). · 타입 13종(SOS_CREATED, 2026-12-23).
 //          실제 DB 저장·조회는 확인하지 않았어요(미검증).
 // ══════════════════════════════════════════════════════════════
 
@@ -15,6 +15,7 @@ import {
 } from './notification.types.js';
 import type { NotificationRecord, NotificationsRepository } from './notifications.repository.js';
 import { NotificationService } from './notifications.service.js';
+import type { WebPushService } from '../web-push/web-push.service.js';
 
 const INPUT: NotifyInput = {
   userId: 7,
@@ -43,8 +44,15 @@ function setup(
     countUnreadNotices: vi.fn().mockResolvedValue(0),
     ...overrides,
   };
-  const service = new NotificationService(repo as unknown as NotificationsRepository);
-  return { service, ...repo };
+  const webPush = {
+    sendToUser: vi.fn().mockResolvedValue(undefined),
+    sendToAll: vi.fn().mockResolvedValue(undefined),
+  };
+  const service = new NotificationService(
+    repo as unknown as NotificationsRepository,
+    webPush as unknown as WebPushService,
+  );
+  return { service, webPush, ...repo };
 }
 
 /** id가 큰 쪽(최신)부터 count개의 알림 행을 만들어요. 예) makeRows(3, 40) → id 40, 39, 38 */
@@ -138,6 +146,84 @@ describe('NotificationService.notify', () => {
       expect(logged).not.toContain(INPUT.targetName);
       vi.restoreAllMocks();
     });
+  });
+});
+
+describe('NotificationService.notify — 웹 푸시 연결 (2026-12-30)', () => {
+  it('저장했으면 그 사용자에게 푸시를 이어서 보내요 (제목·대상 이름·이동 경로·tag)', async () => {
+    const { service, webPush } = setup();
+
+    await service.notify(INPUT);
+
+    expect(webPush.sendToUser).toHaveBeenCalledTimes(1);
+    expect(webPush.sendToUser).toHaveBeenCalledWith(7, {
+      title: '🍚 급식 SOS가 마감됐어요',
+      body: '골목 밥자리',
+      url: '/feeding-sos/31',
+      tag: 'SOS_CLOSED-31',
+    });
+  });
+
+  it('받는 사람이 탈퇴해서 저장하지 않았으면(false) 푸시도 보내지 않아요', async () => {
+    const { service, webPush } = setup({ create: vi.fn().mockResolvedValue(false) });
+
+    await service.notify(INPUT);
+
+    expect(webPush.sendToUser).not.toHaveBeenCalled();
+  });
+
+  it('저장이 실패하면 오류를 던지고 푸시는 보내지 않아요', async () => {
+    const { service, webPush } = setup({ create: vi.fn().mockRejectedValue(new Error('db down')) });
+
+    await expect(service.notify(INPUT)).rejects.toThrow('db down');
+    expect(webPush.sendToUser).not.toHaveBeenCalled();
+  });
+
+  it('푸시가 실패해도 notify는 오류 없이 끝나요 (알림함 저장은 이미 끝났어요)', async () => {
+    const { service, webPush, create } = setup();
+    webPush.sendToUser.mockRejectedValue(new Error('push down'));
+    const errorSpy = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+    await expect(service.notify(INPUT)).resolves.toBeUndefined();
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    errorSpy.mockRestore();
+  });
+});
+
+describe('NotificationService.sendNoticePush (2026-12-30)', () => {
+  it('공지 푸시 내용(제목 고정·본문=공지 제목·/notices/:id·tag)으로 모두에게 보내요', async () => {
+    const { service, webPush } = setup();
+
+    await service.sendNoticePush({ noticeId: 12, title: '서비스 점검 안내' });
+
+    expect(webPush.sendToAll).toHaveBeenCalledTimes(1);
+    expect(webPush.sendToAll).toHaveBeenCalledWith({
+      title: '📢 새 공지가 올라왔어요',
+      body: '서비스 점검 안내',
+      url: '/notices/12',
+      tag: 'notice-12',
+    });
+  });
+
+  it('알림함에는 저장하지 않아요 (공지는 푸시만)', async () => {
+    const { service, create } = setup();
+
+    await service.sendNoticePush({ noticeId: 12, title: '공지' });
+
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('발송이 실패해도 오류를 던지지 않고 로그만 남겨요 (공지 작성은 이미 끝났어요)', async () => {
+    const { service, webPush } = setup();
+    webPush.sendToAll.mockRejectedValue(new Error('push down'));
+    const errorSpy = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+    await expect(service.sendNoticePush({ noticeId: 12, title: '공지' })).resolves.toBeUndefined();
+
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    errorSpy.mockRestore();
   });
 });
 

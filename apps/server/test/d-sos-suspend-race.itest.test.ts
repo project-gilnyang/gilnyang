@@ -127,7 +127,9 @@ describe.runIf(RUN)('D SOS × 운영자 정지 경합 (로컬 임시 DB)', () =>
   function buildSos(repository: FeedingSosRepository) {
     return new SosService(
       repository,
-      new NotificationService(new NotificationsRepository(prisma)),
+      new NotificationService(new NotificationsRepository(prisma), {
+        sendToUser: async () => undefined, // 이 시험은 알림함 저장만 봐요(웹 푸시는 보내지 않아요).
+      } as never),
       prisma,
       spotCore,
       { findGuardianIdsWithin: async () => [] } as unknown as NeighborhoodService,

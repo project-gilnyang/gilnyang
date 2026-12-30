@@ -113,7 +113,9 @@ describe.runIf(RUN)('D SOS · 돌봄 일지 동시성 · Cron ② (공용 개발
   beforeAll(async () => {
     prisma = new PrismaService({ get: () => readDatabaseUrl() } as never);
     sosRepository = new FeedingSosRepository(prisma);
-    const notifications = new NotificationService(new NotificationsRepository(prisma));
+    const notifications = new NotificationService(new NotificationsRepository(prisma), {
+      sendToUser: async () => undefined, // 이 시험은 알림함 저장만 봐요(웹 푸시는 보내지 않아요).
+    } as never);
     sos = new SosService(
       sosRepository,
       notifications,

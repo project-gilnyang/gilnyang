@@ -218,7 +218,9 @@ describe.runIf(RUN)('D 승급 A × 승급 B 승인 동시성 (로컬 임시 DB)'
     } as unknown as NeighborhoodSearchService;
     return new GuardianApplicationService(
       guardianRepository,
-      new NotificationService(new NotificationsRepository(prisma)),
+      new NotificationService(new NotificationsRepository(prisma), {
+        sendToUser: async () => undefined, // 이 시험은 알림함 저장만 봐요(웹 푸시는 보내지 않아요).
+      } as never),
       usersService,
       neighborhoodService,
       inviteCodes,
@@ -262,7 +264,9 @@ describe.runIf(RUN)('D 승급 A × 승급 B 승인 동시성 (로컬 임시 DB)'
     neighborhoodService = new NeighborhoodService(new NeighborhoodRepository(prisma));
     inviteCodes = new InviteCodeService(
       new InviteCodesRepository(),
-      new NotificationService(new NotificationsRepository(prisma)),
+      new NotificationService(new NotificationsRepository(prisma), {
+        sendToUser: async () => undefined, // 이 시험은 알림함 저장만 봐요(웹 푸시는 보내지 않아요).
+      } as never),
     );
     guardianRepository = new GuardianRepository();
     await cleanup();
