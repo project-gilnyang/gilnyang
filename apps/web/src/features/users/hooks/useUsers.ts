@@ -28,6 +28,8 @@ import {
   usePostAuthLogout,
 } from '@gilnyang/api/user';
 
+import { getCurrentPushEndpoint } from '@/lib/web-push';
+
 import { MY_HREF } from '../constants';
 
 export function useMyHome() {
@@ -55,7 +57,9 @@ export function useMyHome() {
     me,
     hasUnread: (unread.data?.totalCount ?? 0) > 0,
     logout: async () => {
-      await logoutMutation.mutateAsync({}); // body는 선택이에요. 웹 푸시 endpoint는 MY11 작업 때 함께 보내요.
+      // 이 브라우저의 웹 푸시 구독 endpoint를 함께 보내면 서버가 그 구독만 지워요(없으면 구독 삭제 없이 로그아웃).
+      const endpoint = await getCurrentPushEndpoint();
+      await logoutMutation.mutateAsync({ data: endpoint ? { endpoint } : {} });
       finishLeaving();
     },
     withdraw: async () => {
