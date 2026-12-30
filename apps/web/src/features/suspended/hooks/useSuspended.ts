@@ -28,6 +28,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useGetMe, usePostAuthLogout } from '@gilnyang/api/user';
 import { enqueueSnackbar } from '@gilnyang/ui';
 
+import { getCurrentPushEndpoint } from '@/lib/web-push';
+
 import { HOME_PATH, LOGIN_PATH, LOGOUT_FAILED_MESSAGE } from '../constants';
 
 export interface UseSuspendedResult {
@@ -75,7 +77,10 @@ export function useSuspended(): UseSuspendedResult {
     isLoggingOut: isLogoutPending || isLogoutSuccess,
     logout: () => {
       if (isLogoutPending || isLogoutSuccess) return;
-      mutate({}); // 로그아웃 body는 선택이에요. 웹 푸시 endpoint는 MY11(알림 설정) 작업 때 함께 보내요.
+      // 이 브라우저의 웹 푸시 구독 endpoint를 함께 보내면 서버가 그 구독만 지워요(없으면 구독 삭제 없이 로그아웃).
+      void getCurrentPushEndpoint().then((endpoint) =>
+        mutate(endpoint ? { data: { endpoint } } : {}),
+      );
     },
   };
 }
