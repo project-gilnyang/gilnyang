@@ -29,5 +29,6 @@ import { WebPushService } from './web-push.service.js';
 @Module({
   controllers: [WebPushController],
   providers: [WebPushRepository, WebPushService],
+  exports: [WebPushService],
 })
 export class WebPushModule {}

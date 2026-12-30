@@ -19,7 +19,6 @@
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
 
-// TODO 0: 아래 import는 다 쓰이게 돼요. 안 쓰는 줄(GetMeResponseDto 등)은 지우고, 필요한 데코레이터가 빠졌으면 여기에 더해요.
 import { Body, Controller, Delete, HttpCode, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { type RequestUser, ReqUser } from '../common/decorators/req-user.decorator.js';
