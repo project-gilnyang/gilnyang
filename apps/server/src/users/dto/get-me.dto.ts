@@ -42,4 +42,10 @@ export class GetMeResponseDto {
 
   @ApiProperty({ nullable: true, type: () => LatestApplicationDto })
   latestApplication: LatestApplicationDto | null;
+
+  // 알림 받기 스위치(users.push_enabled). 알림 설정 화면(`MY11`)의 토글 처음 값에 써요.
+  // 푸시를 실제로 받으려면 이 값이 true이고 이 브라우저의 구독도 있어야 해서, 구독 여부는 프론트가 브라우저에서 확인해요.
+  // 정책 01 §8.3에 없는 필드예요(2026-12-30 사용자 결정, 정책 미개정).
+  @ApiProperty({ example: true })
+  pushEnabled: boolean;
 }

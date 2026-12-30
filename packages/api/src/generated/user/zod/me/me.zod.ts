@@ -21,7 +21,8 @@ export const GetMeResponse = zod.object({
   "latestApplication": zod.object({
   "status": zod.enum(['PENDING', 'APPROVED', 'REJECTED']),
   "createdAt": zod.string()
-}).nullable()
+}).nullable(),
+  "pushEnabled": zod.boolean()
 })
 
 /**
@@ -47,6 +48,7 @@ export const PatchMeProfileResponse = zod.object({
   "latestApplication": zod.object({
   "status": zod.enum(['PENDING', 'APPROVED', 'REJECTED']),
   "createdAt": zod.string()
-}).nullable()
+}).nullable(),
+  "pushEnabled": zod.boolean()
 })
 
