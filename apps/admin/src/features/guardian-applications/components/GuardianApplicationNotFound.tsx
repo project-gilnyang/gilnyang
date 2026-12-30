@@ -2,17 +2,11 @@
 
 import { useRouter } from 'next/navigation';
 import { Button } from '@gilnyang/ui';
-import { applicationListUrl } from '../utils/application-params';
+
 import * as styles from './GuardianApplicationsPage.css';
 import { notFound } from './GuardianApplicationDetail.css';
 
-export function GuardianApplicationNotFound({
-  page,
-  listHref = applicationListUrl(page),
-}: {
-  page: number;
-  listHref?: string;
-}) {
+export function GuardianApplicationNotFound({ listHref }: { listHref: string }) {
   const router = useRouter();
   return (
     <section className={notFound}>

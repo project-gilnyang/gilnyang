@@ -10,7 +10,16 @@ import { AdminGuardianApplicationsService } from './guardian-applications.servic
 
 const createdAt = new Date('2026-12-24T15:00:00Z');
 const applicant = { id: 12, userId: 3, nickname: '길냥', createdAt, isAlreadyGuardian: false };
+const item = {
+  ...applicant,
+  status: 'PENDING',
+  reviewedAt: null,
+  previousApplicationCount: 1,
+  imageCount: 5,
+  neighborhoods: ['연남동', '합정동'],
+};
 const row = {
+  provider: 'kakao',
   ...applicant,
   status: 'PENDING',
   intro: '소개',
@@ -33,8 +42,9 @@ const row = {
 function setup() {
   const repository = {
     list: vi.fn().mockResolvedValue({
-      items: [{ ...applicant, previousApplicationCount: 1 }],
+      items: [item],
       totalCount: 21,
+      pendingCount: 21,
     }),
     find: vi.fn().mockResolvedValue(row),
   };
@@ -55,19 +65,36 @@ describe('A2 조회', () => {
   it('기본 첫 페이지에 이전 신청 수와 전체 건수를 전달하고 서명하지 않는다', async () => {
     const { service, repository, sign } = setup();
     expect(await service.list()).toEqual({
-      items: [
-        { ...applicant, createdAt: '2026-12-25T00:00:00+09:00', previousApplicationCount: 1 },
-      ],
+      items: [{ ...item, createdAt: '2026-12-25T00:00:00+09:00' }],
       totalCount: 21,
+      pendingCount: 21,
     });
-    expect(repository.list).toHaveBeenCalledWith(1);
+    expect(repository.list).toHaveBeenCalledWith({ page: 1, status: 'PENDING' });
     expect(sign).not.toHaveBeenCalled();
   });
   it('페이지 범위를 벗어나도 전체 건수는 유지한다', async () => {
     const { service, repository } = setup();
-    repository.list.mockResolvedValue({ items: [], totalCount: 21 });
-    expect(await service.list(3)).toEqual({ items: [], totalCount: 21 });
-    expect(repository.list).toHaveBeenCalledWith(3);
+    repository.list.mockResolvedValue({ items: [], totalCount: 21, pendingCount: 8 });
+    expect(await service.list({ page: 3, status: 'ALL' })).toEqual({
+      items: [],
+      totalCount: 21,
+      pendingCount: 8,
+    });
+    expect(repository.list).toHaveBeenCalledWith({ page: 3, status: 'ALL' });
+  });
+  it('승인 검색 결과의 처리일과 전체 대기 수를 분리한다', async () => {
+    const { service, repository } = setup();
+    repository.list.mockResolvedValue({
+      items: [{ ...item, status: 'APPROVED', reviewedAt: createdAt }],
+      totalCount: 1,
+      pendingCount: 8,
+    });
+    expect(await service.list({ status: 'APPROVED', q: '길' })).toMatchObject({
+      items: [{ status: 'APPROVED', reviewedAt: '2026-12-25T00:00:00+09:00' }],
+      totalCount: 1,
+      pendingCount: 8,
+    });
+    expect(repository.list).toHaveBeenCalledWith({ page: 1, status: 'APPROVED', q: '길' });
   });
   it.each(['PENDING', 'APPROVED', 'REJECTED'])(
     '%s 상세와 이력을 KST로 반환하고 증빙 키는 서명 URL로 바꾼다',

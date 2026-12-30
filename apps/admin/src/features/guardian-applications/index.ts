@@ -3,7 +3,8 @@ export { GuardianApplicationsPage } from './components/GuardianApplicationsPage'
 export { GuardianApplicationDetailPage } from './components/GuardianApplicationDetailPage';
 export { GuardianApplicationNotFound } from './components/GuardianApplicationNotFound';
 export {
-  parseApplicationPage,
+  parseApplicationParams,
+  type RawParams,
   parseApplicationId,
   applicationListUrl,
 } from './utils/application-params';

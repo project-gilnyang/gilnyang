@@ -97,12 +97,12 @@ describe.runIf(process.env.RUN_E_DB_ITEST === '1')('E A2 승급 심사 (로컬 �
     }
   }, 60000);
 
-  async function createUser() {
+  async function createUser(nickname?: string) {
     const uuid = randomUUID();
     const { id } = await prisma.db.orm.public.User.create({
       provider: 'itest-a2',
       socialId: uuid,
-      nickname: uuid.slice(0, 10),
+      nickname: nickname ?? uuid.slice(0, 10),
       role: 'BUTLER',
       status: 'ACTIVE',
     });
@@ -142,13 +142,78 @@ describe.runIf(process.env.RUN_E_DB_ITEST === '1')('E A2 승급 심사 (로컬 �
     expect(first.items.map((item) => item.id)).toEqual(ids.slice(0, 20));
     expect(first.items[0].previousApplicationCount).toBe(1);
     expect(first.items[1].previousApplicationCount).toBe(0);
-    expect((await admin.list(2)).items[0].id).toBe(ids[20]);
-    expect(await admin.list(first.totalCount + 1)).toEqual({
+    expect((await admin.list({ page: 2 })).items[0].id).toBe(ids[20]);
+    expect(await admin.list({ page: first.totalCount + 1 })).toEqual({
       items: [],
       totalCount: first.totalCount,
+      pendingCount: first.totalCount,
     });
   }, 60000);
 
+  it('특수 문자 닉네임 검색, 동네 2개와 사진 5장, 필터와 무관한 대기 건수', async () => {
+    const prefix = randomUUID().slice(0, 5);
+    const id = await createUser(prefix + 'A%_');
+    const other = await createUser(prefix + 'AXZ');
+    const applicationId = await prisma.db.transaction((tx) =>
+      repository.createApplication(tx, {
+        userId: id,
+        intro: '소개',
+        imageKeys: Array.from(
+          { length: 5 },
+          (_, i) => 'private/evidence/' + id + '/' + i + '.webp',
+        ),
+        regions: [region, { ...region, regionCode: '1120011500', regionName: '성동구 성수동2가' }],
+      }),
+    );
+    await apply(other);
+    const { pendingCount } = await admin.list();
+    const q = prefix + 'a%_';
+    expect(await admin.list({ q })).toMatchObject({
+      totalCount: 1,
+      pendingCount,
+      items: [
+        {
+          id: applicationId,
+          status: 'PENDING',
+          imageCount: 5,
+          neighborhoods: [region.regionName, '성동구 성수동2가'],
+          reviewedAt: null,
+        },
+      ],
+    });
+    expect(await admin.list({ q, status: 'APPROVED' })).toEqual({
+      items: [],
+      totalCount: 0,
+      pendingCount,
+    });
+    expect(await admin.detail(applicationId)).toMatchObject({ provider: 'itest-a2' });
+  });
+  it('처리 상태는 처리일 내림차순, 전체는 신청일 내림차순이고 동률은 ID 역순이다', async () => {
+    const q = randomUUID().slice(0, 6);
+    const userId = await createUser(q + 'AB');
+    const ids: number[] = [];
+    for (const status of ['REJECTED', 'REJECTED', 'APPROVED', 'APPROVED'] as const) {
+      const entry = await prisma.db.orm.public.GuardianApplication.create({
+        userId,
+        intro: '소개',
+        status,
+        reviewedByAdminId: adminId,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        reviewedAt: new Date(Date.UTC(2026, 1, 10 - ids.length)),
+      });
+      ids.push(entry.id);
+    }
+    for (const status of ['REJECTED', 'APPROVED', 'ALL'] as const) {
+      const result = await admin.list({ q, status });
+      expect(result.items.map((row) => row.id)).toEqual(
+        status === 'ALL'
+          ? [...ids].reverse()
+          : status === 'REJECTED'
+            ? ids.slice(0, 2)
+            : ids.slice(2),
+      );
+    }
+  });
   it('반려된 신청도 조회하고, 상세에는 이전 이력만 포함한다', async () => {
     const userId = await createUser();
     const first = await apply(userId);
@@ -168,7 +233,9 @@ describe.runIf(process.env.RUN_E_DB_ITEST === '1')('E A2 승급 심사 (로컬 �
   it('탈퇴 정리로 삭제된 신청은 404', async () => {
     const userId = await createUser();
     const id = await apply(userId);
+    const before = await admin.list({ status: 'ALL' });
     await prisma.db.transaction((tx) => guardian.removeAllByUser(tx, userId));
+    expect((await admin.list({ status: 'ALL' })).totalCount).toBe(before.totalCount - 1);
     await expect(admin.detail(id)).rejects.toMatchObject({ status: 404 });
   });
   it('동시 승인·반려 중 하나만 성공하고 알림도 한 번이다', async () => {

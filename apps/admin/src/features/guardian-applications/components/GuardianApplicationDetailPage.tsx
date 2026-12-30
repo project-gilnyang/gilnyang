@@ -9,8 +9,13 @@ import { toKst } from '@gilnyang/shared';
 import { Button, enqueueSnackbar } from '@gilnyang/ui';
 import { useGuardianApplicationMutations } from '../hooks/useGuardianApplicationMutations';
 import type { ReviewAction, ReviewFailure } from '../utils/application-error';
-import { applicationListUrl, applicantUrl } from '../utils/application-params';
-import { applicationState, previousCountLabel, statusLabel } from '../utils/application-status';
+import { applicantUrl } from '../utils/application-params';
+import {
+  providerLabel,
+  applicationState,
+  previousCountLabel,
+  statusLabel,
+} from '../utils/application-status';
 import { ApplicationStatusChip } from './ApplicationStatusChip';
 import { EvidenceGallery } from './EvidenceGallery';
 import { GuardianApplicationResource } from './GuardianApplicationResource';
@@ -18,16 +23,16 @@ import { GuardianApplicationNotFound } from './GuardianApplicationNotFound';
 import * as pageStyles from './GuardianApplicationsPage.css';
 import * as styles from './GuardianApplicationDetail.css';
 
-export function GuardianApplicationDetailPage({ id, page }: { id: number; page: number }) {
+export function GuardianApplicationDetailPage({ id, listHref }: { id: number; listHref: string }) {
   const review = useGuardianApplicationMutations(id);
   return (
-    <GuardianApplicationResource id={id} page={page}>
+    <GuardianApplicationResource id={id} listHref={listHref}>
       {(application, fetching) => (
         <GuardianApplicationDetail
           application={application}
           fetching={fetching}
           onReview={review}
-          page={page}
+          listHref={listHref}
           userHref={applicantUrl(application.userId)}
         />
       )}
@@ -37,8 +42,7 @@ export function GuardianApplicationDetailPage({ id, page }: { id: number; page: 
 
 interface DetailProps {
   application: Application;
-  page: number;
-  listHref?: string;
+  listHref: string;
   userHref: string;
   fetching?: boolean;
   onReview: (action: ReviewAction) => Promise<ReviewFailure | null>;
@@ -46,8 +50,7 @@ interface DetailProps {
 
 export function GuardianApplicationDetail({
   application,
-  page,
-  listHref = applicationListUrl(page),
+  listHref,
   userHref,
   fetching,
   onReview,
@@ -60,7 +63,7 @@ export function GuardianApplicationDetail({
     application;
   const { showActions, role, guardianLabel } = applicationState(application);
   const previous = previousCountLabel(previousApplications.length);
-  if (missing) return <GuardianApplicationNotFound page={page} listHref={listHref} />;
+  if (missing) return <GuardianApplicationNotFound listHref={listHref} />;
 
   async function review(action: ReviewAction) {
     if (lockedRef.current || fetching || !showActions) return;
@@ -115,6 +118,10 @@ export function GuardianApplicationDetail({
                   {nickname ?? '-'}
                 </Link>
               </dd>
+            </div>
+            <div className={styles.infoRow}>
+              <dt className={styles.label}>로그인 수단</dt>
+              <dd>{providerLabel(application.provider)}</dd>
             </div>
             <div className={styles.infoRow}>
               <dt className={styles.label}>현재 역할</dt>

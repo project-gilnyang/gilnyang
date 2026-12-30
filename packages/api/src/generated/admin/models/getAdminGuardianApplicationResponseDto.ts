@@ -19,11 +19,16 @@ export interface GetAdminGuardianApplicationResponseDto {
   nickname: string | null;
   /** 신청 일시 (KST) */
   createdAt: string;
-  /** 신청자가 현재 수호집사인지 여부. 표시 여부는 팀 결정 전, 승인 가능 여부는 D 함수가 판단 */
+  /** 신청자가 현재 수호집사인지 여부. 목록에서는 심사 중인 신청에만 표시, 승인 가능 여부는 D 함수가 판단 */
   isAlreadyGuardian: boolean;
   /** 심사 중 · 승인 · 반려 */
   status: GetAdminGuardianApplicationResponseDtoStatus;
   intro: string;
+  /**
+     * 신청자 로그인 수단
+     * @nullable
+     */
+  provider: string | null;
   /**
      * 처리 일시 (KST)
      * @nullable

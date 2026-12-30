@@ -12,14 +12,18 @@ import { GuardianApplicationList } from '@/features/guardian-applications/compon
 import { GuardianApplicationDetail } from '@/features/guardian-applications/components/GuardianApplicationDetailPage';
 import { GuardianApplicationNotFound } from '@/features/guardian-applications/components/GuardianApplicationNotFound';
 import { GuardianApplicationLoading } from '@/features/guardian-applications/components/GuardianApplicationResource';
-import { parseApplicationPage } from '@/features/guardian-applications/utils/application-params';
+import {
+  parseApplicationParams,
+  applicationQuery,
+  type ListParams,
+} from '@/features/guardian-applications/utils/application-params';
 import {
   reviewFailure,
   type ReviewAction,
 } from '@/features/guardian-applications/utils/application-error';
 
 const path = '/ui-preview/guardian-applications';
-const names = ['연남집사', '길모퉁이집사', '줄리고등어'];
+const names = ['길모퉁이집사', '졸린고등어', '연남집사'];
 function picture(n: number) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="${colors.bg.neutralWeak}"/><text x="300" y="210" font-size="28" text-anchor="middle" fill="${colors.fg.neutralMuted}">증빙 사진 ${n}</text></svg>`;
   return 'data:image/svg+xml,' + encodeURIComponent(svg);
@@ -27,26 +31,53 @@ function picture(n: number) {
 
 function sample(id: number, scenario: string): Application {
   const status =
-    scenario === 'approved' ? 'APPROVED' : scenario === 'rejected' ? 'REJECTED' : 'PENDING';
+    scenario === 'mixed'
+      ? (['PENDING', 'APPROVED', 'REJECTED'] as const)[(id - 1) % 3]
+      : scenario === 'approved'
+        ? 'APPROVED'
+        : scenario === 'rejected'
+          ? 'REJECTED'
+          : 'PENDING';
   const createdAt = new Date(Date.UTC(2026, 10, 26 + id, 5, 2)).toISOString();
   return {
     id,
     userId: id + 100,
-    nickname: names[(id - 1) % names.length],
+    nickname:
+      scenario === 'long'
+        ? '긴닉네임테스트집사님'
+        : scenario === 'special-search'
+          ? ['Cat%집사', 'cat_집사', 'CAT집사'][id - 1]
+          : names[(id - 1) % names.length],
+    provider: scenario === 'providers' ? ['kakao', 'naver', 'dev'][id - 1] : 'kakao',
     createdAt,
     status,
-    reviewedAt: status === 'PENDING' ? null : createdAt,
-    isAlreadyGuardian: scenario === 'guardian' || status === 'APPROVED' || id === 2,
+    reviewedAt:
+      status === 'PENDING' ? null : new Date(Date.UTC(2026, 11, 20 - id, 6)).toISOString(),
+    isAlreadyGuardian:
+      scenario === 'guardian' ||
+      status === 'APPROVED' ||
+      scenario === 'long' ||
+      (scenario === 'mixed' && id === 4),
     intro:
       '연남동 경의선 숲길 쪽에서 2년째 고양이 세 마리 밥을 챙기고 있어요.\n매일 저녁 8시쯤 급식하고, 작년 겨울에는 동네 분들과 TNR도 두 번 진행했어요.',
     neighborhoods:
-      id === 2
-        ? [{ slot: 1, regionName: '망원동' }]
-        : [
-            { slot: 1, regionName: '연남동' },
-            { slot: 2, regionName: '합정동' },
-          ],
-    images: Array.from({ length: id === 2 ? 1 : 5 }, (_, i) => ({
+      scenario === 'long'
+        ? [
+            { slot: 1, regionName: '서울특별시 성동구 성수1가제1동' },
+            { slot: 2, regionName: '서울특별시 성동구 성수2가제3동' },
+          ]
+        : id === 2
+          ? [
+              { slot: 1, regionName: '성수1가1동' },
+              { slot: 2, regionName: '성수2가3동' },
+            ]
+          : id === 1
+            ? [{ slot: 1, regionName: '망원동' }]
+            : [
+                { slot: 1, regionName: '연남동' },
+                { slot: 2, regionName: '합정동' },
+              ],
+    images: Array.from({ length: id === 1 ? 3 : 5 }, (_, i) => ({
       sortOrder: i + 1,
       url: scenario === 'broken-image' && i === 0 ? 'data:image/png;base64,AAAA' : picture(i + 1),
     })),
@@ -94,14 +125,29 @@ export function GuardianApplicationsPreview() {
 function PreviewContent({ scenario }: { scenario: string }) {
   const router = useRouter();
   const params = useSearchParams();
-  const page = parseApplicationPage(params.get('page') ?? undefined);
+  const filters = parseApplicationParams({
+    status: params.get('status') ?? undefined,
+    page: params.get('page') ?? undefined,
+    q:
+      params.get('q') ??
+      (scenario === 'search-empty' && !params.has('view') ? '없는닉네임' : undefined),
+  });
+  const { page, status, q } = filters;
   const [rows, setRows] = useState(() =>
-    Array.from({ length: scenario === 'empty' ? 0 : scenario === 'many' ? 41 : 3 }, (_, i) =>
-      sample(i + 1, scenario),
+    Array.from(
+      {
+        length: scenario === 'empty' ? 0 : scenario === 'many' ? 41 : scenario === 'mixed' ? 9 : 3,
+      },
+      (_, i) => sample(i + 1, scenario),
     ),
   );
-  const listUrl = (next: number) =>
-    `${path}?case=${encodeURIComponent(scenario)}&view=list&page=${next}`;
+  const listUrl = (next: ListParams, detailId?: number) => {
+    const query = applicationQuery(next);
+    query.set('case', scenario);
+    query.set('view', detailId ? 'detail' : 'list');
+    if (detailId) query.set('id', String(detailId));
+    return path + '?' + query.toString();
+  };
   const view = params.get('view');
   const id = Number(params.get('id') ?? 1);
   const selected = rows.find((item) => item.id === id);
@@ -123,7 +169,7 @@ function PreviewContent({ scenario }: { scenario: string }) {
     if (scenario === 'loading') return <GuardianApplicationLoading />;
     if (scenario === 'error') return <ErrorState onRetry={retry} />;
     if (!selected || scenario === 'not-found')
-      return <GuardianApplicationNotFound page={page} listHref={listUrl(page)} />;
+      return <GuardianApplicationNotFound listHref={listUrl(filters)} />;
     async function review(action: ReviewAction) {
       await new Promise((resolve) => setTimeout(resolve, 850));
       if (scenario === 'failed') return reviewFailure(new Error(), action);
@@ -152,6 +198,7 @@ function PreviewContent({ scenario }: { scenario: string }) {
           row.id === id
             ? {
                 ...row,
+                reviewedAt: new Date().toISOString(),
                 status: action === 'approve' ? 'APPROVED' : 'REJECTED',
                 isAlreadyGuardian: row.isAlreadyGuardian || action === 'approve',
               }
@@ -164,26 +211,31 @@ function PreviewContent({ scenario }: { scenario: string }) {
       <GuardianApplicationDetail
         key={id}
         application={selected}
-        page={page}
-        listHref={listUrl(page)}
+        listHref={listUrl(filters)}
         userHref={`#user-${selected.userId}`}
         onReview={review}
       />
     );
   }
-  const pending = rows.filter((row) => row.status === 'PENDING');
+  const pendingCount = rows.filter((row) => row.status === 'PENDING').length;
+  const visible = rows
+    .filter(
+      (row) =>
+        (status === 'ALL' || row.status === status) &&
+        (!q || row.nickname?.toLowerCase().includes(q.toLowerCase())),
+    )
+    .sort((a, b) => {
+      if (status === 'PENDING') return a.createdAt.localeCompare(b.createdAt) || a.id - b.id;
+      if (status === 'ALL') return b.createdAt.localeCompare(a.createdAt) || b.id - a.id;
+      return (b.reviewedAt ?? '').localeCompare(a.reviewedAt ?? '') || b.id - a.id;
+    });
   const offset = (page - 1) * ADMIN_PAGE_SIZE;
   return (
     <GuardianApplicationList
-      page={page}
-      onPageChange={(next) => {
-        if (page > Math.max(1, Math.ceil(pending.length / ADMIN_PAGE_SIZE)))
-          router.replace(listUrl(next));
-        else router.push(listUrl(next));
-      }}
-      detailHref={(id) =>
-        `${path}?case=${encodeURIComponent(scenario)}&view=detail&id=${id}&page=${page}`
-      }
+      params={filters}
+      pendingCount={pendingCount}
+      navigate={(next, method) => router[method](listUrl(next), { scroll: false })}
+      detailHref={(id) => listUrl(filters, id)}
       state={
         scenario === 'loading'
           ? { status: 'loading' }
@@ -192,9 +244,11 @@ function PreviewContent({ scenario }: { scenario: string }) {
             : {
                 status: 'success',
                 fetching: scenario === 'fetching',
-                totalCount: pending.length,
-                rows: pending.slice(offset, offset + ADMIN_PAGE_SIZE).map((row) => ({
+                totalCount: visible.length,
+                rows: visible.slice(offset, offset + ADMIN_PAGE_SIZE).map((row) => ({
                   ...row,
+                  neighborhoods: row.neighborhoods.map((n) => n.regionName),
+                  imageCount: row.images.length,
                   previousApplicationCount: row.previousApplications.length,
                 })),
               }

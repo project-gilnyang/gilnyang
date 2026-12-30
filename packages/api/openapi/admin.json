@@ -668,6 +668,30 @@
         "operationId": "AdminGuardianApplicationsController_list",
         "parameters": [
           {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "PENDING",
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED",
+                "ALL"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "닉네임 부분 검색 (앞뒤 공백 제외 최대 40자)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -707,7 +731,7 @@
             "admin-cookie": []
           }
         ],
-        "summary": "심사 중인 승급 신청 목록 (접수순, 페이지당 20건)",
+        "summary": "승급 신청 상태·닉네임 검색 (심사 중 접수순, 승인·반려 처리일 최신순, 전체 신청일 최신순, 20건)",
         "tags": [
           "GuardianApplications"
         ]
@@ -2030,12 +2054,38 @@
           },
           "isAlreadyGuardian": {
             "type": "boolean",
-            "description": "신청자가 현재 수호집사인지 여부. 표시 여부는 팀 결정 전, 승인 가능 여부는 D 함수가 판단"
+            "description": "신청자가 현재 수호집사인지 여부. 목록에서는 심사 중인 신청에만 표시, 승인 가능 여부는 D 함수가 판단"
           },
           "previousApplicationCount": {
             "type": "number",
             "minimum": 0,
             "description": "현재 신청보다 먼저 제출한 같은 사용자의 신청 수"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "neighborhoods": {
+            "description": "신청 당시 활동 동네 이름 (slot 순)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "imageCount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "증빙 사진 수"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "처리 일시 (KST)"
           }
         },
         "required": [
@@ -2044,7 +2094,11 @@
           "nickname",
           "createdAt",
           "isAlreadyGuardian",
-          "previousApplicationCount"
+          "previousApplicationCount",
+          "status",
+          "neighborhoods",
+          "imageCount",
+          "reviewedAt"
         ]
       },
       "GetAdminGuardianApplicationsResponseDto": {
@@ -2058,12 +2112,17 @@
           },
           "totalCount": {
             "type": "number",
-            "description": "심사 중인 전체 신청 수"
+            "description": "필터와 검색에 맞는 전체 건수"
+          },
+          "pendingCount": {
+            "type": "number",
+            "description": "필터와 검색에 관계없는 전체 심사 대기 건수"
           }
         },
         "required": [
           "items",
-          "totalCount"
+          "totalCount",
+          "pendingCount"
         ]
       },
       "AdminApplicationNeighborhoodDto": {
@@ -2159,7 +2218,7 @@
           },
           "isAlreadyGuardian": {
             "type": "boolean",
-            "description": "신청자가 현재 수호집사인지 여부. 표시 여부는 팀 결정 전, 승인 가능 여부는 D 함수가 판단"
+            "description": "신청자가 현재 수호집사인지 여부. 목록에서는 심사 중인 신청에만 표시, 승인 가능 여부는 D 함수가 판단"
           },
           "status": {
             "type": "string",
@@ -2172,6 +2231,11 @@
           },
           "intro": {
             "type": "string"
+          },
+          "provider": {
+            "type": "string",
+            "nullable": true,
+            "description": "신청자 로그인 수단"
           },
           "reviewedAt": {
             "type": "string",
@@ -2209,6 +2273,7 @@
           "isAlreadyGuardian",
           "status",
           "intro",
+          "provider",
           "reviewedAt",
           "neighborhoods",
           "images",

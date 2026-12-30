@@ -55,7 +55,7 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
 };
 
 /**
- * @summary 심사 중인 승급 신청 목록 (접수순, 페이지당 20건)
+ * @summary 승급 신청 상태·닉네임 검색 (심사 중 접수순, 승인·반려 처리일 최신순, 전체 신청일 최신순, 20건)
  */
 export const getGuardianApplications = (
     params?: GetGuardianApplicationsParams,
@@ -103,7 +103,7 @@ export type GetGuardianApplicationsQueryResult = NonNullable<Awaited<ReturnType<
 export type GetGuardianApplicationsQueryError = ErrorType<ErrorResponseDto>
 
 
-/** @summary 심사 중인 승급 신청 목록 (접수순, 페이지당 20건) */
+/** @summary 승급 신청 상태·닉네임 검색 (심사 중 접수순, 승인·반려 처리일 최신순, 전체 신청일 최신순, 20건) */
 export function useGetGuardianApplications<TData = Awaited<ReturnType<typeof getGuardianApplications>>, TError = ErrorType<ErrorResponseDto>>(
  params: undefined |  GetGuardianApplicationsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuardianApplications>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -114,7 +114,7 @@ export function useGetGuardianApplications<TData = Awaited<ReturnType<typeof get
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getGuardianApplications>>, TError> }
-/** @summary 심사 중인 승급 신청 목록 (접수순, 페이지당 20건) */
+/** @summary 승급 신청 상태·닉네임 검색 (심사 중 접수순, 승인·반려 처리일 최신순, 전체 신청일 최신순, 20건) */
 export function useGetGuardianApplications<TData = Awaited<ReturnType<typeof getGuardianApplications>>, TError = ErrorType<ErrorResponseDto>>(
  params?: GetGuardianApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuardianApplications>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -125,12 +125,12 @@ export function useGetGuardianApplications<TData = Awaited<ReturnType<typeof get
       >, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getGuardianApplications>>, TError> }
-/** @summary 심사 중인 승급 신청 목록 (접수순, 페이지당 20건) */
+/** @summary 승급 신청 상태·닉네임 검색 (심사 중 접수순, 승인·반려 처리일 최신순, 전체 신청일 최신순, 20건) */
 export function useGetGuardianApplications<TData = Awaited<ReturnType<typeof getGuardianApplications>>, TError = ErrorType<ErrorResponseDto>>(
  params?: GetGuardianApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuardianApplications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getGuardianApplications>>, TError> }
-/** @summary 심사 중인 승급 신청 목록 (접수순, 페이지당 20건) */
+/** @summary 승급 신청 상태·닉네임 검색 (심사 중 접수순, 승인·반려 처리일 최신순, 전체 신청일 최신순, 20건) */
 export function useGetGuardianApplications<TData = Awaited<ReturnType<typeof getGuardianApplications>>, TError = ErrorType<ErrorResponseDto>>(
  params?: GetGuardianApplicationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuardianApplications>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient

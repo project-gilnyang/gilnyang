@@ -14,17 +14,42 @@ export const toolbar = style({
   display: 'flex',
   alignItems: 'center',
   minHeight: space.x10,
+  justifyContent: 'space-between',
   marginBottom: space.x4,
 });
-export const count = style({
-  padding: `${space.x2} ${space.x3_5}`,
-  borderRadius: radius.full,
-  border: `1px solid ${color.stroke.brandSolid}`,
-  background: color.bg.brandWeak,
-  color: color.fg.brandContrast,
+export const group = style({ display: 'flex', gap: space.x2 });
+export const dash = style({ color: color.fg.placeholder });
+export const filter = style({
   fontSize: 14,
-  fontWeight: 700,
   lineHeight: '17px',
+  height: 35,
+  borderRadius: radius.full,
+  paddingInline: space.x3_5,
+  border: `1px solid ${color.stroke.neutralWeak}`,
+  background: color.bg.layerDefault,
+  color: color.fg.neutralMuted,
+  fontWeight: 500,
+  cursor: 'pointer',
+  ':hover': { background: color.bg.neutralMuted },
+  selectors: {
+    '&[aria-pressed="true"]': {
+      fontWeight: 700,
+      background: color.bg.brandWeak,
+      borderColor: color.stroke.brandSolid,
+      color: color.fg.brandContrast,
+    },
+  },
+});
+export const search = style({
+  width: 280,
+  height: 40,
+  borderRadius: radius.r2_5,
+  border: `1px solid ${color.stroke.neutralWeak}`,
+  paddingInline: space.x3_5,
+  fontSize: 14,
+  background: color.bg.layerDefault,
+  '::placeholder': { color: color.fg.placeholder },
+  ':focus': { borderColor: color.stroke.neutralContrast },
 });
 export const inline = style({
   display: 'flex',
@@ -67,3 +92,8 @@ export const viewLink = style({
     },
   },
 });
+
+// 1440 기준 나머지 480px을 닉네임 220, 동네 260으로 나눠 창 너비에 맞춰 늘린다.
+globalStyle(`${list} table`, { tableLayout: 'fixed' });
+globalStyle(`${list} thead th:nth-child(2)`, { width: 'calc((100% - 640px) * 11 / 24)' });
+globalStyle(`${list} tbody td:nth-child(3)`, { overflowWrap: 'anywhere' });

@@ -3,39 +3,53 @@
 // 담당 E · A2 목록. 공통 표가 페이지 이동 중 기존 행을 유지하고 조작을 막는다.
 import Link from 'next/link';
 import type { AdminGuardianApplicationItemDto as Item } from '@gilnyang/api/admin';
+import { ADMIN_PAGE_SIZE } from '@gilnyang/ui';
+import { GuardianApplicationsToolbar } from './GuardianApplicationsToolbar';
 import { toKst } from '@gilnyang/shared';
 import { AdminListTable, type AdminColumn, type AdminListState } from '@/components/AdminListTable';
 import { useGuardianApplications } from '../hooks/useGuardianApplications';
-import { applicationDetailUrl } from '../utils/application-params';
-import { applicationState, previousCountLabel } from '../utils/application-status';
+import { applicationDetailUrl, type ListParams, type Navigate } from '../utils/application-params';
+import { listLabels, showGuardianChip } from '../utils/application-status';
 import { ApplicationStatusChip } from './ApplicationStatusChip';
 import * as styles from './GuardianApplicationsPage.css';
 
-export function GuardianApplicationsPage({ page }: { page: number }) {
-  const { state, onPageChange } = useGuardianApplications(page);
+export function GuardianApplicationsPage({ params }: { params: ListParams }) {
+  const list = useGuardianApplications(params);
   return (
     <GuardianApplicationList
-      page={page}
-      state={state}
-      onPageChange={onPageChange}
-      detailHref={(id) => applicationDetailUrl(id, page)}
+      params={params}
+      {...list}
+      detailHref={(id) => applicationDetailUrl(id, params)}
     />
   );
 }
-
 interface ListProps {
-  page: number;
+  params: ListParams;
+  pendingCount?: number;
   state: AdminListState<Item>;
-  onPageChange: (page: number) => void;
+  navigate: Navigate;
   detailHref: (id: number) => string;
 }
 
-export function GuardianApplicationList({ page, state, onPageChange, detailHref }: ListProps) {
+export function GuardianApplicationList({
+  params,
+  pendingCount,
+  state,
+  navigate,
+  detailHref,
+}: ListProps) {
+  const { page } = params;
+  const labels = listLabels(params);
+  function onPageChange(next: number) {
+    if (state.status !== 'success' || state.fetching) return;
+    const last = Math.max(1, Math.ceil(state.totalCount / ADMIN_PAGE_SIZE));
+    navigate({ ...params, page: next }, page > last ? 'replace' : 'push');
+  }
   const columns: AdminColumn<Item>[] = [
     {
       id: 'createdAt',
       header: '신청일',
-      width: 180,
+      width: 140,
       cell: ({ createdAt }) => (
         <time dateTime={createdAt}>{toKst(createdAt).format('YYYY.MM.DD')}</time>
       ),
@@ -43,27 +57,42 @@ export function GuardianApplicationList({ page, state, onPageChange, detailHref 
     {
       id: 'nickname',
       header: '닉네임',
-      cell: ({ nickname, isAlreadyGuardian }) => {
-        const { guardianLabel } = applicationState({ status: 'PENDING', isAlreadyGuardian });
+      cell: (row) => {
         return (
           <div className={styles.inline}>
-            {nickname ?? '-'}
-            {guardianLabel && <span className={styles.chips.guardian}>{guardianLabel}</span>}
+            {row.nickname ?? '-'}
+            {showGuardianChip(row) && <span className={styles.chips.guardian}>이미 수호집사</span>}
           </div>
         );
       },
     },
     {
-      id: 'previousApplicationCount',
-      header: '이전 신청',
-      width: 160,
-      cell: (row) => previousCountLabel(row.previousApplicationCount),
+      id: 'neighborhoods',
+      header: '활동 동네',
+      cell: ({ neighborhoods }) => neighborhoods.join(' · ') || '-',
+    },
+    {
+      id: 'imageCount',
+      header: '증빙 사진',
+      width: 120,
+      cell: ({ imageCount }) => imageCount + '장',
     },
     {
       id: 'status',
       header: '상태',
       width: 140,
-      cell: () => <ApplicationStatusChip status="PENDING" />,
+      cell: ({ status }) => <ApplicationStatusChip status={status} />,
+    },
+    {
+      id: 'reviewedAt',
+      header: '처리일',
+      width: 140,
+      cell: ({ reviewedAt }) =>
+        reviewedAt ? (
+          <time dateTime={reviewedAt}>{toKst(reviewedAt).format('YYYY.MM.DD')}</time>
+        ) : (
+          <span className={styles.dash}>-</span>
+        ),
     },
     {
       id: 'detail',
@@ -89,11 +118,11 @@ export function GuardianApplicationList({ page, state, onPageChange, detailHref 
           Track B · 돌봄 활동 증빙 신청을 확인하고 승인하거나 반려해요.
         </p>
       </header>
-      <div className={styles.toolbar}>
-        {state.status === 'success' && (
-          <span className={styles.count}>심사 중 {state.totalCount.toLocaleString('ko-KR')}</span>
-        )}
-      </div>
+      <GuardianApplicationsToolbar
+        params={params}
+        navigate={navigate}
+        pendingCount={pendingCount}
+      />
       <div className={styles.list}>
         <AdminListTable
           caption="승급 심사"
@@ -102,8 +131,8 @@ export function GuardianApplicationList({ page, state, onPageChange, detailHref 
           getRowId={(row) => String(row.id)}
           page={page}
           onPageChange={onPageChange}
-          emptyMessage="심사 중인 승급 신청이 없어요."
-          formatTotal={() => '먼저 들어온 신청이 위에 있어요.'}
+          emptyMessage={labels.empty}
+          formatTotal={() => labels.order}
         />
       </div>
     </>
