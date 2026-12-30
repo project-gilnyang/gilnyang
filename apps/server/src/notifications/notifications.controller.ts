@@ -20,7 +20,16 @@
 // `UserService.incrementInviteIssued(tx, userId)` | 초대 코드 평생 발급 수 +1 (`CHECK 0..3`) | 없음 | E 초대 코드 발급
 // `UserService.suspend` / `unsuspend(tx, userId)` | 정지 · 해제 | 없음 | A `A3`
 
-import { Controller, Get, Param, ParseIntPipe, Patch, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Header,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { NotificationService } from './notifications.service.js';
 import { MaintenanceGuard } from '../common/guards/maintenance.guard.js';
@@ -42,6 +51,8 @@ export class NotificationsController {
   //GET
   @Get()
   @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
+  // 읽음 상태가 바뀌는 목록이라 예전 응답을 다시 쓰지 않게 해요(2026-12-30)
+  @Header('Cache-Control', 'private, no-store')
   @ApiOperation({ summary: '알림 조회' })
   @ApiOkResponse({ type: GetNotificationsResponseDto })
   async getNotifications(
@@ -54,6 +65,8 @@ export class NotificationsController {
   //GET
   @Get('unread-count')
   @UseGuards(MaintenanceGuard, AuthGuard, SuspendedUserGuard)
+  // 빨간 점 숫자가 뒤로 가기에서 옛 값으로 남지 않게 해요(2026-12-30)
+  @Header('Cache-Control', 'private, no-store')
   @ApiOperation({ summary: '안 읽은 알림 개수' })
   @ApiOkResponse({ type: GetNotificationsUnreadCountResponseDto })
   async getUnreadCount(
