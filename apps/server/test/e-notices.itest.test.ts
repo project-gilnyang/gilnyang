@@ -35,6 +35,7 @@ describe.runIf(process.env.RUN_E_DB_ITEST === '1')('E 공지 (로컬 임시 DB)'
   let adminId: number;
   let userId: number;
   let verified = false;
+  const signedUpAt = new Date('2020-01-01T00:00:00Z');
   const runId = randomUUID();
   const email = `itest-notices-${runId}@example.invalid`;
   const push = { sendNoticePush: vi.fn().mockResolvedValue(undefined) };
@@ -62,6 +63,7 @@ describe.runIf(process.env.RUN_E_DB_ITEST === '1')('E 공지 (로컬 임시 DB)'
       await orm.User.create({
         provider: 'itest-notices',
         socialId: runId,
+        createdAt: signedUpAt,
         nickname: runId.slice(0, 10),
         role: 'BUTLER',
         status: 'ACTIVE',
@@ -100,6 +102,46 @@ describe.runIf(process.env.RUN_E_DB_ITEST === '1')('E 공지 (로컬 임시 DB)'
     expect(await prisma.db.orm.public.Notification.where({ userId }).all()).toHaveLength(0);
   });
 
+  it('가입 시각 전·동일·이후 공지의 미읽음 개수가 모든 페이지에서 A의 집계와 같다', async () => {
+    const orm = prisma.db.orm.public;
+    const counts = new NotificationsRepository(prisma);
+    async function create(offset: number) {
+      const row = await orm.Notice.create({
+        createdByAdminId: adminId,
+        title: '가입 경계',
+        content: '본문',
+        createdAt: new Date(signedUpAt.getTime() + offset),
+      });
+      return row.id;
+    }
+    const before = await create(-1);
+    const same = await create(0);
+    const after = await create(1);
+    async function check(afterRead: boolean) {
+      const flags = new Map<number, boolean>();
+      let cursor: number | undefined;
+      do {
+        const page = await notices.list(userId, { cursor, limit: 2 });
+        for (const item of page.items) flags.set(item.id, item.isRead);
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor !== undefined);
+      expect(flags.get(before)).toBe(true);
+      expect(flags.get(same)).toBe(false);
+      expect(flags.get(after)).toBe(afterRead);
+      expect([...flags.values()].filter((read) => !read)).toHaveLength(
+        await counts.countUnreadNotices(userId),
+      );
+    }
+    await check(false);
+    const reads = () => orm.NoticeRead.where({ userId, noticeId: before }).all();
+    expect(await reads()).toHaveLength(0);
+    await notices.detail(userId, before);
+    expect(await reads()).toHaveLength(1);
+    await check(false);
+    await notices.detail(userId, after);
+    await check(true);
+  });
+
   it('동시에 두 번 열어도 최초 읽음만 남고 A의 미확인 공지 수가 하나 줄어든다', async () => {
     const { id } = await admin.create(adminId, { title: '읽음', content: '개별 읽음' });
     const counts = new NotificationsRepository(prisma);
@@ -117,6 +159,7 @@ describe.runIf(process.env.RUN_E_DB_ITEST === '1')('E 공지 (로컬 임시 DB)'
     const other = await prisma.db.orm.public.User.create({
       provider: 'itest-notices',
       socialId: randomUUID(),
+      createdAt: signedUpAt,
       nickname: randomUUID().slice(0, 10),
       role: 'BUTLER',
       status: 'ACTIVE',
