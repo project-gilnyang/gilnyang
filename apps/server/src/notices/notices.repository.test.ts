@@ -26,6 +26,26 @@ function setup() {
 }
 
 describe('공지 조회와 읽음 기록', () => {
+  it('목록은 한 번의 조회에서 가입 전 공지 또는 내 읽음 기록만 읽음으로 판정한다', async () => {
+    const sql = vi.fn((parts: TemplateStringsArray, ...values: number[]) => ({
+      returnsRow: () => ({ build: () => ({ text: parts.join('?').replace(/\s+/g, ' '), values }) }),
+    }));
+    const query = vi.fn((_plan: { text: string; values: number[] }) => ({
+      toArray: async () => [],
+    }));
+    const repository = new NoticesRepository({
+      db: { raw: { sql }, query },
+    } as unknown as PrismaService);
+    await repository.list(7, 30, 20);
+    expect(query).toHaveBeenCalledOnce();
+    const [{ text, values }] = query.mock.calls[0];
+    expect(text).toContain('JOIN users u ON u.id = ?');
+    expect(text).toContain('n.created_at < u.created_at OR EXISTS');
+    expect(text).toContain('r.user_id = u.id AND r.notice_id = n.id');
+    expect(text).toContain('n.deleted_at IS NULL AND n.id <= ? ORDER BY n.id DESC LIMIT ?');
+    expect(values).toEqual([7, 29, 21]);
+  });
+
   it('사용자와 게시 중인 공지를 잠근 뒤 복합 키 충돌은 무시하고 본문을 돌려준다', async () => {
     const { repository, user, notice, insert } = setup();
     insert.mockResolvedValueOnce(0);

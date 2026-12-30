@@ -329,7 +329,7 @@ flowchart LR
 | 위치        | A의 알림함 `MY9` 안 `공지` 탭. E는 **목록 컴포넌트 · 상세 페이지**를 만들어 A에게 제공                                                |
 | 공지 목록   | 제목 + 게시일(`2026.11.27` 형식)만                                                                                                    |
 | 공지 상세   | 텍스트. 본문 속 주소는 자동 링크(새 탭) — `linkify-react`, HTML을 직접 넣지 않음                                                      |
-| 읽음        | 상세를 열면 `notice_reads`에 기록                                                                                                     |
+| 읽음        | 가입 이후 공지만 미읽음으로 셈 (2026-12-29 A 결정, `notices.created_at >= users.created_at`). 상세를 열면 `notice_reads`에 기록       |
 | 빨간 점     | A의 `unread-count`가 `notices` · `notice_reads`를 직접 `SELECT`로 읽어 합산(E 서비스를 부르지 않음, 00 §6.5) (E는 읽음 기록만 정확히) |
 | 삭제된 공지 | 목록에서 사라짐. 링크 · 예전 알림으로 들어오면 `㉟`                                                                                   |
 | 공지 알림   | `notifications`(활동 탭)에 **넣지 않아요**. 웹 푸시만                                                                                 |

@@ -13,9 +13,12 @@ export class NoticesRepository {
     const lastId = cursor === undefined ? 2147483647 : cursor - 1;
     const plan = this.prisma.db.raw.sql`
       SELECT n.id, n.title, n.created_at AS "createdAt",
-             EXISTS (SELECT 1 FROM notice_reads r
-                     WHERE r.user_id = ${userId} AND r.notice_id = n.id) AS "isRead"
+             (n.created_at < u.created_at OR EXISTS (
+               SELECT 1 FROM notice_reads r
+               WHERE r.user_id = u.id AND r.notice_id = n.id
+             )) AS "isRead"
       FROM notices n
+      JOIN users u ON u.id = ${userId}
       WHERE n.deleted_at IS NULL AND n.id <= ${lastId}
       ORDER BY n.id DESC
       LIMIT ${limit + 1}
