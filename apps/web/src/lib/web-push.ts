@@ -7,7 +7,8 @@
 // 📚 근거 — 정책 01 §6.6(지원 확인 → 권한 → 구독), §6.7(로그아웃 때 이 브라우저의 구독 삭제)
 // ══════════════════════════════════════════════════════════════
 //
-// 브라우저 기능(`navigator.serviceWorker`·`PushManager`·`Notification`)을 직접 부르는 함수만 모아 뒀어요.
+// 브라우저의 내장된 기능(`navigator.serviceWorker`·`PushManager`·`Notification`)을
+// 직접 부르는 함수만 모아 뒀어요.
 // 화면·훅은 여기 함수만 부르면 돼요. 모든 함수는 브라우저에서만 호출해요(서버 렌더링 중에는 부르지 않아요).
 
 export const SERVICE_WORKER_PATH = '/sw.js';
@@ -66,7 +67,7 @@ export function toSubscriptionPayload(
   return { endpoint: json.endpoint, p256dh, auth };
 }
 
-/** `/sw.js`를 등록하고 사용할 준비가 될 때까지 기다려요. 이미 등록돼 있으면 그대로 돌려줘요. */
+/** `/sw.js`를 브라우저에 등록하고 사용할 준비가 될 때까지 기다려요. 이미 등록돼 있으면 그대로 돌려줘요. */
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration> {
   await navigator.serviceWorker.register(SERVICE_WORKER_PATH);
   return navigator.serviceWorker.ready;
