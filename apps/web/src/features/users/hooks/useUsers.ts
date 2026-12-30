@@ -55,7 +55,7 @@ export function useMyHome() {
     me,
     hasUnread: (unread.data?.totalCount ?? 0) > 0,
     logout: async () => {
-      await logoutMutation.mutateAsync();
+      await logoutMutation.mutateAsync({}); // body는 선택이에요. 웹 푸시 endpoint는 MY11 작업 때 함께 보내요.
       finishLeaving();
     },
     withdraw: async () => {

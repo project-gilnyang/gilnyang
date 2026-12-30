@@ -16,5 +16,9 @@ export const PostAuthRefreshResponse = zod.void()
 /**
  * @summary 로그아웃 (쿠키 2개 삭제)
  */
+export const PostAuthLogoutBody = zod.object({
+  "endpoint": zod.string().optional().describe('이 브라우저의 웹 푸시 주소. 있으면 그 구독 1개를 지워요')
+})
+
 export const PostAuthLogoutResponse = zod.void()
 

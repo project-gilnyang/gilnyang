@@ -16,11 +16,12 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  ErrorResponseDto
+  ErrorResponseDto,
+  PostAuthLogoutRequest
 } from '../../models';
 
 import { customInstance } from '../../../../client/axios-instance';
-import type { ErrorType } from '../../../../client/axios-instance';
+import type { ErrorType , BodyType } from '../../../../client/axios-instance';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
@@ -94,13 +95,15 @@ export const usePostAuthRefresh = <TError = ErrorType<ErrorResponseDto>,
  * @summary 로그아웃 (쿠키 2개 삭제)
  */
 export const postAuthLogout = (
-
+    postAuthLogoutRequest?: BodyType<PostAuthLogoutRequest>,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
 ) => {
 
 
       return customInstance<void>(
-      {url: `/api/v1/auth/logout`, method: 'POST', signal
+      {url: `/api/v1/auth/logout`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: postAuthLogoutRequest, signal
     },
       options);
     }
@@ -111,8 +114,8 @@ export const postAuthLogout = (
 export const getPostAuthLogoutMutationKey = () => ['postAuthLogout'] as const;
 
 export const getPostAuthLogoutMutationOptions = <TError = ErrorType<ErrorResponseDto>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthLogout>>, TError,void, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof postAuthLogout>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthLogout>>, TError,PostAuthLogoutMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof postAuthLogout>>, TError,PostAuthLogoutMutationVariables, TContext> => {
 
 const mutationKey = getPostAuthLogoutMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -124,10 +127,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postAuthLogout>>, void> = () => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postAuthLogout>>, PostAuthLogoutMutationVariables> = (props) => {
+          const {data} = props ?? {};
 
-
-          return  postAuthLogout(requestOptions)
+          return  postAuthLogout(data,requestOptions)
         }
 
 
@@ -138,17 +141,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type PostAuthLogoutMutationResult = NonNullable<Awaited<ReturnType<typeof postAuthLogout>>>
-
+    export type PostAuthLogoutMutationBody = BodyType<PostAuthLogoutRequest> | undefined
     export type PostAuthLogoutMutationError = ErrorType<ErrorResponseDto>
-
+    export type PostAuthLogoutMutationVariables = {data?: BodyType<PostAuthLogoutRequest>}
 
     /** @summary 로그아웃 (쿠키 2개 삭제) */
 export const usePostAuthLogout = <TError = ErrorType<ErrorResponseDto>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthLogout>>, TError,void, TContext>, request?: SecondParameter<typeof customInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postAuthLogout>>, TError,PostAuthLogoutMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof postAuthLogout>>,
         TError,
-        void,
+        PostAuthLogoutMutationVariables,
         TContext
       > => {
       return useMutation(getPostAuthLogoutMutationOptions(options), queryClient);

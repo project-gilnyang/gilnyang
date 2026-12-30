@@ -75,7 +75,7 @@ export function useSuspended(): UseSuspendedResult {
     isLoggingOut: isLogoutPending || isLogoutSuccess,
     logout: () => {
       if (isLogoutPending || isLogoutSuccess) return;
-      mutate();
+      mutate({}); // 로그아웃 body는 선택이에요. 웹 푸시 endpoint는 MY11(알림 설정) 작업 때 함께 보내요.
     },
   };
 }
