@@ -3,6 +3,7 @@
 // 📍 이 파일: apps/server/src/app.module.ts
 // 🔨 상태: 기본 뼈대 작성(2026-12-15) — 주소 앞부분 구조와 헬스 체크만 연결했어요.
 //          도메인 모듈은 각 담당자가 구현한 뒤 아래 목록에 추가해요.
+//          업로드 정리 Cron 모듈(주소 없음) 등록(2026-12-31, D).
 // 🔗 협력 및 연결 — main.ts, health/health.module.ts, 각 도메인 *.module.ts.
 // 📚 근거 — 00 §5~7, 06 §1.1·§1.6, 08 §7.
 // ══════════════════════════════════════════════════════════════
@@ -60,6 +61,7 @@ import { AdminInviteCodesModule } from './admin/invite-codes/invite-codes.module
 import { AdminGuardianApplicationsModule } from './admin/guardian-applications/guardian-applications.module.js';
 import { AdminNoticesModule } from './admin/notices/notices.module.js';
 import { WebPushModule } from './web-push/web-push.module.js';
+import { StorageCleanupModule } from './storage-cleanup/storage-cleanup.module.js';
 
 /**
  * 사용자 앱 API 모듈 (`gilnyang.com/api/v1/*`, 06 §2).
@@ -146,6 +148,9 @@ export const SWAGGER_MODULES = {
     ...DEV_USER_MODULES, // 개발용: 운영에서는 빈 배열
     ...ADMIN_API_MODULES,
     ...DEV_ADMIN_MODULES, // 개발용: 운영에서는 빈 배열
+    // ── 업로드 정리 Cron (주소 없음, 운영에서만 실행 — storage-cleanup.scheduler.ts)
+    //    API 모듈 뒤에 둬요. 앞에 두면 Swagger 경로 순서가 바뀌어 생성물이 불필요하게 달라져요.
+    StorageCleanupModule,
     RouterModule.register([
       { path: 'api/v1', children: [...USER_API_MODULES, ...DEV_USER_MODULES] },
       { path: 'api/admin/v1', children: [...ADMIN_API_MODULES, ...DEV_ADMIN_MODULES] },
