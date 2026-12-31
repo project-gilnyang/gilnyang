@@ -35,6 +35,9 @@
 
 ## 현재 진행 상태
 
+- **2026-12-30 운영 배포** 컨테이너 교체 후 nginx(proxy)가 이전 web·admin 주소를 참조해 `/healthz` 확인이 실패했다. Session Manager로 proxy를 재시작해 복구했고, 재발 방지를 위해 `infra/scripts/deploy.sh`에 `restart proxy`를 추가했다(#241).
+- **2026-12-31 사용자 확인** PR CI 동작과 `main` 보호 규칙 추가(PR 필수·강제 push 금지·삭제 금지)를 확인했다. 운영 배포·HTTPS·로그인·PostGIS·지도 동작, SSM 비밀값 사용·Git 내 키 없음·AWS 예산 알림 1개 활성도 확인했다.
+
 - Figma Button/CTA·Loading(999:868)은 로딩 배경 #FFB894지만 theme에 해당 토큰이 없고 정책 05 §3.1(새 색 없음)에 따라 기존 배경 유지 (2026-12-30 사용자 결정). 스피너 20px·흰색은 Figma와 같음
 
 - **공지 목록 읽음 기준(2026-12-30, E)** 2026-12-29 A 결정에 따라 사용자 공지 목록의 `isRead`를 `countUnreadNotices`에 맞췄다. 가입 전 공지는 읽음으로 표시하며 가입 시각과 같거나 이후에 게시된 공지는 본인의 읽음 기록이 없을 때만 미읽음이다. 목록은 한 번에 조회하며 가입 전 공지도 상세를 열면 기존대로 읽음 기록을 남긴다.
@@ -190,6 +193,8 @@
 STEP 01의 승인 순서는 버전 설치·합의, Git/Docker 설치, 호환성 분석, 버전 관리, 루트 manifest, Workspace, Turbo, 공통 도구 설치, Git 초기화·원격 연결, 공통 설정 실행 검증이다. STEP 02 공통 설정 순서는 TypeScript, ESLint, Prettier, Prettier ignore, EditorConfig, 환경변수 예시, Git ignore, VS Code 설정이다. 실제 완료 상태는 위 현재 진행 상태와 통합 가이드를 기준으로 한다.
 
 ## 보류 및 금지 사항
+
+- **E 후속** CODEOWNERS 실제 GitHub 계정으로 작성 필요(08 §8.2.1). 현재 주석만 있다.
 
 - 앱·기능별 미확정 기술은 승인 전 확정하지 않는다. Prisma 버전 변경은 별도 승인을 받는다.
 - 운영 DB에는 `prisma db migrate`만 사용한다. `prisma db update`와 DB 초기화·삭제는 운영 DB에 사용하지 않는다(Prisma 8 문서의 운영 규칙).
