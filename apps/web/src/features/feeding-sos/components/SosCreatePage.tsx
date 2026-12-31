@@ -6,11 +6,13 @@
 // 🔨 상태: 구현(2026-12-22) — 날짜 칩 · 날짜 시트(⑫) · 시간대 칩(지난 시간대 비활성) · 메모 10~200자 · 전송 → ⑮.
 //    대상 밥자리 카드는 C 밥자리 상세로 사진 · 별칭 · 상세 주소를 채워요. 404면 ㉟, 불러오는 중 · 그 밖의 실패면 회색 자리
 //    (2026-12-30 사용자 결정: 카드 실패는 정책 00 §4.3의 ㊽ 대신 회색 자리, 정책 미개정).
+//    밥자리 상세의 view가 OWNER_NO_SOS가 아니거나(삭제 · 숨김 · 진행 중 SOS · 남의 것) 전송이 404 · 403이면
+//    스낵바 `지금은 SOS를 요청할 수 없는 밥자리예요.` + 밥자리 상세로 이동(2026-12-31 사용자 결정, 정책 미개정).
 // 📚 정책 04 §6.6 · Figma `⑪` 84:2 · `⑪-2` 216:322 · `⑫` 84:84 · `⑭` 84:43 · `⑮` 86:2 · 메모 252:373
 //
 // POST /api/v1/feeding-spots/:spotId/sos | 가드 M, A, G, S | SOS 작성
 // ══════════════════════════════════════════════════════════════
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import Image from 'next/image';
 import { notFound, useRouter } from 'next/navigation';
 import { XMarkIcon } from '@heroicons/react/24/outline';
@@ -22,7 +24,7 @@ import { BottomSheet, Button, SafeImage } from '@gilnyang/ui';
 import { MonthCalendar } from '@/components/MonthCalendar';
 
 import { extractApiStatus } from '../api-error';
-import { useCreateSos, useSosTargetSpot } from '../hooks/useFeedingSos';
+import { useCreateSos, useSosTargetSpot, useSosUnavailableRedirect } from '../hooks/useFeedingSos';
 import {
   formatMonthDay,
   formatMonthDayWeekday,
@@ -71,13 +73,23 @@ function SosCreateForm({ spotId, onClose, onCreated }: SosCreateFormProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [pendingDate, setPendingDate] = useState<string | null>(null);
 
+  const leaveUnavailable = useSosUnavailableRedirect(spotId);
   const { submit, isPending } = useCreateSos(spotId, {
     onCreated,
     onDateOutOfRange: () => {
       setToday(todayKst());
       setTargetDate(null);
     },
+    onUnavailable: leaveUnavailable,
   });
+
+  // 상세의 `부재 중 급식 SOS 요청하기`가 보이는 조건(OWNER_NO_SOS)이 아니면 작성할 수 없어요.
+  // 삭제한 내 밥자리는 view가 null이에요. 카드와 같은 캐시라 요청은 한 번이에요.
+  const { data: spot } = useSosTargetSpot(spotId);
+  const spotView = spot?.view;
+  useEffect(() => {
+    if (spot !== undefined && spotView !== 'OWNER_NO_SOS') leaveUnavailable();
+  }, [spot, spotView, leaveUnavailable]);
 
   const tomorrow = nextDay(today);
   const range = sosDateRange(today);
