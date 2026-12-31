@@ -10,8 +10,21 @@ import type { Metadata } from 'next';
 
 import { MapPage } from '@/features/map';
 
+const description =
+  '길에서 만난 고양이를 사진으로 기록해 나만의 도감 카드를 만들고, 동네 밥자리와 급식 SOS로 이웃과 함께 돌보는 서비스예요.';
+
 // 검색 노출 허용(정책 05 §6.4 · 07): 루트 layout의 기본 noindex를 이 페이지만 덮어쓴다(E 추가).
 export const metadata: Metadata = {
+  description,
+  openGraph: {
+    type: 'website',
+    siteName: '길냥',
+    locale: 'ko_KR',
+    url: '/',
+    title: '길냥',
+    description,
+  },
+  twitter: { card: 'summary_large_image', title: '길냥', description },
   robots: { index: true, follow: true },
   // 루트 layout의 metadataBase 기준 절대 주소가 된다.
   alternates: { canonical: '/' },

@@ -21,9 +21,14 @@ import { AppProviders } from '@/providers/AppProviders';
 // 사이트 주소(NEXT_PUBLIC_SITE_URL)는 robots·sitemap과 같은 확인 로직을 쓴다.
 import { metadataBase } from '@/lib/site-url';
 
+// 고양이 상세가 홈 공유 정보를 물려받지 않도록 openGraph·twitter는 홈에만 둔다.
+// 다른 화면이 정한 제목을 바꾸지 않도록 title.template도 사용하지 않는다.
 export const metadata: Metadata = {
   metadataBase,
   title: '길냥',
+  applicationName: '길냥',
+  description:
+    '길에서 만난 고양이를 사진으로 기록해 나만의 도감 카드를 만들고, 동네 밥자리와 급식 SOS로 이웃과 함께 돌보는 서비스예요.',
   robots: { index: false, follow: false }, // 검색 노출 기본값 noindex (정책 05)
 };
 
