@@ -3,7 +3,7 @@
 # ══════════════════════════════════════════════════════════════
 # 👤 담당: E — 배포 전 확인 및 SSM
 # 📍 이 파일: infra/scripts/deploy.sh
-# 🔨 상태: 구현 전 상세 가이드 — 아래 순서대로 구현해 주세요.
+# 🔨 상태: 구현 완료(2026-12-14, CD 첫 배포). 2026-12-31 4단계 뒤 proxy 재시작 추가 — 컨테이너를 새로 만들면 nginx가 예전 컨테이너 주소를 계속 써서 502가 나는 문제.
 # ══════════════════════════════════════════════════════════════
 #
 # 🧭 이 파일이 하는 일 — 배포 전 확인 및 SSM.
@@ -100,6 +100,7 @@ aws ecr get-login-password | docker login --username AWS --password-stdin "$ECR"
 
 log "4/5 교체 (migrate 1회 → server · web · admin · proxy)"
 "${COMPOSE[@]}" up -d --no-build --remove-orphans
+"${COMPOSE[@]}" restart proxy
 
 log "5/5 헬스 체크"
 bash infra/scripts/health-check.sh
