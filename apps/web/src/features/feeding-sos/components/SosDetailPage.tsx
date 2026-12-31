@@ -5,6 +5,7 @@
 // 📍 이 파일: apps/web/src/features/feeding-sos/components/SosDetailPage.tsx
 // 🔨 상태: 구현(2026-12-22) — 보는 사람(viewerRole) · 상태별 화면, 확인 모달 ⑯ · ⑯-1 · ⑲-1 · ⑳-1, ㉑ 안내 모달. 로딩은 공용 Skeleton(㊻ 패턴) · 밥자리 사진은 SafeImage · 오류는 Figma ㊽ 문구(2026-12-23). 확인 모달 로딩 문구 `처리 중...`(2026-12-28, 시안 담당 확인). 동작 중 SOS_ENDED면 보던 화면을 ㉑-1 마감 모양으로(2026-12-28 사용자 결정).
 //    요청자가 끝난 SOS를 열면 밥자리 상세 ⑥으로 보내요(정책 04 §6.11). 404는 ㉟(not-found).
+//    `<`는 기록이 없으면(푸시로 새 창 · 주소 직접 입력) 밥자리 상세, 밥자리를 볼 수 없거나 모르면 홈으로(2026-12-31, 다른 화면과 같은 방식).
 // 📚 정책 04 §6.7 ~ §6.11 · Figma 메모 252:373
 // ══════════════════════════════════════════════════════════════
 import { useEffect } from 'react';
@@ -46,7 +47,12 @@ export function SosDetailPage({ sosId }: SosDetailPageProps) {
   // 볼 수 없거나 없는 SOS → ㉟
   if (error && extractApiStatus(error) === 404) notFound();
 
-  const goBack = () => router.back();
+  // 다른 화면과 같은 방식: 기록이 있으면 뒤로, 없으면(푸시로 새 창 · 주소 직접 입력) 대체 화면으로 바꿔요.
+  // 숨김 · 삭제된 밥자리는 상세가 ㉟라 홈으로 보내요.
+  const goBack = () => {
+    if (window.history.length > 1) router.back();
+    else router.replace(sos?.spot.state === 'VISIBLE' ? `/feeding-spots/${sos.spot.id}` : '/');
+  };
 
   if (isPending || requesterEnded) {
     return (

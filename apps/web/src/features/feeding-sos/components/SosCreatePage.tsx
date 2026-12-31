@@ -8,6 +8,7 @@
 //    (2026-12-30 사용자 결정: 카드 실패는 정책 00 §4.3의 ㊽ 대신 회색 자리, 정책 미개정).
 //    밥자리 상세의 view가 OWNER_NO_SOS가 아니거나(삭제 · 숨김 · 진행 중 SOS · 남의 것) 전송이 404 · 403이면
 //    스낵바 `지금은 SOS를 요청할 수 없는 밥자리예요.` + 밥자리 상세로 이동(2026-12-31 사용자 결정, 정책 미개정).
+//    ✕는 기록이 없으면 밥자리 상세로(2026-12-31, 다른 화면과 같은 방식).
 // 📚 정책 04 §6.6 · Figma `⑪` 84:2 · `⑪-2` 216:322 · `⑫` 84:84 · `⑭` 84:43 · `⑮` 86:2 · 메모 252:373
 //
 // POST /api/v1/feeding-spots/:spotId/sos | 가드 M, A, G, S | SOS 작성
@@ -53,7 +54,11 @@ export function SosCreatePage({ spotId }: SosCreatePageProps) {
     return <SosSentView sos={sent} onConfirm={() => router.replace(`/feeding-spots/${spotId}`)} />;
   }
 
-  return <SosCreateForm spotId={spotId} onClose={() => router.back()} onCreated={setSent} />;
+  // 다른 화면과 같은 방식: 기록이 있으면 뒤로, 없으면(주소 직접 입력) 밥자리 상세로 바꿔요.
+  const close = () =>
+    window.history.length > 1 ? router.back() : router.replace(`/feeding-spots/${spotId}`);
+
+  return <SosCreateForm spotId={spotId} onClose={close} onCreated={setSent} />;
 }
 
 interface SosCreateFormProps {
