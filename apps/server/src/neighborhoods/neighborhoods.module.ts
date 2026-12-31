@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — NestJS DI 연결
 // 📍 이 파일: apps/server/src/neighborhoods/neighborhoods.module.ts
-// 🔨 상태: 서비스·저장소·검색 컨트롤러 등록, NeighborhoodService export. 내 활동 동네 API는 미구현.
+// 🔨 상태: 서비스·저장소·검색 컨트롤러 등록, NeighborhoodService export. 내 활동 동네 API 등록(2026-12-24).
 // 🔗 협력 및 연결 — neighborhoods.controller.ts, neighborhoods.repository.ts, neighborhoods.service.ts. (같은 폴더 후보이며 실제 import는 필요한 것만)
 // 📚 근거 — 00 공통, 03 담당 정책, 06 API, 07 기술, 08 배포, ERD 중 해당 항목.
 //    관련 정책 절: 6.12 동네 검색 `NeighborhoodSearch` (1~3주차에 먼저 — D가 기다림)

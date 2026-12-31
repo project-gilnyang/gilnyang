@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — 화면 조합
 // 📍 이 파일: apps/web/src/features/map/components/CatOverlay.tsx
-// 🔨 상태: 1단계 구현 (핀 · 목록 줄 → ④ 고양이 카드 오버레이). 브라우저 확인 전.
+// 🔨 상태: 1단계 구현 (핀 · 목록 줄 → ④ 고양이 카드 오버레이). 브라우저 확인(2026-12-22).
 // 🔗 협력 및 연결 — MapPage.tsx가 사용. B의 CatCard(@gilnyang/cat-card) · CareToggle(features/cats, 수정하지 않음),
 //   useGetCatsCatId(@gilnyang/api/user, 자동 생성).
 // 📚 근거 — 03 §6.3 카드 오버레이, Figma ④ `48:2`.

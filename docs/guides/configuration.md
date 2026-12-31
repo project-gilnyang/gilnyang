@@ -788,7 +788,7 @@ A 담당 사용자 요청, Claude 작성·시험. 서버는 브랜치 `feat/me-p
 **SOS 확인:** 코드는 바꾸지 않았다. 로컬 서버·웹·어드민과 공용 개발 DB(SSM 터널)에서 시험 계정 2개(작성자·수락자)와 시험 밥자리 2곳을 만들어 확인했고, 고칠 문제는 찾지 못했다.
 
 - **확인:** 상세의 SOS 없음·열림·수락·완료 상태 버튼, 완료와 완료 취소, 열린 상태의 위치 잠금(화면과 400 `SPOT_LOCATION_LOCKED`), 근처 수호집사의 `SOS_CREATED` 알림, `nearby`의 `hasOpenSos`(열림이면 `true`, 수락하면 `false`), 수락된 SOS가 있는 밥자리의 숨김(`ADMIN_ACTION`, `㊱-1`)·숨김 풀기와 삭제(`SPOT_DELETED`, `㊱`, `㉞`), 각 알림.
-- **미검증:** `NEIGHBOR_OTHER` 화면, 홈 지도의 `🚨` 핀 표시(API 값만 확인), 수락자 없이 열린 SOS의 숨김·삭제, 삭제 스낵바, 시안 눈 비교, 모바일 Safari.
+- **미검증:** `NEIGHBOR_OTHER` 화면, 수락자 없이 열린 SOS의 숨김·삭제, 삭제 스낵바, 시안 눈 비교, 모바일 Safari.
 - **공용 DB에 남긴 것:** 시험 밥자리 2곳은 삭제 처리했다. 마감된 SOS 2건, 시험 계정의 알림, 시험 사진 2장은 남아 있다.
 
 **거리 계산 테스트:** `packages/map`에 `vitest 5.1.2`·`vite 8.4.2`를 설치하고 `test` script를 추가했다(`packages/shared`와 같은 버전). `LocationPicker/distance.test.ts` 10개가 통과한다. 서버(PostGIS) 거리 계산과의 경계 차이는 다루지 않는다.

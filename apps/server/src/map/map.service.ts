@@ -1,7 +1,7 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: C — 비즈니스 정책
 // 📍 이 파일: apps/server/src/map/map.service.ts
-// 🔨 상태: 구현(2026-12-21) — GET /map/pins, GET /map/cats(목록 요약). 단위 테스트 · 실 DB 확인 전. 밥자리 핀은 feeding-spots/nearby가 맡는다.
+// 🔨 상태: 구현(2026-12-21) — GET /map/pins, GET /map/cats(목록 요약). 단위 테스트 있음 · 홈 지도 핀 표시 확인(2026-12-22). 밥자리 핀은 feeding-spots/nearby가 맡는다.
 // 🔗 협력 및 연결 — map.controller.ts, map.repository.ts, cats/cats.service.ts(publicFilter), cats/cat-location.ts(위치 흐리기).
 // 📚 근거 — 03 §6.2·§8.1. (/map/cats는 정책 03 미반영 — 사용자 결정: 화면 중심 거리순 · 최대 20마리, B와 합의)
 //
