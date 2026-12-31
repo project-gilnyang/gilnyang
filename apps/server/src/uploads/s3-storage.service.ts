@@ -1,8 +1,8 @@
 // ══════════════════════════════════════════════════════════════
 // 👤 담당: B — S3 공개/비공개 버킷 저장·삭제·서명 URL 생성 인프라
 // 📍 이 파일: apps/server/src/uploads/s3-storage.service.ts
-// 🔨 상태: 구현 완료 — 단위 테스트 검증, 실제 AWS S3 연동은 배포/SSM 환경변수 연결 후 검증.
-// 🔗 협력 및 연결 — image-url.service.ts, uploads.service.ts, cat-analyses/, Cron ④.
+// 🔨 상태: 구현 완료 — 단위 테스트 검증, 실제 AWS S3 연동은 배포/SSM 환경변수 연결 후 검증. 목록 한 쪽 조회 listObjectsPage 추가(2026-12-31, D 업로드 정리 Cron이 사용).
+// 🔗 협력 및 연결 — image-url.service.ts, uploads.service.ts, cat-analyses/, Cron ④, storage-cleanup/.
 // 📚 근거 — 02 §6.1·§6.4·§10, 08 §4, apps/server/.env.example.
 // ══════════════════════════════════════════════════════════════
 
@@ -27,6 +27,18 @@ export interface S3UploadInput {
 }
 
 const S3_DELETE_BATCH_SIZE = 1000;
+
+/** 목록 조회로 받은 파일 하나: 키와 올린 시각(S3 LastModified). */
+export interface S3ListedObject {
+  key: string;
+  lastModified: Date;
+}
+
+/** 목록 한 쪽(최대 1,000개). nextToken이 있으면 다음 쪽이 있어요. */
+export interface S3ObjectPage {
+  objects: S3ListedObject[];
+  nextToken?: string;
+}
 
 /**
  * S3 공개/비공개 버킷 접근 계층.
@@ -144,6 +156,43 @@ export class S3StorageService {
     } while (continuationToken); //책갈피가 있으면 진행, 없으면 끝
 
     return failedKeys;
+  }
+
+  /**
+   * 접두사 아래 파일 목록을 **한 쪽(최대 1,000개)** 만 돌려준다(D 업로드 정리 Cron이 사용).
+   * 다음 쪽을 보려면 받은 nextToken을 continuationToken으로 다시 넘긴다.
+   * - deleteByPrefix와 같은 이유로 `/`로 끝나는 접두사만 받는다.
+   * - 키나 올린 시각이 없는 항목은 뺀다(정리 대상인지 판단할 수 없어서).
+   * - `s3:ListBucket` 권한이 필요하다. 오류는 그대로 던진다(호출하는 쪽이 처리).
+   */
+  async listObjectsPage(
+    visibility: BucketVisibility,
+    prefix: string,
+    continuationToken?: string,
+  ): Promise<S3ObjectPage> {
+    if (!prefix.endsWith('/') || prefix.length < 2) {
+      throw new Error('listObjectsPage의 prefix는 "폴더/" 모양이어야 해요.');
+    }
+
+    const listed = await this.client.send(
+      new ListObjectsV2Command({
+        Bucket: this.getBucketName(visibility),
+        Prefix: prefix,
+        ContinuationToken: continuationToken,
+      }),
+    );
+
+    const objects = (listed.Contents ?? []).flatMap((object) =>
+      object.Key && object.LastModified
+        ? [{ key: object.Key, lastModified: object.LastModified }]
+        : [],
+    );
+    return {
+      objects,
+      ...(listed.IsTruncated && listed.NextContinuationToken
+        ? { nextToken: listed.NextContinuationToken }
+        : {}),
+    };
   }
 
   async getPresignedGetUrl(key: string, expiresInSeconds: number): Promise<string> {
