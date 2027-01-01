@@ -45,6 +45,14 @@ export const envSchema = z
     KAKAO_REDIRECT_URI: z.url(),
     // 동네 검색용. 없어도 서버는 켜지고 검색만 503
     KAKAO_REST_API_KEY: z.string().trim().optional(),
+    // 어드민 접속기록(D21)을 보낼 CloudWatch 로그 그룹 이름. 운영 `/gilnyang/prod/admin-access`.
+    // - 운영(production)에서는 필수예요(아래 refine). 빠지면 접속기록이 조용히 안 남으므로 서버가 시작하지 않아요.
+    // - 개발·테스트에서는 없어도 돼요. 없으면 AWS로 보내지 않고 콘솔(일반 로그)로만 출력해요.
+    // - `.env.example`처럼 값을 비워 둔 줄(`ADMIN_ACCESS_LOG_GROUP=`)은 '없음'으로 봐요(SIGNUP_ENABLED와 같은 방식).
+    ADMIN_ACCESS_LOG_GROUP: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().trim().min(1).optional(),
+    ),
     NAVER_REDIRECT_URI: z.url(),
     WITHDRAWAL_HASH_SALT: z.string().min(16),
     VAPID_PUBLIC_KEY: z.string().trim().min(1),
@@ -83,6 +91,16 @@ export const envSchema = z
       // 값은 오류에 넣지 않고 변수 이름만 알려요.
       message:
         '서명 키 4개(JWT_USER_ACCESS_SECRET_KEY, JWT_USER_REFRESH_SECRET_KEY, JWT_ADMIN_ACCESS_SECRET_KEY, OAUTH_STATE_SECRET)는 서로 달라야 해요.',
+    },
+  )
+  // 어드민 접속기록(D21)은 개인정보 안전성 확보조치 기준 제8조에 따른 의무라서, 운영에서 로그 그룹이 빠진 채
+  // 서버가 시작되면 접속기록이 조용히 남지 않아요. 그런 일이 없게 운영에서는 값이 있어야 시작해요.
+  .refine(
+    ({ NODE_ENV, ADMIN_ACCESS_LOG_GROUP }) => NODE_ENV !== 'production' || !!ADMIN_ACCESS_LOG_GROUP,
+    {
+      path: ['ADMIN_ACCESS_LOG_GROUP'],
+      message:
+        '운영(production)에서는 ADMIN_ACCESS_LOG_GROUP(어드민 접속기록을 보낼 CloudWatch 로그 그룹 이름)이 필요해요.',
     },
   );
 
