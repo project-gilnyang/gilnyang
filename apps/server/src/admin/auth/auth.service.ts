@@ -21,6 +21,7 @@ import type { Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { CookieService } from '../../auth/cookie.service.js';
 import { TokenService } from '../../auth/token.service.js';
+import { setAccessLogAdminId } from '../admin-access-log/admin-access-log.locals.js';
 import { AdminAuthRepository } from './auth.repository.js';
 import type { PostAdminLoginDto } from './dto/post-auth-login.dto.js';
 
@@ -56,6 +57,8 @@ export class AdminAuthService {
     // 토큰에는 운영자 id만 넣어요. 8시간 뒤 만료되고 갱신은 없어요(다시 로그인).
     const accessToken = this.tokenService.generateAdminAccessToken(admin.id);
     this.cookieService.setAdminCookies(res, { accessToken });
+    // 접속기록(D21): 로그인 요청은 가드를 거치지 않아 요청에 운영자 id가 없으므로, 성공한 id를 기록용으로 맡겨 둬요.
+    setAccessLogAdminId(res, admin.id);
     return { id: admin.id };
   }
 

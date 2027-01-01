@@ -235,3 +235,64 @@ describe('envSchema 웹 푸시 VAPID 설정', () => {
     );
   });
 });
+
+describe('envSchema 어드민 접속기록 로그 그룹(D21)', () => {
+  const GROUP = '/gilnyang/prod/admin-access';
+
+  it('개발·테스트에서는 없어도 통과하고, 값은 undefined예요', () => {
+    for (const nodeEnv of ['development', 'test']) {
+      const result = envSchema.safeParse({ ...validEnv, NODE_ENV: nodeEnv });
+      expect(result.success).toBe(true);
+      expect(result.data?.ADMIN_ACCESS_LOG_GROUP).toBeUndefined();
+    }
+  });
+
+  it('값이 있으면 앞뒤 공백을 지우고 그대로 읽어요', () => {
+    const result = envSchema.parse({ ...validEnv, ADMIN_ACCESS_LOG_GROUP: `  ${GROUP}  ` });
+
+    expect(result.ADMIN_ACCESS_LOG_GROUP).toBe(GROUP);
+  });
+
+  it('.env.example처럼 값을 비워 둔 줄은 없음으로 보고 개발에서는 통과해요', () => {
+    const result = envSchema.safeParse({ ...validEnv, ADMIN_ACCESS_LOG_GROUP: '' });
+
+    expect(result.success).toBe(true);
+    expect(result.data?.ADMIN_ACCESS_LOG_GROUP).toBeUndefined();
+  });
+
+  it('운영(production)에서 값이 있으면 통과해요', () => {
+    const result = envSchema.safeParse({
+      ...validEnv,
+      NODE_ENV: 'production',
+      ADMIN_ACCESS_LOG_GROUP: GROUP,
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it('운영(production)에서 값이 없으면 거절하고, 오류는 이 변수 이름을 가리켜요', () => {
+    const result = envSchema.safeParse({ ...validEnv, NODE_ENV: 'production' });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toContain(
+      'ADMIN_ACCESS_LOG_GROUP',
+    );
+  });
+
+  it('운영(production)에서 비어 있거나 공백뿐이어도 거절해요', () => {
+    for (const value of ['', '   ']) {
+      const result = envSchema.safeParse({
+        ...validEnv,
+        NODE_ENV: 'production',
+        ADMIN_ACCESS_LOG_GROUP: value,
+      });
+      expect(result.success).toBe(false);
+    }
+  });
+
+  it('거절 메시지에 값이 들어가지 않아요', () => {
+    const result = envSchema.safeParse({ ...validEnv, NODE_ENV: 'production' });
+
+    expect(JSON.stringify(result.error?.issues)).not.toContain(validEnv.DATABASE_URL);
+  });
+});

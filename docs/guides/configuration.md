@@ -836,6 +836,36 @@ A 담당, Claude 작성·시험, 브랜치 `feat/web-push-send`. 푸시를 눌�
 | 미검증       | `GET /notifications`·`/unread-count` 응답 헤더의 실제 확인(시험으로만 확인), 모바일 Safari의 뒤로 가기 동작                                                                                                                                                                                                                                                                |
 | 하지 않은 것 | 푸시로 들어온 공지 상세의 `<` 버튼을 알림함 공지 탭으로 보내는 변경은 하지 않기로 했다(사용자 결정)                                                                                                                                                                                                                                                                        |
 
+### 어드민 접속기록 D21 서버 (2026-12-31)
+
+A 담당 사용자 요청, Claude 작성·시험, 브랜치 `feat/admin-log-storage`. 어드민 API 요청마다 한 줄을 남겨 별도 CloudWatch 로그 그룹(`/gilnyang/prod/admin-access`, 2년)으로 보낸다. 근거는 `docs/legal/decisions.md` D21(정책 01·08에는 아직 없음, 사용자 결정, 정책 미개정).
+
+| 파일 (`apps/server/src/admin/admin-access-log/`) | 역할                                                                                                                                                                                    |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `admin-access-log.format.ts`                     | 기록 한 줄을 만드는 순수 함수. 쿼리스트링 제거, 주소 속 숫자 id 추출, 로그인 요청 판별(대소문자·끝 슬래시·`%` 인코딩 변형 포함), 시각은 KST(`+09:00`)                                   |
+| `admin-access-log.middleware.ts`                 | Express 미들웨어. 응답이 끝날 때(`close`) 기록을 만들어 서비스에 넘김. 인터셉터가 아니라 미들웨어인 이유는 가드가 거절한 401·429·404도 남기기 위함. 기록 오류는 요청에 영향을 주지 않음 |
+| `admin-access-log.service.ts`                    | 버퍼(50건 또는 5초, 최대 1,000건). 전송 실패 시 `ADMIN_ACCESS_LOG ` 접두사 일반 로그로 대체. 종료 때(`onApplicationShutdown`) 남은 줄 전송. 환경변수가 없으면 콘솔에만 출력             |
+| `admin-access-log.sender.ts`                     | CloudWatch 전송. 스트림 `server-YYYY-MM-DD`(KST)가 없으면 만들고 `PutLogEvents`. 인증은 EC2 역할·기본 자격 증명, 리전은 `AWS_REGION` 또는 `ap-northeast-2`                              |
+| `admin-access-log.locals.ts`                     | 로그인 성공 때 운영자 id를 `res.locals`로 전달(로그인에는 가드가 없어 `request.admin`이 없음). AWS 코드를 가져오지 않도록 파일을 분리                                                   |
+| `admin-access-log.module.ts`                     | `/api/admin/v1{/*path}` 전체(404 경로 포함)에 미들웨어 적용. 사용자 API(`/api/v1/*`)는 기록하지 않음                                                                                    |
+| `admin/auth/auth.service.ts` (A)                 | 로그인 성공 직후 `setAccessLogAdminId(res, admin.id)` 한 줄                                                                                                                             |
+| `config/env.validation.ts` (A)                   | `ADMIN_ACCESS_LOG_GROUP`: 개발·테스트 선택, **운영 필수**(없으면 서버가 시작하지 않고 변수 이름을 알림). 빈 문자열은 없음으로 처리                                                      |
+| `openapi/generate-openapi.ts` (A)                | `openapi` 스크립트가 `NODE_ENV=production`으로 `AppModule`을 띄우므로 자리표시 값 `ADMIN_ACCESS_LOG_GROUP` 추가                                                                         |
+
+| 구분           | 내용                                                                                                                                                                                                                                                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 기록 항목      | `time`(KST) · `event` · `adminId`(없으면 `null`) · `ip` · `method` · `path`(쿼리 제외) · `status` · `targetIds`. IP는 `trust proxy` 1단계(`X-Forwarded-For`의 오른쪽 끝 값)로 읽음                                                                                                                                                   |
+| `event`        | 로그인(`POST /api/admin/v1/auth/login`): 200 `LOGIN_SUCCESS`, 401 `LOGIN_FAILED`, 429 `LOGIN_BLOCKED`. 그 밖의 상태와 다른 주소는 `REQUEST`                                                                                                                                                                                          |
+| 남기지 않는 것 | 입력한 이메일·비밀번호, 요청·응답 본문, 쿠키, 쿼리스트링                                                                                                                                                                                                                                                                             |
+| 사용자 결정    | 로그인 실패도 기록(2026-12-31, D21과 같음), 환경변수는 운영 필수·개발 선택, 환경변수 방식 유지(그룹 이름을 코드에 고정하지 않음). 정책 미개정                                                                                                                                                                                        |
+| 의존성         | `@aws-sdk/client-cloudwatch-logs 3.1189.0`(정확한 버전, 사용자 승인)                                                                                                                                                                                                                                                                 |
+| 운영 값        | SSM `/gilnyang/prod/server/ADMIN_ACCESS_LOG_GROUP` = `/gilnyang/prod/admin-access`. `deploy.sh`가 경로 단위로 읽으므로 이름 목록 수정은 필요 없음. **`main` 병합 전에 E가 등록**(`DEPLOY_ENABLED=true`라 없으면 병합 뒤 서버가 시작하지 못함)                                                                                        |
+| 인프라 순서    | 로그 그룹(2년·731일)은 2026-12-31 콘솔로 생성. Pulumi 코드 반영(`gilnyang-infra`, 브랜치 `feat/infra-log-storage`: 새 그룹 `protect`, `/gilnyang/prod` 보관 30일, `pulumi import` 뒤 `pulumi preview` 확인)은 2027-01-06 이후. 그 전에는 콘솔에서 만든 그룹을 지우거나 바꾸지 않는다                                                 |
+| 확인한 것      | 새 시험 4개 시간대 통과(형식 29·전송 13·버퍼 24·id 보관 6·HTTP 연결 18, 환경변수 7, 로그인 서비스 2), server 전체 1589개(DB 시험 96개 건너뜀), typecheck·lint·Prettier, `openapi`·`generate` 변화 없음(두 번 실행), 변이 시험이 모두 시험 실패로 잡힘, 환경변수 검증의 실제 시작 경로(운영 값 없음 → 실패, 있음 → 시작, 개발 → 시작) |
+| 실제 전송 확인 | 2026-12-31 사용자가 로컬 서버로 시험용 로그 그룹(보관 1일)에서 스트림 자동 생성, 401·404 줄 도착, `secretword`(쿼리스트링) 미기록, `x-forwarded-for` 값이 `ip`로 기록됨, 종료(`Ctrl+C`) 때 5초를 기다리지 않고 남은 줄이 전송됨을 확인                                                                                               |
+| 미검증         | 운영 EC2 역할(`CloudWatchAgentServerPolicy` 가정)의 로그 쓰기 권한, 운영 Cloudflare·nginx 뒤 실제 방문자 IP, 실제 DB로 한 로그인 성공·실패 줄(`LOGIN_SUCCESS`·`LOGIN_FAILED`), 처리방침 문장과의 일치(E)                                                                                                                             |
+| 미구현         | SSM 세션 기록 2년 보관(D21 ③, E), 월 1회 점검 방법 정리(보호책임자, CloudWatch Logs Insights 등), 처리방침·약관 초안의 접속기록 문장 확인                                                                                                                                                                                            |
+
 ## 명령 및 Turborepo
 
 루트 스크립트는 `dev`, `build`, `lint`, `lint:root`, `typecheck`, `test`, `format`, `format:check`, `prepare`(husky 훅 등록)를 제공한다. `lint:root`는 루트 `eslint.config.mjs`를 검사한다. `format`은 `prettier --write .`이므로 파일을 수정한다. 대량 포맷 전에 범위를 확인한다.
@@ -954,6 +984,7 @@ React 규칙 대체 플러그인은 `eslint-plugin-react`와 일대일 규칙 �
 - server 예시에는 `NODE_ENV`, `DATABASE_URL`, JWT 서명 키 3개(사용자 access·refresh, 어드민 access), OAuth 후보, Kakao REST API 후보, 탈퇴 hash salt, 서울 리전 및 공개/비공개 S3 버킷 후보가 있다. 잠정 변수명은 파일 주석의 담당자가 코드 연결 때 확인한다. Gemini(인식·AI 배경)와 Bria(배경 제거)는 정책 02 §6에서 확정되어 변수가 있으며 변수명은 B가 구현 때 확인한다. VAPID는 A가 웹 푸시 구현 때 추가한다.
 - 운영 AWS 인증은 IAM Role, 비밀은 SSM Parameter Store SecureString 정책을 따른다. 장기 AWS access/secret key 변수는 두지 않는다. 도메인은 `gilnyang.com`, DB는 RDS로 정해졌다. OAuth redirect URI 경로와 버킷 변수 연결은 미확정이다.
 - Prisma CLI의 env 로딩: `prisma.config.ts`가 `apps/server/.env.development`가 있을 때만 Node 내장 `process.loadEnvFile`로 읽는다(`dotenv` 미사용, 2026-12-11 사용자 결정으로 파일 이름 확정). CLI는 `apps/server`에서 실행해야 이 파일을 찾는다. 컨테이너는 Compose `env_file`로 주입되므로 파일이 없다. 로컬 `DATABASE_URL`은 SSM 포트포워딩 주소 `localhost:<로컬 포트>`와 `sslmode=no-verify`를 쓴다. NestJS 런타임은 `ConfigModule`의 `envFilePath`로 같은 파일을 읽는다(2026-12-16).
+- `ADMIN_ACCESS_LOG_GROUP`(2026-12-31, 어드민 접속기록 D21): 접속기록을 보낼 CloudWatch 로그 그룹 이름이다. 개발·테스트는 비워 두면 콘솔에만 출력하고, 운영은 필수다(`/gilnyang/prod/admin-access`, SSM 등록은 `main` 병합 전). 실제 전송을 시험하려면 보관 1일짜리 시험 그룹 이름만 로컬 `.env.development`에 넣는다. 상세는 위 "어드민 접속기록 D21 서버"를 따른다.
 
 ## Git 제외와 공유 설정
 

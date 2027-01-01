@@ -55,6 +55,7 @@ import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { InviteCodesModule } from './invite-codes/invite-codes.module.js';
 import { NoticesModule } from './notices/notices.module.js';
 import { AdminMaintenanceModule } from './admin/maintenance/maintenance.module.js';
+import { AdminAccessLogModule } from './admin/admin-access-log/admin-access-log.module.js';
 import { AdminUsersModule } from './admin/users/users.module.js';
 import { AdminContentsModule } from './admin/contents/contents.module.js';
 import { AdminInviteCodesModule } from './admin/invite-codes/invite-codes.module.js';
@@ -151,6 +152,9 @@ export const SWAGGER_MODULES = {
     // ── 업로드 정리 Cron (주소 없음, 운영에서만 실행 — storage-cleanup.scheduler.ts)
     //    API 모듈 뒤에 둬요. 앞에 두면 Swagger 경로 순서가 바뀌어 생성물이 불필요하게 달라져요.
     StorageCleanupModule,
+    // ── 어드민 접속기록 (주소 없음, 어드민 API 요청마다 CloudWatch에 기록 — admin-access-log, D21)
+    //    컨트롤러가 없어 RouterModule에는 넣지 않고, 모듈 안에서 /api/admin/v1/* 에 미들웨어를 연결해요.
+    AdminAccessLogModule,
     RouterModule.register([
       { path: 'api/v1', children: [...USER_API_MODULES, ...DEV_USER_MODULES] },
       { path: 'api/admin/v1', children: [...ADMIN_API_MODULES, ...DEV_ADMIN_MODULES] },
