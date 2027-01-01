@@ -6,6 +6,7 @@ import type { Response } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CookieService } from '../../auth/cookie.service.js';
 import type { TokenService } from '../../auth/token.service.js';
+import { getAccessLogAdminId } from '../admin-access-log/admin-access-log.locals.js';
 import type { AdminAuthRepository } from './auth.repository.js';
 import { ADMIN_LOGIN_FAILED_MESSAGE, AdminAuthService } from './auth.service.js';
 
@@ -46,6 +47,25 @@ describe('AdminAuthService', () => {
       expect(cookieService.setAdminCookies).toHaveBeenCalledWith(res, {
         accessToken: 'token-for-admin',
       });
+    });
+
+    it('접속기록(D21)을 위해 로그인에 성공한 운영자 id를 응답에 맡겨 둬요', async () => {
+      const locals = { locals: {} } as unknown as Response;
+
+      await service.login({ email: ADMIN.email, password: PASSWORD }, locals);
+
+      expect(getAccessLogAdminId(locals)).toBe(7);
+    });
+
+    it('로그인에 실패하면 접속기록용 운영자 id를 맡겨 두지 않아요', async () => {
+      const locals = { locals: {} } as unknown as Response;
+
+      await service.login({ email: ADMIN.email, password: 'wrong' }, locals).catch(() => {});
+      await service
+        .login({ email: 'nobody@example.com', password: PASSWORD }, locals)
+        .catch(() => {});
+
+      expect(getAccessLogAdminId(locals)).toBeNull();
     });
 
     it('비밀번호가 틀리면 401과 정책 문구이고 쿠키를 만들지 않아요', async () => {

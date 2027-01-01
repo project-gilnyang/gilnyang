@@ -309,6 +309,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@aws-sdk/client-cloudwatch-logs':
+        specifier: 3.1189.0
+        version: 3.1189.0
       '@aws-sdk/client-s3':
         specifier: 3.1189.0
         version: 3.1189.0
@@ -723,6 +726,10 @@ packages:
 
   '@aws-sdk/checksums@3.1002.9':
     resolution: {integrity: sha512-p6uSD4qGEqcHhe9nt9Q7j3cLD7WogBXgIN5q8y5puREscQbC182X9ls0BpHlQD0ww1K7M7lOa1N2uXqCJXrQ6A==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-cloudwatch-logs@3.1189.0':
+    resolution: {integrity: sha512-o0nQ6jOailbnt3YWUjGLb76vLVrmhe0khPQ02Es3OZEDN75eoc8+fKWs4hI6TIB1blmKtycKZbzRT8C+fdgscQ==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-s3@3.1189.0':
@@ -2297,6 +2304,7 @@ packages:
 
   '@prisma/orm-extension-postgis@8.0.0-rc.28':
     resolution: {integrity: sha512-WDOh6YdsVx9dHUcVEnsoPFz6XZqd9kTCuoVmyHfTAwJK1rdcQXXJVQyWLdrqJKQOTALBCTF3qo2aO1VUAEJc/Q==}
+    deprecated: 'Prisma 8.0 is released, and this release candidate is no longer maintained. The release notes say what to write in package.json: https://github.com/prisma/orm/releases/tag/v8.0.1'
     peerDependencies:
       '@prisma/orm-family-sql': 8.0.0-rc.28
       '@prisma/orm-framework': 8.0.0-rc.28
@@ -2309,6 +2317,7 @@ packages:
 
   '@prisma/orm-family-sql@8.0.0-rc.28':
     resolution: {integrity: sha512-5/bR+cREch3///KetNtFQUidkPqmHiZO9oi3H141lZzpfkJZIBX/ISm5MLOzt17ia8Rhg/YtKO6JLEshTzgxpw==}
+    deprecated: 'Prisma 8.0 is released, and this release candidate is no longer maintained. The release notes say what to write in package.json: https://github.com/prisma/orm/releases/tag/v8.0.1'
     peerDependencies:
       '@prisma/orm-framework': 8.0.0-rc.28
       '@prisma/orm-toolchain': 8.0.0-rc.28
@@ -2319,6 +2328,7 @@ packages:
 
   '@prisma/orm-framework@8.0.0-rc.28':
     resolution: {integrity: sha512-T2QKNU+Aed/+2wG0WP91FIcTNZL3E0WzhaHd3T+q0CgCJ6B6h13wzItwdWXrVAEsJY5eyB1BkHPeoO2IrLgD5g==}
+    deprecated: 'Prisma 8.0 is released, and this release candidate is no longer maintained. The release notes say what to write in package.json: https://github.com/prisma/orm/releases/tag/v8.0.1'
     peerDependencies:
       typescript: '>=5.9'
     peerDependenciesMeta:
@@ -2327,6 +2337,7 @@ packages:
 
   '@prisma/orm-postgres@8.0.0-rc.28':
     resolution: {integrity: sha512-OtU/gdo7dkgcVynfYLsxixRMClOPkN7aoBC7bk+DmVA6rITHbSUDnfZis6aJScHsnOV8GLrA3aSQGmi7zQO3+Q==}
+    deprecated: 'Prisma 8.0 is released, and this release candidate is no longer maintained. The release notes say what to write in package.json: https://github.com/prisma/orm/releases/tag/v8.0.1'
     peerDependencies:
       '@prisma/orm-family-sql': 8.0.0-rc.28
       '@prisma/orm-framework': 8.0.0-rc.28
@@ -2342,6 +2353,7 @@ packages:
 
   '@prisma/orm-target-postgres@8.0.0-rc.28':
     resolution: {integrity: sha512-oTvjOpgGdpegilpUXZ1Wa0PoyP2quwGe9gfG+wCDO1EcYeJABRtSDwcrZnSWcIZXjJWAYlXwqsIjM6omhNQ5Jw==}
+    deprecated: 'Prisma 8.0 is released, and this release candidate is no longer maintained. The release notes say what to write in package.json: https://github.com/prisma/orm/releases/tag/v8.0.1'
     peerDependencies:
       '@prisma/orm-family-sql': 8.0.0-rc.28
       '@prisma/orm-framework': 8.0.0-rc.28
@@ -2356,6 +2368,7 @@ packages:
 
   '@prisma/orm-toolchain@8.0.0-rc.28':
     resolution: {integrity: sha512-ptt37k9GWFQ224G4T5XhLsP4amWKcNvllC2gmnD6KPbSvjUeYgbb2sM8x92sXvx/y/Pjqhnufluhsg8lsnOLxg==}
+    deprecated: 'Prisma 8.0 is released, and this release candidate is no longer maintained. The release notes say what to write in package.json: https://github.com/prisma/orm/releases/tag/v8.0.1'
     peerDependencies:
       '@prisma/cli-engine': 0.10.4
       '@prisma/orm-framework': 8.0.0-rc.28
@@ -6546,6 +6559,17 @@ snapshots:
       '@aws-sdk/core': 3.981.4
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.1
+      '@smithy/types': 4.21.0
+      tslib: 2.9.1
+
+  '@aws-sdk/client-cloudwatch-logs@3.1189.0':
+    dependencies:
+      '@aws-sdk/core': 3.981.4
+      '@aws-sdk/credential-provider-node': 3.972.102
+      '@aws-sdk/types': 3.975.2
+      '@smithy/core': 3.42.1
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
