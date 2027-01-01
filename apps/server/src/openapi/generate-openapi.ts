@@ -40,6 +40,9 @@ const PLACEHOLDER_ENV = {
   OAUTH_STATE_SECRET: 'openapi-placeholder-oauth-state-key-000',
   // 재가입 차단 해시 salt(16자 이상). 문서만 만들 때는 해시를 계산하지 않아서 가짜 값이에요.
   WITHDRAWAL_HASH_SALT: 'openapi-placeholder-withdrawal-salt-0000',
+  // 어드민 접속기록 로그 그룹(D21). 운영(production)에서는 필수라서 문서를 만들 때도 필요해요.
+  // 문서만 만들고 요청을 받지 않으므로 실제로 전송하지 않아요(가짜 값).
+  ADMIN_ACCESS_LOG_GROUP: '/openapi-placeholder/admin-access',
 } as const;
 
 // dist/openapi/ → 저장소 루트(…/dist/openapi → apps/server → apps → 루트)
