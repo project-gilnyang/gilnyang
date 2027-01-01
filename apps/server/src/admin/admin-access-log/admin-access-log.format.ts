@@ -96,7 +96,7 @@ export function buildAccessLogEntry(input: BuildAccessLogEntryInput): AdminAcces
   // 2) 로그인 시도 여부 확인 (대소문자·끝의 '/'·인코딩 차이를 허용, isAdminLoginPath 참고)
   const isLogin = input.method === 'POST' && isAdminLoginPath(path);
 
-  // 3) 사건 종류 결정 (규칙 a·b). 로그인이면 상태별 종류, 그 밖의 모든 요청은 REQUEST.
+  // 3) 사건 종류 결정 (규칙 a·b). isLogin이 로그인 경로(true) ->  상태별 종류, 그 밖의 모든 요청은 REQUEST.
   const event: AdminAccessLogEvent = (isLogin && LOGIN_EVENT_BY_STATUS[input.status]) || 'REQUEST';
 
   // 4) 한 줄 생성
